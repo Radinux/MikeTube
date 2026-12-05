@@ -677,7 +677,8 @@ private fun SpectrumWave(
                 val steps = if (drawn == 0L) 1f else ((now - drawn) / 1e9f * 30f).coerceIn(0.1f, 3f)
                 drawn = now
                 AudioSpectrum.bandsAt(playhead.toLong(), bands, steps)
-                BeatLights.feed(bands, PlayerHolder.isPlaying.value, now) // les lumières de la pochette (3.9.0)
+                val beat = if (PlayerHolder.isPlaying.value) app.mikeneko.player.BeatDetector.take(playhead.toLong()) else 0f
+                BeatLights.feed(bands, PlayerHolder.isPlaying.value, now, beat) // les lumières de la pochette (3.9.0)
                 // Lissée avec ses voisines : une vague, pas des pics isolés
                 for (i in bands.indices) {
                     val l = bands[(i - 1).coerceAtLeast(0)]

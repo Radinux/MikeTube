@@ -60,6 +60,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 ### 3.11
 
+- 3.11.7: the cover and its halo **hit on every bass punch**: punches are found in the sound itself, before
+  the audio effects, as sudden rises of the bass, and land exactly in time with the music.
 - 3.11.6: updates only pick this app's own releases and APK, to prepare the split into two apps (music
   and video) in 4.0.
 - 3.11.5: the music player is much lighter on the phone's graphics chip (about 4× less work per frame for

@@ -72,8 +72,6 @@ object BeatLights {
     var time = 0f
         private set
 
-    private var average = 0f
-    private var lastBeat = 0L
 
     /** Le lissage [k] réglé pour une image sur 30 par seconde, ramené aux [steps] 30es de seconde écoulés. */
     private fun ease(k: Float, steps: Float) = 1f - (1f - k).pow(steps)
@@ -88,9 +86,10 @@ object BeatLights {
     /**
      * Une image analysée : [bands] (0 à 1, des graves aux aigus, voir AudioSpectrum), à [now] (ns).
      * 3.11.1 : 60 images par seconde au lieu de 30 ; tous les lissages suivent le temps écoulé, pour
-     * garder les mêmes montées et retombées qu'avant.
+     * garder les mêmes montées et retombées qu'avant. [beat] : la force du coup de basse que la lecture
+     * vient de passer (0 : aucun), trouvé sur le fil audio par BeatDetector (3.11.7).
      */
-    fun feed(bands: FloatArray, playing: Boolean, now: Long) {
+    fun feed(bands: FloatArray, playing: Boolean, now: Long, beat: Float = 0f) {
         val dt = if (lastFrame == 0L) 1f / 30 else ((now - lastFrame) / 1e9f).coerceIn(0.005f, 0.1f)
         lastFrame = now
         time += dt
@@ -138,15 +137,9 @@ object BeatLights {
             }
             val loud = (total / bands.size).coerceIn(0f, 1f)
             power += (loud - power) * ease(if (loud > power) 0.5f else 0.12f, steps)
-            // Un temps fort : la basse saute nettement au-dessus de sa moyenne récente (≤ 5 par seconde)
-            val rise = level - average
-            average += (level - average) * ease(0.06f, steps)
-            if (rise > RISE && level > 0.35f && now - lastBeat > 200_000_000L) {
-                kick = (0.55f + rise * 5f).coerceAtMost(1f)
-                lastBeat = now
-            } else {
-                kick *= 0.8f.pow(steps)
-            }
+            // Un coup de basse (3.11.7 : trouvé sur le fil audio, avant les effets, voir BeatDetector ;
+            // avant, deviné ici quand le niveau des graves dépassait sa moyenne, ce qui en ratait)
+            kick = maxOf(kick * 0.8f.pow(steps), beat)
         } else {
             bass *= 0.9f.pow(steps)
             kick *= 0.8f.pow(steps)
@@ -155,7 +148,6 @@ object BeatLights {
         frame++
     }
 
-    private const val RISE = 0.05f
     const val LEVELS = 48
     const val PARTICLES = 40
 }
