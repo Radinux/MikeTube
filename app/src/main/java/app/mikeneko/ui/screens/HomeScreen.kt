@@ -102,7 +102,6 @@ import app.mikeneko.ui.components.GlassCircleButton
 import app.mikeneko.ui.components.AppearWithSearch
 import app.mikeneko.ui.components.FadeUnderSearch
 import app.mikeneko.ui.components.SEARCH_CIRCLE
-import app.mikeneko.ui.components.SEARCH_GAP
 import app.mikeneko.ui.components.SearchMorph
 import app.mikeneko.ui.components.rememberSearchMorph
 import app.mikeneko.ui.components.Loading
@@ -492,7 +491,7 @@ internal fun CatRefreshIndicator(state: PullToRefreshState, refreshing: Boolean,
 
 /** Le header flottant en liquid glass, au-dessus du contenu. */
 @Composable
-fun HomeOverlay(state: HomeState, backdrop: Backdrop, onSettings: () -> Unit) {
+fun HomeOverlay(state: HomeState, backdrop: Backdrop) {
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     val searchHistory = remember { SearchHistory.get(context) }
@@ -554,7 +553,7 @@ fun HomeOverlay(state: HomeState, backdrop: Backdrop, onSettings: () -> Unit) {
                         state.suggesting = true // à l'ouverture : l'historique des recherches
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    closedEnd = SEARCH_CIRCLE + SEARCH_GAP,
+                    // (4.0.0 : plus de bouton réglages à côté, ils sont dans l'onglet Compte : la loupe prend le bord)
                     glassModifier = Modifier.pointerInput(Unit) {
                         // Toucher le champ rouvre l'historique / les suggestions (même après une recherche)
                         awaitEachGesture {
@@ -610,9 +609,6 @@ fun HomeOverlay(state: HomeState, backdrop: Backdrop, onSettings: () -> Unit) {
                             inner()
                         },
                     )
-                }
-                FadeUnderSearch(morph, Modifier.align(Alignment.CenterEnd)) {
-                    GlassCircleButton(backdrop, MkIcons.Settings, stringResource(R.string.settings), onClick = onSettings)
                 }
                 AppearWithSearch(morph, Modifier.align(Alignment.CenterEnd)) {
                     val clearLabel = stringResource(if (state.query.isEmpty() && state.submitted == null) R.string.search_close else R.string.search_clear)

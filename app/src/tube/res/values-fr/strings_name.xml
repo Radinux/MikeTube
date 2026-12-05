@@ -32,5 +32,5 @@
     <string name="import_backup_title">Sauvegarde MikeTube</string>
     <string name="import_backup_from">Faite avec MikeTube %1$s le %2$s</string>
     <string name="whats_new_title">Quoi de neuf dans MikeTube %1$s ✨</string>
-    <string name="whats_new_body">📺 MikeTube : les vidéos de Mikeneko\n\n• Mikeneko devient deux applis : MikeTube pour les vidéos (celle-ci) et MikeTune pour la musique.\n• Retrouve tes abonnements, ton historique et tes playlists : connecte le même compte GitHub (Réglages › Synchro), ou importe une sauvegarde.\n• La musique vit dans MikeTune : ici, pas d\'onglet Musique ni de radio, et une vidéo ne met plus ta musique de côté pour la reprendre ensuite.</string>
+    <string name="whats_new_body">📺 MikeTube : les vidéos de Mikeneko\n\n• Mikeneko devient deux applis : MikeTube pour les vidéos (celle-ci) et MikeTune pour la musique.\n• Retrouve tes abonnements, ton historique et tes playlists : connecte le même compte GitHub (Réglages › Synchro), ou importe une sauvegarde.\n• Un nouvel onglet Compte : ton profil et tous les réglages.\n• La musique vit dans MikeTune : ici, pas d\'onglet Musique ni de radio, et une vidéo ne met plus ta musique de côté pour la reprendre ensuite.</string>
 </resources>

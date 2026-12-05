@@ -22,8 +22,10 @@ Code comments are in French.
     `src/<flavor>/res/values(-fr)/strings_name.xml` (one copy per app, keep both in step), as do
     `whats_new_title` / `whats_new_body`. Link filters: `src/<flavor>/AndroidManifest.xml`
     (MikeTune: music.youtube.com, MikeTube: the video hosts).
+  - Both apps have an **Account** tab (`Route.Compte` = `AccountContent`: profile + one row per
+    settings tab); settings open from there and go back to it (the ⚙ of the video home is gone).
   - What is gated: start screen (`HOME` in `MikenekoRoot`), the dock (MikeTube: `FloatingDock`
-    without Music tab; MikeTune: `GlassDock` with `TUNE_TABS` Home / Search / Library / Account, where
+    without Music tab, with Account; MikeTune: `GlassDock` with `TUNE_TABS` Home / Search / Library / Account, where
     Search and Library are states of `MusicState` (search open, `MusicPage.Library` at the bottom of
     the stack) and Account is `Route.Compte` = `AccountContent`: profile + one row per settings tab),
     the radio button of the video player, settings tabs (`SettingsTab.shown`), the new-video check in

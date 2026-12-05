@@ -445,8 +445,8 @@ fun MikenekoRoot(
             if (Shorts.session != null) closeShorts() else minimizePlayer()
         } else if (route == Route.Shorts) {
             go(beforeShorts)
-        } else if (route == Route.Reglages && BuildConfig.MUSIC) {
-            go(Route.Compte) // MikeTune : les réglages s'ouvrent depuis le Compte
+        } else if (route == Route.Reglages) {
+            go(Route.Compte) // 4.0.0 : les réglages s'ouvrent depuis le Compte
         } else {
             route = HOME
         }
@@ -544,7 +544,7 @@ fun MikenekoRoot(
                     }) }
                     Route.Bibliotheque -> LibraryContent(library, downloadLink, onOpen = { openVideo(it.url) })
                     Route.Shorts -> ShortsTab(onClose = { go(beforeShorts) }, onOpenChannel = ::openChannelFromShorts)
-                    Route.Reglages -> SettingsContent(onBack = { go(if (BuildConfig.MUSIC) Route.Compte else HOME) })
+                    Route.Reglages -> SettingsContent(onBack = { go(Route.Compte) }) // ouverts depuis le Compte (4.0.0)
                     Route.Compte -> AccountContent(onOpenSettings = {
                         SettingsStart.tab.value = it
                         go(Route.Reglages)
@@ -581,7 +581,7 @@ fun MikenekoRoot(
         // Le header en verre arrive avec son écran
         Box(Modifier.fillMaxSize().then(contentInset).then(enterLayer)) {
             when (route) {
-                Route.Accueil -> HomeOverlay(home, backdrop, onSettings = { go(Route.Reglages) })
+                Route.Accueil -> HomeOverlay(home, backdrop)
                 Route.Musique -> MusicOverlay(state = musicPages, backdrop = backdrop)
                 Route.Abonnements -> subsChannel?.let { ChannelOverlay(it, backdrop, onBack = { subsChannel = null }) }
                 Route.Bibliotheque -> LibraryOverlay(library, backdrop)

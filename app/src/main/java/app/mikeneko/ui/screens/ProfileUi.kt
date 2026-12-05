@@ -253,7 +253,7 @@ internal fun AccountContent(onOpenSettings: (SettingsTab) -> Unit) {
     if (editing) ProfileEditor { editing = false }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarSpacePadding()
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 200.dp), // sous la pilule et le dock
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 200.dp), // sous le dock (et la pilule musique de MikeTune)
     ) {
         Text(stringResource(R.string.tab_account), Modifier.semantics { heading() }, color = Pelage.Texte, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(14.dp))
@@ -288,6 +288,8 @@ internal fun AccountContent(onOpenSettings: (SettingsTab) -> Unit) {
             SettingsTab.shown.forEach { tab ->
                 val icon = when (tab) {
                     SettingsTab.Music -> MkIcons.Equalizer
+                    SettingsTab.Playback -> MkIcons.Video
+                    SettingsTab.ForYou -> MkIcons.Heart
                     SettingsTab.Sync -> MkIcons.Globe
                     SettingsTab.About -> MkIcons.Info
                     else -> MkIcons.Settings

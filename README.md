@@ -62,7 +62,7 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 - 4.0.0: **Mikeneko becomes two apps**: **MikeTune** for music (it replaces Mikeneko and keeps all its
   data) and **MikeTube** for videos (a new app). MikeTune opens straight on the music, with its own dock (Home,
-  Search, Library, Account; the music pill sits above it, settings are in Account); MikeTube has Home, Shorts, Subscriptions and Library. Video data reaches MikeTube through
+  Search, Library, Account; the music pill sits above it, settings are in Account); MikeTube has Home, Shorts, Subscriptions, Library and Account. Video data reaches MikeTube through
   the GitHub sync or a backup. Each app updates from its own releases.
 - The cover and its halo hit harder on stronger bass punches (the punch strength now follows how sharp
   and how loud it is).

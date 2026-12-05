@@ -60,10 +60,11 @@ import app.mikeneko.ui.theme.plopOnSelect
 import kotlin.math.abs
 
 /** Les onglets du dock, dans l'ordre. L'onglet Shorts (2.20.0) disparaît avec le réglage « Pas de shorts ». */
-// 4.0.0 : plus d'onglet Musique, c'est MikeTune (ce dock n'est que dans MikeTube)
+// 4.0.0 : plus d'onglet Musique, c'est MikeTune (ce dock n'est que dans MikeTube), et un onglet Compte
+// (profil et réglages ; avant, le bouton réglages de l'accueil)
 private fun tabs(shorts: Boolean) =
-    if (shorts) listOf(Route.Accueil, Route.Shorts, Route.Abonnements, Route.Bibliotheque)
-    else listOf(Route.Accueil, Route.Abonnements, Route.Bibliotheque)
+    if (shorts) listOf(Route.Accueil, Route.Shorts, Route.Abonnements, Route.Bibliotheque, Route.Compte)
+    else listOf(Route.Accueil, Route.Abonnements, Route.Bibliotheque, Route.Compte)
 
 /** Largeur du dock en colonne (paysage). */
 val DOCK_RAIL_WIDTH = 78.dp
@@ -94,6 +95,7 @@ fun FloatingDock(
                 Route.Shorts -> DockTab(R.string.tab_shorts, MkIcons.Shorts)
                 Route.Abonnements -> DockTab(R.string.tab_subscriptions, MkIcons.Subscriptions)
                 Route.Bibliotheque -> DockTab(R.string.tab_library, MkIcons.Library)
+                Route.Compte -> DockTab(R.string.tab_account, MkIcons.Person)
                 else -> DockTab(R.string.tab_home, MkIcons.Home)
             }
         }
