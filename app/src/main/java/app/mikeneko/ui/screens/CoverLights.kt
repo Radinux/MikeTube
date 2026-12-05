@@ -75,11 +75,26 @@ object BeatLights {
     private var average = 0f
     private var lastBeat = 0L
 
-    /** Une image analysée : [bands] (0 à 1, des graves aux aigus, voir AudioSpectrum), à [now] (ns). */
+    /** Le lissage [k] réglé pour une image sur 30 par seconde, ramené aux [steps] 30es de seconde écoulés. */
+    private fun ease(k: Float, steps: Float) = 1f - (1f - k).pow(steps)
+
+    /** La vague ne tourne plus (fenêtre fermée, ou cachée par le téléphone) : la pochette ne « tape » plus. */
+    fun calm() {
+        kick = 0f
+        lastFrame = 0L
+        frame++
+    }
+
+    /**
+     * Une image analysée : [bands] (0 à 1, des graves aux aigus, voir AudioSpectrum), à [now] (ns).
+     * 3.11.1 : 60 images par seconde au lieu de 30 ; tous les lissages suivent le temps écoulé, pour
+     * garder les mêmes montées et retombées qu'avant.
+     */
     fun feed(bands: FloatArray, playing: Boolean, now: Long) {
         val dt = if (lastFrame == 0L) 1f / 30 else ((now - lastFrame) / 1e9f).coerceIn(0.005f, 0.1f)
         lastFrame = now
         time += dt
+        val steps = dt * 30f
         // Le spectre, ramené à [LEVELS] valeurs et lissé (monte vite, retombe doucement)
         for (i in 0 until LEVELS) {
             val v = if (playing && bands.isNotEmpty()) {
@@ -89,7 +104,7 @@ object BeatLights {
                 // Au-dessus d'un plancher, pour que le silence et le souffle restent à plat
                 ((bands[a] + (bands[b] - bands[a]) * (x - a) - 0.3f) / 0.7f).coerceIn(0f, 1f)
             } else 0f
-            levels[i] += (v - levels[i]) * if (v > levels[i]) 0.7f else 0.18f
+            levels[i] += (v - levels[i]) * ease(if (v > levels[i]) 0.7f else 0.18f, steps)
         }
         // Les particules s'éloignent, plus vite avec la basse ; trop loin, elles repartent du bord
         for (i in 0 until PARTICLES) {
@@ -105,7 +120,7 @@ object BeatLights {
             var low = 0f
             for (i in 0 until minOf(6, bands.size)) low += bands[i]
             val level = low / 6f
-            bass = if (level > bass) bass + (level - bass) * 0.6f else bass + (level - bass) * 0.15f
+            bass += (level - bass) * ease(if (level > bass) 0.6f else 0.15f, steps)
             // La fréquence dominante : le centre de gravité du spectre (au-dessus d'un plancher, pour
             // que le souffle ne compte pas), puis lissé : la lumière glisse d'une place à l'autre
             var sum = 0f
@@ -119,23 +134,23 @@ object BeatLights {
             }
             if (sum > 1e-4f) {
                 val target = weighted / sum / (bands.size - 1)
-                dominant += (target - dominant) * 0.08f
+                dominant += (target - dominant) * ease(0.08f, steps)
             }
             val loud = (total / bands.size).coerceIn(0f, 1f)
-            power += (loud - power) * if (loud > power) 0.5f else 0.12f
+            power += (loud - power) * ease(if (loud > power) 0.5f else 0.12f, steps)
             // Un temps fort : la basse saute nettement au-dessus de sa moyenne récente (≤ 5 par seconde)
             val rise = level - average
-            average += (level - average) * 0.06f
+            average += (level - average) * ease(0.06f, steps)
             if (rise > RISE && level > 0.35f && now - lastBeat > 200_000_000L) {
                 kick = (0.55f + rise * 5f).coerceAtMost(1f)
                 lastBeat = now
             } else {
-                kick *= 0.8f
+                kick *= 0.8f.pow(steps)
             }
         } else {
-            bass *= 0.9f
-            kick *= 0.8f
-            power *= 0.9f
+            bass *= 0.9f.pow(steps)
+            kick *= 0.8f.pow(steps)
+            power *= 0.9f.pow(steps)
         }
         frame++
     }

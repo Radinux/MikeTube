@@ -60,6 +60,9 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 ### 3.11
 
+- 3.11.1: the **spectrum wave** of the music player moves at 60 frames per second (was 30).
+- 3.11.1: the phone's **volume bar, notification shade and control center** no longer stutter while the
+  music player is open: the player pauses its cover halo and wave while they are shown.
 - 3.11.0: the **little music player** shows the song as a **vinyl** that spins while it plays, the cover
   as its label, and a **band runs along the capsule's outline** to show how far into the song you are.
 - 3.11.0: the **cover halo** stays close to the cover, without the color split, and no longer covers the

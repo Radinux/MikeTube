@@ -186,6 +186,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // La barre de volume du téléphone par-dessus : le lecteur musique coupe ses shaders (3.11.1)
+        app.mikeneko.ui.SystemOverlay.start(applicationContext)
         if (stopWatchingIdle()) return
         // Un téléchargement de playlist figé pendant que l'appli était quittée repart
         PlaylistDownloads.resume()
@@ -199,6 +201,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        app.mikeneko.ui.SystemOverlay.stop(applicationContext)
         // onStop = plus rien de visible (le PiP ne déclenche pas onStop : la vidéo y continue,
         // mais fermer la fenêtre PiP, si). Pas pendant une simple rotation.
         if (!isChangingConfigurations) {

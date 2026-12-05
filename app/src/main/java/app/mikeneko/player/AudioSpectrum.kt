@@ -89,9 +89,13 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
     /**
      * Le spectre des [N] échantillons qui finissent à [end] (appelé à chaque image de l'écran, avec
      * une tête de lecture qui avance en temps réel : voir `SpectrumBars`). Hauteurs de 0 à 1,
-     * adoucies d'une image à l'autre (montent vite, retombent doucement).
+     * adoucies d'une image à l'autre (montent vite, retombent doucement). [steps] : le temps écoulé
+     * depuis l'appel précédent, en 30es de seconde (3.11.1 : la vague passe à 60 images par seconde ;
+     * l'adoucissement suit le temps, pas le nombre d'images).
      */
-    fun bandsAt(end: Long, out: FloatArray) {
+    fun bandsAt(end: Long, out: FloatArray, steps: Float = 1f) {
+        val rise = 1f - 0.45f.pow(steps)
+        val fall = 1f - 0.86f.pow(steps)
         val start = end - N
         if (start < 0) return
         for (i in 0 until N) {
@@ -112,7 +116,7 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
             // En décibels, ramenés de [-60 dB, 0 dB] à [0, 1] ; les aigus un peu relevés (ils sont plus faibles)
             val db = 20 * log10(peak / (N / 4f) + 1e-9f) + 6f * band / BANDS
             val v = ((db + 60f) / 60f).coerceIn(0f, 1f)
-            smooth[band] = if (v > smooth[band]) smooth[band] * 0.45f + v * 0.55f else smooth[band] * 0.86f + v * 0.14f
+            smooth[band] += (v - smooth[band]) * if (v > smooth[band]) rise else fall
             out[band] = smooth[band]
         }
     }
