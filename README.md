@@ -60,6 +60,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 ### 3.11
 
+- 3.11.6: updates only pick this app's own releases and APK, to prepare the split into two apps (music
+  and video) in 4.0.
 - 3.11.5: the music player is much lighter on the phone's graphics chip (about 4× less work per frame for
   the wave and the cover halo): it keeps up at 60 frames per second, and the phone's own panels stay smooth.
 - 3.11.5: while the phone's volume bar or control center is shown, the cover halo and the wave **stay on

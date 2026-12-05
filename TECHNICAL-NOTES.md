@@ -462,6 +462,13 @@ Format (`android.util.Xml`, serializer and pull parser):
   (now archived: its releases stay downloadable) while the code was private. 2.6.7 was published on
   both repositories, so phones still checking the old one move over. No token in the APK (it would be
   extractable).
+- **Own releases only (3.11.6)**, ahead of the split into MikeTune (music, keeps `app.mikeneko`) and
+  MikeTube (video, `app.mikeneko.tube`) in 4.0.0 with separate tags: `AppUpdates.latest()` lists
+  `/releases?per_page=30` instead of `/releases/latest`, keeps published releases (no drafts or
+  prereleases) whose tag is `tune-v<digit>…` or the legacy `v<digit>…` and which hold an APK named
+  `MikeTune…` or `Mikeneko…`, then takes the highest version (`AppUpdatesTest`). Installs older than
+  3.11.6 still read `/releases/latest` and its first APK: **always publish MikeTube releases with
+  `--latest=false`**, so the latest release is always a music one.
 - **Publishing**: build, commit, push, then
   `gh release create v<version> app/build/outputs/apk/release/app-arm64-v8a-release.apk --repo Radinux/Mikeneko --target main --title "Mikeneko <version>" --notes "<What's new>"`,
   then rename the attached file:

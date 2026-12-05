@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -31,7 +32,16 @@ import org.json.JSONObject
  * des applis (« sources inconnues ») ; avant Android 12, Android demande une confirmation.
  */
 object AppUpdates {
-    private const val LATEST = "https://api.github.com/repos/Radinux/Mikeneko/releases/latest"
+    /**
+     * Les releases du dépôt, les plus récentes d'abord (3.11.6). Avant, « la dernière release » et son
+     * premier APK : avec deux applis publiées au même endroit (MikeTune et MikeTube, 4.0.0), chacune doit
+     * ne prendre que les siennes, sinon elle installerait l'autre.
+     */
+    private const val RELEASES = "https://api.github.com/repos/Radinux/Mikeneko/releases?per_page=30"
+    /** Les tags des releases de cette appli : « tune-v4.0.1 », et les anciennes « v3.11.5 » (Mikeneko). */
+    private val TAG_PREFIXES = listOf("tune-v", "v")
+    /** Le nom de son APK dans une release : « MikeTune-4.0.1.apk », ou l'ancien « Mikeneko-3.11.5.apk ». */
+    private val APK_PREFIXES = listOf("MikeTune", "Mikeneko")
     /** Une vérification toutes les 4 h au plus (une par jour avant 2.12.0). */
     const val CHECK_EVERY_MS = 4 * 60 * 60_000L
 
@@ -104,23 +114,36 @@ object AppUpdates {
         }
     }
 
-    /** La dernière release (null : aucune publiée). Aussi pour la vérification en fond (Notifier). */
+    /**
+     * La release la plus récente de cette appli (null : aucune). Aussi pour la vérification en fond
+     * (Notifier). Parmi les releases publiées (pas les brouillons ni les préversions), celles dont le tag
+     * et l'APK sont les siens, puis la plus haute version.
+     */
     internal fun latest(): Release? {
-        val request = Request.Builder().url(LATEST).header("Accept", "application/vnd.github+json").header("User-Agent", "Mikeneko").build()
+        val request = Request.Builder().url(RELEASES).header("Accept", "application/vnd.github+json").header("User-Agent", "Mikeneko").build()
         http.newCall(request).execute().use { response ->
             if (response.code == 404) return null
             check(response.isSuccessful) { "GitHub : ${response.code}" }
-            val json = JSONObject(response.body!!.string())
-            val assets = json.optJSONArray("assets")
-            val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-                .firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
-            return Release(
-                version = json.optString("tag_name").removePrefix("v"),
-                notes = json.optString("body"),
-                page = json.optString("html_url"),
-                apkUrl = apk.getString("browser_download_url"),
-            )
+            val list = JSONArray(response.body!!.string())
+            return (0 until list.length()).mapNotNull { i -> releaseFrom(list.getJSONObject(i)) }
+                .reduceOrNull { best, r -> if (newer(r.version, best.version)) r else best }
         }
+    }
+
+    /** Une release de cette appli (son tag, son APK), ou null. */
+    internal fun releaseFrom(json: JSONObject): Release? {
+        if (json.optBoolean("draft") || json.optBoolean("prerelease")) return null
+        val tag = json.optString("tag_name")
+        val prefix = TAG_PREFIXES.firstOrNull { tag.startsWith(it) && tag.getOrNull(it.length)?.isDigit() == true } ?: return null
+        val assets = json.optJSONArray("assets")
+        val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
+            .firstOrNull { a -> a.optString("name").let { n -> n.endsWith(".apk") && APK_PREFIXES.any { n.startsWith(it) } } } ?: return null
+        return Release(
+            version = tag.removePrefix(prefix),
+            notes = json.optString("body"),
+            page = json.optString("html_url"),
+            apkUrl = apk.getString("browser_download_url"),
+        )
     }
 
     private fun download(context: Context, release: Release) {
