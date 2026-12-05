@@ -32,8 +32,16 @@ import kotlin.math.sin
 object BeatDetector : TeeAudioProcessor.AudioBufferSink {
     /** ~5 ms à 48 kHz : la précision d'un coup. */
     private const val HOP = 256
-    /** Les ~20 ms d'avant, pour mesurer la montée (en nombre de pas de [HOP]). */
-    private const val BACK = 4
+    /**
+     * Le niveau est mesuré sur les [WINDOW] derniers pas (~27 ms), au moins une période d'une basse à
+     * 40 Hz (3.11.8 : sur un seul pas, ~5 ms, il tremblait de 10 dB au rythme de l'onde elle-même ; de
+     * faux coups partaient dans les creux et pendant les notes tenues, et bloquaient les vrais).
+     */
+    private const val WINDOW = 5
+    /** La montée : le niveau comparé au plus bas de ce qu'il était il y a 6 à 9 pas (~32 à 48 ms). */
+    private const val BACK_FROM = 6
+    private const val BACK_TO = 9
+    private const val BACK = BACK_TO + 1
     private const val MAX_EVENTS = 64
 
     private var sampleRate = 44_100
@@ -53,12 +61,22 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
 
     private var energy = 0f
     private var count = 0
+    /** Les derniers niveaux (dB), et les énergies des derniers pas (pour la fenêtre de [WINDOW] pas). */
     private val history = FloatArray(BACK) { -100f }
     private var historyAt = 0
+    private val energies = FloatArray(WINDOW)
+    private var energiesAt = 0
     /** La montée habituelle et ses écarts, sur ~1 s. */
     private var meanFlux = 0f
     private var deviation = 1f
     private var lastBeat = Long.MIN_VALUE / 2
+    /** Le niveau des coups les plus forts du morceau, qui redescend lentement (~4 dB par seconde). */
+    private var peak = -100f
+    /** Le coup en cours de mesure : sa case, jusqu'où on le suit, son plus haut niveau et sa plus forte montée. */
+    private var pending = -1
+    private var pendingUntil = 0L
+    private var pendingLevel = -100f
+    private var pendingFlux = 0f
 
     // Les coups trouvés : écrits par le fil audio, lus par l'écran (un seul de chaque côté)
     private val positions = LongArray(MAX_EVENTS)
@@ -85,7 +103,9 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
         energy = 0f
         count = 0
         history.fill(-100f)
+        energies.fill(0f)
         lastBeat = Long.MIN_VALUE / 2
+        pending = -1
         epoch++ // les coups en attente ne valent plus (saut, autre morceau)
     }
 
@@ -118,30 +138,70 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
 
     /** Un pas de [HOP] échantillons, qui finit à [position]. */
     private fun hop(position: Long) {
-        val level = 10f * log10(energy / HOP + 1e-10f) // dB
-        var low = history[0]
-        for (v in history) if (v < low) low = v
+        energies[energiesAt] = energy
+        energiesAt = (energiesAt + 1) % WINDOW
+        var sum = 0f
+        for (e in energies) sum += e
+        val level = 10f * log10(sum / (WINDOW * HOP) + 1e-10f) // dB, sur ~27 ms
+        // historyAt : la case du pas le plus ancien (BACK pas avant celui-ci)
+        var low = Float.MAX_VALUE
+        for (k in BACK_FROM..BACK_TO) {
+            val v = history[(historyAt + BACK - k) % BACK]
+            if (v < low) low = v
+        }
         history[historyAt] = level
         historyAt = (historyAt + 1) % BACK
         val flux = (level - low).coerceAtLeast(0f)
         val threshold = maxOf(meanFlux + 2.5f * deviation, MIN_RISE_DB)
         val loud = level > SILENCE_DB
         val ready = position - lastBeat > sampleRate * REFRACTORY_S
+        // Le coup trouvé juste avant monte encore (une attaque dure ~20 à 30 ms) : sa force suit
+        if (pending >= 0) {
+            if (position <= pendingUntil) {
+                pendingLevel = maxOf(pendingLevel, level)
+                pendingFlux = maxOf(pendingFlux, flux)
+                strengths[pending] = strength()
+            } else {
+                peak = maxOf(peak, pendingLevel)
+                pending = -1
+            }
+        }
         if (flux > threshold && loud && ready) {
             lastBeat = position
-            val ratio = flux / threshold
-            val strength = (0.55f + 0.3f * (ratio - 1f)).coerceIn(0.55f, 1f)
             val i = written % MAX_EVENTS
             positions[i] = position
-            strengths[i] = strength
+            pending = i
+            pendingUntil = position + (sampleRate * 0.04f).toLong()
+            pendingLevel = level
+            pendingFlux = flux
+            strengths[i] = strength()
             written++
         }
+        peak = maxOf(peak - 4f * HOP / sampleRate, if (loud) level - 6f else -100f)
+        // TEMP journal
+        val d = debugWritten % DEBUG
+        debugPos[d] = position; debugLevel[d] = level; debugFlux[d] = flux; debugThr[d] = threshold
+        debugBeat[d] = if (lastBeat == position) strengths[(written - 1) % MAX_EVENTS] else 0f
+        debugPeak[d] = peak
+        debugWritten++
         // La montée habituelle (la moyenne et l'écart moyen, sur ~1 s), sans les silences
         if (loud) {
             val k = HOP.toFloat() / sampleRate // ~1 s
             meanFlux += (flux - meanFlux) * k
             deviation += (abs(flux - meanFlux) - deviation) * k
         }
+    }
+
+    /**
+     * La force du coup en cours (3.11.8, de 0,2 à 1) : moitié la violence de l'attaque (sa montée en
+     * dB : 4 dB = rien, 14 dB et plus = tout), moitié sa puissance (son niveau rapporté aux
+     * coups les plus forts des dernières secondes : 12 dB en dessous = rien). Un petit coup dans un
+     * passage fort reste petit, le gros coup du refrain tape fort.
+     */
+    private fun strength(): Float {
+        val attack = ((pendingFlux - MIN_RISE_DB) / 10f).coerceIn(0f, 1f)
+        val power = (1f - (maxOf(peak, pendingLevel) - pendingLevel) / 12f).coerceIn(0f, 1f)
+        return (0.2f + 0.8f * (0.5f * attack + 0.5f * power)).coerceIn(0.2f, 1f)
     }
 
     /**
@@ -166,10 +226,40 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
         return best
     }
 
-    /** Une montée d'au moins 4 dB en ~20 ms, quoi qu'il arrive. */
+    // ---- TEMP : journal des pas (mesure sur le téléphone), à retirer ----
+    private const val DEBUG = 4096
+    private val debugPos = LongArray(DEBUG)
+    private val debugLevel = FloatArray(DEBUG)
+    private val debugFlux = FloatArray(DEBUG)
+    private val debugThr = FloatArray(DEBUG)
+    private val debugBeat = FloatArray(DEBUG)
+    private val debugPeak = FloatArray(DEBUG)
+    @Volatile private var debugWritten = 0
+    private var debugRead = 0
+    private var debugOut: java.io.Writer? = null
+
+    /** TEMP : écrit les pas que la tête de lecture a passés, avec leur temps dans le morceau (ms). */
+    fun debugDrain(context: android.content.Context, playhead: Long, mediaMs: Long) {
+        val w = debugWritten
+        if (w - debugRead > DEBUG) debugRead = w - DEBUG
+        val out = debugOut ?: java.io.File(context.getExternalFilesDir(null), "beats.csv").bufferedWriter().also {
+            it.write("ms,level,flux,threshold,peak,beat\n")
+            debugOut = it
+        }
+        while (debugRead < w) {
+            val i = debugRead % DEBUG
+            if (debugPos[i] > playhead) break
+            val t = mediaMs - (playhead - debugPos[i]) * 1000 / sampleRate
+            if (t in 14_000..36_000) out.write(String.format(java.util.Locale.ROOT, "%d,%.1f,%.1f,%.1f,%.1f,%.2f\n", t, debugLevel[i], debugFlux[i], debugThr[i], debugPeak[i], debugBeat[i]))
+            debugRead++
+        }
+        out.flush()
+    }
+
+    /** Une montée d'au moins 4 dB, quoi qu'il arrive. */
     private const val MIN_RISE_DB = 4f
     /** Sous ce niveau de graves, rien ne compte (silence, fondu). */
     private const val SILENCE_DB = -50f
-    /** Pas deux coups à moins de 110 ms (une double croche à 135 BPM passe encore). */
-    private const val REFRACTORY_S = 0.11f
+    /** Pas deux coups à moins de 100 ms (une double croche à 150 BPM passe encore). */
+    private const val REFRACTORY_S = 0.10f
 }

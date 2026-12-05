@@ -648,6 +648,7 @@ private fun SpectrumWave(
     val smooth = remember { FloatArray(AudioSpectrum.BANDS) }
     val levels = remember { FloatArray(WAVE_POINTS) }
     var frame by remember { mutableIntStateOf(0) }
+    val debugContext = LocalContext.current.applicationContext // TEMP
     LaunchedEffect(active) {
         if (!active) {
             BeatLights.calm()
@@ -679,6 +680,7 @@ private fun SpectrumWave(
                 AudioSpectrum.bandsAt(playhead.toLong(), bands, steps)
                 val beat = if (PlayerHolder.isPlaying.value) app.mikeneko.player.BeatDetector.take(playhead.toLong()) else 0f
                 BeatLights.feed(bands, PlayerHolder.isPlaying.value, now, beat) // les lumières de la pochette (3.9.0)
+                if (PlayerHolder.isPlaying.value) runCatching { app.mikeneko.player.BeatDetector.debugDrain(debugContext, playhead.toLong(), PlayerHolder.progress().first) } // TEMP
                 // Lissée avec ses voisines : une vague, pas des pics isolés
                 for (i in bands.indices) {
                     val l = bands[(i - 1).coerceAtLeast(0)]

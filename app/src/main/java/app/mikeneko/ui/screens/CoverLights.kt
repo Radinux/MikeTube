@@ -201,8 +201,10 @@ half4 main(float2 p) {
     col = max(col, float3(0.18));
     // Le halo : il s'estompe en s'éloignant, un peu plus grand avec la basse et les temps forts.
     // 3.10.1 : plus court, et éteint pour de bon à 45 % d'une demi-pochette du bord, quoi qu'il arrive
-    float reach = halfSize * (0.2 + 0.12 * bass + 0.08 * kick);
-    float fade = exp(-outside / reach) * (1.2 + 0.6 * bass + 0.4 * kick);
+    // 3.11.8 : le coup compte plus, et selon sa force (au carré : un petit coup reste discret)
+    float punch = kick * kick;
+    float reach = halfSize * (0.2 + 0.12 * bass + 0.16 * punch);
+    float fade = exp(-outside / reach) * (1.2 + 0.6 * bass + 1.0 * punch);
     fade = clamp(fade, 0.0, 1.0) * (1.0 - smoothstep(halfSize * 0.25, halfSize * 0.45, outside));
     return half4(col * fade, fade);
 }
@@ -290,4 +292,4 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, corner
 }
 
 /** La pochette « tape » sur les temps forts : un léger gonflement, lu au dessin (voir [CoverLights]). */
-fun beatScale(): Float = 1f + 0.035f * BeatLights.kick
+fun beatScale(): Float = BeatLights.kick.let { 1f + 0.07f * it * it } // 3.11.8 : selon la force du coup (petit coup : à peine ; gros coup : 7 %)
