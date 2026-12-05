@@ -124,7 +124,7 @@ object BootScreen {
                 )
             }
             Text(
-                "Mikeneko",
+                androidx.compose.ui.res.stringResource(app.mikeneko.R.string.app_name),
                 grown.offset(y = RING_SIZE / 2 + 34.dp).graphicsLayer { alpha = name.value },
                 style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold),
             )

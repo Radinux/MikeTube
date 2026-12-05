@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les textes qui nomment l'appli (4.0.0) : une copie par appli (src/tune, src/tube), avec son nom.
+     Généré depuis les textes de Mikeneko : en changer un, c'est le changer dans les deux. -->
+<resources>
+    <string name="comments_loading">MikeTube is digging through the comments…</string>
+    <string name="downloads_empty_text">Paste a link, or share a video to MikeTube from any app.</string>
+    <string name="not_interested_text">Hides the video, and MikeTube will suggest this channel less</string>
+    <string name="nothing_found_text">MikeTube looked everywhere… try another word.</string>
+    <string name="settings_sleep_reminder_text">MikeTube suggests a break after a while in the app</string>
+    <string name="sleep_goodnight">Good night, MikeTube</string>
+    <string name="sleep_text">You\'ve been scrolling for a while. MikeTube is off to bed… what about you?</string>
+    <string name="subs_empty_text">MikeTube is napping while waiting for new videos.</string>
+    <string name="sync_searching">Looking for MikeTube on this Wi-Fi…</string>
+    <string name="sync_auto_text">Linked devices sync by themselves as soon as something changes, whenever they are on the same private network (while MikeTube is open).</string>
+    <string name="update_downloading">Downloading MikeTube %1$s… %2$d%%</string>
+    <string name="update_ready_label">MikeTube %1$s is ready: it installs by itself when you leave the app.</string>
+    <string name="update_allow_label">MikeTube %1$s is ready. Allow MikeTube to install apps and it will update by itself.</string>
+    <string name="update_installing">Installing… MikeTube will close.</string>
+    <string name="update_allow_hint">Allow MikeTube to install its updates (once, no tap needed after that)</string>
+    <string name="update_pill_version">MikeTube %1$s</string>
+    <string name="backup_import_text">A MikeTube .xml file: what\'s missing is added, nothing is erased.</string>
+    <string name="recognize_mic_text">To recognize a song, MikeTube listens for a few seconds. Only a fingerprint of the sound is sent, never the sound itself.</string>
+    <string name="tuto_welcome_title">Welcome to MikeTube</string>
+    <string name="tuto_import_3">Or a MikeTube backup from another phone. Nothing is ever erased.</string>
+    <string name="tuto_devices_3">Save your whole MikeTube in one file (Settings › Sync).</string>
+    <string name="notif_update_available">MikeTube %1$s is available</string>
+    <string name="notif_update_ready">MikeTube %1$s is ready</string>
+    <string name="bell_denied">Allow MikeTube’s notifications in Android’s settings</string>
+    <string name="github_private_text">Your data goes to a secret Gist on your account, encrypted on this phone first: GitHub only sees scrambled text. MikeTube can only touch your Gists. Revoke access anytime in GitHub › Settings › Applications.</string>
+    <string name="import_file_text">A MikeTube backup, subscriptions (NewPipe, FreeTube, Google Takeout) or playlists (TuneMyMusic export): MikeTube recognizes the file and shows what it found before importing. Nothing is erased.</string>
+    <string name="import_unknown">MikeTube doesn\'t recognize this file</string>
+    <string name="import_backup_title">MikeTube backup</string>
+    <string name="import_backup_from">Made with MikeTube %1$s on %2$s</string>
+    <string name="whats_new_title">What’s new in MikeTube %1$s ✨</string>
+    <string name="whats_new_body">📺 MikeTube: the videos of Mikeneko\n\n• Mikeneko is now two apps: MikeTube for videos (this one) and MikeTune for music.\n• Bring back your subscriptions, history and playlists: connect the same GitHub account (Settings › Sync), or import a backup.\n• Music lives in MikeTune: no Music tab or radio here, and a video no longer pauses then brings back your music.</string>
+</resources>

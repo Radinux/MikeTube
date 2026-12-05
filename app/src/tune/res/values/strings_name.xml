@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les textes qui nomment l'appli (4.0.0) : une copie par appli (src/tune, src/tube), avec son nom.
+     Généré depuis les textes de Mikeneko : en changer un, c'est le changer dans les deux. -->
+<resources>
+    <string name="comments_loading">MikeTune is digging through the comments…</string>
+    <string name="downloads_empty_text">Paste a link, or share a video to MikeTune from any app.</string>
+    <string name="not_interested_text">Hides the video, and MikeTune will suggest this channel less</string>
+    <string name="nothing_found_text">MikeTune looked everywhere… try another word.</string>
+    <string name="settings_sleep_reminder_text">MikeTune suggests a break after a while in the app</string>
+    <string name="sleep_goodnight">Good night, MikeTune</string>
+    <string name="sleep_text">You\'ve been scrolling for a while. MikeTune is off to bed… what about you?</string>
+    <string name="subs_empty_text">MikeTune is napping while waiting for new videos.</string>
+    <string name="sync_searching">Looking for MikeTune on this Wi-Fi…</string>
+    <string name="sync_auto_text">Linked devices sync by themselves as soon as something changes, whenever they are on the same private network (while MikeTune is open).</string>
+    <string name="update_downloading">Downloading MikeTune %1$s… %2$d%%</string>
+    <string name="update_ready_label">MikeTune %1$s is ready: it installs by itself when you leave the app.</string>
+    <string name="update_allow_label">MikeTune %1$s is ready. Allow MikeTune to install apps and it will update by itself.</string>
+    <string name="update_installing">Installing… MikeTune will close.</string>
+    <string name="update_allow_hint">Allow MikeTune to install its updates (once, no tap needed after that)</string>
+    <string name="update_pill_version">MikeTune %1$s</string>
+    <string name="backup_import_text">A MikeTune .xml file: what\'s missing is added, nothing is erased.</string>
+    <string name="recognize_mic_text">To recognize a song, MikeTune listens for a few seconds. Only a fingerprint of the sound is sent, never the sound itself.</string>
+    <string name="tuto_welcome_title">Welcome to MikeTune</string>
+    <string name="tuto_import_3">Or a MikeTune backup from another phone. Nothing is ever erased.</string>
+    <string name="tuto_devices_3">Save your whole MikeTune in one file (Settings › Sync).</string>
+    <string name="notif_update_available">MikeTune %1$s is available</string>
+    <string name="notif_update_ready">MikeTune %1$s is ready</string>
+    <string name="bell_denied">Allow MikeTune’s notifications in Android’s settings</string>
+    <string name="github_private_text">Your data goes to a secret Gist on your account, encrypted on this phone first: GitHub only sees scrambled text. MikeTune can only touch your Gists. Revoke access anytime in GitHub › Settings › Applications.</string>
+    <string name="import_file_text">A MikeTune backup, subscriptions (NewPipe, FreeTube, Google Takeout) or playlists (TuneMyMusic export): MikeTune recognizes the file and shows what it found before importing. Nothing is erased.</string>
+    <string name="import_unknown">MikeTune doesn\'t recognize this file</string>
+    <string name="import_backup_title">MikeTune backup</string>
+    <string name="import_backup_from">Made with MikeTune %1$s on %2$s</string>
+    <string name="whats_new_title">What’s new in MikeTune %1$s ✨</string>
+    <string name="whats_new_body">🎧 Mikeneko becomes MikeTune\n\n• Mikeneko is now two apps: MikeTune for music (this one: your playlists, likes and settings are all here) and MikeTube for videos.\n• MikeTune opens straight on your music. Settings are the ⚙ button next to the search.\n• Your videos aren\'t lost: install MikeTube and connect the same GitHub account (Settings › Sync), or import a backup, and your subscriptions, history and video playlists come back.\n• The cover and its halo now hit on every bass punch, harder when the punch is stronger.</string>
+</resources>

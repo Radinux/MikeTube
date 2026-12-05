@@ -61,7 +61,7 @@ object Notifier {
         if (Build.VERSION.SDK_INT < 26) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(NotificationChannel(CHANNEL_UPDATES, context.getString(R.string.notif_channel_updates), NotificationManager.IMPORTANCE_DEFAULT))
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_VIDEOS, context.getString(R.string.notif_channel_videos), NotificationManager.IMPORTANCE_DEFAULT))
+        if (app.mikeneko.BuildConfig.VIDEO) manager.createNotificationChannel(NotificationChannel(CHANNEL_VIDEOS, context.getString(R.string.notif_channel_videos), NotificationManager.IMPORTANCE_DEFAULT))
     }
 
     /** La vérification en fond toutes les heures (2 h avant 2.12.0), avec du réseau (une seule, gardée d'un lancement à l'autre). */
@@ -193,7 +193,7 @@ object Notifier {
 /** La vérification en fond (toutes les heures, avec du réseau) : nouvelles vidéos des chaînes à cloche, mises à jour. */
 class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        runCatching { Notifier.checkNewVideos(applicationContext) }
+        if (app.mikeneko.BuildConfig.VIDEO) runCatching { Notifier.checkNewVideos(applicationContext) } // les nouvelles vidéos : MikeTube seule (4.0.0)
         runCatching { Notifier.checkUpdate(applicationContext) }
         return Result.success()
     }

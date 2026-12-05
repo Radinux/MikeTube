@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 fun columnsFor(minWidth: Dp): Int {
     val config = LocalConfiguration.current
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val width = config.screenWidthDp.dp - 40.dp - if (landscape) DOCK_RAIL_SPACE else 0.dp
+    val width = config.screenWidthDp.dp - 40.dp - if (landscape && app.mikeneko.BuildConfig.VIDEO) DOCK_RAIL_SPACE else 0.dp
     return (width / minWidth).toInt().coerceAtLeast(1)
 }
 

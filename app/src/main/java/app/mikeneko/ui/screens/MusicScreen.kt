@@ -87,15 +87,15 @@ import kotlin.math.roundToInt
  * ou retour quand une page est ouverte). Le dock musique et sa fenêtre sont dans [MusicDockWindow].
  */
 @Composable
-fun MusicOverlay(state: MusicState, backdrop: Backdrop) {
+fun MusicOverlay(state: MusicState, backdrop: Backdrop, onSettings: () -> Unit) {
     Box(Modifier.fillMaxSize().onPlaced { state.overlayRoot = it }) {
-        MusicHeader(state, backdrop)
+        MusicHeader(state, backdrop, onSettings)
     }
 }
 
 /** La barre du haut de la Musique, en verre : loupe, champ de recherche, ou retour. */
 @Composable
-private fun MusicHeader(state: MusicState, backdrop: Backdrop) {
+private fun MusicHeader(state: MusicState, backdrop: Backdrop, onSettings: () -> Unit) {
     val page = state.page
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -212,6 +212,10 @@ private fun MusicHeader(state: MusicState, backdrop: Backdrop) {
                         // Reconnaître le morceau qui passe (2.25.0), à côté de la recherche
                         FadeUnderSearch(morph, Modifier.align(Alignment.CenterEnd).padding(end = SEARCH_CIRCLE + SEARCH_GAP)) {
                             GlassCircleButton(backdrop, MkIcons.Listen, stringResource(R.string.recognize)) { finding = true }
+                        }
+                        // Les réglages (4.0.0 : dans MikeTune, plus d'accueil des vidéos où était leur bouton)
+                        FadeUnderSearch(morph, Modifier.align(Alignment.CenterEnd).padding(end = (SEARCH_CIRCLE + SEARCH_GAP) * 2)) {
+                            GlassCircleButton(backdrop, MkIcons.Settings, stringResource(R.string.settings), onClick = onSettings)
                         }
                         SearchMorph(
                             backdrop,

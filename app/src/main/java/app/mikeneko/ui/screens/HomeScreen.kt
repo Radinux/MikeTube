@@ -540,7 +540,7 @@ fun HomeOverlay(state: HomeState, backdrop: Backdrop, onSettings: () -> Unit) {
                         Row(Modifier.fillMaxHeight().padding(start = 9.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                             Mascot(size = 36.dp)
                             Spacer(Modifier.width(7.dp))
-                            Text("Mikeneko", style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow))
+                            Text(stringResource(R.string.app_name), style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow))
                         }
                     }
                 }

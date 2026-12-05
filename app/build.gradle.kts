@@ -6,25 +6,40 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Version automatique : app/version.properties garde la version de la prochaine compilation release.
-// Chaque assembleRelease / installRelease / bundleRelease prend cette version puis prépare la
-// suivante (patch +1, versionCode +1). Les compilations debug réutilisent la version sans la changer.
-// Pour une nouvelle fonction : minor +1 et patch = 0 à la main dans version.properties.
-val versionFile = file("version.properties")
-val versionProps = Properties().apply { versionFile.inputStream().use { load(it) } }
-fun versionNumber(key: String) = versionProps.getProperty(key).trim().toInt()
-val appVersionCode = versionNumber("code")
-val appVersionName = "${versionNumber("major")}.${versionNumber("minor")}.${versionNumber("patch")}"
-val releaseBuild = gradle.startParameter.taskNames.any { task ->
-    val name = task.substringAfterLast(':')
+// 4.0.0 : deux applis tirées du même code (Gradle « product flavors ») : MikeTune (la musique, garde
+// l'identifiant app.mikeneko et donc les données de Mikeneko) et MikeTube (la vidéo, app.mikeneko.tube).
+// Chacune a sa version : version-tune.properties et version-tube.properties.
+//
+// Version automatique : le fichier garde la version de la prochaine compilation release de l'appli.
+// Chaque assembleRelease / installRelease / bundleRelease (assembleTuneRelease : MikeTune seule) prend
+// cette version puis prépare la suivante (patch +1, versionCode +1). Les compilations debug réutilisent
+// la version sans la changer. Pour une nouvelle fonction : minor +1 et patch = 0 à la main.
+class AppVersion(val flavor: String) {
+    val file = file("version-$flavor.properties")
+    private val props = Properties().apply { file.inputStream().use { load(it) } }
+    private fun number(key: String) = props.getProperty(key).trim().toInt()
+    val code = number("code")
+    val name = "${number("major")}.${number("minor")}.${number("patch")}"
+    fun bump() {
+        file.writeText(
+            file.readText()
+                .replace(Regex("(?m)^patch=\\d+"), "patch=${number("patch") + 1}")
+                .replace(Regex("(?m)^code=\\d+"), "code=${code + 1}"),
+        )
+    }
+}
+val tuneVersion = AppVersion("tune")
+val tubeVersion = AppVersion("tube")
+val releaseTasks = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }.filter { name ->
     name.endsWith("Release") && listOf("assemble", "install", "bundle").any { name.startsWith(it) }
 }
-if (releaseBuild) {
-    val text = versionFile.readText()
-        .replace(Regex("(?m)^patch=\\d+"), "patch=${versionNumber("patch") + 1}")
-        .replace(Regex("(?m)^code=\\d+"), "code=${appVersionCode + 1}")
-    versionFile.writeText(text)
-    println("Mikeneko $appVersionName ($appVersionCode)")
+for ((version, label) in listOf(tuneVersion to "MikeTune", tubeVersion to "MikeTube")) {
+    val mine = version.flavor.replaceFirstChar { it.uppercase() }
+    // assembleRelease : les deux ; assembleTuneRelease : MikeTune seule
+    if (releaseTasks.any { it.contains(mine) || (!it.contains("Tune") && !it.contains("Tube")) }) {
+        version.bump()
+        println("$label ${version.name} (${version.code})")
+    }
 }
 
 // Clé de publication : hors du projet (pour ne jamais la partager avec lui), dans
@@ -39,11 +54,32 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "app.mikeneko"
         minSdk = 26
         targetSdk = 36
-        versionCode = appVersionCode // voir version.properties
-        versionName = appVersionName
+    }
+
+    // Les deux applis (4.0.0). BuildConfig.MUSIC / BuildConfig.VIDEO sont des constantes : le code de
+    // l'autre appli, derrière un « if », est retiré de l'APK par R8.
+    flavorDimensions += "app"
+    productFlavors {
+        create("tune") {
+            dimension = "app"
+            applicationId = "app.mikeneko" // celui de Mikeneko : MikeTune le remplace et garde ses données
+            versionCode = tuneVersion.code
+            versionName = tuneVersion.name
+            buildConfigField("boolean", "MUSIC", "true")
+            buildConfigField("boolean", "VIDEO", "false")
+            resValue("string", "app_name", "MikeTune")
+        }
+        create("tube") {
+            dimension = "app"
+            applicationId = "app.mikeneko.tube"
+            versionCode = tubeVersion.code
+            versionName = tubeVersion.name
+            buildConfigField("boolean", "MUSIC", "false")
+            buildConfigField("boolean", "VIDEO", "true")
+            resValue("string", "app_name", "MikeTube")
+        }
     }
 
     // yt-dlp embarque python et ffmpeg en natif (~50 Mo par processeur) : un APK par processeur
@@ -99,6 +135,8 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+        resValues = true
     }
 
     packaging {

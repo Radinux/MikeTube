@@ -38,10 +38,14 @@ object AppUpdates {
      * ne prendre que les siennes, sinon elle installerait l'autre.
      */
     private const val RELEASES = "https://api.github.com/repos/Radinux/Mikeneko/releases?per_page=30"
-    /** Les tags des releases de cette appli : « tune-v4.0.1 », et les anciennes « v3.11.5 » (Mikeneko). */
-    private val TAG_PREFIXES = listOf("tune-v", "v")
-    /** Le nom de son APK dans une release : « MikeTune-4.0.1.apk », ou l'ancien « Mikeneko-3.11.5.apk ». */
-    private val APK_PREFIXES = listOf("MikeTune", "Mikeneko")
+    /** MikeTune : ses tags « tune-v4.0.1 » et les anciens « v3.11.5 » (Mikeneko), ses APK « MikeTune-4.0.1.apk » et « Mikeneko-3.11.5.apk ». */
+    internal val TUNE = Channel(tags = listOf("tune-v", "v"), apks = listOf("MikeTune", "Mikeneko"))
+    /** MikeTube : ses tags « tube-v4.0.1 », ses APK « MikeTube-4.0.1.apk ». */
+    internal val TUBE = Channel(tags = listOf("tube-v"), apks = listOf("MikeTube"))
+    /** Les releases de cette appli (4.0.0 : les deux sont publiées dans le même dépôt). */
+    private val MINE = if (app.mikeneko.BuildConfig.MUSIC) TUNE else TUBE
+
+    internal class Channel(val tags: List<String>, val apks: List<String>)
     /** Une vérification toutes les 4 h au plus (une par jour avant 2.12.0). */
     const val CHECK_EVERY_MS = 4 * 60 * 60_000L
 
@@ -131,13 +135,13 @@ object AppUpdates {
     }
 
     /** Une release de cette appli (son tag, son APK), ou null. */
-    internal fun releaseFrom(json: JSONObject): Release? {
+    internal fun releaseFrom(json: JSONObject, channel: Channel = MINE): Release? {
         if (json.optBoolean("draft") || json.optBoolean("prerelease")) return null
         val tag = json.optString("tag_name")
-        val prefix = TAG_PREFIXES.firstOrNull { tag.startsWith(it) && tag.getOrNull(it.length)?.isDigit() == true } ?: return null
+        val prefix = channel.tags.firstOrNull { tag.startsWith(it) && tag.getOrNull(it.length)?.isDigit() == true } ?: return null
         val assets = json.optJSONArray("assets")
         val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-            .firstOrNull { a -> a.optString("name").let { n -> n.endsWith(".apk") && APK_PREFIXES.any { n.startsWith(it) } } } ?: return null
+            .firstOrNull { a -> a.optString("name").let { n -> n.endsWith(".apk") && channel.apks.any { n.startsWith(it) } } } ?: return null
         return Release(
             version = tag.removePrefix(prefix),
             notes = json.optString("body"),

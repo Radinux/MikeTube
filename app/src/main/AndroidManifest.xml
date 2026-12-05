@@ -41,18 +41,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Ouvrir les liens YouTube directement dans Mikeneko -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="www.youtube.com" />
-                <data android:host="youtube.com" />
-                <data android:host="m.youtube.com" />
-                <data android:host="music.youtube.com" />
-                <data android:host="youtu.be" />
-            </intent-filter>
+            <!-- Les liens que l'appli ouvre (4.0.0) : src/tune et src/tube/AndroidManifest.xml -->
 
             <!-- « Partager vers Mikeneko » depuis n'importe quelle app -->
             <intent-filter>

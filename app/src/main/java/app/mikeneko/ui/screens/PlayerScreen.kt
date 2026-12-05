@@ -219,7 +219,7 @@ private fun VideoChannelRow(info: NowPlaying, onOpenChannel: (ChannelItem) -> Un
 }
 
 @Composable
-fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onRadio: () -> Unit, onFullscreen: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (ChannelItem) -> Unit) {
+fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onRadio: (() -> Unit)?, onFullscreen: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (ChannelItem) -> Unit) {
     val now by PlayerHolder.nowPlaying.collectAsState()
     val playing by PlayerHolder.isPlaying.collectAsState()
     val loading by PlayerHolder.loading.collectAsState()
@@ -551,7 +551,7 @@ fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onRadio:
                     WhiteAction(MkIcons.PlaylistAdd, stringResource(R.string.playlist_short)) { VideoMenu.openPlaylists(asVideo) }
                     WhiteAction(MkIcons.Share, stringResource(R.string.share)) { shareLink(context, info.title, info.url) }
                     WhiteAction(MkIcons.Download, stringResource(R.string.download)) { onDownload(info.url) }
-                    WhiteAction(MkIcons.Radio, stringResource(R.string.radio), onClick = onRadio)
+                    if (onRadio != null) WhiteAction(MkIcons.Radio, stringResource(R.string.radio), onClick = onRadio)
                     if (!info.live) WhiteAction(MkIcons.Paw, stringResource(R.string.mark_segment)) { marking = !marking }
                 }
 

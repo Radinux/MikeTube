@@ -162,7 +162,7 @@ fun SettingsContent(onBack: () -> Unit) {
                         maxLines = 1,
                     )
                 }
-                SettingsTab.entries.forEach { SettingsTabChip(stringResource(it.label), tab == it, Modifier.fillMaxWidth()) { tab = it } }
+                SettingsTab.shown.forEach { SettingsTabChip(stringResource(it.label), tab == it, Modifier.fillMaxWidth()) { tab = it } }
             }
             Column(Modifier.weight(1f).fillMaxHeight().statusBarSpacePadding().padding(top = 8.dp)) {
                 SettingsTabContent(tab, list, context)
@@ -191,7 +191,7 @@ fun SettingsContent(onBack: () -> Unit) {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 2.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SettingsTab.entries.forEach { SettingsTabChip(stringResource(it.label), tab == it) { tab = it } }
+            SettingsTab.shown.forEach { SettingsTabChip(stringResource(it.label), tab == it) { tab = it } }
         }
         SettingsTabContent(tab, list, context)
     }
@@ -217,7 +217,11 @@ private fun ColumnScope.SettingsTabContent(tab: SettingsTab, list: LazyListState
                 item { SponsorBlockSection() }
                 item { OfflineSection(context) }
             }
-            SettingsTab.Music -> item { MusicSection() }
+            SettingsTab.Music -> {
+                item { MusicSection() }
+                // MikeTune (4.0.0) : pas d'onglet Lecture (ses réglages sont ceux des vidéos), le cache hors ligne vient ici
+                if (!app.mikeneko.BuildConfig.VIDEO) item { OfflineSection(context) }
+            }
             SettingsTab.ForYou -> item { HistorySection(context) }
             SettingsTab.Sync -> {
                 item { SyncSection() }
@@ -241,7 +245,18 @@ internal enum class SettingsTab(val label: Int) {
     Music(R.string.settings_tab_music), // 3.2.1 : son onglet à part (avant, dans Lecture)
     ForYou(R.string.settings_tab_foryou),
     Sync(R.string.settings_tab_sync),
-    About(R.string.settings_tab_about),
+    About(R.string.settings_tab_about);
+
+    companion object {
+        /** Les onglets de cette appli (4.0.0) : MikeTune n'a pas ceux des vidéos, MikeTube pas celui de la musique. */
+        val shown = entries.filter {
+            when (it) {
+                Playback, ForYou -> app.mikeneko.BuildConfig.VIDEO
+                Music -> app.mikeneko.BuildConfig.MUSIC
+                else -> true
+            }
+        }
+    }
 }
 
 @Composable
@@ -860,7 +875,7 @@ private fun AboutSection(context: Context) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
             Icon(MkIcons.Info, null, tint = Color.White, modifier = Modifier.size(22.dp))
             Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Mikeneko · " + stringResource(R.string.settings_version, version), color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.app_name) + " · " + stringResource(R.string.settings_version, version), color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.settings_about_text), color = Secondary, fontSize = 13.sp)
                 UpdateRow(context)
                 // Revoir le tuto du premier lancement (2.26.0)

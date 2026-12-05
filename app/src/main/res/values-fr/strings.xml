@@ -36,7 +36,6 @@
     <string name="comments_empty">Pas encore de commentaires</string>
     <string name="comments_empty_text">Sois le premier à en écrire un !</string>
     <string name="comments_error">Impossible de charger les commentaires</string>
-    <string name="comments_loading">Mikeneko fouille les commentaires…</string>
     <string name="comments_open">Ouvrir les commentaires</string>
     <string name="controls_hide">Masquer les commandes</string>
     <string name="controls_show">Afficher les commandes</string>
@@ -54,7 +53,6 @@
     <string name="download_waiting">%1$s · en attente</string>
     <string name="downloads_cut_sponsors">Couper les sponsors d\'un coup de patte</string>
     <string name="downloads_empty">Rien en cours</string>
-    <string name="downloads_empty_text">Colle un lien, ou partage une vidéo vers Mikeneko depuis n\'importe quelle app.</string>
     <string name="downloads_link_label">Lien d\'une vidéo, playlist ou chaîne</string>
     <string name="downloads_paste_link">Colle un lien YouTube</string>
     <string name="downloads_subtitle">Rangés dans Téléchargements › Mikeneko</string>
@@ -109,9 +107,7 @@
     <string name="no_captions">Pas de sous-titres pour cette vidéo</string>
     <string name="no_playable_stream">Aucun flux vidéo jouable</string>
     <string name="not_interested">Pas intéressé</string>
-    <string name="not_interested_text">Masque la vidéo, et Mikeneko proposera moins cette chaîne</string>
     <string name="nothing_found">Rien trouvé</string>
-    <string name="nothing_found_text">Mikeneko a cherché partout… essaie un autre mot.</string>
     <string name="now_playing">Lecture en cours</string>
     <string name="off">Désactivé</string>
     <string name="off_plural">Désactivés</string>
@@ -321,15 +317,12 @@
     <string name="settings_section_wellbeing">Bien-être</string>
     <string name="settings_sleep_after">Au bout de</string>
     <string name="settings_sleep_reminder">Rappel « T\'as vu l\'heure ? »</string>
-    <string name="settings_sleep_reminder_text">Mikeneko te propose une pause après un moment dans l\'appli</string>
     <string name="settings_sponsorblock">Sauter automatiquement</string>
     <string name="settings_sponsorblock_text">Les passages signalés par la communauté SponsorBlock (aussi coupés dans les téléchargements)</string>
     <string name="settings_version">Version %1$s</string>
     <string name="share">Partager</string>
-    <string name="sleep_goodnight">Bonne nuit, Mikeneko</string>
     <string name="sleep_snooze">Encore %1$d minutes</string>
     <string name="sleep_stops_in">La lecture s\'arrêtera dans %1$s</string>
-    <string name="sleep_text">Ça fait un moment que tu scrolles. Mikeneko va faire dodo… et toi ?</string>
     <string name="sleep_timer">Minuteur de veille</string>
     <string name="sleep_timer_active">Minuteur de veille (actif)</string>
     <string name="sleep_title">T\'as vu l\'heure ?</string>
@@ -348,7 +341,6 @@
     <string name="stable_volume_refused">Ton téléphone refuse l\'effet de volume stable</string>
     <string name="stable_volume_text">Égalise les passages trop forts ou trop bas (vidéos seulement)</string>
     <string name="subs_empty">Rien par ici</string>
-    <string name="subs_empty_text">Mikeneko fait la sieste en attendant de nouvelles vidéos.</string>
     <string name="subs_import_none">Aucun abonnement trouvé dans ce fichier</string>
     <string name="subs_none">Aucune chaîne pour l\'instant</string>
     <string name="subs_none_text">Importe tes abonnements NewPipe, FreeTube ou Google Takeout dans Réglages › Sauvegarde.</string>
@@ -454,18 +446,12 @@
     <string name="update_idle">Les nouvelles versions sont cherchées toutes les 4 heures.</string>
     <string name="update_checking">Recherche d\'une nouvelle version…</string>
     <string name="update_up_to_date">Tu as la dernière version.</string>
-    <string name="update_downloading">Téléchargement de Mikeneko %1$s… %2$d %%</string>
-    <string name="update_ready_label">Mikeneko %1$s est prête : elle s\'installe toute seule quand tu quittes l\'appli.</string>
-    <string name="update_allow_label">Mikeneko %1$s est prête. Autorise Mikeneko à installer des applis et elle se mettra à jour toute seule.</string>
-    <string name="update_installing">Installation… Mikeneko va se fermer.</string>
     <string name="update_failed">Mise à jour impossible : %1$s</string>
     <string name="update_check">Vérifier</string>
     <string name="update_install">Installer maintenant</string>
     <string name="update_allow">Autoriser</string>
-    <string name="update_allow_hint">Autoriser Mikeneko à installer ses mises à jour (une fois, plus aucun appui ensuite)</string>
     <string name="update_notes">Nouveautés</string>
     <string name="update_pill">Mise à jour prête</string>
-    <string name="update_pill_version">Mikeneko %1$s</string>
     <string name="update_now">Installer</string>
     <string name="update_later">Plus tard</string>
     <string name="settings_section_backup">Sauvegarde</string>
@@ -496,7 +482,6 @@
     <string name="sync_enter">Taper un PIN</string>
     <string name="sync_enter_text">Le PIN affiché sur l’autre appareil</string>
     <string name="sync_waiting">Sur l’autre appareil, ouvre Réglages › Synchro › Taper un PIN, et tape celui-ci</string>
-    <string name="sync_searching">Recherche de Mikeneko sur ce Wi-Fi…</string>
     <string name="sync_manual">Pas dans la liste ? Tape son adresse</string>
     <string name="sync_address_hint">Adresse (sous son PIN)</string>
     <string name="sync_pin_hint">PIN</string>
@@ -515,11 +500,9 @@
     <string name="sync_not_here">%1$s n’est pas sur ce réseau en ce moment</string>
     <string name="sync_unlink">Arrêter la synchro</string>
     <string name="sync_unlink_confirm">Touche encore pour arrêter</string>
-    <string name="sync_auto_text">Les appareils liés se synchronisent tout seuls dès que quelque chose change, quand ils sont sur le même réseau privé (et Mikeneko ouvert).</string>
     <string name="backup_export">Exporter dans un fichier</string>
     <string name="backup_export_text">Tout dans un fichier .mikeneko : abonnements, playlists musique et vidéo, albums et artistes sauvegardés, favoris, À regarder plus tard et j\'aime, tes sujets, l\'historique et les réglages.</string>
     <string name="backup_import">Importer un fichier</string>
-    <string name="backup_import_text">Un fichier .xml de Mikeneko : ce qui manque est ajouté, rien n\'est effacé.</string>
     <string name="backup_exported">Sauvegarde enregistrée</string>
     <string name="backup_export_failed">Impossible d\'écrire le fichier</string>
     <string name="backup_import_failed">Ce fichier ne se lit pas</string>
@@ -615,7 +598,6 @@
     <string name="recognize_failed">Reconnaissance indisponible</string>
     <string name="recognize_failed_text">Le service de reconnaissance n\'a pas répondu. Vérifie ta connexion.</string>
     <string name="recognize_mic">Micro nécessaire</string>
-    <string name="recognize_mic_text">Pour reconnaître un morceau, Mikeneko écoute quelques secondes. Seule une empreinte du son est envoyée, jamais le son lui-même.</string>
     <string name="recognize_allow">Autoriser</string>
     <string name="recognize_added">Ajouté à %1$s</string>
     <string name="recognize_already">Déjà dans %1$s</string>
@@ -628,13 +610,11 @@
     <string name="tuto_go">C\'est parti</string>
     <string name="tuto_replay">Revoir le tuto</string>
     <string name="tuto_import_now">Importer maintenant</string>
-    <string name="tuto_welcome_title">Bienvenue dans Mikeneko</string>
     <string name="tuto_welcome_1">YouTube sans pub et sans compte.</string>
     <string name="tuto_welcome_2">Tout ce que tu fais reste sur ton téléphone : pas de connexion, pas de pistage.</string>
     <string name="tuto_import_title">Ramène tes affaires</string>
     <string name="tuto_import_1">Tes abonnements depuis NewPipe, FreeTube ou Google Takeout.</string>
     <string name="tuto_import_2">Tes playlists, artistes et albums d\'autres applis de musique (un export TuneMyMusic).</string>
-    <string name="tuto_import_3">Ou une sauvegarde Mikeneko d\'un autre téléphone. Rien n\'est jamais effacé.</string>
     <string name="tuto_player_title">Le lecteur</string>
     <string name="tuto_player_1">Double tap à gauche ou à droite : 10 secondes en arrière ou en avant. Continue de taper pour plus.</string>
     <string name="tuto_player_2">Garde le doigt sur la vidéo : elle passe en vitesse ×2.</string>
@@ -649,7 +629,6 @@
     <string name="tuto_devices_title">Sur tous tes appareils</string>
     <string name="tuto_devices_1">Relie un autre téléphone ou une tablette avec un code à 6 chiffres : ils restent synchronisés.</string>
     <string name="tuto_devices_2">Ou garde tout dans ton coffre GitHub.</string>
-    <string name="tuto_devices_3">Sauvegarde tout ton Mikeneko dans un seul fichier (Réglages › Synchro).</string>
     <string name="tuto_ready_title">C\'est parti !</string>
     <string name="tuto_ready_1">Choisis quelques sujets que tu aimes et ta page Pour toi démarre tout de suite. Elle apprend de ce que tu regardes.</string>
     <string name="select_all">Tout</string>
@@ -718,9 +697,7 @@
     <string name="reason_topic">Parce que tu regardes %1$s</string>
 
     <!-- La page « Quoi de neuf » après une mise à jour (WhatsNew.kt) : à réécrire à chaque version -->
-    <string name="whats_new_title">Quoi de neuf dans Mikeneko %1$s ✨</string>
     <string name="whats_new_ok">Super !</string>
-    <string name="whats_new_body">💿 Mikeneko 3.11 : un vinyle dans le petit lecteur\n\n• Le petit lecteur musique montre le morceau en vinyle qui tourne, et une bande fait le tour de la capsule pour montrer où on en est.\n• Un halo plus doux autour de la pochette, et une vague à 60 images par seconde.\n• La barre de volume et le centre de contrôle du téléphone restent fluides quand le lecteur musique est ouvert.\n• Depuis la 3.10 : les montres et les applis compagnon parcourent tes playlists et pilotent la lecture.</string>
 
     <!-- Import TuneMyMusic (PlaylistImport.kt) -->
     <string name="import_playlists">Importer des playlists</string>
@@ -765,15 +742,12 @@
     <!-- Notifications (Notifier.kt, 2.10.0) -->
     <string name="notif_channel_updates">Mises à jour</string>
     <string name="notif_channel_videos">Nouvelles vidéos</string>
-    <string name="notif_update_available">Mikeneko %1$s est disponible</string>
     <string name="notif_update_available_text">Touche pour mettre à jour</string>
-    <string name="notif_update_ready">Mikeneko %1$s est prête</string>
     <string name="notif_update_ready_text">Elle s’installe quand tu quittes l’appli, ou touche pour mettre à jour maintenant</string>
     <string name="bell_on">Me prévenir des nouvelles vidéos</string>
     <string name="bell_off">Ne plus me prévenir</string>
     <string name="bell_enabled">Tu seras prévenu des nouvelles vidéos de %1$s</string>
     <string name="bell_disabled">Plus de notifications de %1$s</string>
-    <string name="bell_denied">Autorise les notifications de Mikeneko dans les réglages d’Android</string>
 
     <!-- Gestion des playlists (2.11.0) -->
     <string name="playlist_add_songs">Ajouter</string>
@@ -824,7 +798,6 @@
     <string name="github_waiting">En attente de GitHub…</string>
     <string name="github_signed_in">Connecté en tant que @%1$s</string>
     <string name="github_sign_out">Se déconnecter</string>
-    <string name="github_private_text">Tes données vont dans un Gist secret de ton compte, chiffrées d\'abord sur ce téléphone : GitHub ne voit que du charabia. Mikeneko ne peut toucher qu\'à tes Gists. Tu peux retirer l\'accès à tout moment dans GitHub › Settings › Applications.</string>
     <string name="github_key">Clé de synchro</string>
     <string name="github_key_none">Pas encore de clé : elle est créée à la première synchro.</string>
     <string name="github_key_text">Tes autres appareils ont besoin de cette clé pour lire tes données synchronisées. Un appareil lié par PIN la reçoit tout seul ; sinon tape-la dessus. Garde-la pour toi.</string>
@@ -912,10 +885,6 @@
     <string name="cast_stop">Arrêter de caster</string>
     <string name="cast_sound_only">son seulement</string>
     <string name="import_file">Importer un fichier</string>
-    <string name="import_file_text">Une sauvegarde Mikeneko, des abonnements (NewPipe, FreeTube, Google Takeout) ou des playlists (export TuneMyMusic) : Mikeneko reconnaît le fichier et montre ce qu\'il a trouvé avant d\'importer. Rien n\'est effacé.</string>
-    <string name="import_unknown">Mikeneko ne reconnaît pas ce fichier</string>
-    <string name="import_backup_title">Sauvegarde Mikeneko</string>
-    <string name="import_backup_from">Faite avec Mikeneko %1$s le %2$s</string>
     <string name="import_part_subscriptions">Abonnements</string>
     <string name="import_part_music">Playlists musique</string>
     <string name="import_part_videos">Playlists vidéo</string>

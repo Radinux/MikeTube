@@ -12,7 +12,25 @@ Code comments are in French.
 
 ## 0. Build, signing, size, animation speed
 
-- **Versioning**: `app/version.properties` holds the version of the next release build; every
+- **Two apps since 4.0.0** (Gradle product flavors, dimension `app`, one `:app` module):
+  - `tune` = **MikeTune**, the music: `applicationId` `app.mikeneko` (the old Mikeneko id, so it
+    replaces Mikeneko and keeps its data), version in `app/version-tune.properties`.
+  - `tube` = **MikeTube**, the videos: `app.mikeneko.tube`, version in `app/version-tube.properties`,
+    same signing key.
+  - `BuildConfig.MUSIC` / `BuildConfig.VIDEO` are compile-time constants: the other app's code behind
+    an `if` is stripped by R8. The app name is a `resValue`; the strings that name the app live in
+    `src/<flavor>/res/values(-fr)/strings_name.xml` (one copy per app, keep both in step), as do
+    `whats_new_title` / `whats_new_body`. Link filters: `src/<flavor>/AndroidManifest.xml`
+    (MikeTune: music.youtube.com, MikeTube: the video hosts).
+  - What is gated: start screen (`HOME` in `MikenekoRoot`), the video dock (MikeTube only, no Music
+    tab), the radio button of the video player, settings tabs (`SettingsTab.shown`), the new-video
+    check in `WatchWorker`, the music pill's bottom margin (no dock under it in MikeTune).
+  - Data is NOT split: both apps sync the same encrypted Gist and read the same backup format
+    (the sync merges and never erases, so each app keeps the other's data untouched). That is also
+    how video data reaches MikeTube: connect GitHub or import a backup.
+  - `./gradlew assembleRelease` builds and bumps both; `assembleTuneRelease` / `assembleTubeRelease`
+    one. APKs: `app/build/outputs/apk/<flavor>/release/app-<flavor>-arm64-v8a-release.apk`.
+- **Versioning**: `app/version-<flavor>.properties` (before 4.0.0: `app/version.properties`) holds the version of the next release build; every
   `assembleRelease` / `installRelease` uses it, then prepares the next one (last digit +1,
   `versionCode` +1). New feature: `minor` +1 and `patch=0` by hand. No upper limit on `minor` or
   `patch` (since 2.12: x.20.0 and beyond are fine; until 2.11 the rule was no x.20, so 1.19 → 2.0.0).

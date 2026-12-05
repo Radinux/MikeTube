@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les textes qui nomment l'appli (4.0.0) : une copie par appli (src/tune, src/tube), avec son nom.
+     Généré depuis les textes de Mikeneko : en changer un, c'est le changer dans les deux. -->
+<resources>
+    <string name="comments_loading">MikeTube fouille les commentaires…</string>
+    <string name="downloads_empty_text">Colle un lien, ou partage une vidéo vers MikeTube depuis n\'importe quelle app.</string>
+    <string name="not_interested_text">Masque la vidéo, et MikeTube proposera moins cette chaîne</string>
+    <string name="nothing_found_text">MikeTube a cherché partout… essaie un autre mot.</string>
+    <string name="settings_sleep_reminder_text">MikeTube te propose une pause après un moment dans l\'appli</string>
+    <string name="sleep_goodnight">Bonne nuit, MikeTube</string>
+    <string name="sleep_text">Ça fait un moment que tu scrolles. MikeTube va faire dodo… et toi ?</string>
+    <string name="subs_empty_text">MikeTube fait la sieste en attendant de nouvelles vidéos.</string>
+    <string name="update_downloading">Téléchargement de MikeTube %1$s… %2$d %%</string>
+    <string name="update_ready_label">MikeTube %1$s est prête : elle s\'installe toute seule quand tu quittes l\'appli.</string>
+    <string name="update_allow_label">MikeTube %1$s est prête. Autorise MikeTube à installer des applis et elle se mettra à jour toute seule.</string>
+    <string name="update_installing">Installation… MikeTube va se fermer.</string>
+    <string name="update_allow_hint">Autoriser MikeTube à installer ses mises à jour (une fois, plus aucun appui ensuite)</string>
+    <string name="update_pill_version">MikeTube %1$s</string>
+    <string name="sync_searching">Recherche de MikeTube sur ce Wi-Fi…</string>
+    <string name="sync_auto_text">Les appareils liés se synchronisent tout seuls dès que quelque chose change, quand ils sont sur le même réseau privé (et MikeTube ouvert).</string>
+    <string name="backup_import_text">Un fichier .xml de MikeTube : ce qui manque est ajouté, rien n\'est effacé.</string>
+    <string name="recognize_mic_text">Pour reconnaître un morceau, MikeTube écoute quelques secondes. Seule une empreinte du son est envoyée, jamais le son lui-même.</string>
+    <string name="tuto_welcome_title">Bienvenue dans MikeTube</string>
+    <string name="tuto_import_3">Ou une sauvegarde MikeTube d\'un autre téléphone. Rien n\'est jamais effacé.</string>
+    <string name="tuto_devices_3">Sauvegarde tout ton MikeTube dans un seul fichier (Réglages › Synchro).</string>
+    <string name="notif_update_available">MikeTube %1$s est disponible</string>
+    <string name="notif_update_ready">MikeTube %1$s est prête</string>
+    <string name="bell_denied">Autorise les notifications de MikeTube dans les réglages d’Android</string>
+    <string name="github_private_text">Tes données vont dans un Gist secret de ton compte, chiffrées d\'abord sur ce téléphone : GitHub ne voit que du charabia. MikeTube ne peut toucher qu\'à tes Gists. Tu peux retirer l\'accès à tout moment dans GitHub › Settings › Applications.</string>
+    <string name="import_file_text">Une sauvegarde MikeTube, des abonnements (NewPipe, FreeTube, Google Takeout) ou des playlists (export TuneMyMusic) : MikeTube reconnaît le fichier et montre ce qu\'il a trouvé avant d\'importer. Rien n\'est effacé.</string>
+    <string name="import_unknown">MikeTube ne reconnaît pas ce fichier</string>
+    <string name="import_backup_title">Sauvegarde MikeTube</string>
+    <string name="import_backup_from">Faite avec MikeTube %1$s le %2$s</string>
+    <string name="whats_new_title">Quoi de neuf dans MikeTube %1$s ✨</string>
+    <string name="whats_new_body">📺 MikeTube : les vidéos de Mikeneko\n\n• Mikeneko devient deux applis : MikeTube pour les vidéos (celle-ci) et MikeTune pour la musique.\n• Retrouve tes abonnements, ton historique et tes playlists : connecte le même compte GitHub (Réglages › Synchro), ou importe une sauvegarde.\n• La musique vit dans MikeTune : ici, pas d\'onglet Musique ni de radio, et une vidéo ne met plus ta musique de côté pour la reprendre ensuite.</string>
+</resources>

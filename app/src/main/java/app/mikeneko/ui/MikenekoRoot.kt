@@ -1,5 +1,7 @@
 package app.mikeneko.ui
 
+import app.mikeneko.BuildConfig
+
 import android.Manifest
 import android.content.res.Configuration
 import android.os.Build
@@ -132,10 +134,10 @@ fun MikenekoRoot(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var route by rememberSaveable { mutableStateOf(Route.Accueil) }
-    var beforePlayer by rememberSaveable { mutableStateOf(Route.Accueil) }
+    var route by rememberSaveable { mutableStateOf(HOME) }
+    var beforePlayer by rememberSaveable { mutableStateOf(HOME) }
     /** L'onglet d'où on est entré dans les Shorts : le bouton retour y ramène (2.21.0). */
-    var beforeShorts by rememberSaveable { mutableStateOf(Route.Accueil) }
+    var beforeShorts by rememberSaveable { mutableStateOf(HOME) }
     var dockVisible by remember { mutableStateOf(true) }
     val keyboard = LocalSoftwareKeyboardController.current
     /** La chaîne ouverte depuis l'onglet Abonnements (null = la liste). */
@@ -284,7 +286,7 @@ fun MikenekoRoot(
     val orientation = LocalConfiguration.current.orientation
     // Paysage : le dock devient une colonne à droite (3.2.1 ; avant, à gauche), le contenu s'arrête avant elle
     val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
-    val railShown = landscape && route != Route.Lecteur && route != Route.Reglages && route != Route.Shorts
+    val railShown = BuildConfig.VIDEO && landscape && route != Route.Lecteur && route != Route.Reglages && route != Route.Shorts
     val layoutDirection = LocalLayoutDirection.current
     val safeSides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val contentInset = if (railShown) {
@@ -329,7 +331,16 @@ fun MikenekoRoot(
 
     LaunchedEffect(link) {
         link?.let {
-            openVideo(it)
+            if (BuildConfig.MUSIC) {
+                // MikeTune (4.0.0) : un lien se joue en morceau, la fenêtre de la musique s'ouvre
+                route = Route.Musique
+                PlayerHolder.launchPlayback(onError = { e -> toast(context.getString(R.string.error_play_video, e.message.orEmpty())) }) {
+                    PlayerHolder.play(context, it, audioOnly = true)
+                }
+                music.expand()
+            } else {
+                openVideo(it)
+            }
             onLinkHandled()
         }
     }
@@ -394,10 +405,10 @@ fun MikenekoRoot(
         return
     }
 
-    BackHandler(enabled = route != Route.Accueil) {
+    BackHandler(enabled = route != HOME) {
         if (route == Route.Lecteur) {
             if (Shorts.session != null) closeShorts() else minimizePlayer()
-        } else if (route == Route.Shorts) go(beforeShorts) else route = Route.Accueil
+        } else if (route == Route.Shorts) go(beforeShorts) else route = HOME
     }
     // Sur l'accueil : d'abord fermer la recherche / revenir à « Pour toi » / remonter, puis quitter
     BackHandler(enabled = route == Route.Accueil && home.canGoBack) { home.goBack() }
@@ -406,7 +417,7 @@ fun MikenekoRoot(
     // Sur les abonnements : d'abord refermer la page de chaîne ouverte
     BackHandler(enabled = route == Route.Abonnements && subsChannel != null) { subsChannel = null }
     // Dans la Bibliothèque : d'abord revenir à son accueil
-    BackHandler(enabled = route == Route.Bibliotheque && library.page != null) { library.page = null }
+    BackHandler(enabled = BuildConfig.VIDEO && route == Route.Bibliotheque && library.page != null) { library.page = null } // MikeTune : des téléchargements, retour direct à la musique
     // Une playlist ouverte dans une page de chaîne : le retour la referme d'abord
     val channelPlaylist by ChannelPlaylist.open.collectAsState()
     BackHandler(enabled = channelPlaylist != null && route != Route.Lecteur) { ChannelPlaylist.open.value = null }
@@ -492,14 +503,15 @@ fun MikenekoRoot(
                     }) }
                     Route.Bibliotheque -> LibraryContent(library, downloadLink, onOpen = { openVideo(it.url) })
                     Route.Shorts -> ShortsTab(onClose = { go(beforeShorts) }, onOpenChannel = ::openChannelFromShorts)
-                    Route.Reglages -> SettingsContent(onBack = { go(Route.Accueil) })
+                    Route.Reglages -> SettingsContent(onBack = { go(HOME) })
                     Route.Lecteur -> if (Shorts.session != null) {
                         ShortsPlayer(onClose = ::closeShorts, onOpenChannel = ::openChannelFromShorts)
                     } else PlayerContent(
                         onOpenChannel = ::openChannelFromPlayer,
                         onMinimize = ::minimizePlayer,
                         onDownload = { downloadLink = it; library.page = LibraryPage.Downloads; go(Route.Bibliotheque) },
-                        onRadio = {
+                        // MikeTube (4.0.0) : pas de radio, c'est MikeTune qui fait la musique
+                        onRadio = if (BuildConfig.MUSIC) fun() {
                             // La radio de cette vidéo seule : pas de « suivant » vers d'anciennes stations
                             // (un morceau, pas un direct : son mix enchaîne ensuite)
                             now?.let {
@@ -509,7 +521,7 @@ fun MikenekoRoot(
                                 }
                             }
                             go(Route.Musique)
-                        },
+                        } else null,
                         onFullscreen = ::toggleFullscreen,
                         onOpen = { openVideo(it.url) },
                     )
@@ -525,7 +537,7 @@ fun MikenekoRoot(
         Box(Modifier.fillMaxSize().then(contentInset).then(enterLayer)) {
             when (route) {
                 Route.Accueil -> HomeOverlay(home, backdrop, onSettings = { go(Route.Reglages) })
-                Route.Musique -> MusicOverlay(state = musicPages, backdrop = backdrop)
+                Route.Musique -> MusicOverlay(state = musicPages, backdrop = backdrop, onSettings = { go(Route.Reglages) })
                 Route.Abonnements -> subsChannel?.let { ChannelOverlay(it, backdrop, onBack = { subsChannel = null }) }
                 Route.Bibliotheque -> LibraryOverlay(library, backdrop)
                 Route.Shorts -> CommentsPanel(backdrop)
@@ -545,7 +557,8 @@ fun MikenekoRoot(
         val showMusic = route == Route.Musique
         // Le dock principal : partout sauf sur le lecteur et les réglages
         // (ni dans les Shorts, 2.21.0 : plein écran, avec un bouton retour en haut à gauche)
-        val showDock = route != Route.Lecteur && route != Route.Reglages && route != Route.Shorts
+        // (MikeTune, 4.0.0 : pas de dock, la musique est son seul écran ; la pilule de la musique descend à sa place)
+        val showDock = BuildConfig.VIDEO && route != Route.Lecteur && route != Route.Reglages && route != Route.Shorts
         LaunchedEffect(showMusic) { if (!showMusic) music.collapse() }
         if (showMusic) {
             MusicDockWindow(
@@ -643,6 +656,9 @@ fun MikenekoRoot(
         })
     }
 }
+
+/** L'écran d'accueil : la musique dans MikeTune, l'accueil des vidéos dans MikeTube (4.0.0). */
+private val HOME = if (BuildConfig.MUSIC) Route.Musique else Route.Accueil
 
 /** Rayon des coins arrondis inversés sous la bande noire de la barre d'état. */
 private val STATUS_BAND_CORNER = 34.dp

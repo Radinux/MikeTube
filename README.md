@@ -58,6 +58,15 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 ## 🎌 What's new ⸜(｡˃ ᵕ ˂ )⸝♡
 
+### 4.0
+
+- 4.0.0: **Mikeneko becomes two apps**: **MikeTune** for music (it replaces Mikeneko and keeps all its
+  data) and **MikeTube** for videos (a new app). MikeTune opens straight on the music, settings sit next
+  to the search; MikeTube has Home, Shorts, Subscriptions and Library. Video data reaches MikeTube through
+  the GitHub sync or a backup. Each app updates from its own releases.
+- The cover and its halo hit harder on stronger bass punches (the punch strength now follows how sharp
+  and how loud it is).
+
 ### 3.11
 
 - 3.11.7: the cover and its halo **hit on every bass punch**: punches are found in the sound itself, before
@@ -623,8 +632,10 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 2. **File › Open** → the `Mikeneko` folder, and let Gradle sync.
 3. Run on a phone or an emulator (Android 8.0 minimum, **Android 13+ for the real liquid glass**).
 
-From the command line: `./gradlew assembleRelease`, then
-`adb install -r app/build/outputs/apk/release/app-arm64-v8a-release.apk` (`x86_64` for the emulator).
+Since 4.0.0 the project builds two apps: **MikeTune** (music, `tune`) and **MikeTube** (videos, `tube`).
+From the command line: `./gradlew assembleRelease` (both) or `assembleTuneRelease` / `assembleTubeRelease`, then
+`adb install -r app/build/outputs/apk/tune/release/app-tune-arm64-v8a-release.apk` (`tube` for MikeTube,
+`x86_64` for the emulator).
 Without the release key, your build is signed with the debug key.
 
 📜 More in the project scrolls: `TECHNICAL-NOTES.md` (how and why, pitfalls, release procedure) and

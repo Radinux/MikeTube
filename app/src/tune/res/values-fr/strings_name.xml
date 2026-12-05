@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les textes qui nomment l'appli (4.0.0) : une copie par appli (src/tune, src/tube), avec son nom.
+     Généré depuis les textes de Mikeneko : en changer un, c'est le changer dans les deux. -->
+<resources>
+    <string name="comments_loading">MikeTune fouille les commentaires…</string>
+    <string name="downloads_empty_text">Colle un lien, ou partage une vidéo vers MikeTune depuis n\'importe quelle app.</string>
+    <string name="not_interested_text">Masque la vidéo, et MikeTune proposera moins cette chaîne</string>
+    <string name="nothing_found_text">MikeTune a cherché partout… essaie un autre mot.</string>
+    <string name="settings_sleep_reminder_text">MikeTune te propose une pause après un moment dans l\'appli</string>
+    <string name="sleep_goodnight">Bonne nuit, MikeTune</string>
+    <string name="sleep_text">Ça fait un moment que tu scrolles. MikeTune va faire dodo… et toi ?</string>
+    <string name="subs_empty_text">MikeTune fait la sieste en attendant de nouvelles vidéos.</string>
+    <string name="update_downloading">Téléchargement de MikeTune %1$s… %2$d %%</string>
+    <string name="update_ready_label">MikeTune %1$s est prête : elle s\'installe toute seule quand tu quittes l\'appli.</string>
+    <string name="update_allow_label">MikeTune %1$s est prête. Autorise MikeTune à installer des applis et elle se mettra à jour toute seule.</string>
+    <string name="update_installing">Installation… MikeTune va se fermer.</string>
+    <string name="update_allow_hint">Autoriser MikeTune à installer ses mises à jour (une fois, plus aucun appui ensuite)</string>
+    <string name="update_pill_version">MikeTune %1$s</string>
+    <string name="sync_searching">Recherche de MikeTune sur ce Wi-Fi…</string>
+    <string name="sync_auto_text">Les appareils liés se synchronisent tout seuls dès que quelque chose change, quand ils sont sur le même réseau privé (et MikeTune ouvert).</string>
+    <string name="backup_import_text">Un fichier .xml de MikeTune : ce qui manque est ajouté, rien n\'est effacé.</string>
+    <string name="recognize_mic_text">Pour reconnaître un morceau, MikeTune écoute quelques secondes. Seule une empreinte du son est envoyée, jamais le son lui-même.</string>
+    <string name="tuto_welcome_title">Bienvenue dans MikeTune</string>
+    <string name="tuto_import_3">Ou une sauvegarde MikeTune d\'un autre téléphone. Rien n\'est jamais effacé.</string>
+    <string name="tuto_devices_3">Sauvegarde tout ton MikeTune dans un seul fichier (Réglages › Synchro).</string>
+    <string name="notif_update_available">MikeTune %1$s est disponible</string>
+    <string name="notif_update_ready">MikeTune %1$s est prête</string>
+    <string name="bell_denied">Autorise les notifications de MikeTune dans les réglages d’Android</string>
+    <string name="github_private_text">Tes données vont dans un Gist secret de ton compte, chiffrées d\'abord sur ce téléphone : GitHub ne voit que du charabia. MikeTune ne peut toucher qu\'à tes Gists. Tu peux retirer l\'accès à tout moment dans GitHub › Settings › Applications.</string>
+    <string name="import_file_text">Une sauvegarde MikeTune, des abonnements (NewPipe, FreeTube, Google Takeout) ou des playlists (export TuneMyMusic) : MikeTune reconnaît le fichier et montre ce qu\'il a trouvé avant d\'importer. Rien n\'est effacé.</string>
+    <string name="import_unknown">MikeTune ne reconnaît pas ce fichier</string>
+    <string name="import_backup_title">Sauvegarde MikeTune</string>
+    <string name="import_backup_from">Faite avec MikeTune %1$s le %2$s</string>
+    <string name="whats_new_title">Quoi de neuf dans MikeTune %1$s ✨</string>
+    <string name="whats_new_body">🎧 Mikeneko devient MikeTune\n\n• Mikeneko devient deux applis : MikeTune pour la musique (celle-ci : tes playlists, tes j\'aime et tes réglages sont tous là) et MikeTube pour les vidéos.\n• MikeTune s\'ouvre directement sur ta musique. Les réglages, c\'est le bouton ⚙ à côté de la recherche.\n• Tes vidéos ne sont pas perdues : installe MikeTube et connecte le même compte GitHub (Réglages › Synchro), ou importe une sauvegarde, et tes abonnements, ton historique et tes playlists vidéo reviennent.\n• La pochette et son halo tapent maintenant sur chaque coup de basse, plus fort quand le coup est plus fort.</string>
+</resources>
