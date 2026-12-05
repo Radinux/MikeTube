@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -168,8 +169,9 @@ internal fun PlayerWindowContent(
     // contrôle, une boîte de dialogue (l'appli perd le focus), ou la barre de volume (elle ne prend pas le
     // focus : voir SystemOverlay). 3.11.1 : la fenêtre ouverte faisait ramer ces fenêtres du téléphone
     // (la puce graphique était prise par le halo et la vague, redessinés à chaque image, pendant que le
-    // téléphone floute et anime les siennes par-dessus). Les shaders AGSL de la fenêtre sont retirés et
-    // l'analyse du son s'arrête ; tout revient quand le téléphone les enlève
+    // téléphone floute et anime les siennes par-dessus). 3.11.2 : le halo et la vague restent affichés
+    // et continuent de bouger, mais à 30 images par seconde au lieu de 60 (en 3.11.1 ils disparaissaient,
+    // ce qui n'était pas voulu) ; ils repassent à 60 quand le téléphone enlève sa fenêtre
     val covered = !LocalWindowInfo.current.isWindowFocused || app.mikeneko.ui.SystemOverlay.volumePanel
 
     Box(Modifier.fillMaxSize()) {
@@ -225,7 +227,7 @@ internal fun PlayerWindowContent(
             val coverArt: @Composable () -> Unit = {
                 // Derrière la pochette (3.9.0) : des lumières qui tapent avec la basse et les temps forts
                 Box(contentAlignment = Alignment.Center) {
-                if (now != null && !live && !covered) CoverLights(coverColor, now?.thumbnail, Modifier.matchParentSize())
+                if (now != null && !live) CoverLights(coverColor, now?.thumbnail, Modifier.matchParentSize())
                 Box(
                     Modifier
                         .fillMaxWidth(0.9f)
@@ -327,9 +329,10 @@ internal fun PlayerWindowContent(
             }
             // En fond de la fenêtre : le spectre en vague continue qui monte du bas, derrière les
             // boutons (2.6.2 ; avant, des barres au-dessus de la progression qui poussaient tout vers le bas)
-            if (now != null && !live && !covered) {
+            if (now != null && !live) {
                 SpectrumWave(
                     state.open,
+                    slow = covered,
                     coverColor,
                     page,
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(maxHeight * if (landscape) 0.46f else 0.28f),
@@ -383,6 +386,13 @@ internal fun PlayerWindowContent(
  * léger flottement du rythme des images.
  */
 private const val WAVE_FRAME_NANOS = 15_000_000L
+
+/**
+ * Pendant qu'une fenêtre du téléphone est par-dessus (volume, centre de contrôle…) : au plus toutes les
+ * 30 ms, soit 30 images par seconde (3.11.2), pour lui laisser la puce graphique. Le halo de la pochette
+ * suit (il est redessiné à chaque image de la vague).
+ */
+private const val WAVE_SLOW_FRAME_NANOS = 30_000_000L
 
 /** Ce qui dépasse sous les commandes : le titre de la première section, pour montrer qu'on peut faire défiler. */
 private val DETAILS_PEEK = 44.dp
@@ -603,14 +613,23 @@ private fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boole
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun SpectrumWave(active: Boolean, cover: Color, backdrop: Backdrop, modifier: Modifier) {
+private fun SpectrumWave(
+    active: Boolean,
+    /** Le téléphone affiche quelque chose par-dessus : 30 images par seconde au lieu de 60 (3.11.2). */
+    slow: Boolean,
+    cover: Color,
+    backdrop: Backdrop,
+    modifier: Modifier,
+) {
     DisposableEffect(active) {
         AudioSpectrum.listening = active
         onDispose {
             AudioSpectrum.listening = false
-            BeatLights.calm() // (retirée, téléphone par-dessus : la pochette ne reste pas gonflée)
+            BeatLights.calm() // (la pochette ne reste pas gonflée)
         }
     }
+    // Lu à chaque image, sans relancer la boucle (la tête de lecture ne repart pas de zéro)
+    val slowNow by rememberUpdatedState(slow)
     val playing by PlayerHolder.isPlaying.collectAsState()
     val level by animateFloatAsState(if (playing) 1f else 0f, tween(500), label = "spectre")
     // La couleur de la fenêtre est la pochette assombrie : on la ravive pour la vague
@@ -654,7 +673,7 @@ private fun SpectrumWave(active: Boolean, cover: Color, backdrop: Backdrop, modi
                 if (playhead < written - 2.4 * behind) playhead = written - behind // trop en retard (saut)
                 // Pas à chaque image d'écran (2.10.4 : elle occupait la puce graphique en continu, les
                 // animations du système ramaient) : 30 par seconde, puis 60 depuis 3.11.1
-                if (now - drawn < WAVE_FRAME_NANOS) return@withFrameNanos
+                if (now - drawn < if (slowNow) WAVE_SLOW_FRAME_NANOS else WAVE_FRAME_NANOS) return@withFrameNanos
                 val steps = if (drawn == 0L) 1f else ((now - drawn) / 1e9f * 30f).coerceIn(0.1f, 3f)
                 drawn = now
                 AudioSpectrum.bandsAt(playhead.toLong(), bands, steps)
