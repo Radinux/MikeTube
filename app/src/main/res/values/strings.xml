@@ -284,12 +284,13 @@
     <string name="seek_to">Seek to</string>
     <string name="selected">Selected</string>
     <string name="settings">Settings</string>
-    <string name="settings_about_text">Free YouTube client, no ads. Free software under the GPL-3.0 license.</string>
     <string name="settings_auto_pip">Automatic picture-in-picture</string>
     <string name="settings_auto_pip_text">The video keeps playing in a window when you leave the app</string>
     <string name="settings_blocked_channels">Blocked channels</string>
     <string name="settings_blocked_none">None yet</string>
     <string name="settings_close">Close settings</string>
+    <string name="about_source">Source code</string>
+    <string name="about_license">Free software under the GPL-3.0 license: read it, change it, share it</string>
     <string name="settings_credits">Thanks to</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_hidden_cleared">Videos shown again</string>

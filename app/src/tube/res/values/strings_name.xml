@@ -33,4 +33,7 @@
     <string name="import_backup_from">Made with MikeTube %1$s on %2$s</string>
     <string name="whats_new_title">What’s new in MikeTube %1$s ✨</string>
     <string name="whats_new_body">📺 MikeTube: the videos of Mikeneko\n\n• Mikeneko is now two apps: MikeTube for videos (this one) and MikeTune for music.\n• Bring back your subscriptions, history and playlists: connect the same GitHub account (Settings › Sync), or import a backup.\n• A new Account tab: your profile and all the settings.\n• Music lives in MikeTune: no Music tab or radio here, and a video no longer pauses then brings back your music.</string>
+    <string name="about_tagline">YouTube, free and without ads: subscriptions, Shorts, sponsors skipped, downloads, and a For you that learns your tastes.</string>
+    <string name="about_sister">MikeTune, the music</string>
+    <string name="about_sister_text">The sister app, for music: playlists, lyrics, effects</string>
 </resources>

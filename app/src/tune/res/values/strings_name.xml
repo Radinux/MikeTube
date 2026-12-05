@@ -33,4 +33,7 @@
     <string name="import_backup_from">Made with MikeTune %1$s on %2$s</string>
     <string name="whats_new_title">What’s new in MikeTune %1$s ✨</string>
     <string name="whats_new_body">🎧 Mikeneko becomes MikeTune\n\n• Mikeneko is now two apps: MikeTune for music (this one: your playlists, likes and settings are all here) and MikeTube for videos.\n• MikeTune opens straight on your music, with its own dock: Home, Search, Library (playlists, albums, artists) and Account (your profile and the settings).\n• Your videos aren\'t lost: install MikeTube and connect the same GitHub account (Settings › Sync), or import a backup, and your subscriptions, history and video playlists come back.\n• The cover and its halo now hit on every bass punch, harder when the punch is stronger.</string>
+    <string name="about_tagline">Your music, free and without ads: search, playlists, lyrics, effects, and a cover that dances with the bass.</string>
+    <string name="about_sister">MikeTube, the videos</string>
+    <string name="about_sister_text">The sister app, for videos: subscriptions, Shorts, SponsorBlock</string>
 </resources>

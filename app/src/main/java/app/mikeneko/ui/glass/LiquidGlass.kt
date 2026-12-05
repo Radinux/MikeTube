@@ -75,6 +75,10 @@ fun Modifier.backdropSource(backdrop: Backdrop): Modifier = this
 /**
  * Un morceau de liquid glass : réfraction sur les bords bombés (AGSL, Android 13+),
  * léger arc-en-ciel, reflet de bord. Sous Android 12 : verre dépoli. En dessous : verre teinté.
+ *
+ * 4.0.0 : toujours un léger verre dépoli en plus ([LIGHT_FROST] de flou sous la réfraction, et un voile
+ * laiteux) : le verre se détache du fond partout, et reste visible avant Android 13 (avant Android 12,
+ * sans flou possible, le voile est plus marqué).
  */
 @Composable
 fun LiquidGlass(
@@ -132,14 +136,10 @@ fun LiquidGlass(
                     renderEffect = when {
                         shader != null && Build.VERSION.SDK_INT >= 33 -> {
                             val glass = shader.effect(size.width, size.height, cornerRadius.toPx(), bezel.toPx(), refraction.toPx(), magnification)
-                            val effect = if (frost > 0.dp) {
-                                // D'abord le flou, puis la réfraction des bords par-dessus
-                                val blur = android.graphics.RenderEffect.createBlurEffect(frost.toPx(), frost.toPx(), Shader.TileMode.CLAMP)
-                                android.graphics.RenderEffect.createChainEffect(glass, blur)
-                            } else {
-                                glass
-                            }
-                            effect.asComposeRenderEffect()
+                            // D'abord le flou (au moins le léger dépoli), puis la réfraction des bords par-dessus
+                            val radius = maxOf(frost, LIGHT_FROST).toPx()
+                            val blur = android.graphics.RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+                            android.graphics.RenderEffect.createChainEffect(glass, blur).asComposeRenderEffect()
                         }
                         Build.VERSION.SDK_INT >= 31 -> maxOf(18f, frost.toPx()).let { BlurEffect(it, it, TileMode.Clamp) }
                         else -> null
@@ -151,6 +151,8 @@ fun LiquidGlass(
                 },
         )
         Box(Modifier.matchParentSize().background(tint))
+        // Le voile du verre dépoli (4.0.0)
+        Box(Modifier.matchParentSize().background(Color.White.copy(alpha = if (Build.VERSION.SDK_INT >= 31) FROST_VEIL else FROST_VEIL_FLAT)))
         // Reflet blanc pendant l'appui
         Box(
             Modifier
@@ -172,6 +174,12 @@ fun LiquidGlass(
         content()
     }
 }
+
+/** Le léger dépoli de tout verre (4.0.0) : un flou discret, la réfraction reste lisible. */
+private val LIGHT_FROST = 4.dp
+/** Le voile laiteux du dépoli ; sans flou (avant Android 12), plus marqué pour que le verre se voie. */
+private const val FROST_VEIL = 0.05f
+private const val FROST_VEIL_FLAT = 0.12f
 
 /** Taille du verre enfoncé (1 = pas d'écrasement). */
 private const val PRESSED_SCALE = 0.86f

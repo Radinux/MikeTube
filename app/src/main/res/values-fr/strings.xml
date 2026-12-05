@@ -284,12 +284,13 @@
     <string name="seek_to">Aller à</string>
     <string name="selected">Sélectionné</string>
     <string name="settings">Réglages</string>
-    <string name="settings_about_text">Client YouTube libre, sans pubs. Logiciel libre sous licence GPL-3.0.</string>
     <string name="settings_auto_pip">Image dans l\'image automatique</string>
     <string name="settings_auto_pip_text">La vidéo continue dans une fenêtre quand tu quittes l\'appli</string>
     <string name="settings_blocked_channels">Chaînes bloquées</string>
     <string name="settings_blocked_none">Aucune pour l\'instant</string>
     <string name="settings_close">Fermer les réglages</string>
+    <string name="about_source">Code source</string>
+    <string name="about_license">Logiciel libre sous licence GPL-3.0 : lis-le, modifie-le, partage-le</string>
     <string name="settings_credits">Merci à</string>
     <string name="settings_default_quality">Qualité par défaut</string>
     <string name="settings_hidden_cleared">Vidéos réaffichées</string>

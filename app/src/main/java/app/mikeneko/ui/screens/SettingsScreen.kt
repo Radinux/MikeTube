@@ -867,39 +867,75 @@ private fun WellbeingSection() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AboutSection(context: Context) {
     val uri = LocalUriHandler.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
+    // 4.0.0 : refaite pour les deux applis : une carte avec le chat, le nom et la version, ce que fait
+    // l'appli, puis les mises à jour, le tuto, l'appli sœur, le code source et les remerciements
     Section(stringResource(R.string.settings_section_about)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
-            Icon(MkIcons.Info, null, tint = Color.White, modifier = Modifier.size(22.dp))
-            Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.app_name) + " · " + stringResource(R.string.settings_version, version), color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.settings_about_text), color = Secondary, fontSize = 13.sp)
-                UpdateRow(context)
-                // Revoir le tuto du premier lancement (2.26.0)
+        Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            app.mikeneko.ui.components.Mascot(size = 84.dp)
+            Text(stringResource(R.string.app_name), Modifier.padding(top = 8.dp), color = Pelage.Texte, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text(stringResource(R.string.settings_version, version), color = Secondary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.about_tagline),
+                Modifier.padding(top = 10.dp),
+                color = Secondary,
+                fontSize = 14.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+        Divider()
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { UpdateRow(context) }
+        Divider()
+        AboutRow(MkIcons.Rewind, stringResource(R.string.tuto_replay), null) { app.mikeneko.update.Tutorial.replay() }
+        Divider()
+        AboutRow(if (app.mikeneko.BuildConfig.MUSIC) MkIcons.Video else MkIcons.Music, stringResource(R.string.about_sister), stringResource(R.string.about_sister_text)) {
+            runCatching { uri.openUri(RELEASES_PAGE) }
+        }
+        Divider()
+        AboutRow(MkIcons.Globe, stringResource(R.string.about_source), stringResource(R.string.about_license)) { runCatching { uri.openUri(SOURCE_PAGE) } }
+        Divider()
+        Text(stringResource(R.string.settings_credits), Modifier.padding(start = 16.dp, top = 14.dp), color = Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+        FlowRow(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CREDITS.forEach { (name, url) ->
                 Text(
-                    stringResource(R.string.tuto_replay),
-                    Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { app.mikeneko.update.Tutorial.replay() }.padding(vertical = 6.dp),
+                    name,
+                    Modifier.clip(RoundedCornerShape(50)).background(Pelage.Nuit).border(1.dp, Pelage.Bord, RoundedCornerShape(50))
+                        .clickable(role = Role.Button) { runCatching { uri.openUri(url) } }.padding(horizontal = 12.dp, vertical = 7.dp),
                     color = Pelage.RouxClair,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(stringResource(R.string.settings_credits), Modifier.padding(top = 8.dp), color = Pelage.Texte, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                CREDITS.forEach { (name, url) ->
-                    Text(
-                        name,
-                        Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { runCatching { uri.openUri(url) } }.padding(vertical = 6.dp),
-                        color = Pelage.RouxClair,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
             }
         }
     }
 }
+
+/** Une ligne de la page À propos : icône, titre, détail, et un chevron (elle ouvre quelque chose). */
+@Composable
+private fun AboutRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Pelage.RouxClair, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(title, color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (subtitle != null) Text(subtitle, color = Secondary, fontSize = 13.sp)
+        }
+        Icon(MkIcons.ChevronRight, null, tint = Pelage.Gris, modifier = Modifier.size(20.dp))
+    }
+}
+
+private const val SOURCE_PAGE = "https://github.com/Radinux/Mikeneko"
+private const val RELEASES_PAGE = "https://github.com/Radinux/Mikeneko/releases"
 
 /**
  * Les mises à jour depuis GitHub (voir AppUpdates) : l'état et un bouton (vérifier, autoriser
@@ -987,16 +1023,27 @@ private fun UpdateRow(context: Context) {
     }
 }
 
-private val CREDITS = listOf(
-    // Le code de Mikeneko lui-même (GPL-3.0 : la source à côté des APK, 2.6.7)
-    "Mikeneko (source code, GPL-3.0)" to "https://github.com/Radinux/Mikeneko",
-    "NewPipe Extractor" to "https://github.com/TeamNewPipe/NewPipeExtractor",
-    "SponsorBlock" to "https://sponsor.ajay.app",
-    "Return YouTube Dislike" to "https://returnyoutubedislike.com",
-    "yt-dlp" to "https://github.com/yt-dlp/yt-dlp",
-    "M PLUS Rounded 1c" to "https://fonts.google.com/specimen/M+PLUS+Rounded+1c",
-    "Lucide" to "https://lucide.dev",
-)
+/** Merci à… (4.0.0 : chaque appli remercie ce qu'elle utilise ; le code source a sa ligne à part). */
+private val CREDITS = if (app.mikeneko.BuildConfig.MUSIC) {
+    listOf(
+        "NewPipe Extractor" to "https://github.com/TeamNewPipe/NewPipeExtractor",
+        "yt-dlp" to "https://github.com/yt-dlp/yt-dlp",
+        "LRCLIB" to "https://lrclib.net",
+        "Media3" to "https://github.com/androidx/media",
+        "M PLUS Rounded 1c" to "https://fonts.google.com/specimen/M+PLUS+Rounded+1c",
+        "Lucide" to "https://lucide.dev",
+    )
+} else {
+    listOf(
+        "NewPipe Extractor" to "https://github.com/TeamNewPipe/NewPipeExtractor",
+        "SponsorBlock" to "https://sponsor.ajay.app",
+        "Return YouTube Dislike" to "https://returnyoutubedislike.com",
+        "yt-dlp" to "https://github.com/yt-dlp/yt-dlp",
+        "Media3" to "https://github.com/androidx/media",
+        "M PLUS Rounded 1c" to "https://fonts.google.com/specimen/M+PLUS+Rounded+1c",
+        "Lucide" to "https://lucide.dev",
+    )
+}
 
 // ---------------------------------------------------------------- outils
 

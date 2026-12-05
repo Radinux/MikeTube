@@ -64,6 +64,10 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   data) and **MikeTube** for videos (a new app). MikeTune opens straight on the music, with its own dock (Home,
   Search, Library, Account; the music pill sits above it, settings are in Account); MikeTube has Home, Shorts, Subscriptions, Library and Account. Video data reaches MikeTube through
   the GitHub sync or a backup. Each app updates from its own releases.
+- New **About** page in both apps: the cat, the version, what the app does, updates, the tutorial, the
+  sister app, the source code and the projects each app thanks.
+- All liquid glass gets a **light frost** (a soft blur under the refraction and a milky veil), so the glass
+  stands out everywhere, also before Android 13.
 - The cover and its halo hit harder on stronger bass punches (the punch strength now follows how sharp
   and how loud it is).
 

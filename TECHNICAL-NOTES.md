@@ -296,6 +296,14 @@ blur) and `onClick`.
     `MAX` when the list is scrolled down).
 - The dark veil of `RadioOverlay` was removed.
 
+### Light frost on every glass (4.0.0)
+
+`LiquidGlass` always chains a blur of at least `LIGHT_FROST` (4 dp) under the AGSL refraction on
+Android 13+ (Android 12 already blurred), and draws a white veil over the tint: `FROST_VEIL` (5 %)
+with blur, `FROST_VEIL_FLAT` (12 %) below Android 12, where no blur exists, so the glass is still
+visible there. If the music window lags again, measure (section 0) before touching it: the blur is
+one more pass per glass piece.
+
 ### Lighter frosted glass (1.14.2)
 
 - `SearchSuggestions.kt`: tint `0x70`, bezel 20, frost 26.
