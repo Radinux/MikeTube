@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 val MUSIC_DOCK_HEIGHT = 64.dp
 
 /** Le dock musique se pose au-dessus du dock : 68 dp de dock + 20 dp de marge + un petit écart. */
-val MUSIC_DOCK_BOTTOM = if (app.mikeneko.BuildConfig.VIDEO) 98.dp else 20.dp // 4.0.0 : MikeTune n'a pas de dock en dessous
+val MUSIC_DOCK_BOTTOM = 98.dp
 
 /**
  * Le dock musique et sa fenêtre : la même vitre en verre liquide, en pilule au-dessus du dock, qu'on

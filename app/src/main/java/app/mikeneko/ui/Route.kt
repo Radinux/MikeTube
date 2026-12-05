@@ -1,3 +1,4 @@
 package app.mikeneko.ui
 
-enum class Route { Accueil, Shorts, Abonnements, Musique, Bibliotheque, Lecteur, Reglages }
+// Compte (4.0.0) : l'onglet Compte de MikeTune
+enum class Route { Accueil, Shorts, Abonnements, Musique, Bibliotheque, Compte, Lecteur, Reglages }

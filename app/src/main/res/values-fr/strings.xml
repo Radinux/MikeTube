@@ -350,6 +350,8 @@
     <string name="subs_title">Abonnements</string>
     <string name="subtitles">Sous-titres</string>
     <string name="subtitles_none_video">Aucun pour cette vidéo</string>
+    <string name="tab_account">Compte</string>
+    <string name="tab_search">Recherche</string>
     <string name="tab_home">Accueil</string>
     <string name="tab_radio">Musique</string>
     <string name="tab_subscriptions">Abos</string>

@@ -22,9 +22,12 @@ Code comments are in French.
     `src/<flavor>/res/values(-fr)/strings_name.xml` (one copy per app, keep both in step), as do
     `whats_new_title` / `whats_new_body`. Link filters: `src/<flavor>/AndroidManifest.xml`
     (MikeTune: music.youtube.com, MikeTube: the video hosts).
-  - What is gated: start screen (`HOME` in `MikenekoRoot`), the video dock (MikeTube only, no Music
-    tab), the radio button of the video player, settings tabs (`SettingsTab.shown`), the new-video
-    check in `WatchWorker`, the music pill's bottom margin (no dock under it in MikeTune).
+  - What is gated: start screen (`HOME` in `MikenekoRoot`), the dock (MikeTube: `FloatingDock`
+    without Music tab; MikeTune: `GlassDock` with `TUNE_TABS` Home / Search / Library / Account, where
+    Search and Library are states of `MusicState` (search open, `MusicPage.Library` at the bottom of
+    the stack) and Account is `Route.Compte` = `AccountContent`: profile + one row per settings tab),
+    the radio button of the video player, settings tabs (`SettingsTab.shown`), the new-video check in
+    `WatchWorker`.
   - Data is NOT split: both apps sync the same encrypted Gist and read the same backup format
     (the sync merges and never erases, so each app keeps the other's data untouched). That is also
     how video data reaches MikeTube: connect GitHub or import a backup.

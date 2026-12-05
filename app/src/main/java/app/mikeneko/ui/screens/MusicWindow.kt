@@ -96,7 +96,7 @@ fun MusicDockWindow(
         val safeSides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
         val startInset = safeSides.calculateStartPadding(layoutDirection)
         // Paysage : le dock en colonne est à droite (3.2.1)
-        val endInset = safeSides.calculateEndPadding(layoutDirection) + if (landscape && app.mikeneko.BuildConfig.VIDEO) DOCK_RAIL_SPACE else 0.dp
+        val endInset = safeSides.calculateEndPadding(layoutDirection) + if (landscape) DOCK_RAIL_SPACE else 0.dp
         val geometry = remember(width, height, statusTop, navBottom, density, landscape, startInset, endInset) {
             with(density) {
                 if (landscape) {

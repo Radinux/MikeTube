@@ -15,6 +15,8 @@ object MkIcons {
     val Radio = stroke("radio", "M4 15v-3a8 8 0 0 1 16 0v3 M4.5 14h1A1.5 1.5 0 0 1 7 15.5V19a1.5 1.5 0 0 1-1.5 1.5h-1A1.5 1.5 0 0 1 3 19v-3.5A1.5 1.5 0 0 1 4.5 14z M18.5 14h1a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5h-1A1.5 1.5 0 0 1 17 19v-3.5a1.5 1.5 0 0 1 1.5-1.5z")
     val Library = stroke("bibliotheque", "M5 4.5v15M9.5 4.5v15M14 5.5l5 13.5")
     val Download = stroke("telecharger", "M12 4v11M7 10l5 5 5-5M5 20h14")
+    /** Le compte (4.0.0, dock de MikeTune) : une tête et des épaules. */
+    val Person = stroke("compte", "M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M4.5 20.5a7.5 7.5 0 0 1 15 0")
     val Search = stroke("rechercher", "M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M20 20l-4-4")
     val Settings = stroke("reglages", "M4 7h9M17 7h3M4 17h3M11 17h9 M15 5a2 2 0 1 1 0 4a2 2 0 1 1 0-4z M9 15a2 2 0 1 1 0 4a2 2 0 1 1 0-4z")
     val Close = stroke("fermer", "M6 6l12 12M18 6L6 18")

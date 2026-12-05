@@ -1,6 +1,11 @@
 package app.mikeneko.ui
 
 import app.mikeneko.BuildConfig
+import app.mikeneko.ui.screens.SettingsStart
+import app.mikeneko.ui.screens.AccountContent
+import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.ui.components.DockTab
+import app.mikeneko.ui.components.GlassDock
 
 import android.Manifest
 import android.content.res.Configuration
@@ -185,6 +190,36 @@ fun MikenekoRoot(
         go(target)
     }
 
+    /**
+     * MikeTune (4.0.0) : l'onglet du dock qui correspond à l'écran. Recherche et Bibliothèque sont des
+     * états de la Musique (la recherche ouverte, la page Bibliothèque au fond de la pile).
+     */
+    fun tuneTab(): Int = when {
+        route == Route.Compte -> TuneTab.Account.ordinal
+        route != Route.Musique -> -1
+        musicPages.searching && musicPages.pages.isEmpty() -> TuneTab.Search.ordinal
+        musicPages.pages.firstOrNull() == MusicPage.Library -> TuneTab.Library.ordinal
+        else -> TuneTab.Home.ordinal
+    }
+
+    fun selectTuneTab(index: Int) {
+        val tab = TuneTab.entries[index]
+        if (tab == TuneTab.Account) {
+            go(Route.Compte)
+            return
+        }
+        musicPages.pages.clear()
+        when (tab) {
+            TuneTab.Search -> if (!musicPages.searching) musicPages.openSearch()
+            TuneTab.Library -> {
+                if (musicPages.searching) musicPages.closeSearch()
+                musicPages.open(MusicPage.Library)
+            }
+            else -> if (musicPages.searching) musicPages.closeSearch()
+        }
+        go(Route.Musique)
+    }
+
     fun openVideo(url: String, startAtMs: Long = 0L) {
         if (route != Route.Lecteur) beforePlayer = route
         route = Route.Lecteur
@@ -286,7 +321,7 @@ fun MikenekoRoot(
     val orientation = LocalConfiguration.current.orientation
     // Paysage : le dock devient une colonne à droite (3.2.1 ; avant, à gauche), le contenu s'arrête avant elle
     val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
-    val railShown = BuildConfig.VIDEO && landscape && route != Route.Lecteur && route != Route.Reglages && route != Route.Shorts
+    val railShown = landscape && route != Route.Lecteur && route != Route.Reglages && route != Route.Shorts
     val layoutDirection = LocalLayoutDirection.current
     val safeSides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val contentInset = if (railShown) {
@@ -408,7 +443,13 @@ fun MikenekoRoot(
     BackHandler(enabled = route != HOME) {
         if (route == Route.Lecteur) {
             if (Shorts.session != null) closeShorts() else minimizePlayer()
-        } else if (route == Route.Shorts) go(beforeShorts) else route = HOME
+        } else if (route == Route.Shorts) {
+            go(beforeShorts)
+        } else if (route == Route.Reglages && BuildConfig.MUSIC) {
+            go(Route.Compte) // MikeTune : les réglages s'ouvrent depuis le Compte
+        } else {
+            route = HOME
+        }
     }
     // Sur l'accueil : d'abord fermer la recherche / revenir à « Pour toi » / remonter, puis quitter
     BackHandler(enabled = route == Route.Accueil && home.canGoBack) { home.goBack() }
@@ -503,7 +544,11 @@ fun MikenekoRoot(
                     }) }
                     Route.Bibliotheque -> LibraryContent(library, downloadLink, onOpen = { openVideo(it.url) })
                     Route.Shorts -> ShortsTab(onClose = { go(beforeShorts) }, onOpenChannel = ::openChannelFromShorts)
-                    Route.Reglages -> SettingsContent(onBack = { go(HOME) })
+                    Route.Reglages -> SettingsContent(onBack = { go(if (BuildConfig.MUSIC) Route.Compte else HOME) })
+                    Route.Compte -> AccountContent(onOpenSettings = {
+                        SettingsStart.tab.value = it
+                        go(Route.Reglages)
+                    })
                     Route.Lecteur -> if (Shorts.session != null) {
                         ShortsPlayer(onClose = ::closeShorts, onOpenChannel = ::openChannelFromShorts)
                     } else PlayerContent(
@@ -537,7 +582,7 @@ fun MikenekoRoot(
         Box(Modifier.fillMaxSize().then(contentInset).then(enterLayer)) {
             when (route) {
                 Route.Accueil -> HomeOverlay(home, backdrop, onSettings = { go(Route.Reglages) })
-                Route.Musique -> MusicOverlay(state = musicPages, backdrop = backdrop, onSettings = { go(Route.Reglages) })
+                Route.Musique -> MusicOverlay(state = musicPages, backdrop = backdrop)
                 Route.Abonnements -> subsChannel?.let { ChannelOverlay(it, backdrop, onBack = { subsChannel = null }) }
                 Route.Bibliotheque -> LibraryOverlay(library, backdrop)
                 Route.Shorts -> CommentsPanel(backdrop)
@@ -554,11 +599,12 @@ fun MikenekoRoot(
 
         // Le dock musique ne vit que dans l'onglet Musique (la musique continue ailleurs, sans lui).
         // On le tire vers le haut (ou on le touche) : il s'étire en fenêtre, sans changer d'onglet
-        val showMusic = route == Route.Musique
+        // (MikeTune, 4.0.0 : aussi sur le Compte, la pilule au-dessus du dock comme sur la musique)
+        val showMusic = route == Route.Musique || (BuildConfig.MUSIC && route == Route.Compte)
         // Le dock principal : partout sauf sur le lecteur et les réglages
         // (ni dans les Shorts, 2.21.0 : plein écran, avec un bouton retour en haut à gauche)
-        // (MikeTune, 4.0.0 : pas de dock, la musique est son seul écran ; la pilule de la musique descend à sa place)
-        val showDock = BuildConfig.VIDEO && route != Route.Lecteur && route != Route.Reglages && route != Route.Shorts
+        // (MikeTune, 4.0.0 : son propre dock, Accueil / Recherche / Bibliothèque / Compte, voir TuneTab)
+        val showDock = route != Route.Lecteur && route != Route.Reglages && route != Route.Shorts
         LaunchedEffect(showMusic) { if (!showMusic) music.collapse() }
         if (showMusic) {
             MusicDockWindow(
@@ -578,7 +624,13 @@ fun MikenekoRoot(
                 val statusShown = !AppSettings.hideStatusBar.collectAsState().value && Shorts.session == null
                 val statusTop = with(LocalDensity.current) { WindowInsets.statusBarSpace.getTop(this).toDp() }
                 val railTop by animateDpAsState(if (statusShown) statusTop else 0.dp, label = "rail")
-                FloatingDock(
+                if (BuildConfig.MUSIC) GlassDock(
+                    backdrop, TUNE_TABS, tuneTab(), dockVisible,
+                    Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
+                        .padding(end = 12.dp, top = railTop + 12.dp, bottom = 12.dp),
+                    vertical = true,
+                    onSelect = ::selectTuneTab,
+                ) else FloatingDock(
                     backdrop = backdrop,
                     current = route,
                     visible = dockVisible,
@@ -590,7 +642,11 @@ fun MikenekoRoot(
                     onSelect = ::selectTab,
                 )
             } else {
-                FloatingDock(
+                if (BuildConfig.MUSIC) GlassDock(
+                    backdrop, TUNE_TABS, tuneTab(), dockVisible,
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                    onSelect = ::selectTuneTab,
+                ) else FloatingDock(
                     backdrop = backdrop,
                     current = route,
                     visible = dockVisible,
@@ -656,6 +712,16 @@ fun MikenekoRoot(
         })
     }
 }
+
+/** Les onglets du dock de MikeTune (4.0.0), dans l'ordre. */
+private enum class TuneTab { Home, Search, Library, Account }
+
+private val TUNE_TABS = listOf(
+    DockTab(R.string.tab_home, MkIcons.Home),
+    DockTab(R.string.tab_search, MkIcons.Search),
+    DockTab(R.string.tab_library, MkIcons.Library),
+    DockTab(R.string.tab_account, MkIcons.Person),
+)
 
 /** L'écran d'accueil : la musique dans MikeTune, l'accueil des vidéos dans MikeTube (4.0.0). */
 private val HOME = if (BuildConfig.MUSIC) Route.Musique else Route.Accueil

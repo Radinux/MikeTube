@@ -1,6 +1,9 @@
 package app.mikeneko.ui.screens
 
 import android.widget.Toast
+import app.mikeneko.ui.theme.statusBarSpacePadding
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -235,4 +238,73 @@ private fun frameLabel(frame: ProfileFrame) = when (frame) {
     ProfileFrame.Gold -> R.string.frame_gold
     ProfileFrame.Halo -> R.string.frame_halo
     ProfileFrame.Night -> R.string.frame_night
+}
+
+/**
+ * L'onglet Compte de MikeTune (4.0.0) : ton profil (un tap pour le modifier), puis les réglages, rangés
+ * comme leurs onglets (le compte GitHub sous « Synchro » quand il est connecté).
+ */
+@Composable
+internal fun AccountContent(onOpenSettings: (SettingsTab) -> Unit) {
+    val context = LocalContext.current
+    val profile by remember { ProfileStore.load(context) }.collectAsState()
+    val github by app.mikeneko.data.GitHubSync.login.collectAsState()
+    var editing by remember { mutableStateOf(false) }
+    if (editing) ProfileEditor { editing = false }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarSpacePadding()
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 200.dp), // sous la pilule et le dock
+    ) {
+        Text(stringResource(R.string.tab_account), Modifier.semantics { heading() }, color = Pelage.Texte, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(14.dp))
+        // Le profil : la bannière, la photo et le pseudo
+        val avatar = 84.dp
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Pelage.Coussin)
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.profile_edit)) { editing = true }
+                .padding(12.dp),
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                Banner(profile, Modifier.fillMaxWidth().aspectRatio(3f))
+                ProfileAvatar(
+                    profile.avatar,
+                    profile.pseudo,
+                    ProfileFrame.of(profile.frame),
+                    avatar,
+                    Modifier.align(Alignment.BottomStart).offset(x = 8.dp, y = avatar * 0.7f),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(start = avatar * 1.3f + 16.dp, top = 8.dp, end = 4.dp).heightIn(min = avatar * 0.6f), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(profile.pseudo.ifBlank { stringResource(R.string.app_name) }, color = Pelage.Texte, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Text(stringResource(R.string.profile_edit), color = Pelage.Gris, fontSize = 13.sp, maxLines = 1)
+                }
+                Icon(MkIcons.Pencil, null, tint = Pelage.RouxClair, modifier = Modifier.size(20.dp))
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        // Les réglages, un onglet par ligne
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Pelage.Coussin)) {
+            SettingsTab.shown.forEach { tab ->
+                val icon = when (tab) {
+                    SettingsTab.Music -> MkIcons.Equalizer
+                    SettingsTab.Sync -> MkIcons.Globe
+                    SettingsTab.About -> MkIcons.Info
+                    else -> MkIcons.Settings
+                }
+                val detail = if (tab == SettingsTab.Sync) (github as? app.mikeneko.data.GitHubSync.Login.In)?.account?.let { "GitHub · @" + it.login } else null
+                Row(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpenSettings(tab) }.padding(horizontal = 18.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, null, tint = Pelage.RouxClair, modifier = Modifier.size(22.dp))
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(stringResource(tab.label), color = Pelage.Texte, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        if (detail != null) Text(detail, color = Pelage.Gris, fontSize = 13.sp, maxLines = 1)
+                    }
+                    Icon(MkIcons.ChevronRight, null, tint = Pelage.Gris, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
 }

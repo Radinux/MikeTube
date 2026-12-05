@@ -87,9 +87,39 @@ fun FloatingDock(
     onSelect: (Route) -> Unit,
 ) {
     val hideShorts by AppSettings.hideShorts.collectAsState()
-    val tabs = remember(hideShorts) { tabs(shorts = !hideShorts) }
+    val routes = remember(hideShorts) { tabs(shorts = !hideShorts) }
+    val tabs = remember(routes) {
+        routes.map { tab ->
+            when (tab) {
+                Route.Shorts -> DockTab(R.string.tab_shorts, MkIcons.Shorts)
+                Route.Abonnements -> DockTab(R.string.tab_subscriptions, MkIcons.Subscriptions)
+                Route.Bibliotheque -> DockTab(R.string.tab_library, MkIcons.Library)
+                else -> DockTab(R.string.tab_home, MkIcons.Home)
+            }
+        }
+    }
+    GlassDock(backdrop, tabs, routes.indexOf(current), visible, modifier, vertical) { onSelect(routes[it]) }
+}
+
+/** Un onglet du dock : son nom et son icône. */
+class DockTab(@androidx.annotation.StringRes val label: Int, val icon: ImageVector)
+
+/**
+ * Le dock en verre, avec ses onglets ([selected] : l'onglet actif, -1 = aucun). 4.0.0 : à part de
+ * [FloatingDock] (les écrans de MikeTube) pour le dock de MikeTune (Accueil, Recherche, Bibliothèque, Compte).
+ */
+@Composable
+fun GlassDock(
+    backdrop: Backdrop,
+    tabs: List<DockTab>,
+    selected: Int,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    vertical: Boolean = false,
+    onSelect: (Int) -> Unit,
+) {
     if (vertical) {
-        DockRail(backdrop, tabs, current, visible, modifier, onSelect)
+        DockRail(backdrop, tabs, selected, visible, modifier, onSelect)
         return
     }
     AnimatedVisibility(
@@ -102,7 +132,7 @@ fun FloatingDock(
             BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
                 val gap = 4.dp
                 val itemWidth = (maxWidth - gap * (tabs.size - 1)) / tabs.size
-                val index = tabs.indexOf(current).coerceAtLeast(0)
+                val index = selected.coerceAtLeast(0)
                 // La position de la goutte, en onglets (0, 1, 2…) ; sa vitesse l'étire
                 val position = remember { Animatable(index.toFloat()) }
                 // Raideur 197 : 15 % plus lent que 260 (la durée d'un ressort varie comme 1/√raideur)
@@ -119,7 +149,7 @@ fun FloatingDock(
                         .clay(Pelage.Creme.copy(alpha = 0.92f), RoundedCornerShape(28.dp), elevation = 4.dp),
                 )
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    DockItems(tabs, current, Modifier.weight(1f).fillMaxHeight(), onSelect)
+                    DockItems(tabs, selected, Modifier.weight(1f).fillMaxHeight(), onSelect)
                 }
             }
         }
@@ -128,22 +158,15 @@ fun FloatingDock(
 
 /** Les onglets, avec le modificateur de place donné par la rangée ou la colonne. */
 @Composable
-private fun DockItems(tabs: List<Route>, current: Route, itemModifier: Modifier, onSelect: (Route) -> Unit) {
-    tabs.forEach { tab ->
-        val (label, icon) = when (tab) {
-            Route.Shorts -> R.string.tab_shorts to MkIcons.Shorts
-            Route.Abonnements -> R.string.tab_subscriptions to MkIcons.Subscriptions
-            Route.Musique -> R.string.tab_radio to MkIcons.Radio
-            Route.Bibliotheque -> R.string.tab_library to MkIcons.Library
-            else -> R.string.tab_home to MkIcons.Home
-        }
-        key(tab) { DockItem(stringResource(label), icon, current == tab, itemModifier) { onSelect(tab) } }
+private fun DockItems(tabs: List<DockTab>, selected: Int, itemModifier: Modifier, onSelect: (Int) -> Unit) {
+    tabs.forEachIndexed { i, tab ->
+        key(tab.label) { DockItem(stringResource(tab.label), tab.icon, i == selected, itemModifier) { onSelect(i) } }
     }
 }
 
 /** Le dock en colonne (paysage) : même verre, même goutte, qui glisse de haut en bas. */
 @Composable
-private fun DockRail(backdrop: Backdrop, tabs: List<Route>, current: Route, visible: Boolean, modifier: Modifier, onSelect: (Route) -> Unit) {
+private fun DockRail(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, visible: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
@@ -155,7 +178,7 @@ private fun DockRail(backdrop: Backdrop, tabs: List<Route>, current: Route, visi
             BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
                 val gap = 4.dp
                 val itemHeight = (maxHeight - gap * (tabs.size - 1)) / tabs.size
-                val index = tabs.indexOf(current).coerceAtLeast(0)
+                val index = selected.coerceAtLeast(0)
                 val position = remember { Animatable(index.toFloat()) }
                 LaunchedEffect(index) { position.animateTo(index.toFloat(), spring(dampingRatio = 0.55f, stiffness = 197f)) }
                 Box(
@@ -170,7 +193,7 @@ private fun DockRail(backdrop: Backdrop, tabs: List<Route>, current: Route, visi
                         .clay(Pelage.Creme.copy(alpha = 0.92f), RoundedCornerShape(28.dp), elevation = 4.dp),
                 )
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                    DockItems(tabs, current, Modifier.weight(1f).fillMaxWidth(), onSelect)
+                    DockItems(tabs, selected, Modifier.weight(1f).fillMaxWidth(), onSelect)
                 }
             }
         }
