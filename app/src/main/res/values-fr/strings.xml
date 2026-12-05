@@ -720,7 +720,7 @@
     <!-- La page « Quoi de neuf » après une mise à jour (WhatsNew.kt) : à réécrire à chaque version -->
     <string name="whats_new_title">Quoi de neuf dans Mikeneko %1$s ✨</string>
     <string name="whats_new_ok">Super !</string>
-    <string name="whats_new_body">⌚ Mikeneko 3.10 : ta musique sur ta montre\n\n• Les montres et les applis compagnon peuvent parcourir tes playlists, choisir un morceau, voir le titre, la pochette et la playlist, et piloter la lecture.\n• Un halo plus lumineux et plus large autour de la pochette, fait de la pochette elle-même.\n• Depuis la 3.9 : des lumières et des boutons neumorphiques dans le lecteur musique.</string>
+    <string name="whats_new_body">💿 Mikeneko 3.11 : un vinyle dans le petit lecteur\n\n• Le petit lecteur musique montre le morceau en vinyle qui tourne, et une bande fait le tour de la capsule pour montrer où on en est.\n• Un halo plus doux autour de la pochette, et une vague à 60 images par seconde.\n• La barre de volume et le centre de contrôle du téléphone restent fluides quand le lecteur musique est ouvert.\n• Depuis la 3.10 : les montres et les applis compagnon parcourent tes playlists et pilotent la lecture.</string>
 
     <!-- Import TuneMyMusic (PlaylistImport.kt) -->
     <string name="import_playlists">Importer des playlists</string>

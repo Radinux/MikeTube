@@ -719,7 +719,7 @@
     <!-- La page « Quoi de neuf » après une mise à jour (WhatsNew.kt) : à réécrire à chaque version -->
     <string name="whats_new_title">What’s new in Mikeneko %1$s ✨</string>
     <string name="whats_new_ok">Nice!</string>
-    <string name="whats_new_body">⌚ Mikeneko 3.10: your music on your watch\n\n• Watches and companion apps can browse your playlists, pick a song, see the title, cover and playlist, and drive playback.\n• A brighter, wider halo around the cover, made from the cover itself.\n• Since 3.9: lights and neumorphic buttons in the music player.</string>
+    <string name="whats_new_body">💿 Mikeneko 3.11: a vinyl in the little player\n\n• The little music player shows the song as a spinning vinyl, and a band runs around the capsule to show how far into the song you are.\n• A softer halo around the cover, and a spectrum wave at 60 frames per second.\n• The phone\'s volume bar and control center stay smooth while the music player is open.\n• Since 3.10: watches and companion apps can browse your playlists and drive playback.</string>
 
     <!-- Import TuneMyMusic (PlaylistImport.kt) -->
     <string name="import_playlists">Import playlists</string>
