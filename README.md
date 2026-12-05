@@ -60,7 +60,9 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 ### 3.11
 
-- 3.11.2: while the phone's volume bar or control center is shown, the cover halo and the wave **stay on
+- 3.11.5: the music player is much lighter on the phone's graphics chip (about 4× less work per frame for
+  the wave and the cover halo): it keeps up at 60 frames per second, and the phone's own panels stay smooth.
+- 3.11.5: while the phone's volume bar or control center is shown, the cover halo and the wave **stay on
   screen** and keep moving, at 30 frames per second, instead of disappearing.
 - 3.11.1: the **spectrum wave** of the music player moves at 60 frames per second (was 30).
 - 3.11.1: the phone's **volume bar, notification shade and control center** no longer stutter while the

@@ -84,6 +84,9 @@ private class WaveShader {
     fun effect(width: Float, height: Float, crest: FloatArray, bezel: Float, refraction: Float, color: Color): android.graphics.RenderEffect {
         shader.setFloatUniform("size", width, height)
         shader.setFloatUniform("crest", crest)
+        var top = height
+        for (y in crest) if (y < top) top = y
+        shader.setFloatUniform("top", top)
         shader.setFloatUniform("bezel", bezel)
         shader.setFloatUniform("refraction", refraction)
         shader.setFloatUniform("tint", color.red, color.green, color.blue, 1f)
@@ -105,30 +108,36 @@ uniform float bezel;
 uniform float refraction;
 uniform float4 tint;
 
-float at(int k) {
-    float v = 0.0;
-    for (int j = 0; j < 40; j++) {
-        if (j == k) { v = crest[j]; }
-    }
-    return v;
-}
+uniform float top;
 
-float crestY(float x) {
+// La crête et sa pente (en y par pixel) en x, en une seule boucle (3.11.5) : avant, trois recherches de
+// trois points chacune (9 boucles de 40 tours par pixel), même dans le vide au-dessus de la vague
+float2 crestAt(float x) {
     float stepX = size.x / 39.0;
     float u = clamp(x / stepX, 0.0, 39.0);
-    if (u <= 0.5) { return mix(crest[0], crest[1], u); }
-    if (u >= 38.5) { return mix(crest[38], crest[39], u - 38.0); }
+    if (u <= 0.5) { return float2(mix(crest[0], crest[1], u), (crest[1] - crest[0]) / stepX); }
+    if (u >= 38.5) { return float2(mix(crest[38], crest[39], u - 38.0), (crest[39] - crest[38]) / stepX); }
     int i = int(floor(u + 0.5));
     float t = u - (float(i) - 0.5);
-    float a = at(i - 1);
-    float b = at(i);
-    float c = at(i + 1);
-    return 0.5 * (1.0 - t) * (1.0 - t) * a + (-t * t + t + 0.5) * b + 0.5 * t * t * c;
+    float a = 0.0;
+    float b = 0.0;
+    float c = 0.0;
+    for (int j = 0; j < 40; j++) {
+        if (j == i - 1) { a = crest[j]; }
+        if (j == i) { b = crest[j]; }
+        if (j == i + 1) { c = crest[j]; break; }
+    }
+    float y = 0.5 * (1.0 - t) * (1.0 - t) * a + (-t * t + t + 0.5) * b + 0.5 * t * t * c;
+    float dy = (t - 1.0) * a + (1.0 - 2.0 * t) * b + t * c;
+    return float2(y, dy / stepX);
 }
 
 half4 main(float2 coord) {
-    float cy = crestY(coord.x);
-    float slope = (crestY(coord.x + 1.5) - crestY(coord.x - 1.5)) / 3.0;
+    // Au-dessus de la plus haute crête : rien à dessiner, sans rien calculer
+    if (coord.y < top - 2.0) { return half4(0.0); }
+    float2 cs = crestAt(coord.x);
+    float cy = cs.x;
+    float slope = cs.y;
     float d = (coord.y - cy) / sqrt(1.0 + slope * slope);
     if (d <= -1.0) { return half4(0.0); }
     float edge = clamp(d + 1.0, 0.0, 1.0); // bord adouci sur un pixel

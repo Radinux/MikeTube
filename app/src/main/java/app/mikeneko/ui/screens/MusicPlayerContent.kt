@@ -169,7 +169,7 @@ internal fun PlayerWindowContent(
     // contrôle, une boîte de dialogue (l'appli perd le focus), ou la barre de volume (elle ne prend pas le
     // focus : voir SystemOverlay). 3.11.1 : la fenêtre ouverte faisait ramer ces fenêtres du téléphone
     // (la puce graphique était prise par le halo et la vague, redessinés à chaque image, pendant que le
-    // téléphone floute et anime les siennes par-dessus). 3.11.2 : le halo et la vague restent affichés
+    // téléphone floute et anime les siennes par-dessus). 3.11.5 : le halo et la vague restent affichés
     // et continuent de bouger, mais à 30 images par seconde au lieu de 60 (en 3.11.1 ils disparaissaient,
     // ce qui n'était pas voulu) ; ils repassent à 60 quand le téléphone enlève sa fenêtre
     val covered = !LocalWindowInfo.current.isWindowFocused || app.mikeneko.ui.SystemOverlay.volumePanel
@@ -389,7 +389,7 @@ private const val WAVE_FRAME_NANOS = 15_000_000L
 
 /**
  * Pendant qu'une fenêtre du téléphone est par-dessus (volume, centre de contrôle…) : au plus toutes les
- * 30 ms, soit 30 images par seconde (3.11.2), pour lui laisser la puce graphique. Le halo de la pochette
+ * 30 ms, soit 30 images par seconde (3.11.5), pour lui laisser la puce graphique. Le halo de la pochette
  * suit (il est redessiné à chaque image de la vague).
  */
 private const val WAVE_SLOW_FRAME_NANOS = 30_000_000L
@@ -615,7 +615,7 @@ private fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boole
 @Composable
 private fun SpectrumWave(
     active: Boolean,
-    /** Le téléphone affiche quelque chose par-dessus : 30 images par seconde au lieu de 60 (3.11.2). */
+    /** Le téléphone affiche quelque chose par-dessus : 30 images par seconde au lieu de 60 (3.11.5). */
     slow: Boolean,
     cover: Color,
     backdrop: Backdrop,

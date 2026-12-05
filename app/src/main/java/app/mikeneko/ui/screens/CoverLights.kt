@@ -190,6 +190,8 @@ half4 main(float2 p) {
     float edge = halfSize / pow(pow(abs(dir.x), squareness) + pow(abs(dir.y), squareness), 1.0 / squareness);
     float outside = r - edge;
     if (outside <= 0.0) return half4(0.0);
+    // Au-delà de la portée du halo (voir le fondu plus bas) : noir, sans rien calculer (3.11.5)
+    if (outside >= halfSize * 0.45) return half4(0.0);
     float angle = atan(d.y, d.x);
     // L'ondulation du liquide : quelques vagues qui tournent, plus fortes avec la basse et les temps forts
     float wave = sin(angle * 5.0 + time * 1.3) * 0.55 + sin(angle * 9.0 - time * 1.9) * 0.3 + sin(angle * 2.0 + time * 0.6) * 0.45;
