@@ -369,11 +369,11 @@ internal fun PlayerWindowContent(
 }
 
 /**
- * Une nouvelle image de la vague au plus toutes les 15 ms : 60 par seconde (3.11.1, à la demande ; 30
- * depuis 2.10.4). Un peu moins que 16,7 ms : sur un écran à 120 Hz, une image sur deux passe malgré le
- * léger flottement du rythme des images.
+ * Une nouvelle image de la vague au plus toutes les 7 ms : à chaque image, 120 par seconde (4.1.0, avec
+ * l'appli à 120 Hz ; 60 depuis 3.11.1, 30 depuis 2.10.4). Un peu moins que 8,3 ms, pour le léger
+ * flottement du rythme des images.
  */
-private const val WAVE_FRAME_NANOS = 15_000_000L
+private const val WAVE_FRAME_NANOS = 7_000_000L
 
 /** Ce qui dépasse sous les commandes : le titre de la première section, pour montrer qu'on peut faire défiler. */
 private val DETAILS_PEEK = 44.dp

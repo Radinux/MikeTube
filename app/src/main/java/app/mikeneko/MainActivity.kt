@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        app.mikeneko.ui.DisplayRate.attach(this) // 60 Hz, ou le rythme de la vidéo en cours (2.26.1)
+        app.mikeneko.ui.DisplayRate.attach(this) // 120 Hz (4.1.0), ou le rythme de la vidéo en cours (2.26.1)
         if (savedInstanceState == null) {
             links.value = linkFrom(intent)
             if (links.value != null) app.mikeneko.ui.BootScreen.ready() // un lien : la vidéo, pas l'accueil

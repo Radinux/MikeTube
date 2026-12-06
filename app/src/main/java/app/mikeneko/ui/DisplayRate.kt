@@ -14,15 +14,18 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
- * La fréquence de l'écran (2.26.1) : 60 Hz pour l'appli (90 avant 4.0.0) ; pendant une vidéo, celle qui tombe juste
+ * La fréquence de l'écran (2.26.1) : 120 Hz pour l'appli (4.1.0 ; 60 en 4.0.0, 90 avant) ; pendant une vidéo, celle qui tombe juste
  * avec ses images par seconde (30 / 60 → 60 Hz, 25 / 50 → 50 Hz si l'écran l'a, 24 → 120 Hz), sinon
  * 60 Hz. Une vidéo à 30 i/s sur un écran à 90 Hz montre ses images 3 fois chacune : régulier, mais
  * pour rien ; une à 25 i/s sur 90 Hz saccade. Ce n'est qu'une préférence : le système (ou la gestion
  * de la fréquence du fabricant) peut en décider autrement.
  */
 object DisplayRate {
-    /** 4.0.0 : 60 Hz pour toute l'appli (90 avant) ; la vague et le halo suivent chaque image. */
-    private const val APP_HZ = 60f
+    /**
+     * 4.1.0 : 120 Hz pour toute l'appli (à l'essai, demandé : les gels de ~0,4 à 1,2 s relevés par FreezeLog
+     * attendaient tous la fin du dessin, peut-être des changements de fréquence de l'écran) ; 60 Hz en 4.0.0, 90 avant.
+     */
+    private const val APP_HZ = 120f
     private const val VIDEO_FALLBACK_HZ = 60f
 
     /**
