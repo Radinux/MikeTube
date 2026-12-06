@@ -25,7 +25,8 @@ class Favorites private constructor(context: Context) {
 
     /** Import : ajoute à la fin ce qui manque. Renvoie le nombre ajouté. */
     fun addAll(list: List<VideoItem>): Int {
-        val fresh = list.filter { !contains(it.url) }.distinctBy { it.url }
+        val known = _items.value.mapTo(HashSet()) { it.url }
+        val fresh = list.filter { known.add(it.url) }
         if (fresh.isNotEmpty()) {
             _items.value = _items.value + fresh
             save()

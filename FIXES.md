@@ -177,6 +177,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
   (`persist.log.tag=S`). 4.1.0 ships a TEMPORARY main-thread watchdog (`player/FreezeLog.kt`, src/tune): stacks of the UI
   thread while blocked > 300 ms + blocking GC, in `Android/data/app.mikeneko/files/gels.log`. Pull it after a freeze,
   fix, then remove FreezeLog and its call in `Flavor.start`
+  First log (9 freezes): 7 × 0.4–1.2 s with the UI thread waiting in `HardwareRenderer.nSyncAndDrawFrame` (render
+  side, no app code), 1 × PlayerSettingsSheet composition (306 ms), 1 × the GitHub sync merge (656–695 ms, seen twice):
+  `Playlists.merge` compared every received track with every track of the playlist through `sameTrack` (a regex
+  per comparison), on the main thread → now one pass with a `trackKey` set (also `VideoLibrary.addMissing` and
+  `Favorites.addAll`; `TrackKeyTest`). The app runs at 120 Hz as a trial against the render-side freezes
 
 ### Music: rest of the redesign (chosen on Nov 3, finished on Nov 4)
 - [x] 1.10: Music home in rows (greeting, quick access, recently played, playlists, moods, live)

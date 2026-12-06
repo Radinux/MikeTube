@@ -35,7 +35,9 @@ class VideoLibrary private constructor(context: Context) {
     fun addShorts(list: List<VideoItem>) = addMissing(_shorts, "shorts", list.map { it.copy(isShort = true) })
 
     private fun addMissing(flow: MutableStateFlow<List<VideoItem>>, key: String, list: List<VideoItem>): Int {
-        val fresh = list.filter { v -> flow.value.none { sameTrack(it.url, v.url) } }.distinctBy { it.url }
+        // Une passe (4.1.0) : avant, chaque vidéo reçue était comparée à toute la liste
+        val known = flow.value.mapTo(HashSet()) { trackKey(it.url) }
+        val fresh = list.filter { known.add(trackKey(it.url)) }
         if (fresh.isNotEmpty()) {
             flow.value = flow.value + fresh
             save(key, flow.value)

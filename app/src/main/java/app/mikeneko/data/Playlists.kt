@@ -56,7 +56,10 @@ class Playlists private constructor(context: Context, file: String) {
             update { it + playlist }
             return true
         }
-        val fresh = items.filter { v -> existing.items.none { sameTrack(it.url, v.url) } }.distinctBy { it.url }
+        // Une passe, une clé par morceau ([trackKey], 4.1.0) : la synchro comparait chaque morceau reçu à chaque
+        // morceau de la playlist, expression régulière comprise, sur le fil de l'écran (~0,7 s de gel à 140 titres)
+        val known = existing.items.mapTo(HashSet()) { trackKey(it.url) }
+        val fresh = items.filter { known.add(trackKey(it.url)) }
         if (fresh.isNotEmpty()) change(existing.id) { it.copy(items = it.items + fresh) }
         return fresh.isNotEmpty()
     }
