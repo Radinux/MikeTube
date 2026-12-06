@@ -2,20 +2,26 @@
 
 <img src="docs/logo.svg" width="140" alt="Mikeneko logo: a calico cat head">
 
-# Mikeneko 三毛猫
+# MikeTune & MikeTube 三毛猫
 
-ฅ^•ﻌ•^ฅ **A free YouTube client for Android, made of liquid glass** ✧･ﾟ<br>
+ฅ^•ﻌ•^ฅ **Two free YouTube apps for Android, made of liquid glass** ✧･ﾟ<br>
 No ads · no Google account · with cat ears (=^･ω･^=)
 
-[![Latest release](https://img.shields.io/github/v/release/Radinux/Mikeneko?style=for-the-badge&color=E07A2E&label=version)](https://github.com/Radinux/Mikeneko/releases/latest)
+[![MikeTune](https://img.shields.io/github/v/release/Radinux/MikeTune?style=for-the-badge&color=E07A2E&label=MikeTune)](https://github.com/Radinux/MikeTune/releases/latest)
+[![MikeTube](https://img.shields.io/github/v/release/Radinux/MikeTube?style=for-the-badge&color=8A8580&label=MikeTube)](https://github.com/Radinux/MikeTube/releases/latest)
 ![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-55504D?style=for-the-badge)](LICENSE)
 
-### [⛩️ Download Mikeneko ⛩️](https://github.com/Radinux/Mikeneko/releases/latest)
+### [🎧 Download MikeTune (music)](https://github.com/Radinux/MikeTune/releases/latest) · [📺 Download MikeTube (videos)](https://github.com/Radinux/MikeTube/releases/latest)
 
 </div>
+
+Formerly **Mikeneko** (until 3.11). Since 4.0.0 it is two apps built from this same code:
+**MikeTune** for music (it replaces Mikeneko and keeps its data) and **MikeTube** for videos. The code
+lives in both repositories, [Radinux/MikeTune](https://github.com/Radinux/MikeTune) and
+[Radinux/MikeTube](https://github.com/Radinux/MikeTube); each one publishes its own app's releases.
 
 ---
 
@@ -47,9 +53,9 @@ No ads · no Google account · with cat ears (=^･ω･^=)
 
 ## 🎴 Install (｀・ω・´)ゞ
 
-1. Download the latest APK from the
-   [releases page](https://github.com/Radinux/Mikeneko/releases/latest)
-   (`arm64-v8a`, for every recent phone).
+1. Download the latest APK: [MikeTune](https://github.com/Radinux/MikeTune/releases/latest) for music,
+   [MikeTube](https://github.com/Radinux/MikeTube/releases/latest) for videos
+   (`arm64-v8a`, for every recent phone). Mikeneko 3.x updates itself to MikeTune.
 2. Open it on the phone and allow the install.
 3. That's it: the app then updates itself ٩(◕‿◕)۶
 
@@ -63,7 +69,9 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - 4.0.0: **Mikeneko becomes two apps**: **MikeTune** for music (it replaces Mikeneko and keeps all its
   data) and **MikeTube** for videos (a new app). MikeTune opens straight on the music, with its own dock (Home,
   Search, Library, Account; the music pill sits above it, settings are in Account); MikeTube has Home, Shorts, Subscriptions, Library and Account. Video data reaches MikeTube through
-  the GitHub sync or a backup. Each app updates from its own releases.
+  the GitHub sync or a backup. Each app has its own repository and updates from its own releases
+  ([MikeTune](https://github.com/Radinux/MikeTune), [MikeTube](https://github.com/Radinux/MikeTube));
+  the Mikeneko repository is archived. In the code, each app keeps only its own screens.
 - New **About** page in both apps: the cat, the version, what the app does, updates, the tutorial, the
   sister app, the source code and the projects each app thanks.
 - All liquid glass gets a **light frost** (a soft blur under the refraction and a milky veil), so the glass
@@ -757,6 +765,10 @@ The only account Mikeneko knows is an optional GitHub one, used as an encrypted 
 ## 🎋 Structure
 
 ```
+app/src/main/   code shared by both apps (data, sync, player core, common settings)
+app/src/tune/   MikeTune only (music screens, lyrics, imports)
+app/src/tube/   MikeTube only (video screens, Shorts, comments, For you)
+
 app/src/main/java/app/mikeneko/
 ├── MikenekoApp.kt          NewPipe init, thumbnail cache (yt-dlp installs on demand)
 ├── MainActivity.kt         edge-to-edge, shared links, system PiP, full screen, cleanup after 15 min

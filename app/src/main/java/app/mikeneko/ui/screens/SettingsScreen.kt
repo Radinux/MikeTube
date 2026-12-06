@@ -625,7 +625,7 @@ private fun AboutSection(context: Context) {
         AboutRow(MkIcons.Rewind, stringResource(R.string.tuto_replay), null) { app.mikeneko.update.Tutorial.replay() }
         Divider()
         AboutRow(if (app.mikeneko.BuildConfig.MUSIC) MkIcons.Video else MkIcons.Music, stringResource(R.string.about_sister), stringResource(R.string.about_sister_text)) {
-            runCatching { uri.openUri(RELEASES_PAGE) }
+            runCatching { uri.openUri(SISTER_PAGE) }
         }
         Divider()
         AboutRow(MkIcons.Globe, stringResource(R.string.about_source), stringResource(R.string.about_license)) { runCatching { uri.openUri(SOURCE_PAGE) } }
@@ -666,8 +666,9 @@ private fun AboutRow(icon: ImageVector, title: String, subtitle: String?, onClic
     }
 }
 
-private const val SOURCE_PAGE = "https://github.com/Radinux/Mikeneko"
-private const val RELEASES_PAGE = "https://github.com/Radinux/Mikeneko/releases"
+/** 4.0.0 : chaque appli a son dépôt (le code est le même dans les deux) ; l'appli sœur, la dernière release de l'autre. */
+private val SOURCE_PAGE = "https://github.com/" + if (app.mikeneko.BuildConfig.MUSIC) "Radinux/MikeTune" else "Radinux/MikeTube"
+private val SISTER_PAGE = "https://github.com/" + (if (app.mikeneko.BuildConfig.MUSIC) "Radinux/MikeTube" else "Radinux/MikeTune") + "/releases/latest"
 
 /**
  * Les mises à jour depuis GitHub (voir AppUpdates) : l'état et un bouton (vérifier, autoriser

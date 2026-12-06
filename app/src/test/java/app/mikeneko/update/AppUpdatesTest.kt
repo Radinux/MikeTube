@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 3.11.6 : avec MikeTune et MikeTube publiées au même endroit, chaque appli ne prend que ses releases. */
+/** 4.0.0 : chaque appli lit les releases de son propre dépôt, et n'y prend que son APK. */
 class AppUpdatesTest {
     private fun release(tag: String, vararg apks: String, draft: Boolean = false, pre: Boolean = false) = JSONObject()
         .put("tag_name", tag)
@@ -16,37 +16,34 @@ class AppUpdatesTest {
         .put("html_url", "https://example.invalid/$tag")
         .put("assets", JSONArray().apply { apks.forEach { put(JSONObject().put("name", it).put("browser_download_url", "https://example.invalid/$it")) } })
 
-    @Test fun oldReleaseIsTaken() {
-        val r = AppUpdates.releaseFrom(release("v3.11.5", "Mikeneko-3.11.5.apk"), AppUpdates.TUNE)!!
-        assertEquals("3.11.5", r.version)
-        assertEquals("https://example.invalid/Mikeneko-3.11.5.apk", r.apkUrl)
+    @Test fun eachAppHasItsRepository() {
+        assertEquals("Radinux/MikeTune", AppUpdates.TUNE.repo)
+        assertEquals("Radinux/MikeTube", AppUpdates.TUBE.repo)
     }
 
     @Test fun tuneReleaseIsTaken() {
-        assertEquals("4.0.1", AppUpdates.releaseFrom(release("tune-v4.0.1", "MikeTune-4.0.1.apk"), AppUpdates.TUNE)!!.version)
+        val r = AppUpdates.releaseFrom(release("v4.0.1", "MikeTune-4.0.1.apk"), AppUpdates.TUNE)!!
+        assertEquals("4.0.1", r.version)
+        assertEquals("https://example.invalid/MikeTune-4.0.1.apk", r.apkUrl)
     }
 
-    @Test fun tubeReleaseIsIgnored() {
-        assertNull(AppUpdates.releaseFrom(release("tube-v4.0.3", "MikeTube-4.0.3.apk"), AppUpdates.TUNE))
+    @Test fun tubeReleaseIsTaken() {
+        assertEquals("4.0.3", AppUpdates.releaseFrom(release("v4.0.3", "MikeTube-4.0.3.apk"), AppUpdates.TUBE)!!.version)
     }
 
-    @Test fun foreignApkInOwnTagIsIgnored() {
+    @Test fun theOtherAppsApkIsNeverTaken() {
         assertNull(AppUpdates.releaseFrom(release("v4.0.0", "MikeTube-4.0.0.apk"), AppUpdates.TUNE))
+        assertNull(AppUpdates.releaseFrom(release("v4.0.0", "MikeTune-4.0.0.apk"), AppUpdates.TUBE))
+        assertNull(AppUpdates.releaseFrom(release("v3.11.5", "Mikeneko-3.11.5.apk"), AppUpdates.TUNE))
     }
 
-    @Test fun ownApkIsPickedAmongOthers() {
-        val r = AppUpdates.releaseFrom(release("tune-v4.0.0", "MikeTube-4.0.0.apk", "MikeTune-4.0.0.apk"), AppUpdates.TUNE)!!
+    @Test fun itsOwnApkAmongOthers() {
+        val r = AppUpdates.releaseFrom(release("v4.0.0", "MikeTube-4.0.0.apk", "MikeTune-4.0.0.apk"), AppUpdates.TUNE)!!
         assertEquals("https://example.invalid/MikeTune-4.0.0.apk", r.apkUrl)
     }
 
-    @Test fun draftsAndPrereleasesAreIgnored() {
-        assertNull(AppUpdates.releaseFrom(release("tune-v4.1.0", "MikeTune-4.1.0.apk", draft = true), AppUpdates.TUNE))
-        assertNull(AppUpdates.releaseFrom(release("tune-v4.1.0", "MikeTune-4.1.0.apk", pre = true), AppUpdates.TUNE))
-    }
-
-    @Test fun tubeTakesOnlyItsOwn() {
-        assertEquals("4.0.3", AppUpdates.releaseFrom(release("tube-v4.0.3", "MikeTube-4.0.3.apk"), AppUpdates.TUBE)!!.version)
-        assertNull(AppUpdates.releaseFrom(release("tune-v4.0.1", "MikeTune-4.0.1.apk"), AppUpdates.TUBE))
-        assertNull(AppUpdates.releaseFrom(release("v3.11.5", "Mikeneko-3.11.5.apk"), AppUpdates.TUBE))
+    @Test fun draftsAndPreReleasesAreSkipped() {
+        assertNull(AppUpdates.releaseFrom(release("v4.1.0", "MikeTune-4.1.0.apk", draft = true), AppUpdates.TUNE))
+        assertNull(AppUpdates.releaseFrom(release("v4.1.0", "MikeTune-4.1.0.apk", pre = true), AppUpdates.TUNE))
     }
 }

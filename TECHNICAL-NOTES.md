@@ -498,24 +498,22 @@ Format (`android.util.Xml`, serializer and pull parser):
 
 ## 8 quinquies. Updates from GitHub (2.1.0, moved in 2.6.7)
 
-- Since 2.6.7, the source and the releases live together in the **public** repository
-  `Radinux/Mikeneko`. From 2.1.0 to 2.6.6, the APKs were published on `Radinux/Mikeneko-releases`
-  (now archived: its releases stay downloadable) while the code was private. 2.6.7 was published on
-  both repositories, so phones still checking the old one move over. No token in the APK (it would be
-  extractable).
-- **Own releases only (3.11.6)**, ahead of the split into MikeTune (music, keeps `app.mikeneko`) and
-  MikeTube (video, `app.mikeneko.tube`) in 4.0.0 with separate tags: `AppUpdates.latest()` lists
-  `/releases?per_page=30` instead of `/releases/latest`, keeps published releases (no drafts or
-  prereleases) whose tag is `tune-v<digit>…` or the legacy `v<digit>…` and which hold an APK named
-  `MikeTune…` or `Mikeneko…`, then takes the highest version (`AppUpdatesTest`). Installs older than
-  3.11.6 still read `/releases/latest` and its first APK: **always publish MikeTube releases with
-  `--latest=false`**, so the latest release is always a music one.
-- **Publishing**: build, commit, push, then
-  `gh release create v<version> app/build/outputs/apk/release/app-arm64-v8a-release.apk --repo Radinux/Mikeneko --target main --title "Mikeneko <version>" --notes "<What's new>"`,
-  then rename the attached file:
-  `gh api -X PATCH repos/Radinux/Mikeneko/releases/assets/<id> -f name=Mikeneko-<version>.apk`.
-  The tag name must be `v` + versionName (the tag also marks the exact source of the APK, for the
-  GPL); the app takes the release's first `.apk` file.
+- **4.0.0: one repository per app**, `Radinux/MikeTune` and `Radinux/MikeTube`, both holding the same
+  full source (push to both: remotes `origin` = MikeTune, `tube` = MikeTube). Each publishes only its own
+  app's releases, tags `v<version>`. `AppUpdates.TUNE` / `TUBE` hold the repository, the tag prefix and the
+  APK name prefix; an app lists `/repos/<its repo>/releases?per_page=30`, keeps published releases (no
+  drafts or prereleases) with its tag and an APK named `MikeTune…` / `MikeTube…`, and takes the highest
+  version (`AppUpdatesTest`). Settings › About opens the app's own repository and the sister app's latest
+  release.
+- `Radinux/Mikeneko` (2.6.7 to 3.11, code and releases) is **archived**, its README points to the two new
+  repositories. Its last release, `v4.0.0` = **MikeTune 4.0.0** (APK `MikeTune-4.0.0.apk`, the only APK),
+  is how installed Mikeneko 3.x move over: they read `/releases/latest` of that repository and its first
+  APK, and MikeTune keeps the `app.mikeneko` id and the signing key. Before that, from 2.1.0 to 2.6.6, the
+  APKs were on `Radinux/Mikeneko-releases` (archived too). No token in the APK (it would be extractable).
+- **Publishing**: build, commit, push to both repositories, copy the APK to `MikeTune-<version>.apk`, then
+  `gh release create v<version> MikeTune-<version>.apk --repo Radinux/MikeTune --target main --title "MikeTune <version>" --notes "<What's new>"`
+  (same with `tube` / `MikeTube`). The tag name must be `v` + versionName (the tag also marks the exact
+  source of the APK, for the GPL); the APK name must start with the app's name.
 - 2.1.2: `UpdatePill` (a glass pill at the top, "Mikeneko X is ready · Update", ✕ later) as soon as
   the APK is downloaded; it replaces the toast. And `UpdateRow`'s buttons are in a `FlowRow` (text
   `maxLines = 1`, `softWrap = false`): in a `Row`, "What's new" got squashed and wrapped letter by

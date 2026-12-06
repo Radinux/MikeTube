@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] 4.0.0: one GitHub repository per app (Radinux/MikeTune, Radinux/MikeTube, same code in both); updates and
+  About links follow; Radinux/Mikeneko archived after a last release (MikeTune 4.0.0) that moves Mikeneko 3.x over
 - [x] 4.0.0: each app keeps only its own code (user asked): the music UI moved to `src/tune`, the video UI to
   `src/tube`, one `MikenekoRoot` per app, shared code reaches the app through `Flavor`; dead code removed
   (music/video "parking", old video home feed, unused helpers, icons and 13 unused strings, unused imports)

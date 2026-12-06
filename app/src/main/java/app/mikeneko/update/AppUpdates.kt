@@ -21,8 +21,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Les mises à jour de Mikeneko, depuis les releases GitHub du dépôt public Radinux/Mikeneko (le code
- * et les APK au même endroit depuis 2.6.7 ; avant, les APK étaient sur Radinux/Mikeneko-releases,
+ * Les mises à jour, depuis les releases GitHub du dépôt public de l'appli (4.0.0 : Radinux/MikeTune ou
+ * Radinux/MikeTube ; de 2.6.7 à 3.11, Radinux/Mikeneko ; avant, les APK étaient sur Radinux/Mikeneko-releases,
  * archivé). Aucun jeton dans l'APK.
  *
  * Au lancement et au retour dans l'appli (toutes les 4 h au plus), on demande la dernière release. Plus récente que la
@@ -33,19 +33,17 @@ import org.json.JSONObject
  */
 object AppUpdates {
     /**
-     * Les releases du dépôt, les plus récentes d'abord (3.11.6). Avant, « la dernière release » et son
-     * premier APK : avec deux applis publiées au même endroit (MikeTune et MikeTube, 4.0.0), chacune doit
-     * ne prendre que les siennes, sinon elle installerait l'autre.
+     * 4.0.0 : chaque appli a son dépôt (Radinux/MikeTune, Radinux/MikeTube ; Radinux/Mikeneko est archivé,
+     * sa dernière release est MikeTune 4.0.0 pour les Mikeneko installés). Ses releases, les plus récentes
+     * d'abord ; seules comptent celles dont le tag (« v4.0.1 ») et l'APK (« MikeTune-4.0.1.apk ») sont les siens.
      */
-    private const val RELEASES = "https://api.github.com/repos/Radinux/Mikeneko/releases?per_page=30"
-    /** MikeTune : ses tags « tune-v4.0.1 » et les anciens « v3.11.5 » (Mikeneko), ses APK « MikeTune-4.0.1.apk » et « Mikeneko-3.11.5.apk ». */
-    internal val TUNE = Channel(tags = listOf("tune-v", "v"), apks = listOf("MikeTune", "Mikeneko"))
-    /** MikeTube : ses tags « tube-v4.0.1 », ses APK « MikeTube-4.0.1.apk ». */
-    internal val TUBE = Channel(tags = listOf("tube-v"), apks = listOf("MikeTube"))
-    /** Les releases de cette appli (4.0.0 : les deux sont publiées dans le même dépôt). */
+    internal val TUNE = Channel(repo = "Radinux/MikeTune", tags = listOf("v"), apks = listOf("MikeTune"))
+    internal val TUBE = Channel(repo = "Radinux/MikeTube", tags = listOf("v"), apks = listOf("MikeTube"))
+    /** Les releases de cette appli. */
     private val MINE = if (app.mikeneko.BuildConfig.MUSIC) TUNE else TUBE
+    private val RELEASES = "https://api.github.com/repos/${MINE.repo}/releases?per_page=30"
 
-    internal class Channel(val tags: List<String>, val apks: List<String>)
+    internal class Channel(val repo: String, val tags: List<String>, val apks: List<String>)
     /** Une vérification toutes les 4 h au plus (une par jour avant 2.12.0). */
     const val CHECK_EVERY_MS = 4 * 60 * 60_000L
 
