@@ -583,7 +583,7 @@
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_instrumental_text">Pas de paroles : juste de la musique.</string>
     <string name="lyrics_source">Paroles : YouTube Music, LRCLIB (lrclib.net)</string>
-    <string name="lyrics_romanized">Romanisé</string>
+    <string name="lyrics_translate">Traduire les paroles</string>
     <string name="lyrics_sync">Décalées ?</string>
     <string name="lyrics_sync_offset">Décalées de %1$s</string>
     <string name="lyrics_sync_done">OK</string>

@@ -135,10 +135,11 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
         offset = ms.coerceIn(-LyricsOffsets.LIMIT, LyricsOffsets.LIMIT)
         trackKey?.let { LyricsOffsets.set(context, it, offset) }
     }
-    // Les paroles en alphabet latin sous chaque ligne (4.0.0), quand elles sont dans une autre écriture :
-    // le réglage est gardé ; calculées hors de l'écran (le dictionnaire japonais se charge la 1re fois)
+    // Le bouton de traduction (4.0.0) : sous chaque ligne, sa traduction dans la langue de l'appli, et
+    // d'abord sa version en alphabet latin quand elle est dans une autre écriture (japonais en romaji…).
+    // Le réglage est gardé ; tout est calculé hors de l'écran (le dictionnaire japonais se charge la 1re fois)
     val prefs = remember { context.getSharedPreferences("paroles", android.content.Context.MODE_PRIVATE) }
-    var romanOn by remember { mutableStateOf(prefs.getBoolean("romanise", true)) }
+    var translateOn by remember { mutableStateOf(prefs.getBoolean("traduire", false)) }
     val found = (state as? LyricsState.Found)?.lyrics
     val lyricLines = remember(found) {
         when {
@@ -148,9 +149,17 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
         }
     }
     val romanUseful = remember(lyricLines) { app.mikeneko.data.Romanizer.useful(lyricLines) }
-    val roman by androidx.compose.runtime.produceState<List<String?>?>(null, lyricLines, romanOn && romanUseful) {
+    val target = remember { app.mikeneko.settings.AppLocale.language() }
+    val translation by androidx.compose.runtime.produceState<app.mikeneko.data.LyricsTranslator.Translation?>(null, lyricLines, translateOn) {
         value = null
-        if (romanOn && romanUseful) {
+        if (translateOn && lyricLines.isNotEmpty()) value = app.mikeneko.data.LyricsTranslator.translate(lyricLines, target)
+    }
+    // Déjà dans la langue de l'appli : ni traduction ni romanisation
+    val sameLanguage = translation?.sameLanguage(target) == true
+    val translated = translation?.lines?.takeUnless { sameLanguage }
+    val roman by androidx.compose.runtime.produceState<List<String?>?>(null, lyricLines, translateOn && romanUseful && !sameLanguage) {
+        value = null
+        if (translateOn && romanUseful && !sameLanguage) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.mikeneko.data.Romanizer.romanize(lyricLines) }
         }
     }
@@ -200,13 +209,14 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                                 Modifier.align(Alignment.Center),
                             )
                             is LyricsState.Found -> when {
-                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(s.lyrics, roman, offset, adjusting, ::shift)
+                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(s.lyrics, roman, translated, offset, adjusting, ::shift)
                                 !s.lyrics.plain.isNullOrBlank() -> Column(
                                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
                                 ) {
                                     lyricLines.forEachIndexed { i, line ->
                                         Text(line, color = Pelage.Texte, fontSize = 17.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
                                         roman?.getOrNull(i)?.let { Romanized(it, Pelage.Texte.copy(alpha = 0.6f), 13.sp) }
+                                        translated?.getOrNull(i)?.let { Translated(it, Pelage.RouxClair.copy(alpha = 0.75f), 13.sp) }
                                     }
                                 }
                                 else -> EmptyCat(stringResource(R.string.lyrics_instrumental), stringResource(R.string.lyrics_instrumental_text), Modifier.align(Alignment.Center))
@@ -225,11 +235,14 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (romanUseful) {
-                            Capsule(stringResource(R.string.lyrics_romanized), selected = romanOn) {
-                                romanOn = !romanOn
-                                prefs.edit().putBoolean("romanise", romanOn).apply()
-                            }
+                        androidx.compose.material3.FilledIconToggleButton(
+                            checked = translateOn,
+                            onCheckedChange = {
+                                translateOn = it
+                                prefs.edit().putBoolean("traduire", it).apply()
+                            },
+                        ) {
+                            Icon(MkIcons.Translate, stringResource(R.string.lyrics_translate), modifier = Modifier.size(22.dp))
                         }
                         if (synced) {
                             Capsule(
@@ -260,6 +273,15 @@ private fun Romanized(text: String, color: Color, size: androidx.compose.ui.unit
     Text(text, Modifier.padding(top = 2.dp), color = color, fontSize = size, lineHeight = size * 1.3f, fontWeight = FontWeight.SemiBold)
 }
 
+/** La traduction de la ligne, sous l'originale (et sous sa version romanisée) : en italique. */
+@Composable
+private fun Translated(text: String, color: Color, size: androidx.compose.ui.unit.TextUnit) {
+    Text(
+        text, Modifier.padding(top = 2.dp), color = color, fontSize = size, lineHeight = size * 1.3f,
+        fontWeight = FontWeight.Medium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+    )
+}
+
 /** « +1.5 s », « −13.0 s » : le décalage des paroles (négatif : elles arrivent plus tôt). */
 private fun seconds(ms: Long): String = (if (ms < 0) "\u2212" else "+") + "%.1f s".format(kotlin.math.abs(ms) / 1000f)
 
@@ -287,7 +309,7 @@ private const val REACTION_MS = 300L
  * saute plus : il dit « c'est elle qu'on entend », et le décalage se cale dessus.
  */
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, offset: Long, adjusting: Boolean, shift: (Long) -> Unit) {
+private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List<String?>?, offset: Long, adjusting: Boolean, shift: (Long) -> Unit) {
     val lines = lyrics.synced
     val list = rememberLazyListState()
     var position by remember { mutableLongStateOf(PlayerHolder.progress().first) }
@@ -341,6 +363,7 @@ private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, offset: Long, ad
                         fontWeight = FontWeight.ExtraBold,
                     )
                     roman?.getOrNull(index)?.let { Romanized(it, color.copy(alpha = color.alpha * 0.75f), if (active) 15.sp else 14.sp) }
+                    translated?.getOrNull(index)?.let { Translated(it, color.copy(alpha = color.alpha * 0.6f), if (active) 15.sp else 14.sp) }
                 }
             }
         }

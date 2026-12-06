@@ -73,6 +73,8 @@ object MkIcons {
     val Forward = stroke("avancer", "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8 M21 3v5h-5")
     // Tracés Lucide (licence ISC)
     val Globe = stroke("langue", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M2 12h20 M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z")
+    /** Traduire (4.0.0, paroles) : un caractère et un A (tracé Lucide « languages », licence ISC). */
+    val Translate = stroke("traduire", "M5 8l6 6 M4 14l6-6 2-3 M2 5h12 M7 2h1 M22 22l-5-10-5 10 M14 18h6")
     val MapPin = stroke("region", "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 7a3 3 0 1 1 0 6a3 3 0 1 1 0-6z")
     val Clock = stroke("historique", "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 7v5l3 2")
     val Trash = stroke("effacer", "M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3")

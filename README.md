@@ -77,8 +77,10 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - **Imports find the right song more often**: by its ISRC code when the file has one, otherwise only a
   result whose artist really matches and whose length is within 4 seconds, preferring the official album
   track.
-- **Romanized lyrics**: under each line in another script, its version in the Latin alphabet (a
-  "Romanized" button turns it on or off). Japanese is read word by word with its context (Kuromoji and
+- **Translated lyrics**: the translate button in the lyrics sheet shows, under each line, its translation
+  into the app's language (a free online translation service, no key or account; only the lyrics are
+  sent), and first its version in the Latin alphabet when it's in another script. Nothing is added to
+  lyrics already in the app's language. Japanese is read word by word with its context (Kuromoji and
   its IPADIC dictionary, in MikeTune only: about 13 MB) and written in Hepburn romaji; Korean, Chinese
   (pinyin), Cyrillic, Greek, Arabic, Thai and the rest through Android's own transliterator (Android 10+).
 - **Lyrics come from YouTube Music first**, for the exact song playing, synced line by line most of the

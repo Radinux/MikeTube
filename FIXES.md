@@ -12,6 +12,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
   drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
   calls the current handler (`rememberUpdatedState`) and targets the expected queue position
+- [x] 4.0.0: the "Romanized" capsule becomes a translate icon button (user asked): on → under each line the
+  romanized version (non-Latin scripts) then the translation into `AppLocale.language()`
+  (`data/LyricsTranslator.kt`: one POST per song to a free keyless web translation endpoint, `sl=auto`, lines
+  joined by "\n" and split back, one line at a time if the count differs; detected language at index 2;
+  nothing shown when it is already the app language). Saved (`paroles`/`traduire`, off by default), cached 6 h
 - [x] 4.0.0: lyrics sheet footer squashed the lyrics once the Romanized button was there (seen on the phone):
   the source text had `weight(1f)` next to two buttons, got ~0 width and wrapped one letter per line → a
   row taller than the sheet. Buttons now in a right-aligned `FlowRow`, the source on its own single line.
