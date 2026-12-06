@@ -641,7 +641,8 @@ object PlayerHolder {
      */
     private fun NowPlaying.canonical(): NowPlaying {
         if (!audioOnly || live) return this
-        val t = canonicalTrack(url) ?: return this
+        // Pas dans la file (ouvert d'ailleurs) : au moins le nom de la chaîne sans « - Topic » ni « VEVO »
+        val t = canonicalTrack(url) ?: return copy(channel = cleanArtist(channel))
         return copy(
             title = t.title,
             channel = t.channel.ifBlank { cleanArtist(channel) },
