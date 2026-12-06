@@ -76,6 +76,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   and albums, so they show offline.
 - The vinyl's speed follows the tempo much more (×0.35 to ×2.5 instead of ×0.67 to ×1.33).
 - The progress bars of the music player and of the music pill move every frame instead of 4 times a second.
+- The whole app runs at **120 frames per second** (60 in 4.0), and the music player's wave follows every frame.
+- The GitHub sync merges playlists in one pass: it no longer freezes the app for a moment with long playlists.
 
 ### 4.0
 
