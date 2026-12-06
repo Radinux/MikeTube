@@ -172,7 +172,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## To do
 
-- [ ] MikeTune 4.0.0: freezes seen as « the capsule freezes » (the vinyl is the only moving thing; the phone's gfxinfo shows
+- [x] MikeTune 4.0.0: freezes seen as « the capsule freezes » (the vinyl is the only moving thing; the phone's gfxinfo shows
   ~15 frames of 350 ms to 1 s in an hour). Not the GitHub sync (one gist write in that hour); the phone keeps no app logs
   (`persist.log.tag=S`). 4.1.0 ships a TEMPORARY main-thread watchdog (`player/FreezeLog.kt`, src/tune): stacks of the UI
   thread while blocked > 300 ms + blocking GC, in `Android/data/app.mikeneko/files/gels.log`. Pull it after a freeze,
@@ -184,6 +184,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
   `Favorites.addAll`; `TrackKeyTest`). 120 Hz was tried against the render-side freezes: no effect (still 0.4–0.6 s
   waits in nSyncAndDrawFrame / relayoutWindow), kept for its smoothness. Those freezes are not seen on an older
   phone running 4.0.0: they look specific to the device (its display driver / system), not to app work
+  → 4.1.1: still ~1 a minute on 4.1.0, all waiting on the system (drawing or window layout), and the same freezes
+  show in MikeTube: they come with the phone's Android 17 system update, not the app. FreezeLog is removed with its
+  call in `Flavor.start`, and its `gels.log` / `gels.old.log` files are deleted at launch
 
 ### Music: rest of the redesign (chosen on Nov 3, finished on Nov 4)
 - [x] 1.10: Music home in rows (greeting, quick access, recently played, playlists, moods, live)

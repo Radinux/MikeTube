@@ -16,7 +16,11 @@ object Flavor {
     fun start(context: android.content.Context) {
         app.mikeneko.player.TrackAnalyzer.watch(context)
         app.mikeneko.data.OfflineLyrics.watch(context)
-        app.mikeneko.player.FreezeLog.start(context) // TEMPORAIRE (4.1.0) : les gels, voir FreezeLog
+        // Le relevé des gels de 4.1.0 (FreezeLog) est retiré en 4.1.1 : les gels venaient d'Android 17 sur le
+        // téléphone, pas de l'appli. On efface ses fichiers, hors du fil de l'écran
+        Thread {
+            context.getExternalFilesDir(null)?.let { dir -> listOf("gels.log", "gels.old.log").forEach { java.io.File(dir, it).delete() } }
+        }.start()
     }
 
     /** Les shaders de la musique (vague, halo de la pochette) compilés en fond, au lancement. */
