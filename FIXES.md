@@ -12,6 +12,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
   drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
   calls the current handler (`rememberUpdatedState`) and targets the expected queue position
+- [x] 4.0.0: lyrics sheet footer squashed the lyrics once the Romanized button was there (seen on the phone):
+  the source text had `weight(1f)` next to two buttons, got ~0 width and wrapped one letter per line → a
+  row taller than the sheet. Buttons now in a right-aligned `FlowRow`, the source on its own single line.
+  Romaji: a word ending in っ lost it before the next word (終わっ + た → "owata") → carried over ("owatta")
 - [x] 4.0.0: romanized lyrics under each line (user asked; Japanese with kanji chosen, +13 MB): `data/Romanizer.kt`;
   Japanese (lyrics with any kana) → `JapaneseReadings` (tune flavor: Kuromoji IPADIC tokenizer, readings in
   context, `SoftReference`, R8 keep: it loads its .bin next to its classes; tube flavor: stub) → own Hepburn

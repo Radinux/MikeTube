@@ -41,16 +41,26 @@ object Romanizer {
     /** Les mots en romaji, séparés par des espaces ; les terminaisons (auxiliaires, suffixes) collées au mot. */
     internal fun wordsToRomaji(words: List<JapaneseWord>): String {
         val out = StringBuilder()
+        // Un っ en fin de mot double la consonne du mot suivant (終わっ + た → owatta)
+        var sokuon = false
         for (w in words) {
+            val kana = (w.reading ?: w.surface).let { if (sokuon) "ッ$it" else it }
+            val glued = sokuon
+            sokuon = false
             val text = when {
                 w.pos == "記号" || w.surface.none { isKana(it) || isHan(it) } -> punctuation(w.surface)
                 w.pos == "助詞" && w.surface == "は" -> "wa"
                 w.pos == "助詞" && w.surface == "へ" -> "e"
                 w.pos == "助詞" && w.surface == "を" -> "o"
-                else -> kanaToRomaji(w.reading ?: w.surface)
+                else -> {
+                    if (kana.length > 1 && (kana.last() == 'ッ' || kana.last() == 'っ')) {
+                        sokuon = true
+                        kanaToRomaji(kana.dropLast(1))
+                    } else kanaToRomaji(kana)
+                }
             }
             if (text.isBlank()) { out.append(' '); continue }
-            val attach = w.pos == "助動詞" || w.pos2 == "接尾" || w.pos2 == "接続助詞" && w.surface in setOf("て", "で", "ば") ||
+            val attach = glued || w.pos == "助動詞" || w.pos2 == "接尾" || w.pos2 == "接続助詞" && w.surface in setOf("て", "で", "ば") ||
                 (w.pos == "記号" && text.first() in ",.!?)」』")
             if (out.isNotEmpty() && !attach && out.last() != ' ') out.append(' ')
             out.append(text)

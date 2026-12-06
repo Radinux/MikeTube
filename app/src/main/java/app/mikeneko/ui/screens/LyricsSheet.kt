@@ -217,22 +217,16 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                     AnimatedVisibility(synced && adjusting) {
                         SyncBar(offset, ::shift)
                     }
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    // Les boutons à droite, la source en dessous sur une ligne (4.0.0 : à côté de deux boutons,
+                    // elle n'avait plus de largeur et s'écrivait une lettre par ligne, très haut, sur les paroles)
+                    // (et passent à la ligne s'ils ne tiennent pas côte à côte, avec un grand texte)
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(
-                            stringResource(R.string.lyrics_source),
-                            Modifier.weight(1f).padding(vertical = 4.dp),
-                            color = Pelage.Gris.copy(alpha = 0.7f),
-                            fontSize = 11.sp,
-                        )
                         if (romanUseful) {
-                            Capsule(
-                                stringResource(R.string.lyrics_romanized),
-                                Modifier.padding(end = 6.dp),
-                                selected = romanOn,
-                            ) {
+                            Capsule(stringResource(R.string.lyrics_romanized), selected = romanOn) {
                                 romanOn = !romanOn
                                 prefs.edit().putBoolean("romanise", romanOn).apply()
                             }
@@ -249,6 +243,14 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                             ) { adjusting = !adjusting }
                         }
                     }
+                    Text(
+                        stringResource(R.string.lyrics_source),
+                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 8.dp),
+                        color = Pelage.Gris.copy(alpha = 0.7f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
     }
 }
 

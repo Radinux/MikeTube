@@ -26,6 +26,10 @@ class RomanizerTest {
         assertEquals("wasurenaide", Romanizer.wordsToRomaji(words))
     }
 
+    @Test fun smallTsuAtTheEndOfAWordDoublesTheNextOne() {
+        assertEquals("juu gonengo, machijikan wa owatta", Romanizer.wordsToRomaji(JapaneseReadings.words("十五年後、待ち時間は終わった")!!))
+    }
+
     @Test fun latinLinesAreLeftAlone() {
         assertFalse(Romanizer.hasForeignLetters("Let go and beg for freedom"))
         assertTrue(Romanizer.hasForeignLetters("사랑해"))
