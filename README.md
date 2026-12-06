@@ -77,6 +77,10 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - **Imports find the right song more often**: by its ISRC code when the file has one, otherwise only a
   result whose artist really matches and whose length is within 4 seconds, preferring the official album
   track.
+- **Romanized lyrics**: under each line in another script, its version in the Latin alphabet (a
+  "Romanized" button turns it on or off). Japanese is read word by word with its context (Kuromoji and
+  its IPADIC dictionary, in MikeTune only: about 13 MB) and written in Hepburn romaji; Korean, Chinese
+  (pinyin), Cyrillic, Greek, Arabic, Thai and the rest through Android's own transliterator (Android 10+).
 - **Lyrics come from YouTube Music first**, for the exact song playing, synced line by line most of the
   time; LRCLIB stays as the fallback (songs YouTube Music has no lyrics for, or only plain text).
 - The **vinyl of the little player spins with the music**: its speed follows the song's tempo (found from
@@ -770,6 +774,9 @@ Code comments are in French. Ideas and bug reports are welcome in the issues.
 - [youtubedl-android](https://github.com/yausername/youtubedl-android) / yt-dlp.
 - [ShazamIO](https://github.com/dotX12/ShazamIO) (MIT) and [SongRec](https://github.com/marin-m/SongRec)
   (GPL-3.0): the audio fingerprint used to recognize songs is a Kotlin port of their algorithm.
+- [Kuromoji](https://github.com/atilika/kuromoji) (Apache-2.0) and its IPADIC dictionary (NAIST, IPADIC
+  license): reading Japanese lyrics to write them in romaji (MikeTune).
+- [LRCLIB](https://lrclib.net): free synced lyrics, the fallback when YouTube Music has none.
 - **M PLUS Rounded 1c** font (The M+ FONTS Project Authors), SIL Open Font License 1.1, trimmed to
   Latin, kana and "三毛猫".
 

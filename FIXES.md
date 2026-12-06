@@ -12,6 +12,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
   drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
   calls the current handler (`rememberUpdatedState`) and targets the expected queue position
+- [x] 4.0.0: romanized lyrics under each line (user asked; Japanese with kanji chosen, +13 MB): `data/Romanizer.kt`;
+  Japanese (lyrics with any kana) → `JapaneseReadings` (tune flavor: Kuromoji IPADIC tokenizer, readings in
+  context, `SoftReference`, R8 keep: it loads its .bin next to its classes; tube flavor: stub) → own Hepburn
+  (`kanaToRomaji`: digraphs, っ doubles, ー repeats the vowel; particles は/へ/を → wa/e/o; auxiliaries and
+  suffixes glued to their word); other scripts → ICU `Any-Latin` (API 29+). Toggle saved (`paroles`/`romanise`,
+  on by default), computed on `Dispatchers.Default`. Packaging excludes Kuromoji's duplicate META-INF files
 - [x] 4.0.0: lyrics from YouTube Music first (`YTMusic.lyrics`): WEB_REMIX `next` gives the lyrics tab
   (`MPLYt…`); its `browse` with the `ANDROID_MUSIC` client (7.27.52) returns `timedLyricsData` (line + start
   ms, "♪" → empty line); the web client only gets plain text (`musicDescriptionShelfRenderer`). Order:

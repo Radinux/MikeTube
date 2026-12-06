@@ -22,3 +22,8 @@
 -keep class org.apache.commons.io.** { *; }
 -dontwarn org.apache.commons.compress.**
 -dontwarn org.apache.commons.io.**
+
+# Kuromoji (romaji des paroles, MikeTune) : il lit son dictionnaire à côté de ses classes
+# (getResourceAsStream relatif) ; renommées ou déplacées, il ne le trouve plus
+-keep class com.atilika.kuromoji.** { *; }
+-dontwarn com.atilika.kuromoji.**

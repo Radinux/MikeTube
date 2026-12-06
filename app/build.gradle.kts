@@ -142,7 +142,7 @@ android {
     packaging {
         // youtubedl-android doit pouvoir extraire ses binaires
         jniLibs { useLegacyPackaging = true }
-        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+        resources { excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/CONTRIBUTORS.md", "/META-INF/LICENSE.md", "/META-INF/NOTICE.md") }
     }
 }
 
@@ -179,6 +179,11 @@ dependencies {
     implementation(libs.okhttp)
 
     implementation(libs.kotlinx.coroutines.android)
+
+    // Les paroles japonaises en romaji (4.0.0) : la lecture des kanji selon le contexte (dictionnaire IPADIC,
+    // ~13 Mo), pour MikeTune seulement
+    "tuneImplementation"("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
+    testImplementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
 
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 }

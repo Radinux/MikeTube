@@ -135,6 +135,25 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
         offset = ms.coerceIn(-LyricsOffsets.LIMIT, LyricsOffsets.LIMIT)
         trackKey?.let { LyricsOffsets.set(context, it, offset) }
     }
+    // Les paroles en alphabet latin sous chaque ligne (4.0.0), quand elles sont dans une autre écriture :
+    // le réglage est gardé ; calculées hors de l'écran (le dictionnaire japonais se charge la 1re fois)
+    val prefs = remember { context.getSharedPreferences("paroles", android.content.Context.MODE_PRIVATE) }
+    var romanOn by remember { mutableStateOf(prefs.getBoolean("romanise", true)) }
+    val found = (state as? LyricsState.Found)?.lyrics
+    val lyricLines = remember(found) {
+        when {
+            found == null -> emptyList()
+            found.synced.isNotEmpty() -> found.synced.map { it.text }
+            else -> found.plain.orEmpty().lines()
+        }
+    }
+    val romanUseful = remember(lyricLines) { app.mikeneko.data.Romanizer.useful(lyricLines) }
+    val roman by androidx.compose.runtime.produceState<List<String?>?>(null, lyricLines, romanOn && romanUseful) {
+        value = null
+        if (romanOn && romanUseful) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.mikeneko.data.Romanizer.romanize(lyricLines) }
+        }
+    }
     val track = now
     LaunchedEffect(track?.url, visible) {
         if (!visible || track == null) return@LaunchedEffect
@@ -181,15 +200,15 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                                 Modifier.align(Alignment.Center),
                             )
                             is LyricsState.Found -> when {
-                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(s.lyrics, offset, adjusting, ::shift)
-                                !s.lyrics.plain.isNullOrBlank() -> Text(
-                                    s.lyrics.plain,
+                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(s.lyrics, roman, offset, adjusting, ::shift)
+                                !s.lyrics.plain.isNullOrBlank() -> Column(
                                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
-                                    color = Pelage.Texte,
-                                    fontSize = 17.sp,
-                                    lineHeight = 26.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                ) {
+                                    lyricLines.forEachIndexed { i, line ->
+                                        Text(line, color = Pelage.Texte, fontSize = 17.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+                                        roman?.getOrNull(i)?.let { Romanized(it, Pelage.Texte.copy(alpha = 0.6f), 13.sp) }
+                                    }
+                                }
                                 else -> EmptyCat(stringResource(R.string.lyrics_instrumental), stringResource(R.string.lyrics_instrumental_text), Modifier.align(Alignment.Center))
                             }
                         }
@@ -208,6 +227,16 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                             color = Pelage.Gris.copy(alpha = 0.7f),
                             fontSize = 11.sp,
                         )
+                        if (romanUseful) {
+                            Capsule(
+                                stringResource(R.string.lyrics_romanized),
+                                Modifier.padding(end = 6.dp),
+                                selected = romanOn,
+                            ) {
+                                romanOn = !romanOn
+                                prefs.edit().putBoolean("romanise", romanOn).apply()
+                            }
+                        }
                         if (synced) {
                             Capsule(
                                 when {
@@ -221,6 +250,12 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                         }
                     }
     }
+}
+
+/** La ligne en alphabet latin, sous l'originale : plus petite et plus pâle. */
+@Composable
+private fun Romanized(text: String, color: Color, size: androidx.compose.ui.unit.TextUnit) {
+    Text(text, Modifier.padding(top = 2.dp), color = color, fontSize = size, lineHeight = size * 1.3f, fontWeight = FontWeight.SemiBold)
 }
 
 /** « +1.5 s », « −13.0 s » : le décalage des paroles (négatif : elles arrivent plus tôt). */
@@ -250,7 +285,7 @@ private const val REACTION_MS = 300L
  * saute plus : il dit « c'est elle qu'on entend », et le décalage se cale dessus.
  */
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, offset: Long, adjusting: Boolean, shift: (Long) -> Unit) {
+private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, offset: Long, adjusting: Boolean, shift: (Long) -> Unit) {
     val lines = lyrics.synced
     val list = rememberLazyListState()
     var position by remember { mutableLongStateOf(PlayerHolder.progress().first) }
@@ -284,8 +319,7 @@ private fun SyncedLyrics(lyrics: Lyrics, offset: Long, adjusting: Boolean, shift
                     tween(250),
                     label = "ligne",
                 )
-                Text(
-                    line.text.ifBlank { "♪" },
+                Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button, onClickLabel = stringResource(if (adjusting) R.string.lyrics_sync_line else R.string.lyrics_seek)) {
                             if (adjusting) {
@@ -296,11 +330,16 @@ private fun SyncedLyrics(lyrics: Lyrics, offset: Long, adjusting: Boolean, shift
                                 PlayerHolder.seekTo((line.timeMs + offset).coerceAtLeast(0L))
                             }
                         },
-                    color = color,
-                    fontSize = if (active) 22.sp else 19.sp,
-                    lineHeight = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+                ) {
+                    Text(
+                        line.text.ifBlank { "♪" },
+                        color = color,
+                        fontSize = if (active) 22.sp else 19.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    roman?.getOrNull(index)?.let { Romanized(it, color.copy(alpha = color.alpha * 0.75f), if (active) 15.sp else 14.sp) }
+                }
             }
         }
     }

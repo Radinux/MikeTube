@@ -581,7 +581,8 @@
     <string name="lyrics_none_local">Nothing found for this file.</string>
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_instrumental_text">No lyrics: just music.</string>
-    <string name="lyrics_source">Lyrics: LRCLIB (lrclib.net)</string>
+    <string name="lyrics_source">Lyrics: YouTube Music, LRCLIB (lrclib.net)</string>
+    <string name="lyrics_romanized">Romanized</string>
     <string name="lyrics_sync">Out of sync?</string>
     <string name="lyrics_sync_offset">Shifted %1$s</string>
     <string name="lyrics_sync_done">Done</string>
