@@ -12,6 +12,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
   drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
   calls the current handler (`rememberUpdatedState`) and targets the expected queue position
+- [x] 4.0.0: pill vinyl speed follows the music (user asked): `BeatDetector.tempo` = median of the
+  intervals between the last bass hits (< 10 s, ≥ 6 intervals), each folded into 80–160 BPM; detection now
+  runs with the player closed too, on its own sample clock (`clock`; `AudioSpectrum.written` only moves
+  while the player is open), beat events for the screen only recorded while it's open; tempo forgotten
+  12 s after a flush with no measure (no hits). `DockVinyl`: × tempo/120 (0.67–1.33) × `playbackSpeed()`,
+  eased over ~1 s. TEMP `beats.csv` journal removed. Test: `BeatDetectorTempoTest` (synthetic kicks)
 - [x] 4.0.0: the 60 Hz request was ignored, the phone kept MikeTune at 120 Hz (perfetto: ~120 frames/s,
   RenderThread ~8 ms per frame, so about half missed the 8.3 ms budget → stutter, worst while opening /
   closing the player). The window asked for the 60 Hz mode (display manager: base mode 60, render range

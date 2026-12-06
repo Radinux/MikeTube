@@ -1873,6 +1873,9 @@ object PlayerHolder {
         p.playbackParameters = androidx.media3.common.PlaybackParameters(base * fx, fx)
     }
 
+    /** La vitesse à laquelle le son sort vraiment (réglage × préréglage, ×2 au doigt) ; 1 sans lecteur. */
+    fun playbackSpeed(): Float = player?.playbackParameters?.speed ?: 1f
+
     fun setSpeed(value: Float) {
         speed.value = value
         if (nowPlaying.value?.live != true) player?.let { applySpeed(it, value) }

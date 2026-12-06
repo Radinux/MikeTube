@@ -326,6 +326,11 @@ private const val VINYL_DEGREES_PER_SECOND = 200f
  * étiquette ronde au centre, et un reflet qui, lui, reste immobile (c'est le disque qui tourne dessous).
  * L'angle avance avec l'horloge réelle (pas l'horloge des animations, accélérée dans l'appli), seulement
  * pendant la lecture et quand la pilule se voit ; il n'est lu qu'au dessin.
+ *
+ * 4.0.0 : il tourne au rythme de la musique, comme sur une platine : à sa vitesse normale pour un
+ * morceau à 120 BPM, plus vite pour un morceau rapide, plus lentement pour un lent ([BeatDetector.tempo],
+ * de ×0,67 à ×1,33), et avec la vitesse de lecture (un « slowed » le ralentit). Il change de vitesse en
+ * douceur (~1 s), sans à-coup quand le morceau change.
  */
 @Composable
 private fun DockVinyl(thumbnail: Any?, playing: Boolean, visible: () -> Boolean) {
@@ -335,10 +340,13 @@ private fun DockVinyl(thumbnail: Any?, playing: Boolean, visible: () -> Boolean)
         snapshotFlow { visible() }.collectLatest { shown ->
             if (!shown) return@collectLatest
             var last = System.nanoTime()
+            var speed = vinylSpeed()
             while (true) {
                 withFrameNanos { }
                 val now = System.nanoTime()
-                angle = (angle + (now - last) / 1e9f * VINYL_DEGREES_PER_SECOND) % 360f
+                val dt = (now - last) / 1e9f
+                speed += (vinylSpeed() - speed) * (1f - kotlin.math.exp(-dt / VINYL_SPEED_EASE_S))
+                angle = (angle + dt * VINYL_DEGREES_PER_SECOND * speed) % 360f
                 last = now
             }
         }
@@ -383,6 +391,17 @@ private fun DockVinyl(thumbnail: Any?, playing: Boolean, visible: () -> Boolean)
         }
     }
 }
+
+/** La vitesse du vinyle par rapport à la normale : le tempo du morceau (120 BPM = 1) × la vitesse de lecture. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun vinylSpeed(): Float {
+    val bpm = app.mikeneko.player.BeatDetector.tempo
+    val tempo = if (bpm > 0f) (bpm / VINYL_REFERENCE_BPM).coerceIn(0.67f, 1.33f) else 1f
+    return tempo * PlayerHolder.playbackSpeed()
+}
+
+private const val VINYL_REFERENCE_BPM = 120f
+private const val VINYL_SPEED_EASE_S = 1f
 
 private val VINYL_BLACK = Color(0xFF0E0C0B)
 private val VINYL_GROOVE = Color(0xFF2A2624)

@@ -27,6 +27,10 @@ import kotlin.math.sin
  * - chaque coup est daté dans le son (dans le repère de [AudioSpectrum.written]) et rendu par [take]
  *   quand la tête de lecture de l'écran y arrive : la pochette tape avec le coup, même s'il tombe
  *   entre deux images.
+ *
+ * Le tempo du morceau en découle (4.0.0, [tempo]) : l'écart habituel entre deux coups. Pour lui, la
+ * détection tourne aussi lecteur fermé (le vinyle de la capsule suit le tempo) ; les coups datés pour
+ * l'écran, eux, ne sont notés que quand le lecteur est ouvert ([AudioSpectrum.listening]).
  */
 @UnstableApi
 object BeatDetector : TeeAudioProcessor.AudioBufferSink {
@@ -61,6 +65,25 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
 
     private var energy = 0f
     private var count = 0
+    /**
+     * L'horloge de la détection : les échantillons vus depuis le dernier [flush]. Le repère de l'écran
+     * ([AudioSpectrum.written]) n'avance que lecteur ouvert.
+     */
+    private var clock = 0L
+    /** Les derniers coups, sur [clock], pour le tempo. */
+    private val beatClocks = LongArray(TEMPO_BEATS)
+    private val intervals = FloatArray(TEMPO_BEATS)
+    private var beatCount = 0
+    /** Le tempo a-t-il été mesuré depuis le dernier [flush] ? Sinon, au bout de 12 s, il est oublié. */
+    private var measured = false
+
+    /**
+     * Le tempo du morceau (battements par minute, ramené entre 80 et 160), ou 0 s'il n'est pas (encore)
+     * connu. C'est le tempo du morceau lui-même : la vitesse de lecture s'applique après ce point.
+     * Gardé d'un morceau à l'autre jusqu'à ce que le nouveau soit mesuré (le vinyle ne saute pas).
+     */
+    @Volatile var tempo = 0f
+        private set
     /** Les derniers niveaux (dB), et les énergies des derniers pas (pour la fenêtre de [WINDOW] pas). */
     private val history = FloatArray(BACK) { -100f }
     private var historyAt = 0
@@ -102,6 +125,9 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
         x1 = 0f; x2 = 0f; y1 = 0f; y2 = 0f
         energy = 0f
         count = 0
+        clock = 0L
+        beatCount = 0
+        measured = false
         history.fill(-100f)
         energies.fill(0f)
         lastBeat = Long.MIN_VALUE / 2
@@ -110,7 +136,6 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
     }
 
     override fun handleBuffer(buffer: ByteBuffer) {
-        if (!AudioSpectrum.listening) return
         val b = buffer.duplicate().order(ByteOrder.nativeOrder())
         // Ce paquet passe ensuite par les effets puis par AudioSpectrum : ses échantillons y prendront
         // les positions qui suivent celles déjà comptées
@@ -128,16 +153,17 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
             x2 = x1; x1 = x; y2 = y1; y1 = y
             energy += y * y
             if (++count == HOP) {
-                hop(position)
+                hop(position, clock)
                 energy = 0f
                 count = 0
             }
             position++
+            clock++
         }
     }
 
-    /** Un pas de [HOP] échantillons, qui finit à [position]. */
-    private fun hop(position: Long) {
+    /** Un pas de [HOP] échantillons, qui finit à [clock] ([position] dans le repère de l'écran). */
+    private fun hop(position: Long, clock: Long) {
         energies[energiesAt] = energy
         energiesAt = (energiesAt + 1) % WINDOW
         var sum = 0f
@@ -154,10 +180,10 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
         val flux = (level - low).coerceAtLeast(0f)
         val threshold = maxOf(meanFlux + 2.5f * deviation, MIN_RISE_DB)
         val loud = level > SILENCE_DB
-        val ready = position - lastBeat > sampleRate * REFRACTORY_S
+        val ready = clock - lastBeat > sampleRate * REFRACTORY_S
         // Le coup trouvé juste avant monte encore (une attaque dure ~20 à 30 ms) : sa force suit
         if (pending >= 0) {
-            if (position <= pendingUntil) {
+            if (clock <= pendingUntil) {
                 pendingLevel = maxOf(pendingLevel, level)
                 pendingFlux = maxOf(pendingFlux, flux)
                 strengths[pending] = strength()
@@ -167,23 +193,27 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
             }
         }
         if (flux > threshold && loud && ready) {
-            lastBeat = position
-            val i = written % MAX_EVENTS
-            positions[i] = position
-            pending = i
-            pendingUntil = position + (sampleRate * 0.04f).toLong()
+            lastBeat = clock
+            pendingUntil = clock + (sampleRate * 0.04f).toLong()
             pendingLevel = level
             pendingFlux = flux
-            strengths[i] = strength()
-            written++
+            if (AudioSpectrum.listening) {
+                val i = written % MAX_EVENTS
+                positions[i] = position
+                pending = i
+                strengths[i] = strength()
+                written++
+            } else {
+                pending = -1
+                peak = maxOf(peak, level)
+            }
+            beatClocks[beatCount % TEMPO_BEATS] = clock
+            beatCount++
+            measureTempo()
         }
         peak = maxOf(peak - 4f * HOP / sampleRate, if (loud) level - 6f else -100f)
-        // TEMP journal
-        val d = debugWritten % DEBUG
-        debugPos[d] = position; debugLevel[d] = level; debugFlux[d] = flux; debugThr[d] = threshold
-        debugBeat[d] = if (lastBeat == position) strengths[(written - 1) % MAX_EVENTS] else 0f
-        debugPeak[d] = peak
-        debugWritten++
+        // Un morceau sans coups nets (calme, sans batterie) : pas de tempo, plutôt que celui du précédent
+        if (!measured && tempo != 0f && clock > sampleRate * 12L) tempo = 0f
         // La montée habituelle (la moyenne et l'écart moyen, sur ~1 s), sans les silences
         if (loud) {
             val k = HOP.toFloat() / sampleRate // ~1 s
@@ -226,34 +256,30 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
         return best
     }
 
-    // ---- TEMP : journal des pas (mesure sur le téléphone), à retirer ----
-    private const val DEBUG = 4096
-    private val debugPos = LongArray(DEBUG)
-    private val debugLevel = FloatArray(DEBUG)
-    private val debugFlux = FloatArray(DEBUG)
-    private val debugThr = FloatArray(DEBUG)
-    private val debugBeat = FloatArray(DEBUG)
-    private val debugPeak = FloatArray(DEBUG)
-    @Volatile private var debugWritten = 0
-    private var debugRead = 0
-    private var debugOut: java.io.Writer? = null
-
-    /** TEMP : écrit les pas que la tête de lecture a passés, avec leur temps dans le morceau (ms). */
-    fun debugDrain(context: android.content.Context, playhead: Long, mediaMs: Long) {
-        val w = debugWritten
-        if (w - debugRead > DEBUG) debugRead = w - DEBUG
-        val out = debugOut ?: java.io.File(context.getExternalFilesDir(null), "beats.csv").bufferedWriter().also {
-            it.write("ms,level,flux,threshold,peak,beat\n")
-            debugOut = it
+    /**
+     * Le tempo d'après les écarts entre les derniers coups (moins de 10 s) : chacun ramené entre 80 et
+     * 160 BPM (doublé ou divisé par deux : un coup sur deux manqué, ou des croches, donnent le même
+     * tempo), puis la valeur du milieu (les coups manqués ou en trop ne la tirent pas).
+     */
+    private fun measureTempo() {
+        val n = minOf(beatCount, TEMPO_BEATS)
+        if (n < TEMPO_MIN_INTERVALS + 1) return
+        val last = beatClocks[(beatCount - 1) % TEMPO_BEATS]
+        var k = 0
+        for (j in 1 until n) {
+            val newer = beatClocks[(beatCount - j) % TEMPO_BEATS]
+            val older = beatClocks[(beatCount - j - 1) % TEMPO_BEATS]
+            if (last - older > sampleRate * TEMPO_WINDOW_S) break
+            var d = (newer - older).toFloat() / sampleRate
+            if (d <= 0f || d > 2f) continue
+            while (d < 60f / TEMPO_MAX) d *= 2f
+            while (d > 60f / TEMPO_MIN) d /= 2f
+            intervals[k++] = d
         }
-        while (debugRead < w) {
-            val i = debugRead % DEBUG
-            if (debugPos[i] > playhead) break
-            val t = mediaMs - (playhead - debugPos[i]) * 1000 / sampleRate
-            if (t in 14_000..36_000) out.write(String.format(java.util.Locale.ROOT, "%d,%.1f,%.1f,%.1f,%.1f,%.2f\n", t, debugLevel[i], debugFlux[i], debugThr[i], debugPeak[i], debugBeat[i]))
-            debugRead++
-        }
-        out.flush()
+        if (k < TEMPO_MIN_INTERVALS) return
+        intervals.sort(0, k)
+        tempo = 60f / intervals[k / 2]
+        measured = true
     }
 
     /** Une montée d'au moins 4 dB, quoi qu'il arrive. */
@@ -262,4 +288,9 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
     private const val SILENCE_DB = -50f
     /** Pas deux coups à moins de 100 ms (une double croche à 150 BPM passe encore). */
     private const val REFRACTORY_S = 0.10f
+    private const val TEMPO_BEATS = 24
+    private const val TEMPO_MIN_INTERVALS = 6
+    private const val TEMPO_WINDOW_S = 10f
+    private const val TEMPO_MIN = 80f
+    private const val TEMPO_MAX = 160f
 }
