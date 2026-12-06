@@ -868,7 +868,7 @@ private fun SortMenu(context: Context, id: String, close: () -> Unit) {
         TrackTags.Sort.Bpm, TrackTags.Sort.Camelot -> playlist.items.count { tags[trackKey(it.url)]?.analyzed != true }
         else -> 0
     }
-    val albums = if (current == TrackTags.Sort.Album) playlist.items.count { !LocalMusic.isLocal(it.url) && tags[trackKey(it.url)]?.albumChecked != true } else 0
+    val albums = if (current == TrackTags.Sort.Album) playlist.items.count { !LocalMusic.isLocal(it.url) && it.album == null && tags[trackKey(it.url)]?.albumChecked != true } else 0
     val note = when {
         missing > 0 -> pluralStringResource(R.plurals.tags_pending, missing, missing)
         albums > 0 -> pluralStringResource(R.plurals.albums_pending, albums, albums)

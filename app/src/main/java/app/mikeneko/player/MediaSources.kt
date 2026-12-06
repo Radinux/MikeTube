@@ -22,6 +22,8 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import app.mikeneko.R
+import app.mikeneko.data.VideoItem
+import app.mikeneko.data.cleanArtist
 import app.mikeneko.data.NewPipeDownloader
 import app.mikeneko.settings.AppLocale
 import java.util.concurrent.ConcurrentHashMap
@@ -129,14 +131,17 @@ object MediaSources {
         caption: CaptionTrack? = null,
         cache: SimpleCache? = null,
         audioQuality: AudioQuality = AudioQuality.High,
+        /** Le morceau tel qu'il est dans la file (4.0.0) : ses infos passent avant celles de la vidéo. */
+        track: VideoItem? = null,
     ): Built {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(NewPipeDownloader.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
         val metadata = MediaMetadata.Builder()
-            .setTitle(info.name)
-            .setArtist(info.uploaderName)
-            .setArtworkUri(info.thumbnails.maxByOrNull { it.height }?.url?.toUri())
+            .setTitle(track?.title ?: info.name)
+            .setArtist(track?.channel?.ifBlank { null } ?: if (audioOnly) cleanArtist(info.uploaderName.orEmpty()) else info.uploaderName)
+            .setAlbumTitle(track?.album)
+            .setArtworkUri((track?.thumbnail ?: info.thumbnails.maxByOrNull { it.height }?.url)?.toUri())
             .build()
 
         fun item(uri: String, mime: String? = null, key: String? = null) = MediaItem.Builder()

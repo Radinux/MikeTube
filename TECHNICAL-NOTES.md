@@ -1378,6 +1378,52 @@ users: the point is to take them from the videos really watched.
 
 ---
 
+## 8 octodecies. Music metadata from YouTube Music (4.0.0)
+
+Before, music search went through NewPipeExtractor's YouTube Music filters, which return plain YouTube
+items: the "artist" was the uploading channel ("Artist - Topic", "ArtistVEVO", a label), there was no
+album, and the album was guessed from the description and then searched by name (same-title albums got
+mixed up). Playing a song then replaced its title, artist and cover with the video's.
+
+- `data/YTMusic.kt`: a small InnerTube client, `WEB_REMIX` (`music.youtube.com/youtubei/v1/search` and
+  `/browse`, POST JSON, `hl`/`gl` from `AppLocale`, OkHttp client of `NewPipeDownloader`). Search filters
+  are the YouTube Music `params` strings (songs, videos, albums, artists, playlists). `YTMusicParser`
+  reads `musicResponsiveListItemRenderer` rows: title run (`watchEndpoint.videoId`, `musicVideoType`),
+  artist runs (`browseId` `UC…`), album run (`MPREb_…`), duration; album pages
+  (`musicResponsiveHeaderRenderer` + `secondaryContents` shelf, `microformat` for the `OLAK5uy_` playlist),
+  artist pages (`musicImmersiveHeaderRenderer`, first shelf = top songs, carousels with `MPREb_` cards =
+  albums and singles). Thumbnails are rewritten from 60 px to 544 px. Tested in `YTMusicParserTest`.
+- `Music.songs/collections/artists/album` try YouTube Music first and fall back to NewPipe (mix and lives
+  stay on NewPipe). A saved album with only its `OLAK5uy_` URL gets its `MPREb_` id from `/browse
+  VL<playlist>` (`YTMusic.albumIdOf`, most common album id of its tracks).
+- `cleanArtist` strips " - Topic" (and its translations) and a trailing "VEVO" (a glued name is split on
+  case: "TaylorSwiftVEVO" → "Taylor Swift"). Applied at parse time.
+- Model: `VideoItem.album / artistId / albumId / musicType`, `MusicCollection.albumId / artistId`,
+  `NowPlaying.album / albumId / artistId`. Persisted in `toTrackJson`/`trackFromJson` (playlists, history,
+  favorites, video library), `MusicLibrary`, the XML backup/sync (`Backup.kt`) and `.mikeneko` files
+  (`BackupFile.kt`). All optional: old data reads fine.
+- **Canonical metadata** (`PlayerHolder.canonicalTrack` / `NowPlaying.canonical()`): for audio (not
+  lives), the queue item whose URL matches is the truth. `StreamInfo` only gives the streams and the
+  extras (related, chapters, description); it never overwrites title, artist, album or cover. Same in the
+  media session (`MediaSources.build(track = …)`), the playback cache entry (`rememberOffline`) and
+  downloads (`PlaylistDownloads.download`). With an `artistId`, the player's artist card opens
+  `/browse UC…` and its photo comes from there.
+- Album sort uses `VideoItem.album` first (then the `TrackTags` album from the description), and keeps
+  same-name albums apart by `albumId`.
+- **Import** (`PlaylistImport.findSong`): the CSV's `ISRC` column (also `Album`, a duration column if any)
+  is read. ISRC search first (title score ≥ 0.5), then `"$artist - $title"`, then YouTube Music videos.
+  Every result must pass `accepts`: artist similarity ≥ 0.8 (best pair of credited artists, Levenshtein
+  on folded names without "the", "topic", "vevo", "official") and duration within 4 s when both are known.
+  Ranking: ATV (official album track) first, then title score, then same album, then YouTube Music's order.
+
+### Downloaded albums (4.0.0)
+
+`PlaylistDownloads.music` also downloads saved albums: id `album:<album URL>`
+(`PlaylistDownloads.albumId`). Turning it on (`AlbumDownloadCircle` on the album page, which also saves
+the album) stores the album's track list in the downloads prefs (`albums`, track JSON), so the album page
+opens offline and the download does not depend on YouTube Music. A reloaded album page refreshes the list
+(`refreshAlbum`). Removing the album from the library drops its download, like a deleted playlist.
+
 ## 9. Compose and Android pitfalls to remember
 
 - A **`derivedStateOf` read only in a `SideEffect`** doesn't trigger recomposition: read it during

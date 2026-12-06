@@ -40,7 +40,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 object PlaylistImport {
     enum class Kind { Song, Artist, Album }
 
-    data class Item(val kind: Kind, val title: String, val artist: String, val playlist: String)
+    /**
+     * Une ligne du fichier. [isrc] (le code international du morceau), [album] et [durationSec] quand
+     * l'export les donne (4.0.0) : ils servent à retrouver le bon morceau.
+     */
+    data class Item(
+        val kind: Kind,
+        val title: String,
+        val artist: String,
+        val playlist: String,
+        val isrc: String? = null,
+        val album: String? = null,
+        val durationSec: Long = -1,
+    )
 
     /** Une case à cocher : une playlist (ou les artistes, ou les albums) du fichier. */
     data class Group(val name: String, val kind: Kind, val count: Int)
@@ -220,29 +232,109 @@ object PlaylistImport {
     /** Un morceau connu par son titre et son artiste (reconnaissance de musique, 2.25.0). */
     suspend fun findSong(title: String, artist: String): VideoItem? = findSong(Item(Kind.Song, title, artist, ""))
 
-    /** Le morceau sur YouTube Music : le résultat dont le titre (et l'artiste) colle le mieux. */
+    /**
+     * Le morceau sur YouTube Music (4.0.0, recherche `WEB_REMIX`) :
+     * 1. par son **ISRC** quand l'export le donne (le code du morceau lui-même) ;
+     * 2. sinon « Artiste - Titre », avec une validation stricte ([accepts]) : artiste ressemblant à 80 %
+     *    au moins, durée à 4 s près, et le morceau officiel de l'album ([YTMusic.ATV]) en priorité ;
+     * 3. pas un morceau de YouTube Music (ASMR, podcast…) : parmi les vidéos de YouTube Music, mêmes règles.
+     * Le résultat porte l'artiste, l'album et leurs identifiants de YouTube Music.
+     */
     private suspend fun findSong(song: Item): VideoItem? {
+        song.isrc?.takeIf { it.isNotBlank() }?.let { isrc ->
+            pick(YTMusic.songs(isrc.trim()), song, titleNeeded = 0.5)?.let { return it }
+            delay(200)
+        }
         val title = cleanTitle(song.title)
         // Une version dérivée demandée (« Slowed + Reverb », « Live »…) reste dans la recherche, même si le
         // nettoyage du titre l'a enlevée avec sa parenthèse (« (Slowed + Reverb Version) ») : sinon YouTube ne
         // renvoie que l'original (3.1.1)
         val kept = words(title)
         val version = derived(song.title).filter { it !in kept }.joinToString(" ")
-        val query = listOf(song.artist, title, version).filter { it.isNotBlank() }.joinToString(" ")
-        return bestMatch(Music.songs(query), song, title)
-            // Pas un morceau de YouTube Music (ASMR, podcast, live…) : parmi les vidéos
+        val named = listOf(title, version).filter { it.isNotBlank() }.joinToString(" ")
+        val query = if (song.artist.isBlank()) named else "${song.artist} - $named"
+        return pick(Music.songs(query), song)
             ?: run {
                 delay(300)
-                bestMatch(YouTubeRepository.search(query).filterNot { it.isLive }, song, title)
+                pick(runCatching { YTMusic.videos(query) }.getOrDefault(emptyList()).filterNot { it.isLive }, song)
             }
     }
 
-    private fun bestMatch(results: List<VideoItem>, song: Item, title: String): VideoItem? =
-        results.take(8).map { r -> r to matchScore(song.title, song.artist, r.title, r.channel) }
-            .filter { (_, score) -> score >= MIN_MATCH }
-            .maxByOrNull { it.second }?.first // à score égal, le premier (le plus pertinent pour YouTube)
+    /**
+     * Le meilleur résultat qui passe [accepts] : le morceau officiel de l'album (ATV) d'abord, puis le
+     * titre le plus proche, puis le bon album, puis l'ordre de YouTube Music.
+     */
+    private fun pick(results: List<VideoItem>, song: Item, titleNeeded: Double = MIN_MATCH): VideoItem? =
+        results.take(10).mapIndexedNotNull { index, r ->
+            val score = matchScore(song.title, song.artist, r.title, r.channel)
+            if (score < titleNeeded || !accepts(song, r)) return@mapIndexedNotNull null
+            val official = if (r.musicType == YTMusic.ATV) 1 else 0
+            val sameAlbum = if (!song.album.isNullOrBlank() && r.album != null && norm(cleanTitle(r.album)) == norm(cleanTitle(song.album))) 1 else 0
+            Triple(r, compareKey(official, score, sameAlbum), index)
+        }.sortedWith(compareByDescending<Triple<VideoItem, Double, Int>> { it.second }.thenBy { it.third }).firstOrNull()?.first
 
+    /** ATV avant tout, puis le titre (au dixième près), puis le bon album. */
+    private fun compareKey(official: Int, score: Double, sameAlbum: Int): Double =
+        official * 10.0 + Math.round(score * 10) + sameAlbum * 0.5
+
+    /**
+     * La validation stricte d'un résultat (4.0.0) : l'artiste ressemble à au moins [MIN_ARTIST] à celui
+     * voulu (sans « - Topic », « VEVO », « Official »), et la durée est à [MAX_DURATION_GAP_S] près
+     * quand les deux sont connues.
+     */
+    internal fun accepts(song: Item, result: VideoItem): Boolean {
+        if (song.artist.isNotBlank() && artistSimilarity(song.artist, result.channel) < MIN_ARTIST) return false
+        if (song.durationSec > 0 && result.durationSec > 0 && kotlin.math.abs(song.durationSec - result.durationSec) > MAX_DURATION_GAP_S) return false
+        return true
+    }
+
+    /**
+     * La ressemblance de deux noms d'artiste, de 0 à 1 : le meilleur couple parmi les artistes crédités
+     * de chaque côté (« Daft Punk » et « Daft Punk, Pharrell Williams & Nile Rodgers » = 1), comparés
+     * sans accents, majuscules, « The », « - Topic », « VEVO » ni « Official » (distance d'édition).
+     */
+    internal fun artistSimilarity(wanted: String, got: String): Double {
+        val a = artistKeys(wanted)
+        val b = artistKeys(got)
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        return a.maxOf { x -> b.maxOf { y -> similarity(x, y) } }
+    }
+
+    private fun artistKeys(name: String): List<String> {
+        val clean = cleanArtist(name)
+        return (listOf(clean) + artistNames(clean)).map { artistKey(it) }.filter { it.isNotEmpty() }.distinct()
+    }
+
+    private fun artistKey(name: String): String =
+        norm(name.replace(GLUED_VEVO, "")).split(' ').filter { it.isNotEmpty() && it !in ARTIST_NOISE }
+            .let { if (it.size > 1 && it.first() == "the") it.drop(1) else it }
+            .joinToString("")
+
+    private fun similarity(a: String, b: String): Double {
+        if (a == b) return 1.0
+        val longest = maxOf(a.length, b.length)
+        return 1.0 - levenshtein(a, b).toDouble() / longest
+    }
+
+    private fun levenshtein(a: String, b: String): Int {
+        var previous = IntArray(b.length + 1) { it }
+        var current = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            current[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                current[j] = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            }
+            val swap = previous; previous = current; current = swap
+        }
+        return previous[b.length]
+    }
+
+    private val ARTIST_NOISE = setOf("topic", "vevo", "official", "officiel", "officielle")
+    private val GLUED_VEVO = Regex("VEVO$")
     private const val MIN_MATCH = 0.6
+    private const val MIN_ARTIST = 0.8
+    private const val MAX_DURATION_GAP_S = 4
 
     /**
      * À quel point un résultat (titre, chaîne) est le morceau voulu, de 0 à 1 (2.26.3 / 3.0.0). Avant,
@@ -340,6 +432,10 @@ object PlaylistImport {
             val artistCol = header.indexOfFirst { it in ARTIST_NAMES }
             val playlistCol = header.indexOfFirst { it in PLAYLIST_NAMES }
             val typeCol = header.indexOf("type")
+            val isrcCol = header.indexOf("isrc")
+            val albumCol = header.indexOfFirst { it in ALBUM_NAMES }
+            val durationCol = header.indexOfFirst { it in DURATION_NAMES }
+            val durationInMs = durationCol >= 0 && "ms" in header[durationCol]
             return lines.drop(1).mapNotNull { line ->
                 val f = fields(line, delimiter)
                 val title = f.getOrNull(titleCol)?.trim().orEmpty()
@@ -354,6 +450,9 @@ object PlaylistImport {
                     title = title,
                     artist = f.getOrNull(artistCol)?.trim().orEmpty(),
                     playlist = f.getOrNull(playlistCol)?.trim()?.ifEmpty { null } ?: defaultPlaylist,
+                    isrc = f.getOrNull(isrcCol)?.trim()?.takeIf { ISRC.matches(it) },
+                    album = f.getOrNull(albumCol)?.trim()?.ifEmpty { null },
+                    durationSec = durationOf(f.getOrNull(durationCol), durationInMs),
                 )
             }
         }
@@ -393,6 +492,18 @@ object PlaylistImport {
     private val TITLE_NAMES = setOf("track name", "track", "title", "song", "song name", "name", "titre", "nom du titre", "morceau")
     private val ARTIST_NAMES = setOf("artist name", "artist", "artists", "artist name s", "artiste", "artistes", "nom de l'artiste")
     private val PLAYLIST_NAMES = setOf("playlist name", "playlist", "nom de la playlist")
+    private val ALBUM_NAMES = setOf("album", "album name", "nom de l'album")
+    private val DURATION_NAMES = setOf("duration", "duration ms", "duration s", "length", "track duration", "duree", "durée")
+    private val ISRC = Regex("^[A-Za-z]{2}[A-Za-z0-9]{3}\\d{7}$")
+
+    /** « 3:45 », « 225 » (secondes) ou « 225000 » (millisecondes) → secondes ; -1 si illisible. */
+    private fun durationOf(text: String?, inMs: Boolean): Long {
+        val t = text?.trim().orEmpty()
+        if (t.isEmpty()) return -1
+        if (':' in t) return t.split(':').fold(0L) { total, part -> total * 60 + (part.trim().toLongOrNull() ?: return -1) }
+        val n = t.toLongOrNull() ?: return -1
+        return if (inMs || n > 10_000) n / 1000 else n
+    }
 
     // ------------------------------------------------------------------ doublons
 

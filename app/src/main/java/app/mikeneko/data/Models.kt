@@ -23,6 +23,17 @@ data class VideoItem(
     val reason: String? = null,
     /** Un short (vidéo verticale courte). */
     val isShort: Boolean = false,
+    /**
+     * Pour un morceau trouvé par YouTube Music (4.0.0) : son album, l'identifiant de l'artiste (`UC…`,
+     * sa page et sa photo), celui de l'album (`MPREb_…`, pour ranger par album sans confondre deux
+     * albums du même nom) et le type de la vidéo ([YTMusic.ATV] = le morceau officiel de l'album).
+     * Ces infos-là, avec le titre, l'artiste et la pochette, ne sont jamais remplacées par celles de
+     * la vidéo YouTube au moment de la lire.
+     */
+    val album: String? = null,
+    val artistId: String? = null,
+    val albumId: String? = null,
+    val musicType: String? = null,
 )
 
 /**

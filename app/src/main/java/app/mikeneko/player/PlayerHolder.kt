@@ -587,10 +587,12 @@ object PlayerHolder {
             loop.value = playingShort
             p.repeatMode = if (playingShort) Player.REPEAT_MODE_ONE else if (audioOnly) repeatModeFor(live) else Player.REPEAT_MODE_OFF
 
+            val track = if (audioOnly && !live) canonicalTrack(url) else null
             val built = MediaSources.build(
                 info, audioOnly, quality.value, caption.value,
                 cache = if (live) null else OfflineCache.cache(context, audioOnly),
                 audioQuality = AppSettings.musicQuality(context),
+                track = track,
             )
             playingQuality.value = built.height
             videoFps.value = built.fps
@@ -605,10 +607,11 @@ object PlayerHolder {
             if (!audioOnly) nowPlaying.value?.let { now ->
                 now.channelUrl?.let(::channelIdFrom)?.let { id -> SubscriptionStore.get(context).setAvatar(id, now.channelAvatar) }
             }
-            if (!live) rememberOffline(context, info, audioOnly, built)
-            // Un morceau : son album est dans sa fiche, déjà lue (pour le tri par album, 2.15.0)
+            if (!live) rememberOffline(context, info, audioOnly, built, track)
+            // Un morceau : son album est dans sa fiche, déjà lue (pour le tri par album, 2.15.0) ; celui de
+            // YouTube Music d'abord (4.0.0)
             if (audioOnly && !live && TrackTags.get(context, info.url)?.albumChecked != true) {
-                TrackTags.setAlbum(context, info.url, albumNameFrom(info.description?.content.orEmpty()))
+                TrackTags.setAlbum(context, info.url, track?.album ?: albumNameFrom(info.description?.content.orEmpty()))
             }
             SubscriptionStore.get(context).markWatched(info.url)
             // Le « Pour toi » apprend des vidéos (pas de la radio, qui tourne en fond)
@@ -620,7 +623,41 @@ object PlayerHolder {
         }
     }
 
-    private fun nowPlayingFrom(context: Context, info: StreamInfo, audioOnly: Boolean, live: Boolean) = NowPlaying(
+    /**
+     * Le morceau de la file d'attente qui correspond à [url] : ses infos (titre, artiste, album,
+     * pochette, venues de YouTube Music, d'une playlist ou d'un album) font foi pour la musique (4.0.0).
+     */
+    private fun canonicalTrack(url: String): VideoItem? {
+        val q = queue.value
+        val t = q.getOrNull(queueIndex.value)?.takeIf { sameTrack(it.url, url) } ?: q.firstOrNull { sameTrack(it.url, url) }
+        return t?.takeIf { it.title.isNotBlank() && !it.isLive && !LocalMusic.isLocal(it.url) }
+    }
+
+    /**
+     * Les infos d'un morceau ne bougent plus une fois chargées (4.0.0) : la fiche de la vidéo YouTube
+     * (son titre, sa chaîne « Artiste - Topic » ou « VEVO », sa vignette) ne remplace jamais le titre,
+     * l'artiste, l'album ni la pochette du morceau de la file d'attente ; elle ne sert qu'au son et aux
+     * extras (suggestions, chapitres…). Avec l'artiste de YouTube Music, sa page remplace la chaîne.
+     */
+    private fun NowPlaying.canonical(): NowPlaying {
+        if (!audioOnly || live) return this
+        val t = canonicalTrack(url) ?: return this
+        return copy(
+            title = t.title,
+            channel = t.channel.ifBlank { cleanArtist(channel) },
+            thumbnail = t.thumbnail ?: thumbnail,
+            album = t.album,
+            albumId = t.albumId,
+            artistId = t.artistId,
+            channelUrl = t.artistId?.let { "https://www.youtube.com/channel/$it" } ?: channelUrl,
+            channelAvatar = if (t.artistId != null) null else channelAvatar,
+            channelSubscribers = if (t.artistId != null) -1 else channelSubscribers,
+        )
+    }
+
+    private fun nowPlayingFrom(context: Context, info: StreamInfo, audioOnly: Boolean, live: Boolean) = nowPlayingOf(context, info, audioOnly, live).canonical()
+
+    private fun nowPlayingOf(context: Context, info: StreamInfo, audioOnly: Boolean, live: Boolean) = NowPlaying(
         url = info.url,
         videoId = info.id,
         title = info.name,
@@ -1158,9 +1195,9 @@ object PlayerHolder {
             offline != null -> p.addMediaSource(OfflineCache.source(context, offline, audioOnly = true))
             info == null -> p.addMediaItem(localMediaItem(item.url))
             else -> {
-                val built = MediaSources.build(info, audioOnly = true, cache = OfflineCache.musicCache(context), audioQuality = AppSettings.musicQuality(context))
+                val built = MediaSources.build(info, audioOnly = true, cache = OfflineCache.musicCache(context), audioQuality = AppSettings.musicQuality(context), track = item)
                 p.addMediaSource(built.source)
-                rememberOffline(context, info, audioOnly = true, built)
+                rememberOffline(context, info, audioOnly = true, built, item)
             }
         }
         preloaded = Preloaded(target, item.url, info, offline)
@@ -1203,7 +1240,7 @@ object PlayerHolder {
     // ---- La sauvegarde hors ligne (voir OfflineCache) ----
 
     /** Retient le morceau / la vidéo qui vient d'être lancé : une fois entier dans le cache, il se relira hors ligne. */
-    private fun rememberOffline(context: Context, info: StreamInfo, audioOnly: Boolean, built: MediaSources.Built) {
+    private fun rememberOffline(context: Context, info: StreamInfo, audioOnly: Boolean, built: MediaSources.Built, track: VideoItem? = null) {
         val key = built.audioKey ?: return
         runCatching {
             OfflineCache.remember(
@@ -1212,9 +1249,10 @@ object PlayerHolder {
                 OfflineCache.Entry(
                     videoId = info.id,
                     url = info.url,
-                    title = info.name,
-                    channel = info.uploaderName.orEmpty(),
-                    thumbnail = info.thumbnails.maxByOrNull { it.height }?.url,
+                    // Le morceau garde ses infos à lui (4.0.0, voir canonical)
+                    title = track?.title ?: info.name,
+                    channel = track?.channel?.ifBlank { null } ?: info.uploaderName.orEmpty(),
+                    thumbnail = track?.thumbnail ?: info.thumbnails.maxByOrNull { it.height }?.url,
                     audioKey = key,
                     videoKey = built.videoKey,
                     height = built.height,
@@ -1248,7 +1286,9 @@ object PlayerHolder {
         scope.launch { runCatching { fillDetails(context, entry.url, mine, audioOnly) } }
     }
 
-    private fun offlineNowPlaying(entry: OfflineCache.Entry, audioOnly: Boolean) = NowPlaying(
+    private fun offlineNowPlaying(entry: OfflineCache.Entry, audioOnly: Boolean) = offlineNowPlayingOf(entry, audioOnly).canonical()
+
+    private fun offlineNowPlayingOf(entry: OfflineCache.Entry, audioOnly: Boolean) = NowPlaying(
         url = entry.url,
         videoId = entry.videoId,
         title = entry.title,
@@ -1881,7 +1921,11 @@ object PlayerHolder {
         if (now.live) return
         val cache = appContext?.let { OfflineCache.cache(it, now.audioOnly) }
         val built = runCatching {
-            MediaSources.build(current, now.audioOnly, quality.value, caption.value, cache, audioQuality = appContext?.let { AppSettings.musicQuality(it) } ?: AudioQuality.High)
+            MediaSources.build(
+                current, now.audioOnly, quality.value, caption.value, cache,
+                audioQuality = appContext?.let { AppSettings.musicQuality(it) } ?: AudioQuality.High,
+                track = if (now.audioOnly && !now.live) canonicalTrack(now.url) else null,
+            )
         }.getOrNull() ?: return
         val position = p.currentPosition
         val wasPlaying = p.playWhenReady

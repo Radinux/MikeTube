@@ -79,6 +79,8 @@ import app.mikeneko.data.ChannelItem
 import app.mikeneko.data.GeneratedMix
 import app.mikeneko.data.LocalMusic
 import app.mikeneko.data.Music
+import app.mikeneko.data.YTMusic
+import app.mikeneko.data.cleanArtist
 import app.mikeneko.data.MusicCollection
 import app.mikeneko.data.MusicKind
 import app.mikeneko.data.MusicLibrary
@@ -128,10 +130,14 @@ fun MusicContent(state: MusicState, onPlayStations: (List<VideoItem>, Int) -> Un
 private fun AlbumContent(state: MusicState, collection: MusicCollection) {
     val context = LocalContext.current
     val now by PlayerHolder.nowPlaying.collectAsState()
-    val tracks by produceState(initialValue = Music.cachedAlbum(collection.url)?.tracks, collection.url) {
+    // Un album téléchargé (4.0.0) s'ouvre aussi sans réseau, avec les morceaux gardés
+    val downloaded = remember(collection.url) { PlaylistDownloads.music.albumTracks.value[PlaylistDownloads.albumId(collection.url)] }
+    val tracks by produceState(initialValue = Music.cachedAlbum(collection.url)?.tracks ?: downloaded, collection.url) {
         value = Music.cachedAlbum(collection.url)?.tracks
         if (value != null) return@produceState
+        value = downloaded
         val first = runCatching { Music.album(collection) }.getOrNull()
+        if (first == null && downloaded != null) return@produceState
         value = first?.tracks.orEmpty()
         // Les longues playlists : la suite, jusqu'à ~300 morceaux
         var next = first?.next
@@ -153,6 +159,7 @@ private fun AlbumContent(state: MusicState, collection: MusicCollection) {
             PageHeader(collection.title, subtitle, collection.thumbnail, icon = MkIcons.Album, onPlay = playInOrder(context, tracks.orEmpty()), play = play) {
                 SaveAlbumButton(collection)
                 ShuffleButton(tracks.orEmpty())
+                AlbumDownloadCircle(collection, tracks.orEmpty())
             }
         }
         results(tracks) { list ->
@@ -162,6 +169,7 @@ private fun AlbumContent(state: MusicState, collection: MusicCollection) {
                     track,
                     playing = sameTrack(now?.url, track.url),
                     onMore = { MusicSheet.open.value = MusicSheet.Track(track) },
+                    trailing = { DownloadedMark(PlaylistDownloads.music, track.url) },
                 ) { playTracks(context, list, index) }
             }
         }
@@ -217,12 +225,25 @@ internal fun GeneratedMix.coverModel(): Any? {
 private fun ArtistContent(state: MusicState, artist: ChannelItem) {
     val context = LocalContext.current
     val now by PlayerHolder.nowPlaying.collectAsState()
-    val name = artist.name
-    val songs by produceState(initialValue = Music.cachedSongs(name)?.let { byArtist(it, name) }, name) {
+    // La page de l'artiste sur YouTube Music (4.0.0, par son identifiant UC…) : ses vrais morceaux,
+    // albums et photo. Sinon (pas de réponse), deux recherches par son nom, comme avant.
+    val id = artist.channelId
+    var pageDone by remember(id) { mutableStateOf(id == null || YTMusic.cachedArtist(id) != null) }
+    val page by produceState(id?.let { YTMusic.cachedArtist(it) }, id) {
+        if (id != null && value == null) value = runCatching { YTMusic.artist(id) }.getOrNull()
+        pageDone = true
+    }
+    val name = cleanArtist(artist.name)
+    val avatar = artist.avatar ?: page?.avatar
+    val songs by produceState(initialValue = page?.songs?.ifEmpty { null } ?: Music.cachedSongs(name)?.let { byArtist(it, name) }, name, page, pageDone) {
+        page?.songs?.ifEmpty { null }?.let { value = it; return@produceState }
+        if (!pageDone) return@produceState // la page est en route
         value = Music.cachedSongs(name)?.let { byArtist(it, name) }
         if (value == null) value = runCatching { byArtist(Music.songs(name), name) }.getOrDefault(emptyList())
     }
-    val albums by produceState(initialValue = Music.cachedCollections(name, MusicKind.Albums)?.let { byArtistAlbums(it, name) }, name) {
+    val albums by produceState(initialValue = page?.albums?.ifEmpty { null } ?: Music.cachedCollections(name, MusicKind.Albums)?.let { byArtistAlbums(it, name) }, name, page, pageDone) {
+        page?.albums?.ifEmpty { null }?.let { value = it; return@produceState }
+        if (!pageDone) return@produceState
         value = Music.cachedCollections(name, MusicKind.Albums)?.let { byArtistAlbums(it, name) }
         if (value == null) value = runCatching { byArtistAlbums(Music.collections(name, MusicKind.Albums), name) }.getOrDefault(emptyList())
     }
@@ -231,7 +252,7 @@ private fun ArtistContent(state: MusicState, artist: ChannelItem) {
     LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(bottom = BOTTOM_SPACE)) {
         item(key = "entete") {
             val list = songs.orEmpty()
-            PageHeader(name, stringResource(R.string.music_about_artist), artist.avatar, round = true, onPlay = playInOrder(context, list), play = play) {
+            PageHeader(name, stringResource(R.string.music_about_artist), avatar, round = true, onPlay = playInOrder(context, list), play = play) {
                 SaveArtistButton(artist)
                 if (list.isNotEmpty()) {
                     Capsule(stringResource(R.string.mix), icon = MkIcons.Mix) { playMix(context, list.first()) }

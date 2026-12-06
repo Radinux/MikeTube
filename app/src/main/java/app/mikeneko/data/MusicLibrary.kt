@@ -89,6 +89,8 @@ class MusicLibrary private constructor(context: Context) {
                 artist = o.optString("artist"),
                 thumbnail = o.optString("thumbnail").ifEmpty { null },
                 count = o.optLong("count", -1),
+                albumId = o.optString("albumId").ifEmpty { null },
+                artistId = o.optString("artistId").ifEmpty { null },
             )
         }
     }.getOrDefault(emptyList())
@@ -112,7 +114,8 @@ class MusicLibrary private constructor(context: Context) {
         _albums.value.forEach {
             albums.put(
                 JSONObject().put("url", it.url).put("title", it.title).put("artist", it.artist)
-                    .put("thumbnail", it.thumbnail ?: "").put("count", it.count),
+                    .put("thumbnail", it.thumbnail ?: "").put("count", it.count)
+                    .put("albumId", it.albumId ?: "").put("artistId", it.artistId ?: ""),
             )
         }
         val artists = JSONArray()

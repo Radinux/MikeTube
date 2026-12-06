@@ -158,6 +158,7 @@ object MikenekoBackup {
         library.albums.value.forEach { a ->
             xml.startTag(null, "album")
             xml.attr("url", a.url).attr("title", a.title).attr("artist", a.artist).attr("thumbnail", a.thumbnail).attr("count", a.count.toString())
+                .attr("albumId", a.albumId).attr("artistId", a.artistId)
             xml.endTag(null, "album")
         }
         library.artists.value.forEach { a ->
@@ -231,6 +232,8 @@ object MikenekoBackup {
         attr("url", v.url).attr("title", v.title).attr("channel", v.channel).attr("thumbnail", v.thumbnail)
         if (v.durationSec > 0) attribute(null, "duration", v.durationSec.toString())
         if (v.isLive) attribute(null, "live", "true")
+        // Les infos de YouTube Music d'un morceau (4.0.0)
+        attr("album", v.album).attr("artistId", v.artistId).attr("albumId", v.albumId).attr("musicType", v.musicType)
         endTag(null, "video")
     }
 
@@ -304,7 +307,7 @@ object MikenekoBackup {
                         if (id != null) subscriptions += Subscription(a("name") ?: id, a("url") ?: "https://www.youtube.com/channel/$id", id, a("avatar"))
                     }
                     "album" -> a("url")?.let { url ->
-                        albums += MusicCollection(url, a("title").orEmpty(), a("artist").orEmpty(), a("thumbnail"), a("count")?.toLongOrNull() ?: -1)
+                        albums += MusicCollection(url, a("title").orEmpty(), a("artist").orEmpty(), a("thumbnail"), a("count")?.toLongOrNull() ?: -1, a("albumId"), a("artistId"))
                     }
                     "artist" -> {
                         val name = a("name")
@@ -318,6 +321,10 @@ object MikenekoBackup {
                             thumbnail = a("thumbnail") ?: thumbnailFor(url),
                             durationSec = a("duration")?.toLongOrNull() ?: -1,
                             isLive = a("live") == "true",
+                            album = a("album"),
+                            artistId = a("artistId"),
+                            albumId = a("albumId"),
+                            musicType = a("musicType"),
                         )
                         when {
                             playlistName != null -> playlistItems += v

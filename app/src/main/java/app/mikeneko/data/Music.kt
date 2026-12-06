@@ -19,6 +19,10 @@ data class MusicCollection(
     val artist: String,
     val thumbnail: String?,
     val count: Long = -1,
+    /** L'album sur YouTube Music (`MPREb_…`, 4.0.0) : sa page, sans confusion de titre. */
+    val albumId: String? = null,
+    /** L'artiste sur YouTube Music (`UC…`). */
+    val artistId: String? = null,
 )
 
 /** Une ambiance de la Musique : une capsule, et la recherche de lives qui va avec. */
@@ -36,8 +40,10 @@ enum class MusicKind(val filter: String) {
 class TrackPage(val tracks: List<VideoItem>, val next: Page?)
 
 /**
- * La musique : recherche YouTube Music, albums, mix et lives par ambiance. Tout passe par
- * NewPipeExtractor, comme le reste (voir [YouTubeRepository]).
+ * La musique : recherche YouTube Music, albums, mix et lives par ambiance. Depuis 4.0.0, la recherche,
+ * les albums et les artistes viennent de YouTube Music lui-même ([YTMusic], client `WEB_REMIX`) : vrai
+ * artiste, vrai album et leurs identifiants. NewPipeExtractor reste le secours (YouTube Music qui ne
+ * répond pas) et sert au mix et aux lives.
  */
 object Music {
     private val yt get() = ServiceList.YouTube
@@ -80,19 +86,26 @@ object Music {
 
     /** Les morceaux qui correspondent à [query] sur YouTube Music. */
     suspend fun songs(query: String): List<VideoItem> = songs.get(query) {
-        searchItems(query, MusicKind.Songs).filterIsInstance<StreamInfoItem>().map { it.toTrack() }.distinctBy { it.url }
+        fromYTMusic { YTMusic.songs(query) }
+            ?: searchItems(query, MusicKind.Songs).filterIsInstance<StreamInfoItem>().map { it.toTrack() }.distinctBy { it.url }
     }
 
     /** Albums ([MusicKind.Albums]) ou playlists ([MusicKind.Playlists]) qui correspondent à [query]. */
     suspend fun collections(query: String, kind: MusicKind): List<MusicCollection> = collections.get("${kind.name}:$query") {
-        searchItems(query, kind).filterIsInstance<PlaylistInfoItem>().map { it.toCollection() }.distinctBy { it.url }
+        fromYTMusic { if (kind == MusicKind.Albums) YTMusic.albums(query) else YTMusic.playlists(query) }
+            ?: searchItems(query, kind).filterIsInstance<PlaylistInfoItem>().map { it.toCollection() }.distinctBy { it.url }
     }
 
     suspend fun artists(query: String): List<ChannelItem> = artists.get(query) {
-        searchItems(query, MusicKind.Artists).filterIsInstance<ChannelInfoItem>()
-            .map { it.toChannel().let { c -> c.copy(url = normalizeChannel(c.url)) } }
-            .distinctBy { it.url }
+        fromYTMusic { YTMusic.artists(query) }
+            ?: searchItems(query, MusicKind.Artists).filterIsInstance<ChannelInfoItem>()
+                .map { it.toChannel().let { c -> c.copy(url = normalizeChannel(c.url), name = cleanArtist(c.name)) } }
+                .distinctBy { it.url }
     }
+
+    /** YouTube Music d'abord ; null (on passe par NewPipe) s'il ne répond pas ou ne trouve rien. */
+    private suspend fun <T> fromYTMusic(load: suspend () -> List<T>): List<T>? =
+        runCatching { load() }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     private suspend fun searchItems(query: String, kind: MusicKind) = YouTubeRepository.youtube {
         val handler = yt.searchQHFactory.fromQuery(query, listOf(kind.filter), "")
@@ -106,7 +119,9 @@ object Music {
      * YouTube Music (« Provided to YouTube by… »), puis une recherche d'albums le retrouve.
      * null pour un clip ou une vidéo qui n'a pas cette description.
      */
-    suspend fun albumOf(artist: String, description: String): MusicCollection? {
+    suspend fun albumOf(artist: String, description: String, albumId: String? = null): MusicCollection? {
+        // 4.0.0 : l'album connu par YouTube Music (le morceau vient d'une recherche, d'un album…)
+        if (albumId != null) runCatching { YTMusic.album(albumId).collection }.getOrNull()?.let { return it }
         val name = albumNameFrom(description) ?: return null
         // 2.15.2 : seulement un album du même artiste. Avant, le premier album au même nom suffisait :
         // un single porte le nom du morceau, et la recherche ramenait parfois l'album homonyme d'un autre.
@@ -123,8 +138,18 @@ object Music {
 
     fun cachedAlbum(url: String): TrackPage? = albums.peek(url)
 
-    /** Les morceaux d'un album ou d'une playlist (la pochette de l'album quand un morceau n'en a pas). */
+    /**
+     * Les morceaux d'un album ou d'une playlist (la pochette de l'album quand un morceau n'en a pas).
+     * Un album (4.0.0) est lu sur YouTube Music : chaque morceau y garde l'artiste et l'album de la
+     * page. Un album sauvegardé avant (seulement son adresse OLAK5uy_…) retrouve d'abord son identifiant.
+     */
     suspend fun album(collection: MusicCollection): TrackPage = albums.get(collection.url) {
+        val albumId = collection.albumId
+            ?: playlistIdOf(collection.url)?.takeIf { it.startsWith("OLAK5uy_") }?.let { runCatching { YTMusic.albumIdOf(it) }.getOrNull() }
+            ?: collection.url.substringAfter("/browse/", "").takeIf { it.startsWith("MPREb_") }
+        if (albumId != null) {
+            runCatching { YTMusic.album(albumId) }.getOrNull()?.takeIf { it.tracks.isNotEmpty() }?.let { return@get TrackPage(it.tracks, null) }
+        }
         YouTubeRepository.youtube {
             val extractor = yt.getPlaylistExtractor(collection.url).localized()
             extractor.fetchPage()
@@ -178,6 +203,9 @@ fun sameTrack(a: String?, b: String?): Boolean {
     return id == videoIdOf(b)
 }
 
+/** L'identifiant d'une playlist (list=…), ou null. */
+internal fun playlistIdOf(url: String): String? = LIST_ID.find(url)?.groupValues?.get(1)
+
 /** Les adresses de YouTube Music deviennent des adresses YouTube classiques (une seule forme partout). */
 private fun normalizeWatch(url: String): String = videoIdOf(url)?.let { "https://www.youtube.com/watch?v=$it" } ?: url
 
@@ -214,8 +242,22 @@ internal fun folded(text: String): String =
         .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
         .trim()
 
-/** « Artiste - Topic » (chaînes automatiques de YouTube) → « Artiste ». */
-fun cleanArtist(name: String): String = name.removeSuffix(" - Topic").removeSuffix(" – Topic").trim()
+/**
+ * Le nom d'artiste tel qu'il doit s'afficher : sans « - Topic » (chaînes automatiques de YouTube) ni
+ * « VEVO » (4.0.0, « ArtisteVEVO » → « Artiste » ; « TaylorSwiftVEVO » → « Taylor Swift »).
+ */
+fun cleanArtist(name: String): String {
+    var n = name.trim().replace(TOPIC, "").trim()
+    if (n.length > 4 && n.endsWith("VEVO")) {
+        n = n.removeSuffix("VEVO").trim()
+        // Un nom collé (« TaylorSwift ») : les mots reviennent à chaque majuscule après une minuscule
+        if (' ' !in n) n = n.replace(CAMEL, "$1 $2")
+    }
+    return n.ifEmpty { name.trim() }
+}
+
+private val TOPIC = Regex("\\s+[-–—]\\s+(Topic|Thema|Tema|Sujet|Tópico|Argomento|Onderwerp|Temat)$", RegexOption.IGNORE_CASE)
+private val CAMEL = Regex("(\\p{Ll})(\\p{Lu})")
 
 private fun StreamInfoItem.toTrack(fallbackArtist: String? = null, fallbackCover: String? = null): VideoItem {
     val video = toVideo()

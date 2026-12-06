@@ -91,6 +91,8 @@ object BackupFile {
             .putOpt("thumbnail", v.thumbnail).apply {
                 if (v.durationSec > 0) put("duration", v.durationSec)
                 if (v.isLive) put("live", true)
+                // Les infos de YouTube Music d'un morceau (4.0.0)
+                putOpt("album", v.album).putOpt("artistId", v.artistId).putOpt("albumId", v.albumId).putOpt("musicType", v.musicType)
             }
         fun videos(list: List<VideoItem>) = JSONArray().also { a -> list.forEach { a.put(video(it)) } }
         fun playlists(list: List<Pair<String, List<VideoItem>>>) =
@@ -102,7 +104,7 @@ object BackupFile {
             .put("musicPlaylists", playlists(c.musicPlaylists))
             .put("videoPlaylists", playlists(c.videoPlaylists))
             .put("albums", JSONArray().also { a ->
-                c.albums.forEach { a.put(JSONObject().put("url", it.url).put("title", it.title).put("artist", it.artist).putOpt("thumbnail", it.thumbnail).put("count", it.count)) }
+                c.albums.forEach { a.put(JSONObject().put("url", it.url).put("title", it.title).put("artist", it.artist).putOpt("thumbnail", it.thumbnail).put("count", it.count).putOpt("albumId", it.albumId).putOpt("artistId", it.artistId)) }
             })
             .put("artists", JSONArray().also { a ->
                 c.artists.forEach { a.put(JSONObject().put("url", it.url).put("name", it.name).putOpt("avatar", it.avatar).putOpt("channelId", it.channelId)) }
@@ -190,6 +192,10 @@ object BackupFile {
                 thumbnail = v.str("thumbnail") ?: thumbnailFor(url),
                 durationSec = v.optLong("duration", -1),
                 isLive = v.optBoolean("live", false),
+                album = v.str("album"),
+                artistId = v.str("artistId"),
+                albumId = v.str("albumId"),
+                musicType = v.str("musicType"),
             )
         }
         fun videos(key: String, from: JSONObject = o) = objects(key, from).mapNotNull(::video)
@@ -203,7 +209,7 @@ object BackupFile {
             musicPlaylists = playlists("musicPlaylists"),
             videoPlaylists = playlists("videoPlaylists"),
             albums = objects("albums").mapNotNull { a ->
-                a.str("url")?.let { MusicCollection(it, a.str("title").orEmpty(), a.str("artist").orEmpty(), a.str("thumbnail"), a.optLong("count", -1)) }
+                a.str("url")?.let { MusicCollection(it, a.str("title").orEmpty(), a.str("artist").orEmpty(), a.str("thumbnail"), a.optLong("count", -1), a.str("albumId"), a.str("artistId")) }
             },
             artists = objects("artists").mapNotNull { a -> a.str("name")?.let { ChannelItem(a.str("url").orEmpty(), it, a.str("avatar"), a.str("channelId")) } },
             favorites = videos("favorites"),

@@ -49,24 +49,14 @@ class Favorites private constructor(context: Context) {
     private fun load(): List<VideoItem> = runCatching {
         val array = JSONArray(prefs.getString("liste", "[]"))
         (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            VideoItem(
-                url = o.getString("url"),
-                title = o.optString("title"),
-                channel = o.optString("channel"),
-                thumbnail = o.optString("thumbnail").ifEmpty { null },
-                isLive = o.optBoolean("live"),
-            )
+            trackFromJson(array.getJSONObject(i))
         }
     }.getOrDefault(emptyList())
 
     private fun save() {
         val array = JSONArray()
         _items.value.forEach {
-            array.put(
-                JSONObject().put("url", it.url).put("title", it.title).put("channel", it.channel)
-                    .put("thumbnail", it.thumbnail ?: "").put("live", it.isLive),
-            )
+            array.put(it.toTrackJson())
         }
         prefs.edit().putString("liste", array.toString()).apply()
     }

@@ -133,6 +133,8 @@ object TrackTags {
     }
 
     /** [items] rangés selon [sort] (null : l'ordre de la playlist). Ce qui n'est pas encore connu va à la fin. */
+    private fun albumOf(v: VideoItem, tag: TrackTag?): String? = v.album ?: tag?.album
+
     fun sorted(items: List<VideoItem>, sort: Sort?, tags: Map<String, TrackTag>): List<VideoItem> {
         if (sort == null) return items
         val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
@@ -142,8 +144,11 @@ object TrackTags {
         val comparator: Comparator<VideoItem> = when (sort) {
             Sort.Title -> byTitle
             Sort.Artist -> byArtist.then(byTitle)
-            Sort.Album -> compareBy<VideoItem> { tag(it)?.album == null }
-                .then { a, b -> collator.compare(tag(a)?.album.orEmpty(), tag(b)?.album.orEmpty()) }
+            // L'album de YouTube Music d'abord (4.0.0) ; deux albums du même nom restent séparés par leur
+            // identifiant (MPREb_…), ou à défaut par l'artiste
+            Sort.Album -> compareBy<VideoItem> { albumOf(it, tag(it)) == null }
+                .then { a, b -> collator.compare(albumOf(a, tag(a)).orEmpty(), albumOf(b, tag(b)).orEmpty()) }
+                .thenBy { it.albumId.orEmpty() }
                 .then(byArtist)
             Sort.Bpm -> compareBy<VideoItem> { tag(it)?.bpm == null }.thenBy { tag(it)?.bpm ?: 0 }.then(byTitle)
             // La roue dans l'ordre : 1A, 1B, 2A, 2B… (deux cases voisines s'enchaînent bien), puis le tempo

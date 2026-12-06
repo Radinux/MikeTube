@@ -70,6 +70,14 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   stands out everywhere, also before Android 13.
 - The cover and its halo hit harder on stronger bass punches (the punch strength now follows how sharp
   and how loud it is).
+- Music now comes **straight from YouTube Music**: every song shows its real artist and album (no more
+  "Artist - Topic" or "VEVO" names), artist pages show the artist's own songs, albums and photo, and two
+  albums with the same name no longer get mixed up. A song's title, artist, album and cover stay the
+  ones you saw in the list while it plays.
+- **Imports find the right song more often**: by its ISRC code when the file has one, otherwise only a
+  result whose artist really matches and whose length is within 4 seconds, preferring the official album
+  track.
+- **Saved albums can be downloaded** (the ⤓ button on the album page) and open without a network.
 
 ### 3.11
 

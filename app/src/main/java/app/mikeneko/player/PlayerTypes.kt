@@ -36,6 +36,10 @@ data class NowPlaying(
     val previewFrames: Frameset? = null,
     /** Un short (YouTube le dit, ou vidéo en hauteur de 3 min au plus) : il s'ouvre dans le lecteur Shorts. */
     val isShort: Boolean = false,
+    /** Le morceau sur YouTube Music (4.0.0) : son album, et les identifiants de l'album et de l'artiste. */
+    val album: String? = null,
+    val albumId: String? = null,
+    val artistId: String? = null,
 )
 
 /** Les pages du menu de réglages du lecteur (null = menu fermé). */

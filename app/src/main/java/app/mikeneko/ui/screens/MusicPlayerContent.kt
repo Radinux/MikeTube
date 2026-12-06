@@ -91,6 +91,7 @@ import app.mikeneko.data.ChannelItem
 import app.mikeneko.data.Favorites
 import app.mikeneko.data.LocalMusic
 import app.mikeneko.data.Music
+import app.mikeneko.data.YTMusic
 import app.mikeneko.data.MusicCollection
 import app.mikeneko.data.VideoItem
 import app.mikeneko.data.channelIdFrom
@@ -410,12 +411,18 @@ private fun MusicDetails(now: NowPlaying?, wanted: Boolean, onOpenArtist: (Chann
     if (wanted) asked = true
     val album by produceState<MusicCollection?>(null, now.url, asked) {
         value = null
-        if (asked && !now.live) value = runCatching { Music.albumOf(artist, now.description) }.getOrNull()
+        if (asked && !now.live) value = runCatching { Music.albumOf(artist, now.description, now.albumId) }.getOrNull()
     }
+    // L'artiste de YouTube Music (4.0.0) : sa photo vient de sa page (pas de la chaîne qui a mis la vidéo en ligne)
+    val artistPage by produceState(now.artistId?.let { YTMusic.cachedArtist(it) }, now.artistId, asked) {
+        val id = now.artistId
+        if (id != null && value == null && asked) value = runCatching { YTMusic.artist(id) }.getOrNull()
+    }
+    val avatar = artistPage?.avatar ?: now.channelAvatar
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         DetailsTitle(stringResource(R.string.music_about_artist))
-        DetailsCard(now.channelAvatar, round = true, title = artist, subtitle = formatCount(now.channelSubscribers).ifEmpty { null }?.let { stringResource(R.string.subscribers_count, it) }) {
-            onOpenArtist(ChannelItem(now.channelUrl.orEmpty(), artist, now.channelAvatar, now.channelUrl?.let(::channelIdFrom), now.channelSubscribers))
+        DetailsCard(avatar, round = true, title = artist, subtitle = formatCount(now.channelSubscribers).ifEmpty { null }?.let { stringResource(R.string.subscribers_count, it) }) {
+            onOpenArtist(ChannelItem(now.channelUrl.orEmpty(), artistPage?.name ?: artist, avatar, now.artistId ?: now.channelUrl?.let(::channelIdFrom), now.channelSubscribers))
         }
         album?.let { found ->
             DetailsTitle(stringResource(R.string.music_about_album), Modifier.padding(top = 8.dp))

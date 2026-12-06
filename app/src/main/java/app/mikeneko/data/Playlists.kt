@@ -185,6 +185,13 @@ class Playlists private constructor(context: Context, file: String) {
 internal fun VideoItem.toTrackJson(): JSONObject = JSONObject()
     .put("url", url).put("title", title).put("channel", channel)
     .put("thumbnail", thumbnail ?: "").put("live", isLive).put("duration", durationSec).put("short", isShort)
+    .apply {
+        // Les infos de YouTube Music (4.0.0), seulement quand on les a
+        album?.let { put("album", it) }
+        artistId?.let { put("artistId", it) }
+        albumId?.let { put("albumId", it) }
+        musicType?.let { put("musicType", it) }
+    }
 
 internal fun trackFromJson(o: JSONObject) = VideoItem(
     url = o.getString("url"),
@@ -194,4 +201,8 @@ internal fun trackFromJson(o: JSONObject) = VideoItem(
     isLive = o.optBoolean("live"),
     durationSec = o.optLong("duration", -1),
     isShort = o.optBoolean("short"),
+    album = o.optString("album").ifEmpty { null },
+    artistId = o.optString("artistId").ifEmpty { null },
+    albumId = o.optString("albumId").ifEmpty { null },
+    musicType = o.optString("musicType").ifEmpty { null },
 )

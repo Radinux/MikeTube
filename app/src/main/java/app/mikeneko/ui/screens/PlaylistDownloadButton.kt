@@ -29,7 +29,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.mikeneko.R
+import app.mikeneko.data.MusicCollection
+import app.mikeneko.data.MusicLibrary
 import app.mikeneko.data.VideoItem
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import app.mikeneko.data.videoIdOf
 import app.mikeneko.player.PlaylistDownloads
 import app.mikeneko.ui.components.Capsule
@@ -67,10 +71,17 @@ private fun DownloadState.label(): String = when {
 
 /** Télécharger / retirer : un premier tap télécharge ; téléchargée, un tap demande avant de retirer. */
 @Composable
-private fun DownloadToggle(downloads: PlaylistDownloads, id: String, state: DownloadState, videos: Boolean, content: @Composable (onClick: () -> Unit) -> Unit) {
+private fun DownloadToggle(
+    downloads: PlaylistDownloads,
+    id: String,
+    state: DownloadState,
+    videos: Boolean,
+    set: (Boolean) -> Unit = { downloads.setDownloaded(id, it) },
+    content: @Composable (onClick: () -> Unit) -> Unit,
+) {
     var confirm by remember { mutableStateOf(false) }
     content {
-        if (state.on) confirm = true else downloads.setDownloaded(id, true)
+        if (state.on) confirm = true else set(true)
     }
     if (confirm) {
         AnimatedAlertDialog(
@@ -82,7 +93,7 @@ private fun DownloadToggle(downloads: PlaylistDownloads, id: String, state: Down
             text = { Text(stringResource(if (videos) R.string.playlist_download_remove_text_videos else R.string.playlist_download_remove_text)) },
             confirmButton = { close ->
                 TextButton(onClick = {
-                    downloads.setDownloaded(id, false)
+                    set(false)
                     close()
                 }) { Text(stringResource(R.string.playlist_download_remove), color = Color(0xFFFF8A80), fontWeight = FontWeight.ExtraBold) }
             },
@@ -93,13 +104,38 @@ private fun DownloadToggle(downloads: PlaylistDownloads, id: String, state: Down
     }
 }
 
+/**
+ * Le rond ⤓ d'un album (4.0.0) : télécharger un album le sauvegarde dans la bibliothèque (un album
+ * n'est gardé hors ligne que tant qu'il y est).
+ */
+@Composable
+fun AlbumDownloadCircle(album: MusicCollection, tracks: List<VideoItem>) {
+    val context = LocalContext.current
+    val downloads = PlaylistDownloads.music
+    val id = PlaylistDownloads.albumId(album.url)
+    // Les morceaux rechargés d'un album déjà téléchargé : la liste gardée suit
+    LaunchedEffect(tracks) { downloads.refreshAlbum(album, tracks) }
+    DownloadCircle(downloads, id, tracks) { on ->
+        if (on) {
+            val library = MusicLibrary.get(context)
+            if (!library.hasAlbum(album.url)) library.toggleAlbum(album)
+        }
+        downloads.setAlbumDownloaded(album, tracks, on)
+    }
+}
+
 /** Le rond ⤓ des playlists musique (à côté d'Aléatoire), avec l'anneau de progression. */
 @Composable
 fun PlaylistDownloadCircle(downloads: PlaylistDownloads, id: String, items: List<VideoItem>) {
+    DownloadCircle(downloads, id, items) { downloads.setDownloaded(id, it) }
+}
+
+@Composable
+private fun DownloadCircle(downloads: PlaylistDownloads, id: String, items: List<VideoItem>, set: (Boolean) -> Unit) {
     if (items.isEmpty()) return
     val state = rememberDownloadState(downloads, id, items)
     val label = state.label()
-    DownloadToggle(downloads, id, state, videos = false) { onClick ->
+    DownloadToggle(downloads, id, state, videos = false, set = set) { onClick ->
         Box(
             Modifier
                 .size(44.dp)

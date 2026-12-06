@@ -13,6 +13,12 @@ import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.SimpleCache
 import app.mikeneko.data.NewPipeDownloader
 import app.mikeneko.data.Favorites
+import app.mikeneko.data.MusicCollection
+import app.mikeneko.data.MusicLibrary
+import app.mikeneko.data.toTrackJson
+import app.mikeneko.data.trackFromJson
+import org.json.JSONArray
+import org.json.JSONObject
 import app.mikeneko.data.Playlists
 import app.mikeneko.data.VideoItem
 import app.mikeneko.data.YouTubeRepository
@@ -41,7 +47,8 @@ import javax.net.ssl.SSLException
 private class StallException : java.io.IOException("téléchargement coincé")
 
 /**
- * Les playlists perso téléchargées (bouton ⤓ de la playlist) : leurs morceaux ou
+ * Les playlists perso téléchargées (bouton ⤓ de la playlist), et les albums sauvegardés (4.0.0,
+ * id [albumId], musique seulement) : leurs morceaux ou
  * vidéos sont gardés dans l'appli ([OfflineCache], réserves [Store.SavedMusic] / [Store.SavedVideos],
  * jamais effacées d'elles-mêmes) et se lisent sans réseau, sans fichier visible dans le téléphone.
  *
@@ -96,6 +103,13 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
     /** Le prochain essai des morceaux en attente (le travail, lui, s'arrête en attendant). */
     private var retryJob: Job? = null
 
+    private val _albumTracks = MutableStateFlow<Map<String, List<VideoItem>>>(emptyMap())
+    /**
+     * Les morceaux des albums téléchargés (id [albumId]), gardés ici : la page de l'album s'ouvre sans
+     * réseau, et ce qui est à télécharger ne dépend pas de YouTube Music.
+     */
+    val albumTracks: StateFlow<Map<String, List<VideoItem>>> = _albumTracks.asStateFlow()
+
     private val _unavailable = MutableStateFlow<Set<String>>(emptySet())
     /** Les morceaux (id) qui ne peuvent pas être téléchargés : la playlist est terminée sans eux. */
     val unavailable: StateFlow<Set<String>> = _unavailable.asStateFlow()
@@ -123,15 +137,53 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
         app = c
         _playlists.value = prefs(c).getStringSet("ids", emptySet()).orEmpty().toSet()
         _unavailable.value = prefs(c).getStringSet("indisponibles", emptySet()).orEmpty().toSet()
+        if (audioOnly) _albumTracks.value = loadAlbumTracks(c)
         scope.launch {
             _saved.value = OfflineCache.ids(c, store).filter { OfflineCache.entry(c, store, it) != null }.toSet()
             // La qualité des téléchargements change (3.2.0) : les morceaux déjà là se refont
             if (audioOnly) launch { AppSettings.downloadQuality.drop(1).collect { sync() } }
             // Une playlist modifiée (morceau ajouté, retiré, playlist supprimée) : on se met à jour
             if (audioOnly) launch { Favorites.get(c).items.drop(1).collect { sync() } } // un favori ajouté, retiré
+            if (audioOnly) launch { MusicLibrary.get(c).albums.drop(1).collect { sync() } } // un album retiré
             playlistStore(c).items.collect { sync() }
         }
     }
+
+    /**
+     * Télécharger un album sauvegardé (ou ne plus le garder) : [tracks], ses morceaux tels que la page
+     * de l'album les a chargés (avec leur artiste et leur album de YouTube Music).
+     */
+    fun setAlbumDownloaded(album: MusicCollection, tracks: List<VideoItem>, on: Boolean) {
+        val c = app ?: return
+        val id = albumId(album.url)
+        if (on) updateAlbumTracks(c, id, tracks)
+        setDownloaded(id, on)
+        if (!on) updateAlbumTracks(c, id, null)
+    }
+
+    /** La page d'un album téléchargé a rechargé ses morceaux : la liste gardée suit (morceau ajouté…). */
+    fun refreshAlbum(album: MusicCollection, tracks: List<VideoItem>) {
+        val c = app ?: return
+        val id = albumId(album.url)
+        if (id !in _playlists.value || tracks.isEmpty() || _albumTracks.value[id] == tracks) return
+        updateAlbumTracks(c, id, tracks)
+        scope.launch { sync() }
+    }
+
+    private fun updateAlbumTracks(c: Context, id: String, tracks: List<VideoItem>?) {
+        _albumTracks.value = if (tracks == null) _albumTracks.value - id else _albumTracks.value + (id to tracks)
+        val json = JSONObject()
+        _albumTracks.value.forEach { (key, list) -> json.put(key, JSONArray().apply { list.forEach { put(it.toTrackJson()) } }) }
+        prefs(c).edit().putString("albums", json.toString()).apply()
+    }
+
+    private fun loadAlbumTracks(c: Context): Map<String, List<VideoItem>> = runCatching {
+        val json = JSONObject(prefs(c).getString("albums", null) ?: return emptyMap())
+        json.keys().asSequence().associateWith { key ->
+            val array = json.getJSONArray(key)
+            (0 until array.length()).map { trackFromJson(array.getJSONObject(it)) }
+        }
+    }.getOrDefault(emptyMap())
 
     fun setDownloaded(id: String, on: Boolean) {
         val c = app ?: return
@@ -139,7 +191,11 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
         prefs(c).edit().putStringSet("ids", _playlists.value).apply()
         if (on) {
             // Remis (ou mis) en téléchargement : tout est réessayé, les indisponibles compris
-            val items = if (audioOnly && id == Favorites.PLAYLIST_ID) Favorites.get(c).items.value else playlistStore(c).items.value.firstOrNull { it.id == id }?.items.orEmpty()
+            val items = when {
+                audioOnly && id == Favorites.PLAYLIST_ID -> Favorites.get(c).items.value
+                id.startsWith(ALBUM) -> _albumTracks.value[id].orEmpty()
+                else -> playlistStore(c).items.value.firstOrNull { it.id == id }?.items.orEmpty()
+            }
             val ids = items.mapNotNull { videoIdOf(it.url) }.toSet()
             ids.forEach {
                 retryAt.remove(it)
@@ -150,9 +206,10 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
         scope.launch { sync() }
     }
 
-    /** Ce qui doit être hors ligne : les éléments des playlists téléchargées (sans les directs). */
+    /** Ce qui doit être hors ligne : les éléments des playlists et albums téléchargés (sans les directs). */
     private fun wanted(c: Context): List<Pair<String, VideoItem>> =
-        (playlistStore(c).items.value.filter { it.id in _playlists.value }.flatMap { it.items } + favoriteItems(c))
+        (playlistStore(c).items.value.filter { it.id in _playlists.value }.flatMap { it.items } + favoriteItems(c) +
+            _albumTracks.value.filterKeys { it in _playlists.value }.values.flatten())
             .filter { !it.isLive }
             .mapNotNull { item -> videoIdOf(item.url)?.let { it to item } }
             .distinctBy { it.first }
@@ -161,11 +218,14 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
     private fun sync() {
         val c = app ?: return
         // Une playlist supprimée n'est plus à télécharger
-        val existing = playlistStore(c).items.value.map { it.id }.toSet() + if (audioOnly) setOf(Favorites.PLAYLIST_ID) else emptySet()
+        // Un album n'est téléchargé que tant qu'il est sauvegardé dans la bibliothèque
+        val savedAlbums = if (audioOnly) MusicLibrary.get(c).albums.value.map { albumId(it.url) }.toSet() else emptySet()
+        val existing = playlistStore(c).items.value.map { it.id }.toSet() + savedAlbums + if (audioOnly) setOf(Favorites.PLAYLIST_ID) else emptySet()
         if (!existing.containsAll(_playlists.value)) {
             _playlists.value = _playlists.value intersect existing
             prefs(c).edit().putStringSet("ids", _playlists.value).apply()
         }
+        _albumTracks.value.keys.filter { it !in _playlists.value }.forEach { updateAlbumTracks(c, it, null) }
         val wantedIds = wanted(c).map { it.first }.toSet()
         // Plus téléchargé : effacé de la réserve. La sauvegarde de lecture le garde, mais elle ne se
         // lit pas sans réseau (OfflineCache.playable) : il n'est donc plus lisible hors ligne.
@@ -360,9 +420,10 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
             OfflineCache.Entry(
                 videoId = id, // l'id demandé (celui de la playlist), même si YouTube en renvoie un autre
                 url = info.url,
-                title = info.name,
-                channel = info.uploaderName.orEmpty(),
-                thumbnail = info.thumbnails.maxByOrNull { it.height }?.url,
+                // La musique garde ses infos à elle (titre, artiste, pochette de YouTube Music, 4.0.0)
+                title = item.title.takeIf { audioOnly && it.isNotBlank() } ?: info.name,
+                channel = item.channel.takeIf { audioOnly && it.isNotBlank() } ?: info.uploaderName.orEmpty(),
+                thumbnail = item.thumbnail.takeIf { audioOnly } ?: info.thumbnails.maxByOrNull { it.height }?.url,
                 audioKey = plan.audioKey,
                 videoKey = plan.videoKey,
                 height = plan.height,
@@ -411,6 +472,10 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
         private const val STALL_MS = 45_000L
         /** Toujours rien 20 s après l'avoir coupée : on abandonne ce travail. */
         private const val ABANDON_MS = 20_000L
+
+        /** Un album téléchargé : « album: » + son adresse (celle qui le range dans la bibliothèque). */
+        private const val ALBUM = "album:"
+        fun albumId(url: String) = ALBUM + url
 
         val music = PlaylistDownloads(audioOnly = true)
         val videos = PlaylistDownloads(audioOnly = false)
