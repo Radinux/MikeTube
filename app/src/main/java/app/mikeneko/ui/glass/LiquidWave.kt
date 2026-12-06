@@ -26,8 +26,11 @@ import androidx.compose.ui.unit.dp
  * Le shader de la vague en verre marche-t-il sur ce téléphone ? (AGSL : Android 13+). Il est compilé
  * une fois pour essayer : s'il échoue, la vague est dessinée sans verre au lieu de faire planter.
  */
-val liquidWaveSupported: Boolean by lazy {
-    Build.VERSION.SDK_INT >= 33 && runCatching { RuntimeShader(LIQUID_WAVE_AGSL) }.isSuccess
+val liquidWaveSupported: Boolean by lazy { sharedWaveShader != null }
+
+/** Le shader de la vague, compilé une fois (comme celui du verre, 4.0.0) ; null s'il échoue. */
+private val sharedWaveShader: Any? by lazy {
+    if (Build.VERSION.SDK_INT >= 33) runCatching { WaveShader() }.getOrNull() else null
 }
 
 /**
@@ -54,7 +57,7 @@ fun LiquidWave(
 ) {
     require(levels.size == WAVE_POINTS)
     var position by remember { mutableStateOf(Offset.Zero) }
-    val shader = remember { if (Build.VERSION.SDK_INT >= 33 && liquidWaveSupported) WaveShader() else null }
+    val shader = if (Build.VERSION.SDK_INT >= 33) sharedWaveShader as WaveShader? else null
     val crest = remember { FloatArray(WAVE_POINTS) }
     Box(
         modifier

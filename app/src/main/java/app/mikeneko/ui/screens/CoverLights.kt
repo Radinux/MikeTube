@@ -237,9 +237,8 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, corner
     }
     // Le shader n'est compilé que sur le téléphone : s'il échoue (ou un réglage refusé), la lueur simple
     // prend le relais au lieu d'un plantage
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching { android.graphics.RuntimeShader(LIQUID_SHADER) }.getOrNull() else null
-    }
+    // Compilé une fois pour l'appli (4.0.0 ; avant, à chaque ouverture du lecteur, sur le fil de l'écran)
+    val shader = coverLightsShader
     var broken by remember { androidx.compose.runtime.mutableStateOf(false) }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && model != null && shader != null && !broken) {
         Box(
@@ -293,3 +292,15 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, corner
 
 /** La pochette « tape » sur les temps forts : un léger gonflement, lu au dessin (voir [CoverLights]). */
 fun beatScale(): Float = BeatLights.kick.let { 1f + 0.07f * it * it } // 3.11.8 : selon la force du coup (petit coup : à peine ; gros coup : 7 %)
+
+/**
+ * Le shader du halo de la pochette, compilé une fois (au lancement, [warmUpCoverLights]) ; null s'il
+ * échoue ou avant Android 13 (la lueur simple prend le relais).
+ */
+private val coverLightsShader: android.graphics.RuntimeShader? by lazy {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching { android.graphics.RuntimeShader(LIQUID_SHADER) }.getOrNull() else null
+}
+
+fun warmUpCoverLights() {
+    coverLightsShader
+}

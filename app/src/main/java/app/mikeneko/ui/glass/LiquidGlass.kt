@@ -98,7 +98,9 @@ fun LiquidGlass(
 ) {
     var position by remember { mutableStateOf(Offset.Zero) }
     val shape = RoundedCornerShape(cornerRadius)
-    val shader = remember { if (Build.VERSION.SDK_INT >= 33) GlassShader() else null }
+    // Un seul shader pour tous les verres (4.0.0) : avant, chaque verre compilait le sien en apparaissant,
+    // une quinzaine d'un coup à l'ouverture du lecteur (et de la page derrière à sa fermeture) : gels
+    val shader = if (Build.VERSION.SDK_INT >= 33) sharedGlassShader else null
 
     // Appui : le verre s'écrase un peu puis rebondit, comme une bulle de gelée
     val interaction = remember { MutableInteractionSource() }
@@ -183,6 +185,19 @@ private const val FROST_VEIL_FLAT = 0.12f
 
 /** Taille du verre enfoncé (1 = pas d'écrasement). */
 private const val PRESSED_SCALE = 0.86f
+
+/**
+ * Le shader du verre, compilé une fois pour toute l'appli ([warmUpGlassShaders] au démarrage, en
+ * arrière-plan). Partagé sans risque : chaque verre règle ses valeurs puis crée son effet aussitôt, sur
+ * le fil de l'écran, et l'effet garde une copie de ces valeurs.
+ */
+private val sharedGlassShader: GlassShader? by lazy { if (Build.VERSION.SDK_INT >= 33) runCatching { GlassShader() }.getOrNull() else null }
+
+/** Compile les shaders du verre et de la vague hors de l'écran (au lancement de l'appli). */
+fun warmUpGlassShaders() {
+    sharedGlassShader
+    liquidWaveSupported
+}
 
 @RequiresApi(33)
 private class GlassShader {

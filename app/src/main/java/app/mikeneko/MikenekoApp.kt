@@ -30,6 +30,11 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
         AppLocale.init(this) // langue et pays des contenus, d'après les réglages
         // La sauvegarde hors ligne s'ouvre en fond (lire son index au premier morceau bloquerait l'écran)
         Thread { OfflineCache.warmUp(this) }.start()
+        // Les shaders AGSL (verre, vague, halo) compilés en fond, une fois : plus de gel à l'ouverture du lecteur
+        Thread {
+            app.mikeneko.ui.glass.warmUpGlassShaders()
+            app.mikeneko.ui.screens.warmUpCoverLights()
+        }.start()
         PlaylistDownloads.init(this) // reprend les playlists à télécharger
         Notifier.createChannels(this) // notifications : mises à jour, nouvelles vidéos (2.10.0)
         Notifier.schedule(this)

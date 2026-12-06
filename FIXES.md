@@ -12,6 +12,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
   drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
   calls the current handler (`rememberUpdatedState`) and targets the expected queue position
+- [x] 4.0.0: freezes (200–450 ms frames, UI thread) when opening / closing the music player, worse when
+  spammed: every `LiquidGlass` (~15 in the player), the wave and the cover halo compiled their own AGSL
+  `RuntimeShader` when they appeared, on the UI thread. Now one shader per kind for the whole app
+  (`sharedGlassShader`, `sharedWaveShader`, `coverLightsShader`), compiled once in the background at app
+  start (`warmUpGlassShaders`, `warmUpCoverLights`). Sharing is safe: each user sets its uniforms then
+  builds its `RenderEffect` right away on the UI thread, and the effect copies them
 - [x] 4.0.0: app display at 60 Hz (`DisplayRate.APP_HZ`, was 90: the 15 ms wave gate then drew every
   other frame, ~45 fps) and no 30 fps slow-down under the phone's overlays (`WAVE_SLOW_FRAME_NANOS` and
   `ui/SystemOverlay` removed); stable on the phone
