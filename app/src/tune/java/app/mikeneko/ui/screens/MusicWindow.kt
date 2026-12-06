@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -70,8 +69,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Le dock musique (pilule) qui s'étire en fenêtre, sur tout l'écran (4.2.0 ; avant, une fenêtre à marges au-dessus
- * du dock principal, qui glisse maintenant dehors pendant l'ouverture). À poser sous le dock principal ; les panneaux de la musique (file, paroles, minuteur) vont dans [MusicPlayerSheets],
+ * Le dock musique (pilule) qui s'étire en fenêtre. À poser sous le dock principal (qui reste visible
+ * et utilisable) ; les panneaux de la musique (file, paroles, minuteur) vont dans [MusicPlayerSheets],
  * au-dessus du dock.
  */
 @Composable
@@ -109,10 +108,9 @@ fun MusicDockWindow(
                         pillRight = pillLeft + pillWidth,
                         pillTop = pillBottom - MUSIC_DOCK_HEIGHT.toPx(),
                         bottom = pillBottom,
-                        windowLeft = 0f,
-                        windowRight = width,
-                        windowTop = 0f,
-                        windowBottom = height,
+                        windowLeft = (startInset + 10.dp).toPx(),
+                        windowRight = width - (endInset + 10.dp).toPx(),
+                        windowTop = (statusTop + 10.dp).toPx(),
                     )
                 }
                 val pillBottom = height - (navBottom + MUSIC_DOCK_BOTTOM).toPx()
@@ -121,10 +119,9 @@ fun MusicDockWindow(
                     pillRight = width - 16.dp.toPx(),
                     pillTop = pillBottom - MUSIC_DOCK_HEIGHT.toPx(),
                     bottom = pillBottom,
-                    windowLeft = 0f,
-                    windowRight = width,
-                    windowTop = 0f,
-                    windowBottom = height,
+                    windowLeft = 10.dp.toPx(),
+                    windowRight = width - 10.dp.toPx(),
+                    windowTop = (statusTop + 10.dp).toPx(),
                 )
             }
         }
@@ -184,14 +181,6 @@ fun MusicDockWindow(
                 holding = false
             }
         }
-        // 4.2.0 : la fenêtre prend tout l'écran ; ses coins, ronds comme la pilule, deviennent carrés en s'ouvrant
-        val corner = remember(geometry, density) {
-            val round = with(density) { 34.dp.toPx() }
-            val pillHeight = geometry.bottom - geometry.pillTop
-            val fullHeight = geometry.windowBottom - geometry.windowTop
-            val f: (Size) -> Float = { size -> round * (1f - ((size.height - pillHeight) / (fullHeight - pillHeight)).coerceIn(0f, 1f)) }
-            f
-        }
         LiquidGlass(
             backdrop,
             Modifier
@@ -212,7 +201,6 @@ fun MusicDockWindow(
                     scaleX = 1f - 0.008f * over
                 },
             cornerRadius = 34.dp,
-            cornerFor = corner,
             bezel = 22.dp,
             refraction = 22.dp,
             tint = pillColor.copy(alpha = 0.5f),
@@ -237,7 +225,7 @@ fun MusicDockWindow(
                 Modifier
                     .layout { measurable, constraints ->
                         val w = (geometry.windowRight - geometry.windowLeft).roundToInt()
-                        val h = (geometry.windowBottom - geometry.windowTop).roundToInt()
+                        val h = (geometry.bottom - geometry.windowTop).roundToInt()
                         val placeable = measurable.measure(Constraints.fixed(w, h))
                         layout(constraints.maxWidth, constraints.maxHeight) {
                             // Dès le début de l'ouverture (avant : à 30 %), invisible jusque-là : ses surfaces restent prêtes
@@ -266,7 +254,7 @@ fun MusicDockWindow(
 /** Jusqu'où on peut tirer la fenêtre ouverte (au-delà de 1 : élastique). */
 private const val OVERPULL = 1.08f
 
-/** Les deux formes de la vitre (en px) : la pilule, posée sur [bottom], et la fenêtre (4.2.0 : tout l'écran). */
+/** Les deux formes de la vitre (en px) : la pilule et la fenêtre, toutes deux posées sur [bottom]. */
 @Immutable
 private class WindowGeometry(
     val pillLeft: Float,
@@ -276,7 +264,6 @@ private class WindowGeometry(
     val windowLeft: Float,
     val windowRight: Float,
     val windowTop: Float,
-    val windowBottom: Float,
 ) {
     val travel get() = pillTop - windowTop
 
@@ -298,8 +285,7 @@ private class WindowGeometry(
         val left = lerp(pillLeft, windowLeft, t)
         val right = lerp(pillRight, windowRight, t)
         val top = lerp(pillTop, windowTop, t)
-        val end = lerp(bottom, windowBottom, t)
-        return Box(left, top, right - left, end - top)
+        return Box(left, top, right - left, bottom - top)
     }
 }
 

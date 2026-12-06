@@ -535,7 +535,7 @@ Format (`android.util.Xml`, serializer and pull parser):
   Before, both polled every 250 ms and moved in small steps.
 - Vinyl: speed = (BPM / 120)^2.5 clamped to ×0.35..×2.5, still eased over ~1 s.
 
-## 8 octies. Recommendations, genres and listening stats, full-screen player (4.2.0)
+## 8 octies. Recommendations, genres, listening stats, constant progress (4.2.0)
 
 - `ListeningJournal` (src/main, `files/ecoute.json`, 3000 tracks max, oldest dropped): per track, listens to the
   end (`plays`), partial listens, skips and the last listen. `PlayerHolder.watchListening` measures the time
@@ -571,11 +571,12 @@ Format (`android.util.Xml`, serializer and pull parser):
   top songs by non-skip listens, top genres (time split between an artist's two families), most skipped (2+),
   average BPM weighted by time, BPM buckets and top Camelot keys from `TrackTags`. Computed on IO, again when
   genres or tags change.
-- Full-screen player: the music window's target is the whole screen (`WindowGeometry` gains
-  `windowBottom`; the glass grows from the pill to 0..width × 0..height). `LiquidGlass(cornerFor = …)`:
-  corner radius from the glass size (`SizedCornerShape`, also fed to the shader), 34 dp as a pill → 0 when
-  full. The content pads itself with the status bar space, navigation bar and side cutouts; the main dock
-  (and the landscape rail) slides out while the player covers the screen; the status bar band fades out.
+- Progress (music player, pill band): `smoothPlayerProgress` advances at a constant speed: anchor position +
+  frame time elapsed × playback speed; it re-anchors on the player only when off by more than 300 ms (a seek,
+  buffering) or when the duration changes. Re-reading `currentPosition` every frame (4.1.0) still moved in
+  small irregular jumps.
+- A full-screen player (window edge to edge, corners squaring off, dock sliding away) was tried in 4.2.0 and
+  removed: the user preferred the window.
 - Leaving Music (Account, settings, downloads) closes the music search (`go()` in `MikenekoRoot`).
 
 ## 8 quinquies. Updates from GitHub (2.1.0, moved in 2.6.7)

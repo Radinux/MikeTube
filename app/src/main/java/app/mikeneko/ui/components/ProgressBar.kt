@@ -184,14 +184,43 @@ fun rememberPlayerFraction(key: Any?, active: Boolean): androidx.compose.runtime
     androidx.compose.runtime.LaunchedEffect(key, active, playing) {
         read()
         if (!active) return@LaunchedEffect
-        // En pause : de temps en temps (un saut, un morceau qui change) ; en lecture : à chaque image
+        // En lecture : avancement constant, à chaque image ; en pause : de temps en temps (un saut, un morceau qui change)
+        if (playing) smoothPlayerProgress { fraction.floatValue = it }
         while (true) {
-            if (playing) androidx.compose.runtime.withFrameNanos { } else kotlinx.coroutines.delay(250)
+            kotlinx.coroutines.delay(250)
             read()
         }
     }
     return fraction
 }
+
+/**
+ * La progression du morceau en cours, à chaque image, qui avance à vitesse constante (4.2.0) : calculée depuis
+ * une position de départ, le temps des images et la vitesse de lecture, au lieu de la position relue au lecteur
+ * à chaque image (4.1.0), qui avance par petits bonds irréguliers (le lecteur ne la met à jour que de temps en
+ * temps et l'estime entre deux). On ne se recale sur le lecteur que s'il s'écarte de plus de [RESYNC_MS] (un
+ * saut, une attente de chargement) ou que la durée change (autre morceau). Ne finit jamais : à lancer dans un
+ * effet qui s'arrête avec la lecture.
+ */
+suspend fun smoothPlayerProgress(set: (Float) -> Unit): Nothing {
+    var (anchor, duration) = app.mikeneko.player.PlayerHolder.progress()
+    var anchorNanos = androidx.compose.runtime.withFrameNanos { it }
+    while (true) {
+        val now = androidx.compose.runtime.withFrameNanos { it }
+        val speed = app.mikeneko.player.PlayerHolder.speed.value.toDouble()
+        val estimate = anchor + (now - anchorNanos) / 1_000_000.0 * speed
+        val (real, d) = app.mikeneko.player.PlayerHolder.progress()
+        if (d != duration || kotlin.math.abs(real - estimate) > RESYNC_MS) {
+            anchor = real
+            anchorNanos = now
+            duration = d
+        }
+        val position = anchor + (now - anchorNanos) / 1_000_000.0 * speed
+        set(if (duration > 0) (position / duration).toFloat().coerceIn(0f, 1f) else 0f)
+    }
+}
+
+private const val RESYNC_MS = 300.0
 
 private fun DrawScope.drawTrack(progress: Float, segments: List<Pair<Float, Float>>, color: Color, draft: Pair<Float, Float>? = null, buffered: Float = 0f) {
     val radius = CornerRadius(size.height / 2)

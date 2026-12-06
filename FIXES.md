@@ -11,8 +11,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTune 4.2.0 (user asked): music genres of artists from MusicBrainz (playlists sorted by genre, genre
   mixes) and listening stats in Settings › Stats (time per day/week/month and hour, top artists, songs and
   genres, most skipped, tempo and keys) (`GenresTest`, `ListeningStatsTest`)
-- [x] MikeTune 4.2.0 (user asked): the music player opens full screen (edge to edge, corners square once
-  open, the dock slides away); to check by eye on the phone
+- [x] MikeTune 4.2.0: a full-screen music player was tried (edge to edge, dock sliding away) and removed: the
+  user preferred the window
+- [x] MikeTune 4.2.0 (user report): the progress bars were still not smooth in 4.1.0 (the player position re-read
+  every frame moves in small irregular jumps) → constant advance from an anchor, frame time and playback speed
+  (`smoothPlayerProgress`)
 - [x] MikeTune 4.2.0 (user report): the music search stayed open with its text and results after leaving
   Music (Account tab, settings): now closed when leaving
 

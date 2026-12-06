@@ -17,14 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
-import app.mikeneko.ui.theme.statusBarSpace
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -198,13 +190,7 @@ internal fun PlayerWindowContent(
         // Le fond des boutons neumorphiques (3.9.0) : le milieu du dégradé de la fenêtre, opaque
         val neuBase = lerp(coverColor, Pelage.Nuit, 0.62f)
         androidx.compose.runtime.CompositionLocalProvider(app.mikeneko.ui.components.LocalNeuBase provides neuBase) {
-        // 4.2.0 : la fenêtre couvre tout l'écran (le fond aussi, sous les barres du système) ; les commandes, elles,
-        // restent entre la barre d'état, la barre de navigation et l'encoche
-        BoxWithConstraints(
-            Modifier.fillMaxSize().windowInsetsPadding(
-                WindowInsets.statusBarSpace.union(WindowInsets.navigationBars).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
-            ),
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             // Les morceaux de la fenêtre, rangés en colonne (portrait) ou en deux parties (paysage)
             val sleepButton: @Composable () -> Unit = {
                 TonalButton(

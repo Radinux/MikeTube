@@ -79,8 +79,7 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - **Listening stats** (Settings › Stats), over 4 weeks, 6 months or all time: listening time per day, week
   or month, time of day, top artists, songs and genres, the songs you skip the most, average tempo and
   favourite keys. All computed on the phone from the listening journal.
-- The music player opens **full screen**: the window grows from the pill to the whole screen, its corners
-  squaring off, and the dock slides away.
+- The progress bars of the music player and of the music pill advance at a **constant speed**.
 - Leaving Music now closes the search.
 
 ### 4.1

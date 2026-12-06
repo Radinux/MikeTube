@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -232,8 +230,6 @@ fun MikenekoRoot(
             )
         }
 
-        // 4.2.0 : le lecteur ouvert couvre tout l'écran, le dock glisse dehors pendant qu'il s'ouvre
-        val playerCovers by remember(music) { derivedStateOf { music.open || music.expand.value > 0.05f } }
         if (showDock) {
             if (landscape) {
                 // Centré sur l'écran ; barre d'état affichée : centré entre elle et le bas de l'écran
@@ -241,7 +237,7 @@ fun MikenekoRoot(
                 val statusTop = with(LocalDensity.current) { WindowInsets.statusBarSpace.getTop(this).toDp() }
                 val railTop by animateDpAsState(if (statusShown) statusTop else 0.dp, label = "rail")
                 GlassDock(
-                    backdrop, TUNE_TABS, tuneTab(), dockVisible && !(showMusic && playerCovers),
+                    backdrop, TUNE_TABS, tuneTab(), dockVisible,
                     Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
                         .padding(end = 12.dp, top = railTop + 12.dp, bottom = 12.dp),
                     vertical = true,
@@ -249,7 +245,7 @@ fun MikenekoRoot(
                 )
             } else {
                 GlassDock(
-                    backdrop, TUNE_TABS, tuneTab(), dockVisible && !(showMusic && playerCovers),
+                    backdrop, TUNE_TABS, tuneTab(), dockVisible,
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
                     onSelect = ::selectTuneTab,
                 )
@@ -258,10 +254,7 @@ fun MikenekoRoot(
 
         // Barre d'état affichée (réglage « masquée » coupé) : une bande noire derrière elle
         val hideStatusBar by AppSettings.hideStatusBar.collectAsState()
-        // Elle s'efface sous le lecteur en plein écran (4.2.0), qui passe derrière la barre d'état
-        if (!hideStatusBar) {
-            StatusBarBand(Modifier.align(Alignment.TopCenter).graphicsLayer { if (showMusic) alpha = 1f - music.expand.value.coerceIn(0f, 1f) })
-        }
+        if (!hideStatusBar) StatusBarBand(Modifier.align(Alignment.TopCenter))
 
         // Une mise à jour téléchargée : « Mettre à jour » tout de suite
         UpdatePill(backdrop, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 16.dp, end = 16.dp))

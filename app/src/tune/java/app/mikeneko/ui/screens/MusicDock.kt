@@ -418,12 +418,11 @@ internal fun DockProgressBand(key: String?, visible: () -> Boolean, modifier: Mo
         }
         snapshotFlow { visible() }.collectLatest { shown ->
             if (!shown) return@collectLatest
-            // À chaque image pendant la lecture (4.1.0 : toutes les 250 ms avant, elle avançait par à-coups)
-            do {
-                val (p, d) = PlayerHolder.progress()
-                fraction = if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f
-                withFrameNanos { }
-            } while (playing)
+            val (p, d) = PlayerHolder.progress()
+            fraction = if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f
+            // Pendant la lecture : à chaque image, à vitesse constante (4.2.0 ; 4.1.0 : la position relue à chaque
+            // image, par petits bonds ; avant : toutes les 250 ms)
+            if (playing) app.mikeneko.ui.components.smoothPlayerProgress { fraction = it }
         }
     }
     if (key == null) return
