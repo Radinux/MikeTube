@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -154,6 +155,9 @@ internal fun MusicDockRow(
     /** Glissé validé : le titre voisin finit d'arriver à sa place, puis le morceau change. */
     fun skipBySwipe(forward: Boolean) {
         val target = if (forward) nextItem else previousItem
+        // Sa place attendue dans la file : un morceau présent deux fois ne renvoie pas à sa première place
+        val size = queue.size
+        val expected = if (size == 0) -1 else if (forward) (index + 1) % size else (index - 1 + size) % size
         scope.launch {
             val out = if (textWidth > 0f) textWidth + SWIPE_GAP else 400f
             swipe.animateTo(if (forward) -out else out, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow))
@@ -162,7 +166,10 @@ internal fun MusicDockRow(
             // 3.11.0 : on lance le morceau affiché lui-même, pas « celui d'après dans la file » : deux
             // glissés rapprochés (le premier encore dans son fondu de sortie) montraient un morceau et
             // en lançaient un autre
-            val at = target?.let { t -> PlayerHolder.queue.value.indexOfFirst { sameTrack(it.url, t.url) } } ?: -1
+            val current = PlayerHolder.queue.value
+            val at = target?.let { t ->
+                expected.takeIf { sameTrack(current.getOrNull(it)?.url, t.url) } ?: current.indexOfFirst { sameTrack(it.url, t.url) }
+            } ?: -1
             runCatching {
                 when {
                     at >= 0 -> PlayerHolder.chooseInQueue(context, at)
@@ -176,6 +183,11 @@ internal fun MusicDockRow(
             }
         }
     }
+
+    // Le geste ne se relance pas à chaque morceau (pointerInput garde sa première version) : il appelle
+    // toujours la version à jour du glissé. Avant (4.0.0), il gardait les voisins du moment où le glissé
+    // était devenu possible, et dans une playlist chaque glissé relançait le même morceau du début de la liste
+    val swipeTo by rememberUpdatedState<(Boolean) -> Unit> { forward -> skipBySwipe(forward) }
 
     Row(
         Modifier
@@ -191,8 +203,8 @@ internal fun MusicDockRow(
                     onDragEnd = {
                         val distance = swipe.value
                         when {
-                            distance <= -threshold -> skipBySwipe(forward = true)
-                            distance >= threshold -> skipBySwipe(forward = false)
+                            distance <= -threshold -> swipeTo(true)
+                            distance >= threshold -> swipeTo(false)
                             else -> scope.launch { swipe.animateTo(0f, spring(dampingRatio = 0.65f)) }
                         }
                     },

@@ -9,6 +9,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Download saved albums (4.0.0)
 - [x] Different covers for the same song in search, artist pages, library and player (4.0.0)
 - [x] Artist pages: duplicates, clips and compilations before the official album tracks (4.0.0)
+- [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
+  drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
+  calls the current handler (`rememberUpdatedState`) and targets the expected queue position
 
 - [x] Rotating the video → automatic full screen
 - [x] The screen turned off during video playback
