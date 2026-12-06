@@ -3,6 +3,8 @@ package app.mikeneko.ui
 import android.os.Build
 import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import app.mikeneko.player.PlayerHolder
 import kotlin.math.abs
@@ -22,6 +24,16 @@ object DisplayRate {
     /** 4.0.0 : 60 Hz pour toute l'appli (90 avant) ; la vague et le halo suivent chaque image. */
     private const val APP_HZ = 60f
     private const val VIDEO_FALLBACK_HZ = 60f
+
+    /**
+     * La fréquence voulue, que toute l'interface Compose demande à chaque image
+     * (`Modifier.preferredFrameRate` à la racine, 4.0.0). Sur Android 15+, la vue Compose remplace à
+     * chaque image la fréquence demandée par sa propre valeur (rien, sans ce modificateur) : la demande
+     * posée une fois sur la vue s'effaçait, et le téléphone tournait à 120 Hz (images de ~8 ms, une
+     * sur deux en retard à 120 Hz, saccades dans les animations).
+     */
+    var rate by androidx.compose.runtime.mutableFloatStateOf(APP_HZ)
+        private set
 
     fun attach(activity: ComponentActivity) {
         activity.lifecycleScope.launch {
@@ -47,9 +59,15 @@ object DisplayRate {
                 ?: closestBelow(modes, VIDEO_FALLBACK_HZ)
         }
         val window = activity.window
-        if (window.attributes.preferredDisplayModeId != mode.modeId) {
-            window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId }
+        rate = mode.refreshRate
+        if (window.attributes.preferredDisplayModeId != mode.modeId || window.attributes.preferredRefreshRate != mode.refreshRate) {
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = mode.modeId
+                preferredRefreshRate = mode.refreshRate
+            }
         }
+        // Toucher l'écran ne fait plus passer au plus rapide (Android 15+) : la fréquence reste celle voulue
+        if (Build.VERSION.SDK_INT >= 35) window.setFrameRateBoostOnTouchEnabled(false)
         // Le mode seul ne suffit pas (vu sur un Honor) : le système garde son plafond par défaut de 60 Hz
         // pour l'affichage. Une fréquence demandée par la vue (Android 15+) est un vote d'appli, que ce
         // plafond par défaut ne borne pas

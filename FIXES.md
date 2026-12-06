@@ -12,6 +12,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
   drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
   calls the current handler (`rememberUpdatedState`) and targets the expected queue position
+- [x] 4.0.0: the 60 Hz request was ignored, the phone kept MikeTune at 120 Hz (perfetto: ~120 frames/s,
+  RenderThread ~8 ms per frame, so about half missed the 8.3 ms budget → stutter, worst while opening /
+  closing the player). The window asked for the 60 Hz mode (display manager: base mode 60, render range
+  0–60) but on Android 15+ `AndroidComposeView` overwrites its `requestedFrameRate` every frame with the
+  votes of its layers (none → no preference). Now `Modifier.preferredFrameRate(DisplayRate.rate)` at the
+  Compose root (every layer votes the wanted rate), `preferredRefreshRate` on the window, and touch boost
+  off (`setFrameRateBoostOnTouchEnabled(false)`)
 - [x] 4.0.0: freezes (200–450 ms frames, UI thread) when opening / closing the music player, worse when
   spammed: every `LiquidGlass` (~15 in the player), the wave and the cover halo compiled their own AGSL
   `RuntimeShader` when they appeared, on the UI thread. Now one shader per kind for the whole app

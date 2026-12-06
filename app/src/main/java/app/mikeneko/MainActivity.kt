@@ -18,6 +18,7 @@ import android.view.OrientationEventListener
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.preferredFrameRate
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,7 +66,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        app.mikeneko.ui.DisplayRate.attach(this) // 90 Hz, ou le rythme de la vidéo en cours (2.26.1)
+        app.mikeneko.ui.DisplayRate.attach(this) // 60 Hz, ou le rythme de la vidéo en cours (2.26.1)
         if (savedInstanceState == null) {
             links.value = linkFrom(intent)
             if (links.value != null) app.mikeneko.ui.BootScreen.ready() // un lien : la vidéo, pas l'accueil
@@ -104,7 +105,8 @@ class MainActivity : ComponentActivity() {
         setContent(parent = fixedSpeedRecomposer()) {
             val pip by inPip.collectAsState()
             MikenekoTheme {
-                androidx.compose.foundation.layout.Box {
+                // La fréquence de l'écran voulue (DisplayRate), demandée par toute l'interface à chaque image
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.preferredFrameRate(app.mikeneko.ui.DisplayRate.rate)) {
                     MikenekoRoot(
                         inPip = pip,
                         links = links,
