@@ -82,7 +82,7 @@ android {
         }
     }
 
-    // yt-dlp embarque python et ffmpeg en natif (~50 Mo par processeur) : un APK par processeur
+    // yt-dlp (MikeTube) embarque python et ffmpeg en natif (~50 Mo par processeur) : un APK par processeur
     // plutôt qu'un seul qui les contient tous. arm64 = les téléphones (64 bits, depuis 2019),
     // x86_64 = l'émulateur. Pas de 32 bits (armeabi-v7a) : +45 Mo pour de très vieux téléphones.
     splits {
@@ -171,8 +171,10 @@ dependencies {
 
     implementation(libs.newpipe.extractor)
     implementation(libs.nanojson)
-    implementation(libs.youtubedl.library)
-    implementation(libs.youtubedl.ffmpeg)
+    // yt-dlp (avec Python et ffmpeg, ~47 Mo) : MikeTube seulement depuis 4.1.0 ; MikeTune enregistre le son
+    // de YouTube tel quel, sans conversion (data/Downloads.kt et AudioFiles.kt de src/tune)
+    "tubeImplementation"(libs.youtubedl.library)
+    "tubeImplementation"(libs.youtubedl.ffmpeg)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)

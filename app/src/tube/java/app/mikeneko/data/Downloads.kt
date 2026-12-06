@@ -23,11 +23,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Gestionnaire de téléchargements basé sur yt-dlp (youtubedl-android). */
+/**
+ * Gestionnaire de téléchargements basé sur yt-dlp (youtubedl-android), MikeTube seulement depuis 4.1.0
+ * (MikeTune a le sien, sans yt-dlp ni ffmpeg : mêmes noms, pour l'écran Téléchargements commun).
+ */
 object Downloads {
     enum class Format(val label: String, val audio: Boolean) {
         VIDEO("Vidéo", false), MP3("MP3", true), FLAC("FLAC", true), OPUS("Opus", true), M4A("M4A", true)
     }
+
+    /** Le format choisi en ouvrant l'écran. */
+    val DEFAULT_FORMAT = Format.FLAC
 
     enum class Status { EN_ATTENTE, EN_COURS, TERMINE, ERREUR }
 

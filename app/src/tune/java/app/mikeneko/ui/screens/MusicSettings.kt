@@ -41,7 +41,6 @@ internal fun FlavorImportSummary() = PlaylistImportSummary()
 /** Merci à… (chaque appli remercie ce qu'elle utilise ; le code source a sa ligne à part). */
 internal val CREDITS = listOf(
     "NewPipe Extractor" to "https://github.com/TeamNewPipe/NewPipeExtractor",
-    "yt-dlp" to "https://github.com/yt-dlp/yt-dlp",
     "LRCLIB" to "https://lrclib.net",
     "Kuromoji" to "https://github.com/atilika/kuromoji",
     "Media3" to "https://github.com/androidx/media",

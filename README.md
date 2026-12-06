@@ -40,7 +40,8 @@ lives in both repositories, [Radinux/MikeTune](https://github.com/Radinux/MikeTu
   from other music apps through a TuneMyMusic export (CSV or TXT), duplicates merged.
 - 💾 **Mikeneko backup** (`.mikeneko`): your whole Mikeneko in one file, to move to a new phone or keep
   safe (details below).
-- 🍙 **yt-dlp downloads**: video, MP3, FLAC, Opus, M4A, sponsors cut out, offline listening.
+- 🍙 **Downloads**: in MikeTune, songs in YouTube's original sound (Opus or M4A, no conversion) with title,
+  artist, album and cover; in MikeTube, yt-dlp (video, MP3, FLAC, Opus, M4A). Sponsors cut out, offline listening.
 - 🐾 **PiP mini player** with cat ears inside the app, and real system PiP when you leave it.
 - 🔮 **Liquid glass**: dock, buttons and music window in glass that refracts the screen (Android 13+).
 - 💮 Comments, chapters, channel and playlist pages, a **Library** (history, watch later, likes).
@@ -63,6 +64,13 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 `0F:0B:6E:19:0A:E7:2C:34:63:A0:20:03:61:12:9D:54:F9:F4:B8:6B:CF:DC:70:8A:09:99:3B:03:A7:96:83:DC`.
 
 ## 🎌 What's new ⸜(｡˃ ᵕ ˂ )⸝♡
+
+### 4.1
+
+- MikeTune 4.1.0: **four times lighter** (72 MB → 18 MB): its downloads no longer use yt-dlp,
+  Python or ffmpeg. A downloaded song keeps **YouTube's original sound, with no conversion**: Opus (the best
+  sound, `.opus`) or AAC (`.m4a`), with its title, artist, album and cover from YouTube Music; sponsor parts
+  are still cut out. MP3 and FLAC are gone from MikeTune for now (MikeTube keeps them).
 
 ### 4.0
 
@@ -699,7 +707,7 @@ Without the release key, your build is signed with the debug key.
 | Your own playlists, offline downloads, synced lyrics (LRCLIB) | `data/Playlists.kt`, `player/PlaylistDownloads.kt`, `data/Lyrics.kt` |
 | Music: recognize the song playing around you, into a "Found songs" playlist | `data/SongRecognizer.kt`, `data/FoundSongs.kt`, `ui/screens/SongFinder.kt` |
 | Library: history, watch later, liked, your shorts, video playlists | `ui/screens/LibraryScreen.kt`, `data/VideoLibrary.kt` |
-| yt-dlp downloads (in the Library): video, MP3, FLAC, Opus, M4A, sponsors cut out | `data/Downloads.kt`, `ui/screens/DownloadsScreen.kt` |
+| Downloads: MikeTune writes the original Opus / AAC itself (`src/tune/.../data/Downloads.kt`, `AudioFiles.kt`); MikeTube uses yt-dlp (`src/tube/.../data/Downloads.kt`) | `ui/screens/DownloadsScreen.kt` |
 | Settings: language, region, playback, SponsorBlock, history, bedtime reminder, backup, updates | `ui/screens/SettingsScreen.kt`, `settings/` |
 | Automatic updates from this repository's releases | `update/AppUpdates.kt` |
 | Notifications: new videos (channel bells), updates, background check | `update/Notifier.kt`, `ui/components/BellButton.kt` |

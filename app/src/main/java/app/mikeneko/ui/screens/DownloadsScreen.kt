@@ -77,10 +77,10 @@ fun DownloadsContent(prefilledLink: String, top: Dp = 24.dp) {
             DownloadFolder.allFiles(context)
         }
     }
-    // yt-dlp s'installe dès qu'on ouvre l'onglet : il sera prêt quand on lancera le téléchargement
+    // MikeTube : yt-dlp s'installe dès qu'on ouvre l'onglet, il sera prêt quand on lancera le téléchargement
     LaunchedEffect(Unit) { Downloads.prepare(context) }
     var link by remember { mutableStateOf(prefilledLink) }
-    var format by remember { mutableStateOf(Downloads.Format.FLAC) }
+    var format by remember { mutableStateOf(Downloads.DEFAULT_FORMAT) }
     var cutSponsors by remember { mutableStateOf(true) }
 
     LaunchedEffect(prefilledLink) { if (prefilledLink.isNotEmpty()) link = prefilledLink }
@@ -251,4 +251,4 @@ private fun DownloadedFile(file: java.io.File, onDelete: () -> Unit) {
 /** « Vidéo » / « Video » ; les formats audio gardent leur nom (MP3, FLAC…). */
 @Composable
 private fun formatLabel(format: Downloads.Format): String =
-    if (format == Downloads.Format.VIDEO) stringResource(R.string.format_video) else format.label
+    if (!format.audio) stringResource(R.string.format_video) else format.label

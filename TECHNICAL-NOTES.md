@@ -496,6 +496,29 @@ Format (`android.util.Xml`, serializer and pull parser):
 
 ---
 
+## 8 sexies. MikeTune downloads without yt-dlp (4.1.0)
+
+- yt-dlp brings Python (13 MB) and ffmpeg (34 MB) into the APK: 47 of MikeTune's 72 MB. MikeTune only
+  needs audio (APK 72 → 18 MB), and YouTube already serves it in two good formats, so it no longer converts anything:
+  `youtubedl-android` is a `tubeImplementation` dependency, and `src/tune/.../data/Downloads.kt` replaces
+  the yt-dlp one (same API: `Format`, `Task`, `tasks`, `enqueue`, `cancel`, `DEFAULT_FORMAT`, so the shared
+  `DownloadsScreen` and the "busy" checks of `MainActivity` / `PlaybackService` work for both apps).
+- Steps: `YouTubeRepository.stream` (NewPipe) → `MediaSources.fileAudio(info, opus)` (original track,
+  highest bitrate, the other family if the asked one is missing) → read through `ChunkedDataSource`
+  (2 MB ranges, like the player: YouTube throttles single long reads) into the staging folder →
+  `MediaExtractor` hands out the packets (WebM Opus or fragmented MP4 AAC) → written by
+  `AudioFiles.kt`: `OggOpusWriter` (RFC 7845: OpusHead copied from the WebM `csd-0`, OpusTags with
+  TITLE / ARTIST / ALBUM and the cover as METADATA_BLOCK_PICTURE, granule = 48 kHz samples counted from the
+  TOC byte of each packet, CRC 0x04C11DB7) or `M4aWriter` (plain MP4: ftyp, mdat, then moov with one chunk,
+  `esds` from the AAC config, `udta/meta/ilst` ©nam ©ART ©alb covr) → `DownloadFolder.publish`.
+- Tags: the same song found on YouTube Music by its title (same video id), else the video's title and the
+  channel without "- Topic"; the cover is its album's, cropped square, at most 1000 px, JPEG.
+- SponsorBlock: packets whose timestamp falls in a cut segment are skipped (no re-encoding; a cut lands on
+  a packet boundary, 20 ms for Opus, ~23 ms for AAC).
+- No MP3 (Android has no MP3 encoder) and no FLAC (a lossless copy of a lossy source). Checked with
+  ffprobe / ffmpeg on generated files and on two real downloads in the emulator, also read by Android's media scanner (decode without error, tags, identical cover, also a 700 KB cover
+  spanning many Ogg pages); `AudioFilesTest` checks page CRCs, granules and the MP4 box layout.
+
 ## 8 quinquies. Updates from GitHub (2.1.0, moved in 2.6.7)
 
 - **4.0.0: one repository per app**, `Radinux/MikeTune` and `Radinux/MikeTube`, both holding the same

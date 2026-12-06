@@ -436,18 +436,35 @@ object MediaSources {
      * comme l'audiodescription.
      */
     private fun bestAudio(streams: List<AudioStream>, quality: AudioQuality = AudioQuality.High): AudioStream? {
-        // Le son « DRC » (volume compressé par YouTube) seulement s'il n'y a rien d'autre
-        val playable = streams.filter { it.isUrl }.let { all -> all.filter { it.itagItem?.isDrc != true }.ifEmpty { all } }
-        val original = playable.filter { it.audioTrackType == AudioTrackType.ORIGINAL }
-            // Vidéo à une seule piste : rien n'est étiqueté
-            .ifEmpty { playable.filter { it.audioTrackType == null } }
-            .ifEmpty { playable.filter { it.audioTrackType != AudioTrackType.DUBBED && it.audioTrackType != AudioTrackType.DESCRIPTIVE } }
-            .ifEmpty { playable }
+        val original = originalAudio(streams)
         // L'Opus d'abord, au plus haut débit (2.26.3 : ~130-160 kb/s en 48 kHz, plus fin que l'AAC
         // ~128 kb/s de YouTube) ; l'AAC (M4A) s'il n'y en a pas. Les morceaux déjà téléchargés gardent
         // leur fichier AAC : la sauvegarde hors ligne retient la clé exacte de chacun
         val family = original.filter(::isOpus).ifEmpty { original.filter { it.format == MediaFormat.M4A } }.ifEmpty { original }
         return pick(family, quality)
+    }
+
+    /** La piste d'origine (pas un doublage ni l'audiodescription), sans le son « DRC » s'il y a mieux. */
+    private fun originalAudio(streams: List<AudioStream>): List<AudioStream> {
+        // Le son « DRC » (volume compressé par YouTube) seulement s'il n'y a rien d'autre
+        val playable = streams.filter { it.isUrl }.let { all -> all.filter { it.itagItem?.isDrc != true }.ifEmpty { all } }
+        return playable.filter { it.audioTrackType == AudioTrackType.ORIGINAL }
+            // Vidéo à une seule piste : rien n'est étiqueté
+            .ifEmpty { playable.filter { it.audioTrackType == null } }
+            .ifEmpty { playable.filter { it.audioTrackType != AudioTrackType.DUBBED && it.audioTrackType != AudioTrackType.DESCRIPTIVE } }
+            .ifEmpty { playable }
+    }
+
+    /**
+     * Le son à enregistrer dans un fichier (MikeTune 4.1.0) : la piste d'origine au plus haut débit, en
+     * Opus ([opus]) ou en AAC ; l'autre famille s'il n'y a pas celle demandée.
+     */
+    fun fileAudio(info: StreamInfo, opus: Boolean): AudioStream? {
+        val original = originalAudio(info.audioStreams)
+        val opusStreams = original.filter(::isOpus)
+        val aacStreams = original.filter { it.format == MediaFormat.M4A }
+        val family = (if (opus) opusStreams.ifEmpty { aacStreams } else aacStreams.ifEmpty { opusStreams })
+        return pick(family, AudioQuality.High)
     }
 
     /**
