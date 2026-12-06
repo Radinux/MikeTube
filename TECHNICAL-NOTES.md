@@ -1416,6 +1416,37 @@ mixed up). Playing a song then replaced its title, artist and cover with the vid
   on folded names without "the", "topic", "vevo", "official") and duration within 4 s when both are known.
   Ranking: ATV (official album track) first, then title score, then same album, then YouTube Music's order.
 
+### One cover per song (4.0.0)
+
+- `data/AlbumArt.kt`: the album (`MPREb_…`) is the source of truth for a song's artwork. Covers are
+  learned from album search results and album pages (`sure`), artist page album cards, and ATV song rows
+  (their image is the album cover; only kept while nothing better is known). Persisted in the
+  `pochettes_albums` prefs (≤ 4000). `want(albumId)` fetches an unknown album page, one at a time with a
+  250 ms pause, once per album and session (triggered by a row, the pill or the player showing a song
+  whose album is known but not its cover).
+- `AlbumArt.of(url, albumId, videoId)` → `Artwork(url, key)`: known album cover → key `album:<id>`;
+  a googleusercontent/ggpht image with an album id → same key; otherwise the song's image with key
+  `video:<id>`. Google images are rewritten to `=w544-h544-l90-rj` (square 544 px).
+- `ui/components/ArtworkFetcher.kt`: Coil `Fetcher.Factory<Artwork>` delegates to the network fetcher of
+  the URL with `options.copy(diskCacheKey = "pochette:" + key)`, and a `Keyer<Artwork>` gives the same
+  memory key (Coil still adds the size extras, so a small list bitmap is not reused for the big player).
+  `rememberArtwork(track | album | nowPlaying)` follows `AlbumArt.covers`. Used by track rows, album rows
+  and headers, home cards, playlist mosaics, the pill vinyl and color, the player cover, halo and
+  background color: all the same image under the same key.
+- Player: `NowPlaying.canonical()` takes `AlbumArt.urlOf(track)` as thumbnail; a cover learned later
+  updates the current `NowPlaying` (`AlbumArt.covers` collector in `PlayerHolder.init`). The media session
+  artwork, the playback cache entry and downloads use the same URL. The video thumbnail is only a
+  fallback when the song has no known artwork.
+
+### Artist pages (4.0.0)
+
+`YTMusic.artist` reads the artist page, then the full song list behind the "Top songs" title
+(`VLOLAK5uy_…` playlist, ~100 ATV tracks with album runs). `YTMusicParser.bestSongs` dedupes by
+`titleKey` (folded title without feat., edit, remaster, version, official video/audio/lyric brackets)
+and keeps the best version: ATV (+8), album in the first album carousel = main albums (+4) or elsewhere
+in the discography (+2), credited to the artist (+1). Order stays YouTube Music's. The name-search
+fallback goes through the same dedupe.
+
 ### Downloaded albums (4.0.0)
 
 `PlaylistDownloads.music` also downloads saved albums: id `album:<album URL>`

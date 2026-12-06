@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.rememberArtwork
 import androidx.compose.runtime.derivedStateOf
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
@@ -152,7 +153,7 @@ fun MusicDockWindow(
         // La pilule prend la teinte de la pochette en cours
         val playingNow = musicNow()
         val parkedNow = if (playingNow == null) parkedTrack() else null
-        val pillColor by rememberCoverColor(playingNow?.thumbnail ?: parkedNow?.thumbnail, fallback = Color(0xFF100D0B))
+        val pillColor by rememberCoverColor(rememberArtwork(playingNow) ?: parkedNow?.let { rememberArtwork(it) }, fallback = Color(0xFF100D0B))
         // Une vidéo joue et la fenêtre s'ouvre : on remet le morceau qu'elle avait mis de côté (en pause)
         val context = LocalContext.current
         LaunchedEffect(state.open) {

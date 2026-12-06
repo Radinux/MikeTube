@@ -1,5 +1,6 @@
 package app.mikeneko.player
 
+import app.mikeneko.data.AlbumArt
 import androidx.media3.common.MimeTypes
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
@@ -203,6 +204,14 @@ object PlayerHolder {
                 sleepTimer,
                 nowPlaying.map { now -> now?.let { Triple(it.url, it.audioOnly, it.live) } }.distinctUntilChanged(),
             ) { _, _, _, _, _ -> Unit }.collect { syncPreload() }
+        }
+        // La pochette de l'album du morceau en cours vient d'être apprise (4.0.0) : le lecteur la prend
+        scope.launch {
+            AlbumArt.covers.collect { covers ->
+                val now = nowPlaying.value ?: return@collect
+                val cover = now.albumId?.let { covers[it] } ?: return@collect
+                if (now.audioOnly && now.thumbnail != cover) nowPlaying.value = now.copy(thumbnail = cover)
+            }
         }
         // « Récemment écoutés » : chaque morceau ou direct qui démarre en audio
         val history = MusicHistory.get(context)
@@ -588,6 +597,7 @@ object PlayerHolder {
             p.repeatMode = if (playingShort) Player.REPEAT_MODE_ONE else if (audioOnly) repeatModeFor(live) else Player.REPEAT_MODE_OFF
 
             val track = if (audioOnly && !live) canonicalTrack(url) else null
+            if (track?.albumId != null) AlbumArt.want(track.albumId)
             val built = MediaSources.build(
                 info, audioOnly, quality.value, caption.value,
                 cache = if (live) null else OfflineCache.cache(context, audioOnly),
@@ -646,7 +656,8 @@ object PlayerHolder {
         return copy(
             title = t.title,
             channel = t.channel.ifBlank { cleanArtist(channel) },
-            thumbnail = t.thumbnail ?: thumbnail,
+            // La pochette de son album (carré 544 px), jamais la vignette de la vidéo quand on l'a
+            thumbnail = AlbumArt.urlOf(t) ?: thumbnail,
             album = t.album,
             albumId = t.albumId,
             artistId = t.artistId,
@@ -1253,7 +1264,7 @@ object PlayerHolder {
                     // Le morceau garde ses infos à lui (4.0.0, voir canonical)
                     title = track?.title ?: info.name,
                     channel = track?.channel?.ifBlank { null } ?: info.uploaderName.orEmpty(),
-                    thumbnail = track?.thumbnail ?: info.thumbnails.maxByOrNull { it.height }?.url,
+                    thumbnail = track?.let(AlbumArt::urlOf) ?: info.thumbnails.maxByOrNull { it.height }?.url,
                     audioKey = key,
                     videoKey = built.videoKey,
                     height = built.height,

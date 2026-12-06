@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.rememberArtwork
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,7 +90,7 @@ internal fun MusicSearchContent(state: MusicState) {
             }
             MusicKind.Albums, MusicKind.Playlists -> results(collections) { list ->
                 items(list, key = { "album:" + it.url }) { album ->
-                    CollectionRow(album.title, collectionSubtitle(album), album.thumbnail, icon = MkIcons.Album) { state.open(MusicPage.Album(album)) }
+                    CollectionRow(album.title, collectionSubtitle(album), rememberArtwork(album), icon = MkIcons.Album) { state.open(MusicPage.Album(album)) }
                 }
             }
             MusicKind.Artists -> results(artists) { list ->

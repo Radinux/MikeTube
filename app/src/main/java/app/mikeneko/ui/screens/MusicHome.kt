@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.rememberArtwork
 import androidx.compose.ui.unit.Dp
 
 import app.mikeneko.ui.components.CONNECTED_GAP
@@ -118,7 +119,7 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
         add(QuickTile(context.getString(R.string.music_library), null, MkIcons.Library) { state.open(MusicPage.Library) })
         add(QuickTile(context.getString(R.string.favorites_title), favorites.firstOrNull { !it.isLive }?.thumbnail, MkIcons.HeartFilled) { state.open(MusicPage.Favorites) })
         playlists.pinnedFirst().take(3).forEach { pl -> add(QuickTile(pl.name, pl.coverModel(), MkIcons.Music) { state.open(MusicPage.MyPlaylist(pl.id)) }) }
-        recent.take((6 - size).coerceAtLeast(0)).forEach { track -> add(QuickTile(track.title, track.thumbnail, MkIcons.Music) { replay(track) }) }
+        recent.take((6 - size).coerceAtLeast(0)).forEach { track -> add(QuickTile(track.title, app.mikeneko.data.AlbumArt.of(track), MkIcons.Music) { replay(track) }) }
     }
 
     LazyColumn(
@@ -153,7 +154,7 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
             item(key = "pour_toi") {
                 Shelf(stringResource(R.string.music_for_you)) {
                     itemsIndexed(forYou.tracks, key = { _, it -> "suggere:" + it.url }) { index, track ->
-                        SquareCard(track.thumbnail, track.title, track.channel) { playTracks(context, forYou.tracks, index) }
+                        SquareCard(rememberArtwork(track), track.title, track.channel) { playTracks(context, forYou.tracks, index) }
                     }
                 }
             }
@@ -173,7 +174,7 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
             item(key = "recents") {
                 Shelf(stringResource(R.string.music_recent)) {
                     items(recent, key = { "recent:" + it.url }) { track ->
-                        SquareCard(track.thumbnail, track.title, track.channel, live = track.isLive) { replay(track) }
+                        SquareCard(rememberArtwork(track), track.title, track.channel, live = track.isLive) { replay(track) }
                     }
                 }
             }
@@ -195,7 +196,7 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
                     }
                 }
                 items(savedAlbums, key = { "album:" + it.url }) { album ->
-                    SquareCard(album.thumbnail, album.title, album.artist, icon = MkIcons.Album) { state.open(MusicPage.Album(album)) }
+                    SquareCard(rememberArtwork(album), album.title, album.artist, icon = MkIcons.Album) { state.open(MusicPage.Album(album)) }
                 }
                 items(savedArtists, key = { "artiste:" + it.url + it.name }) { artist ->
                     SquareCard(artist.avatar, artist.name, stringResource(R.string.music_artist), round = true) { state.open(MusicPage.Artist(artist)) }

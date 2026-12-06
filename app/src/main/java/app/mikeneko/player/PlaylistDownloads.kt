@@ -1,5 +1,6 @@
 package app.mikeneko.player
 
+import app.mikeneko.data.AlbumArt
 import kotlinx.coroutines.flow.drop
 import app.mikeneko.settings.AudioQuality
 import app.mikeneko.settings.AppSettings
@@ -423,7 +424,7 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
                 // La musique garde ses infos à elle (titre, artiste, pochette de YouTube Music, 4.0.0)
                 title = item.title.takeIf { audioOnly && it.isNotBlank() } ?: info.name,
                 channel = item.channel.takeIf { audioOnly && it.isNotBlank() } ?: info.uploaderName.orEmpty(),
-                thumbnail = item.thumbnail.takeIf { audioOnly } ?: info.thumbnails.maxByOrNull { it.height }?.url,
+                thumbnail = (if (audioOnly) AlbumArt.urlOf(item) else null) ?: info.thumbnails.maxByOrNull { it.height }?.url,
                 audioKey = plan.audioKey,
                 videoKey = plan.videoKey,
                 height = plan.height,

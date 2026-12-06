@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.rememberArtwork
 import androidx.compose.ui.graphics.FilterQuality
 import coil3.request.ImageRequest
 import android.content.res.Configuration
@@ -162,7 +163,7 @@ internal fun PlayerWindowContent(
     /** Le morceau en cours, comme élément de liste (favoris, playlists). */
     fun current(): VideoItem? = now?.let { n ->
         PlayerHolder.queue.value.firstOrNull { it.url == n.url }
-            ?: VideoItem(n.url, n.title, n.channel, n.thumbnail, isLive = n.live)
+            ?: VideoItem(n.url, n.title, n.channel, n.thumbnail, isLive = n.live, album = n.album, artistId = n.artistId, albumId = n.albumId)
     }
     val glass = rememberBackdrop()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -179,7 +180,9 @@ internal fun PlayerWindowContent(
         // Le fond, que réfractent les boutons : un dégradé de la couleur de la pochette vers la nuit (il
         // change avec le morceau). Plus d'image de la pochette dessous (2.11.5) : la couleur suffit, et
         // l'image agrandie se voyait en pixels
-        val coverColor by rememberCoverColor(now?.thumbnail)
+        // La pochette du morceau (4.0.0) : celle de son album, la même que dans les listes et la capsule
+        val art = rememberArtwork(now)
+        val coverColor by rememberCoverColor(art)
         Box(
             Modifier
                 .fillMaxSize()
@@ -228,7 +231,7 @@ internal fun PlayerWindowContent(
             val coverArt: @Composable () -> Unit = {
                 // Derrière la pochette (3.9.0) : des lumières qui tapent avec la basse et les temps forts
                 Box(contentAlignment = Alignment.Center) {
-                if (now != null && !live) CoverLights(coverColor, now?.thumbnail, Modifier.matchParentSize())
+                if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize())
                 Box(
                     Modifier
                         .fillMaxWidth(0.9f)
@@ -245,10 +248,10 @@ internal fun PlayerWindowContent(
                         .background(Pelage.RouxNuit),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (now?.thumbnail == null) {
+                    if (art == null) {
                         Icon(MkIcons.Music, null, tint = Pelage.Texte.copy(alpha = 0.6f), modifier = Modifier.size(72.dp))
                     }
-                    AsyncImage(now?.thumbnail, stringResource(R.string.artwork), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    AsyncImage(art, stringResource(R.string.artwork), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
                 }
             
@@ -426,7 +429,7 @@ private fun MusicDetails(now: NowPlaying?, wanted: Boolean, onOpenArtist: (Chann
         }
         album?.let { found ->
             DetailsTitle(stringResource(R.string.music_about_album), Modifier.padding(top = 8.dp))
-            DetailsCard(found.thumbnail, round = false, title = found.title, subtitle = found.artist.ifEmpty { null }) { onOpenAlbum(found) }
+            DetailsCard(rememberArtwork(found), round = false, title = found.title, subtitle = found.artist.ifEmpty { null }) { onOpenAlbum(found) }
         }
     }
 }
@@ -441,7 +444,7 @@ private fun DetailsTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DetailsCard(image: String?, round: Boolean, title: String, subtitle: String?, onClick: () -> Unit) {
+private fun DetailsCard(image: Any?, round: Boolean, title: String, subtitle: String?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Row(
         Modifier

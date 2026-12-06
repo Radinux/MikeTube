@@ -7,6 +7,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Wrong artist / album and "- Topic" names in the music: search, albums and artists from YouTube Music
   itself (4.0.0), canonical song metadata never replaced by the video's
 - [x] Download saved albums (4.0.0)
+- [x] Different covers for the same song in search, artist pages, library and player (4.0.0)
+- [x] Artist pages: duplicates, clips and compilations before the official album tracks (4.0.0)
 
 - [x] Rotating the video → automatic full screen
 - [x] The screen turned off during video playback

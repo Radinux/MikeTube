@@ -24,7 +24,7 @@ import java.io.File
  * Coil la fabrique comme n'importe quelle image (voir [PlaylistArtFetcher]), donc elle s'affiche
  * partout où une pochette s'affiche.
  */
-data class PlaylistArt(val urls: List<String>)
+data class PlaylistArt(val urls: List<Any>)
 
 /**
  * Ce qu'il faut afficher comme pochette d'une playlist : la photo choisie, sinon la mosaïque des
@@ -32,7 +32,7 @@ data class PlaylistArt(val urls: List<String>)
  */
 fun Playlist.coverModel(): Any? {
     cover?.let { path -> File(path).takeIf { it.exists() }?.let { return it } }
-    val thumbs = items.mapNotNull { it.thumbnail }.distinct()
+    val thumbs = items.mapNotNull { app.mikeneko.data.AlbumArt.of(it) }.distinctBy { it.key }
     return if (thumbs.size >= 4) PlaylistArt(thumbs.take(4)) else thumbs.firstOrNull()
 }
 
@@ -67,7 +67,8 @@ class PlaylistArtFetcher(
 
     /** La clé du cache mémoire : les 4 adresses (la mosaïque change quand les premiers morceaux changent). */
     class Key : Keyer<PlaylistArt> {
-        override fun key(data: PlaylistArt, options: Options): String = "mosaique:" + data.urls.joinToString("|")
+        override fun key(data: PlaylistArt, options: Options): String =
+            "mosaique:" + data.urls.joinToString("|") { if (it is app.mikeneko.data.Artwork) it.key else it.toString() }
     }
 
     private companion object {

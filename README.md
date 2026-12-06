@@ -78,6 +78,10 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   result whose artist really matches and whose length is within 4 seconds, preferring the official album
   track.
 - **Saved albums can be downloaded** (the ⤓ button on the album page) and open without a network.
+- **One cover per song, everywhere**: lists, the music pill and the player all show the cover of the
+  song's album, sharp and square, instead of a video frame in one place and another picture elsewhere.
+- **Artist pages list all of the artist's songs**, each only once, in its official album version rather
+  than a clip, a single re-upload or a compilation.
 
 ### 3.11
 

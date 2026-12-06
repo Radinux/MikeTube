@@ -42,17 +42,36 @@ object YTMusic {
     /** La page d'un album : l'album et ses morceaux (avec l'artiste et l'album de chacun). */
     class AlbumPage(val collection: MusicCollection, val tracks: List<VideoItem>)
 
-    /** La page d'un artiste : son nom, sa photo, ses morceaux phares, ses albums et singles. */
-    class ArtistPage(val id: String, val name: String, val avatar: String?, val songs: List<VideoItem>, val albums: List<MusicCollection>)
+    /**
+     * La page d'un artiste : son nom, sa photo, ses morceaux, ses albums et singles. [mainAlbumIds] : ses
+     * albums (le premier carrousel), pas les singles ; [songsBrowseId] : la liste complète de ses morceaux
+     * (le lien de ses morceaux phares, une playlist VL…).
+     */
+    data class ArtistPage(
+        val id: String,
+        val name: String,
+        val avatar: String?,
+        val songs: List<VideoItem>,
+        val albums: List<MusicCollection>,
+        val mainAlbumIds: Set<String> = emptySet(),
+        val songsBrowseId: String? = null,
+    )
 
     private val albumPages = TimedCache<AlbumPage>(30 * 60_000L)
     private val artistPages = TimedCache<ArtistPage>(30 * 60_000L)
 
-    suspend fun songs(query: String): List<VideoItem> = search(query, Filter.Songs).mapNotNull { YTMusicParser.song(it) }.distinctBy { it.url }
+    suspend fun songs(query: String): List<VideoItem> =
+        search(query, Filter.Songs).mapNotNull { YTMusicParser.song(it) }.distinctBy { it.url }.also(::learnCovers)
 
     suspend fun videos(query: String): List<VideoItem> = search(query, Filter.Videos).mapNotNull { YTMusicParser.song(it) }.distinctBy { it.url }
 
-    suspend fun albums(query: String): List<MusicCollection> = search(query, Filter.Albums).mapNotNull { YTMusicParser.album(it) }.distinctBy { it.url }
+    suspend fun albums(query: String): List<MusicCollection> =
+        search(query, Filter.Albums).mapNotNull { YTMusicParser.album(it) }.distinctBy { it.url }.onEach { AlbumArt.learn(it.albumId, it.thumbnail) }
+
+    /** L'image d'un morceau officiel (ATV) est la pochette de son album : retenue s'il n'y en a pas encore. */
+    private fun learnCovers(tracks: List<VideoItem>) {
+        tracks.filter { it.musicType == ATV }.forEach { AlbumArt.learn(it.albumId, it.thumbnail, sure = false) }
+    }
 
     suspend fun playlists(query: String): List<MusicCollection> = search(query, Filter.Playlists).mapNotNull { YTMusicParser.playlist(it) }.distinctBy { it.url }
 
@@ -61,8 +80,8 @@ object YTMusic {
     fun cachedAlbum(browseId: String): AlbumPage? = albumPages.peek(browseId)
 
     suspend fun album(browseId: String): AlbumPage = albumPages.get(browseId) {
-        YTMusicParser.albumPage(browseId, call("browse", JSONObject().put("browseId", browseId)))
-            ?: error("YouTube Music : album $browseId illisible")
+        (YTMusicParser.albumPage(browseId, call("browse", JSONObject().put("browseId", browseId))) ?: error("YouTube Music : album $browseId illisible"))
+            .also { AlbumArt.learn(browseId, it.collection.thumbnail) }
     }
 
     private val albumIds = TimedCache<String>(24 * 60 * 60_000L)
@@ -79,9 +98,21 @@ object YTMusic {
 
     fun cachedArtist(browseId: String): ArtistPage? = artistPages.peek(browseId)
 
+    /**
+     * La page d'un artiste, avec tous ses morceaux (4.0.0) : ses morceaux phares, puis la liste complète
+     * (une centaine de morceaux officiels), sans doublons, la version de ses albums d'abord
+     * ([YTMusicParser.bestSongs]).
+     */
     suspend fun artist(browseId: String): ArtistPage = artistPages.get(browseId) {
-        YTMusicParser.artistPage(browseId, call("browse", JSONObject().put("browseId", browseId)))
+        val page = YTMusicParser.artistPage(browseId, call("browse", JSONObject().put("browseId", browseId)))
             ?: error("YouTube Music : artiste $browseId illisible")
+        page.albums.forEach { AlbumArt.learn(it.albumId, it.thumbnail) }
+        val all = page.songsBrowseId?.let { id ->
+            runCatching { YTMusicParser.playlistTracks(call("browse", JSONObject().put("browseId", id))) }.getOrNull()
+        }.orEmpty()
+        val songs = page.songs + all
+        learnCovers(songs)
+        page.copy(songs = YTMusicParser.bestSongs(songs, browseId, page.mainAlbumIds, page.albums.mapNotNull { it.albumId }.toSet()))
     }
 
     private suspend fun search(query: String, filter: Filter): List<JSONObject> =
@@ -250,12 +281,46 @@ internal object YTMusicParser {
 
     /** L'album le plus fréquent parmi les morceaux d'une playlist d'album (`/browse` VLOLAK5uy_…). */
     fun playlistAlbumId(root: JSONObject): String? {
-        val shelves = root.path("contents", "twoColumnBrowseResultsRenderer", "secondaryContents", "sectionListRenderer")?.optJSONArray("contents")?.objects().orEmpty()
-        val ids = shelves.flatMap { shelf ->
-            (shelf.path("musicPlaylistShelfRenderer") ?: shelf.path("musicShelfRenderer"))?.optJSONArray("contents")?.objects().orEmpty()
-        }.mapNotNull { it.optJSONObject("musicResponsiveListItemRenderer") }.mapNotNull { song(it)?.albumId }
+        val ids = playlistTracks(root).mapNotNull { it.albumId }
         return ids.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
     }
+
+    /** Les morceaux d'une playlist de YouTube Music (`/browse` VL…). */
+    fun playlistTracks(root: JSONObject): List<VideoItem> {
+        val shelves = root.path("contents", "twoColumnBrowseResultsRenderer", "secondaryContents", "sectionListRenderer")?.optJSONArray("contents")?.objects().orEmpty()
+        return shelves.flatMap { shelf ->
+            (shelf.path("musicPlaylistShelfRenderer") ?: shelf.path("musicShelfRenderer"))?.optJSONArray("contents")?.objects().orEmpty()
+        }.mapNotNull { it.optJSONObject("musicResponsiveListItemRenderer") }.mapNotNull { song(it) }
+    }
+
+    /**
+     * Les morceaux d'un artiste sans doublons (4.0.0) : un même titre (sans « feat. », « Radio Edit »,
+     * « Remastered »…) n'apparaît qu'une fois, dans sa meilleure version : le morceau officiel (ATV)
+     * avant un clip ou une vidéo, puis celui d'un de ses albums ([mainAlbums]) avant un single ou une
+     * compilation d'un autre, puis un morceau de sa discographie, puis un morceau crédité à lui.
+     * L'ordre reste celui de YouTube Music (les plus écoutés d'abord).
+     */
+    fun bestSongs(songs: List<VideoItem>, artistId: String, mainAlbums: Set<String>, discography: Set<String>): List<VideoItem> {
+        fun priority(t: VideoItem): Int =
+            (if (t.musicType == YTMusic.ATV) 8 else 0) +
+                (if (t.albumId != null && t.albumId in mainAlbums) 4 else if (t.albumId != null && t.albumId in discography) 2 else 0) +
+                (if (t.artistId == artistId) 1 else 0)
+        val groups = LinkedHashMap<String, VideoItem>()
+        for (t in songs) {
+            val key = titleKey(t.title)
+            val best = groups[key]
+            if (best == null || priority(t) > priority(best)) groups[key] = t
+        }
+        return groups.values.toList()
+    }
+
+    /** Le titre d'un morceau sans ce qui change d'une version à l'autre de la même chanson. */
+    internal fun titleKey(title: String): String =
+        folded(title.replace(VERSION_BRACKETS, "").replace(VERSION_DASH, "").replace(FEAT, "")).ifEmpty { folded(title) }
+
+    private val VERSION_BRACKETS = Regex("""\s*[(\[][^)\]]*(feat|ft\.|with|edit|remaster|version|mono|stereo|explicit|clean|single|album|official|video|audio|lyric|visuali|clip)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
+    private val VERSION_DASH = Regex("""\s+-\s+.*(edit|remaster|version|mono|stereo|single|album).*$""", RegexOption.IGNORE_CASE)
+    private val FEAT = Regex("""\s+(feat\.?|ft\.)\s.*$""", RegexOption.IGNORE_CASE)
 
     /** La page d'un artiste (`/browse` UC…) : nom, photo, morceaux phares, albums et singles. */
     fun artistPage(browseId: String, root: JSONObject): YTMusic.ArtistPage? {
@@ -269,14 +334,23 @@ internal object YTMusicParser {
             ?.path("musicThumbnailRenderer", "thumbnail")?.optJSONArray("thumbnails")?.objects()?.lastOrNull()?.optString("url")?.let(::large)
         val sections = root.path("contents", "singleColumnBrowseResultsRenderer")?.optJSONArray("tabs")?.optJSONObject(0)
             ?.path("tabRenderer", "content", "sectionListRenderer")?.optJSONArray("contents")?.objects().orEmpty()
-        val songs = sections.firstNotNullOfOrNull { it.optJSONObject("musicShelfRenderer") }?.optJSONArray("contents")?.objects()
+        val shelf = sections.firstNotNullOfOrNull { it.optJSONObject("musicShelfRenderer") }
+        val songs = shelf?.optJSONArray("contents")?.objects()
             ?.mapNotNull { it.optJSONObject("musicResponsiveListItemRenderer") }
             ?.mapNotNull { song(it, fallbackArtist = name, fallbackArtistId = browseId) }
             .orEmpty()
-        // Les carrousels « Albums » et « Singles et EP » : tout ce qui mène à un MPREb_
-        val albums = sections.mapNotNull { it.optJSONObject("musicCarouselShelfRenderer") }.flatMap { carousel ->
+        // La liste complète de ses morceaux : le lien du titre « Morceaux phares » (ou « Tout afficher »)
+        val songsBrowseId = (shelf?.path("bottomEndpoint", "browseEndpoint")
+            ?: shelf?.path("title")?.optJSONArray("runs")?.optJSONObject(0)?.path("navigationEndpoint", "browseEndpoint"))
+            ?.optString("browseId")?.takeIf { it.startsWith("VL") }
+        // Les carrousels « Albums » et « Singles et EP » : tout ce qui mène à un MPREb_. Le premier, ce sont
+        // ses albums (les noms des carrousels changent avec la langue, leur ordre non)
+        val cards = sections.mapNotNull { it.optJSONObject("musicCarouselShelfRenderer") }.map { carousel ->
             carousel.optJSONArray("contents")?.objects()?.mapNotNull { it.optJSONObject("musicTwoRowItemRenderer") }.orEmpty()
-        }.mapNotNull { card ->
+        }
+        fun albumIdOf(card: JSONObject) = card.path("navigationEndpoint", "browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("MPREb_") }
+        val mainAlbumIds = cards.firstOrNull { row -> row.any { albumIdOf(it) != null } }.orEmpty().mapNotNull(::albumIdOf).toSet()
+        val albums = cards.flatten().mapNotNull { card ->
             val id = card.path("navigationEndpoint", "browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("MPREb_") } ?: return@mapNotNull null
             val title = card.path("title")?.optJSONArray("runs")?.objects()?.joinToString("") { it.optString("text") }?.ifEmpty { null } ?: return@mapNotNull null
             val playlistId = card.path("thumbnailOverlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint", "watchPlaylistEndpoint")
@@ -290,7 +364,7 @@ internal object YTMusicParser {
                 artistId = browseId,
             )
         }.distinctBy { it.albumId }
-        return YTMusic.ArtistPage(browseId, name, avatar, songs, albums)
+        return YTMusic.ArtistPage(browseId, name, avatar, songs, albums, mainAlbumIds, songsBrowseId)
     }
 
     // ---------------------------------------------------------------- outils

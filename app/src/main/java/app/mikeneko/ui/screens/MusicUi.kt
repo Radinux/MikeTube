@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.rememberArtwork
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import kotlin.math.PI
@@ -424,7 +425,7 @@ fun TrackRow(
             }
         }
         leading?.invoke()
-        Cover(track.thumbnail, 48.dp, 8.dp)
+        Cover(rememberArtwork(track), 48.dp, 8.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,
@@ -750,7 +751,7 @@ private fun toast(context: Context, text: String) = Toast.makeText(context, text
 @Composable
 private fun SheetHeader(track: VideoItem) {
     Row(Modifier.padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(track.thumbnail, 54.dp, 10.dp)
+        Cover(rememberArtwork(track), 54.dp, 10.dp)
         Column(Modifier.padding(start = 12.dp)) {
             Text(track.title, color = Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (track.channel.isNotBlank()) Text(track.channel, color = Pelage.Gris, fontSize = 12.sp, maxLines = 1)

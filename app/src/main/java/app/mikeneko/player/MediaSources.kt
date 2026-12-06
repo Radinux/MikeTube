@@ -1,5 +1,6 @@
 package app.mikeneko.player
 
+import app.mikeneko.data.AlbumArt
 import app.mikeneko.settings.AudioQuality
 import android.content.res.Resources
 import android.media.MediaCodecInfo
@@ -141,7 +142,7 @@ object MediaSources {
             .setTitle(track?.title ?: info.name)
             .setArtist(track?.channel?.ifBlank { null } ?: if (audioOnly) cleanArtist(info.uploaderName.orEmpty()) else info.uploaderName)
             .setAlbumTitle(track?.album)
-            .setArtworkUri((track?.thumbnail ?: info.thumbnails.maxByOrNull { it.height }?.url)?.toUri())
+            .setArtworkUri((track?.let(AlbumArt::urlOf) ?: info.thumbnails.maxByOrNull { it.height }?.url)?.toUri())
             .build()
 
         fun item(uri: String, mime: String? = null, key: String? = null) = MediaItem.Builder()

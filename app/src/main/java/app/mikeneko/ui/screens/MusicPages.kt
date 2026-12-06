@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.rememberArtwork
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.semantics.Role
@@ -156,7 +157,7 @@ private fun AlbumContent(state: MusicState, collection: MusicCollection) {
             // Une fois les morceaux chargés : leur nombre et la durée totale
             val subtitle = tracks?.takeIf { it.isNotEmpty() }?.let { listOfNotNull(collection.artist.ifBlank { null }, tracksSummary(it)).joinToString(" · ") }
                 ?: collectionSubtitle(collection)
-            PageHeader(collection.title, subtitle, collection.thumbnail, icon = MkIcons.Album, onPlay = playInOrder(context, tracks.orEmpty()), play = play) {
+            PageHeader(collection.title, subtitle, rememberArtwork(collection), icon = MkIcons.Album, onPlay = playInOrder(context, tracks.orEmpty()), play = play) {
                 SaveAlbumButton(collection)
                 ShuffleButton(tracks.orEmpty())
                 AlbumDownloadCircle(collection, tracks.orEmpty())
@@ -213,7 +214,7 @@ private fun GeneratedMixContent(state: MusicState, mix: GeneratedMix) {
 
 /** La pochette d'un mix : la mosaïque de ses 4 premières pochettes. */
 internal fun GeneratedMix.coverModel(): Any? {
-    val thumbs = tracks.mapNotNull { it.thumbnail }.distinct()
+    val thumbs = tracks.mapNotNull { app.mikeneko.data.AlbumArt.of(it) }.distinctBy { it.key }
     return if (thumbs.size >= 4) PlaylistArt(thumbs.take(4)) else thumbs.firstOrNull()
 }
 
@@ -274,17 +275,21 @@ private fun ArtistContent(state: MusicState, artist: ChannelItem) {
             item(key = "titre_albums") { MusicSectionTitle(stringResource(R.string.music_albums), Modifier.padding(horizontal = 20.dp)) }
             results(albumList, section = ":albums") { list ->
                 items(list, key = { "album:" + it.url }) { album ->
-                    CollectionRow(album.title, collectionSubtitle(album), album.thumbnail, icon = MkIcons.Album) { state.open(MusicPage.Album(album)) }
+                    CollectionRow(album.title, collectionSubtitle(album), rememberArtwork(album), icon = MkIcons.Album) { state.open(MusicPage.Album(album)) }
                 }
             }
         }
     }
 }
 
-/** Les résultats de cet artiste d'abord (la recherche par nom ramène aussi d'autres artistes). */
+/**
+ * Les résultats de cet artiste d'abord (la recherche par nom ramène aussi d'autres artistes), sans
+ * doublons : la version officielle de l'album d'abord (4.0.0, voir YTMusicParser.bestSongs).
+ */
 private fun byArtist(list: List<VideoItem>, name: String): List<VideoItem> {
     val mine = list.filter { it.channel.contains(name, ignoreCase = true) }
-    return if (mine.size >= 3) mine else list
+    val kept = if (mine.size >= 3) mine else list
+    return app.mikeneko.data.YTMusicParser.bestSongs(kept, artistId = "", mainAlbums = emptySet(), discography = emptySet())
 }
 
 private fun byArtistAlbums(list: List<MusicCollection>, name: String): List<MusicCollection> {
@@ -733,7 +738,7 @@ private fun MusicLibraryContent(state: MusicState) {
                 CollectionRow(
                     album.title,
                     collectionSubtitle(album),
-                    album.thumbnail,
+                    rememberArtwork(album),
                     icon = MkIcons.Album,
                     selected = selection?.let { key in it },
                     onLongClick = { if (selection == null) selection = setOf(key) else toggle(key) },

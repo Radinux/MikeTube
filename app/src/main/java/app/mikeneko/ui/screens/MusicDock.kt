@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.artwork
 import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -129,7 +130,11 @@ internal fun MusicDockRow(
         else { delay(8_000); leaving = null }
     }
     val shownTitle = landed?.title ?: pending?.title ?: now?.title ?: parked?.title
-    val shownThumbnail = landed?.thumbnail ?: pending?.thumbnail ?: now?.thumbnail ?: parked?.thumbnail
+    // La pochette du morceau (4.0.0) : celle de son album, la même que dans les listes et le lecteur
+    val covers by app.mikeneko.data.AlbumArt.covers.collectAsState()
+    val shownThumbnail = remember(landed, pending, now?.url, now?.thumbnail, now?.albumId, parked, covers) {
+        (landed ?: pending)?.let { app.mikeneko.data.AlbumArt.of(it) } ?: now?.artwork() ?: parked?.let { app.mikeneko.data.AlbumArt.of(it) }
+    }
     val shownSubtitle = landed?.let { stringResource(R.string.radio_loading_suffix, it.channel) }
         ?: pending?.let { stringResource(R.string.radio_loading_suffix, it.channel) }
         ?: now?.let { if (it.live) stringResource(R.string.radio_live_suffix, it.channel) else it.channel }
@@ -301,7 +306,7 @@ private const val VINYL_DEGREES_PER_SECOND = 200f
  * pendant la lecture et quand la pilule se voit ; il n'est lu qu'au dessin.
  */
 @Composable
-private fun DockVinyl(thumbnail: String?, playing: Boolean, visible: () -> Boolean) {
+private fun DockVinyl(thumbnail: Any?, playing: Boolean, visible: () -> Boolean) {
     var angle by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(playing) {
         if (!playing) return@LaunchedEffect

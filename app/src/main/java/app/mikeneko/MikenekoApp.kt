@@ -24,6 +24,7 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         AppSettings.init(this)
         app.mikeneko.data.Deletions.init(this) // avant les listes : ce qu'on retire est retenu pour la synchro (2.23.0)
+        app.mikeneko.data.AlbumArt.init(this) // les pochettes d'album connues (4.0.0), avant le lecteur
         PlayerHolder.init(this)
         NewPipe.init(NewPipeDownloader.instance)
         AppLocale.init(this) // langue et pays des contenus, d'après les réglages
@@ -50,6 +51,9 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
                 // Les mosaïques des playlists perso (4 pochettes en une)
                 add(PlaylistArtFetcher.Factory())
                 add(PlaylistArtFetcher.Key())
+                // Les pochettes des morceaux, sous une clé stable : la même image partout (4.0.0)
+                add(app.mikeneko.ui.components.ArtworkFetcher.Factory())
+                add(app.mikeneko.ui.components.ArtworkFetcher.Key())
             }
             .diskCache {
                 DiskCache.Builder()

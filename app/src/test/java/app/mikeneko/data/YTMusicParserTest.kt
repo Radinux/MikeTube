@@ -104,4 +104,42 @@ class YTMusicParserTest {
         assertFalse(PlaylistImport.accepts(wanted, edit))
         assertFalse(PlaylistImport.accepts(wanted, ok.copy(channel = "Los del Fuego")))
     }
+
+    // ---- les pochettes (4.0.0)
+
+    @Test fun googleImagesBecomeSquare544() {
+        assertEquals("https://lh3.googleusercontent.com/abc=w544-h544-l90-rj", AlbumArt.square("https://lh3.googleusercontent.com/abc=w60-h60-s-l90-rj"))
+        assertEquals("https://yt3.googleusercontent.com/abc=w544-h544-l90-rj", AlbumArt.square("https://yt3.googleusercontent.com/abc"))
+        assertEquals("https://i.ytimg.com/vi/x/hqdefault.jpg", AlbumArt.square("https://i.ytimg.com/vi/x/hqdefault.jpg"))
+    }
+
+    @Test fun artworkKeyIsTheAlbumWhenTheImageIsItsCover() {
+        val cover = AlbumArt.of("https://lh3.googleusercontent.com/abc=w60-h60-l90-rj", "MPREb_x", "vid")!!
+        assertEquals("album:MPREb_x", cover.key)
+        // Une image de clip (16:9) n'est pas la pochette : clé de la vidéo
+        assertEquals("video:vid", AlbumArt.of("https://i.ytimg.com/vi/vid/hqdefault.jpg", "MPREb_y", "vid")!!.key)
+        assertNull(AlbumArt.of(null, null, "vid"))
+    }
+
+    // ---- la page d'artiste sans doublons
+
+    private fun t(id: String, title: String, type: String?, album: String?) =
+        VideoItem("https://www.youtube.com/watch?v=$id", title, "A", null, musicType = type, albumId = album, artistId = "UCa")
+
+    @Test fun officialAlbumTrackWinsOverClipAndSingle() {
+        val songs = listOf(
+            t("clip0000001", "Song (Official Video)", "MUSIC_VIDEO_TYPE_OMV", null),
+            t("single00001", "Song (Radio Edit)", YTMusic.ATV, "MPREb_single"),
+            t("album000001", "Song", YTMusic.ATV, "MPREb_album"),
+            t("other000001", "Other Song", YTMusic.ATV, "MPREb_album"),
+        )
+        val best = YTMusicParser.bestSongs(songs, "UCa", mainAlbums = setOf("MPREb_album"), discography = setOf("MPREb_album", "MPREb_single"))
+        assertEquals(listOf("album000001", "other000001"), best.map { videoIdOf(it.url) })
+    }
+
+    @Test fun titleKeyIgnoresFeatAndEdits() {
+        assertEquals(YTMusicParser.titleKey("Get Lucky"), YTMusicParser.titleKey("Get Lucky (Radio Edit - feat. Pharrell Williams)"))
+        assertEquals(YTMusicParser.titleKey("Get Lucky"), YTMusicParser.titleKey("Get Lucky feat. Pharrell"))
+        assertFalse(YTMusicParser.titleKey("Derezzed") == YTMusicParser.titleKey("Derezzed (Remixed by The Glitch Mob)"))
+    }
 }
