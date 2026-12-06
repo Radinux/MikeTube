@@ -215,7 +215,7 @@
     <string name="mix_of">%1$s ミックス</string>
     <string name="mix_of_text">%1$s と似たアーティスト</string>
     <string name="mix_rediscover">再発見</string>
-    <string name="mix_rediscover_text">再生リストから、最近聴いていない曲</string>
+    <string name="mix_rediscover_text">しばらく聴いていない好きな曲</string>
     <string name="mix_keep">保存</string>
     <string name="mix_kept_label">保存済み</string>
     <string name="mix_kept">再生リスト「%1$s」を作成しました</string>
@@ -789,6 +789,7 @@
     <string name="settings_tab_playback">再生</string>
     <string name="settings_tab_foryou">おすすめ</string>
     <string name="settings_tab_sync">同期</string>
+    <string name="settings_tab_stats">統計</string>
     <string name="settings_tab_about">情報</string>
     <string name="settings_section_music">ミュージック</string>
     <string name="settings_crossfade">クロスフェード</string>

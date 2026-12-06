@@ -72,6 +72,13 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   itself: songs suggested by several radios first, artists you love a bit higher, artists you skip lower,
   never a song you keep skipping, 2 songs per artist at most and a little discovery. Artist mixes follow your
   favourite artists, and Rediscover brings back songs you love but haven't played in three weeks.
+- **Genres**: MikeTune learns each artist's music genre from MusicBrainz (an open music database; only the
+  artist's name is sent, one request a second, in the background). Playlists can be **sorted by genre**, and
+  « For you » adds a mix for each of your 3 favourite genres (your favourites of that genre and new songs
+  like them).
+- **Listening stats** (Settings › Stats), over 4 weeks, 6 months or all time: listening time per day, week
+  or month, time of day, top artists, songs and genres, the songs you skip the most, average tempo and
+  favourite keys. All computed on the phone from the listening journal.
 - The music player opens **full screen**: the window grows from the pill to the whole screen, its corners
   squaring off, and the dock slides away.
 - Leaving Music now closes the search.
@@ -822,6 +829,7 @@ Code comments are in French. Ideas and bug reports are welcome in the issues.
 - [Kuromoji](https://github.com/atilika/kuromoji) (Apache-2.0) and its IPADIC dictionary (NAIST, IPADIC
   license): reading Japanese lyrics to write them in romaji (MikeTune).
 - [LRCLIB](https://lrclib.net): free synced lyrics, the fallback when YouTube Music has none.
+- [MusicBrainz](https://musicbrainz.org) (open music database, CC0 data): the music genre of artists (MikeTune).
 - **M PLUS Rounded 1c** font (The M+ FONTS Project Authors), SIL Open Font License 1.1, trimmed to
   Latin, kana and "三毛猫".
 

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.2.0 : genres (MusicBrainz), statistiques d'écoute -->
+<resources>
+    <string name="genre_jpop">J-pop</string>
+    <string name="genre_kpop">K-pop</string>
+    <string name="genre_rap">Rap &amp; hip-hop</string>
+    <string name="genre_rnb">R&amp;B &amp; soul</string>
+    <string name="genre_metal">Metal</string>
+    <string name="genre_rock">Rock</string>
+    <string name="genre_electro">Électro</string>
+    <string name="genre_chill">Chill &amp; lo-fi</string>
+    <string name="genre_latin">Latino</string>
+    <string name="genre_afro">Afro</string>
+    <string name="genre_reggae">Reggae</string>
+    <string name="genre_funk">Funk &amp; disco</string>
+    <string name="genre_jazz">Jazz &amp; blues</string>
+    <string name="genre_soundtrack">Bandes originales</string>
+    <string name="genre_classical">Classique</string>
+    <string name="genre_folk">Folk &amp; acoustique</string>
+    <string name="genre_chanson">Chanson</string>
+    <string name="genre_pop">Pop</string>
+    <string name="sort_genre">Genre</string>
+    <string name="sort_genre_text">Regroupés par genre musical, puis par artiste</string>
+    <string name="mix_genre_text">Tes préférés et des morceaux proches</string>
+    <string name="stats_period_4w">4 semaines</string>
+    <string name="stats_period_6m">6 mois</string>
+    <string name="stats_period_all">Depuis toujours</string>
+    <string name="stats_listening_time">Temps d\'écoute</string>
+    <string name="stats_summary">%1$d morceaux · %2$d artistes</string>
+    <string name="stats_per_day">Par jour</string>
+    <string name="stats_per_week">Par semaine</string>
+    <string name="stats_per_month">Par mois</string>
+    <string name="stats_hours">Heures de la journée</string>
+    <string name="stats_top_artists">Artistes préférés</string>
+    <string name="stats_top_tracks">Morceaux préférés</string>
+    <string name="stats_top_genres">Genres préférés</string>
+    <string name="stats_skipped">Les plus zappés</string>
+    <string name="stats_tempo">Tempo &amp; tonalités</string>
+    <string name="stats_average_bpm">Tempo moyen : %1$d BPM</string>
+    <string name="stats_top_keys">Tonalités préférées : %1$s</string>
+    <string name="stats_empty">Écoute un peu de musique : tes statistiques apparaîtront ici.</string>
+    <string name="stats_genres_pending">Genre connu pour %1$d artistes sur %2$d (cherché sur MusicBrainz, en arrière-plan).</string>
+    <string name="stats_no_tempo">Le tempo d\'un morceau est connu une fois qu\'il a été joué avec l\'analyse activée.</string>
+    <string name="stats_since">Depuis le %1$s</string>
+    <plurals name="stats_plays">
+        <item quantity="one">%1$d écoute</item>
+        <item quantity="other">%1$d écoutes</item>
+    </plurals>
+    <plurals name="stats_skips">
+        <item quantity="one">zappé %1$d fois</item>
+        <item quantity="other">zappé %1$d fois</item>
+    </plurals>
+</resources>

@@ -535,7 +535,7 @@ Format (`android.util.Xml`, serializer and pull parser):
   Before, both polled every 250 ms and moved in small steps.
 - Vinyl: speed = (BPM / 120)^2.5 clamped to ×0.35..×2.5, still eased over ~1 s.
 
-## 8 octies. Music recommendations from a listening journal, full-screen player (4.2.0)
+## 8 octies. Recommendations, genres and listening stats, full-screen player (4.2.0)
 
 - `ListeningJournal` (src/main, `files/ecoute.json`, 3000 tracks max, oldest dropped): per track, listens to the
   end (`plays`), partial listens, skips and the last listen. `PlayerHolder.watchListening` measures the time
@@ -553,6 +553,24 @@ Format (`android.util.Xml`, serializer and pull parser):
   seed. Rediscoveries: playlist tracks and tracks played 2+ times, not in the last 3 weeks, weighted random
   draw (same all day). Cache key = the favourite artists (6 h); the home re-reads the journal off the main
   thread at each new track and only asks YouTube again when that key changes.
+- Journal events: every recorded listen is also appended to `files/ecoute.log` (`at;key;playedMs;c|p|s`, the
+  last 100 000 kept) and entries keep `totalMs`; the first run's seed from « recently played » adds no event.
+- Genres (`Genres`, src/tune, `files/genres.json`): MusicBrainz artist search (`artist:"X" OR alias:"X"`, a
+  result with score ≥ 90 whose name, sort name or an alias matches once normalized) then the artist's
+  `genres` (else genre-like `tags`). Spaces must be `%20` and `inc=genres%20tags`: MusicBrainz rejects `+`.
+  1.1 s between requests, a User-Agent with the app version and repository (no personal data), only on a
+  validated network; journal artists first (most played), then playlist artists; a pass every 10 min; not
+  found = retried after 30 days, errors (non-404) retried next pass. `GenreFamily`: 18 broad families, a
+  MusicBrainz genre goes to the first family with a keyword as a whole word (`dub` ≠ `dubstep`, `dance` ≠
+  `dancehall`); an artist gets its top family and the second one if it weighs at least half (`GenresTest`).
+  Uses: `TrackTags.Sort.Genre` (family rank, then artist; a genre chip on each row), genre mixes in
+  `MusicForYou` (3 favourite families by artist taste: loved tracks of the family interleaved with new tracks
+  from the radios of seeds of that family, 8+ tracks; the cache key includes the families).
+- Stats (`ListeningStats`, pure, `ListeningStatsTest`; `MusicStats.kt`, Settings tab `Stats`, MikeTune only):
+  4 weeks per day, 6 months per week, all time per month (36 max); time per hour of day; top artists by time,
+  top songs by non-skip listens, top genres (time split between an artist's two families), most skipped (2+),
+  average BPM weighted by time, BPM buckets and top Camelot keys from `TrackTags`. Computed on IO, again when
+  genres or tags change.
 - Full-screen player: the music window's target is the whole screen (`WindowGeometry` gains
   `windowBottom`; the glass grows from the pill to 0..width × 0..height). `LiquidGlass(cornerFor = …)`:
   corner radius from the glass size (`SizedCornerShape`, also fed to the shader), 34 dp as a pill → 0 when

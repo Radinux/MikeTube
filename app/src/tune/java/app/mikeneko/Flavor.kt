@@ -16,6 +16,7 @@ object Flavor {
     fun start(context: android.content.Context) {
         app.mikeneko.player.TrackAnalyzer.watch(context)
         app.mikeneko.data.OfflineLyrics.watch(context)
+        app.mikeneko.data.Genres.watch(context) // le genre des artistes écoutés (4.2.0)
         // Le relevé des gels de 4.1.0 (FreezeLog) est retiré en 4.1.1 : les gels venaient d'Android 17 sur le
         // téléphone, pas de l'appli. On efface ses fichiers, hors du fil de l'écran
         Thread {

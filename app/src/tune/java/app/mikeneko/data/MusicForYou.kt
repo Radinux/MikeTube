@@ -22,6 +22,7 @@ class MusicSuggestions(val tracks: List<VideoItem>, val mixes: List<GeneratedMix
  * - « Pour toi » : les morceaux de ces radios, notés (proposés par plusieurs radios, artistes aimés…), sans
  *   ce qui est dans tes playlists ou écouté ces 3 dernières semaines, 2 par artiste au plus, un peu de découverte ;
  * - un « Mix artiste » pour chacun de tes 3 artistes préférés qui a une graine ;
+ * - un mix par genre pour tes 3 genres préférés ([Genres]) : tes préférés de ce genre et des nouveaux de ses radios ;
  * - « Redécouvertes » : tes morceaux aimés (playlists, écoutés souvent) pas écoutés depuis 3 semaines.
  * Gardé 6 h en mémoire, et recalculé quand tes artistes préférés changent.
  */
@@ -40,8 +41,10 @@ object MusicForYou {
         val tastes: Map<String, Recommender.Taste>,
         val seeds: List<ListeningJournal.Entry>,
         val favorites: List<String>,
+        /** Tes genres préférés (4.2.0) : quand ils arrivent ou changent, les mix par genre sont refaits. */
+        val families: List<GenreFamily>,
     ) {
-        val key: String get() = favorites.joinToString("|")
+        val key: String get() = favorites.joinToString("|") + "#" + families.joinToString(",") { it.id }
     }
 
     private fun taste(context: Context): Taste {
@@ -54,7 +57,10 @@ object MusicForYou {
         // Tes artistes préférés, parmi ceux qui ont une graine (leur mix vient de sa radio)
         val seeded = seeds.map { it.artist }.filter { it.isNotBlank() }.distinct()
         val favorites = seeded.sortedByDescending { tastes[it.lowercase()]?.score ?: 0.0 }.take(MAX_ARTISTS)
-        return Taste(entries, scores, tastes, seeds, favorites)
+        val byFamily = HashMap<GenreFamily, Double>()
+        tastes.forEach { (artist, t) -> Genres.families(artist).forEach { byFamily[it] = (byFamily[it] ?: 0.0) + t.score } }
+        val families = byFamily.entries.filter { it.value > 0.0 }.sortedByDescending { it.value }.take(MAX_ARTISTS).map { it.key }
+        return Taste(entries, scores, tastes, seeds, favorites, families)
     }
 
     /** Ce qui est déjà prêt (sans rien demander à YouTube). */
@@ -96,6 +102,30 @@ object MusicForYou {
                 val seed = radio.first
                 val tracks = (listOf(seed.toItem()) + radio.third).filterNot { Recommender.disliked(journal[trackKey(it.url)]) }
                 add(GeneratedMix("mix:$artist", AppLocale.string(R.string.mix_of, artist), AppLocale.string(R.string.mix_of_text, artist), tracks.take(MAX_TRACKS)))
+            }
+            // Les mix par genre (4.2.0) : tes 3 genres les plus écoutés (genres des artistes, de MusicBrainz) : tes
+            // morceaux préférés de ce genre, mêlés aux morceaux nouveaux des radios de ce genre
+            taste.families.forEach { family ->
+                val loved = taste.entries
+                    .filter { family in Genres.families(it.artist) && videoIdOf(it.url) != null && !Recommender.disliked(it) && (taste.scores[it.key] ?: 0.0) > 0.0 }
+                    .sortedByDescending { taste.scores[it.key] ?: 0.0 }
+                    .take(MAX_TRACKS / 2)
+                    .map { it.toItem() }
+                val similar = radios.filter { family in Genres.families(it.first.artist) }
+                    .flatMap { it.third }
+                    .filter { trackKey(it.url) !in known && !Recommender.disliked(journal[trackKey(it.url)]) }
+                    .distinctBy { trackKey(it.url) }
+                    .take(MAX_TRACKS / 2)
+                val mixed = buildList {
+                    for (i in 0 until maxOf(loved.size, similar.size)) {
+                        loved.getOrNull(i)?.let(::add)
+                        similar.getOrNull(i)?.let(::add)
+                    }
+                }.distinctBy { trackKey(it.url) }
+                if (mixed.size >= 8) {
+                    val name = AppLocale.string(family.label)
+                    add(GeneratedMix("genre:${family.id}", AppLocale.string(R.string.mix_of, name), AppLocale.string(R.string.mix_genre_text), mixed))
+                }
             }
             // Redécouvertes : tes playlists et tes morceaux souvent écoutés, sans l'écoute récente
             val recentKeys = taste.entries.filter { now - it.last < RECENT_MS }.mapTo(HashSet()) { it.key }

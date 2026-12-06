@@ -860,7 +860,12 @@ private fun SortMenu(context: Context, id: String, close: () -> Unit) {
         else -> 0
     }
     val albums = if (current == TrackTags.Sort.Album) playlist.items.count { !LocalMusic.isLocal(it.url) && it.album == null && tags[trackKey(it.url)]?.albumChecked != true } else 0
+    // Par genre (4.2.0) : combien d'artistes de la playlist ont déjà leur genre
+    val genres by app.mikeneko.data.Genres.known.collectAsState()
+    val artists = if (current == TrackTags.Sort.Genre) playlist.items.map { app.mikeneko.data.cleanArtist(it.channel) }.filter { it.isNotBlank() }.distinctBy { app.mikeneko.data.Genres.normalize(it) } else emptyList()
+    val withGenre = artists.count { genres.containsKey(app.mikeneko.data.Genres.normalize(it)) && app.mikeneko.data.Genres.primary(it) != null }
     val note = when {
+        artists.isNotEmpty() && withGenre < artists.size -> stringResource(R.string.stats_genres_pending, withGenre, artists.size)
         missing > 0 -> pluralStringResource(R.plurals.tags_pending, missing, missing)
         albums > 0 -> pluralStringResource(R.plurals.albums_pending, albums, albums)
         else -> null
@@ -873,6 +878,7 @@ internal fun sortLabel(sort: TrackTags.Sort?) = when (sort) {
     TrackTags.Sort.Title -> R.string.sort_title
     TrackTags.Sort.Artist -> R.string.sort_artist
     TrackTags.Sort.Album -> R.string.sort_album
+    TrackTags.Sort.Genre -> R.string.sort_genre
     TrackTags.Sort.Bpm -> R.string.sort_bpm
     TrackTags.Sort.Camelot -> R.string.sort_camelot
 }
@@ -882,6 +888,7 @@ private fun sortDescription(sort: TrackTags.Sort?) = when (sort) {
     TrackTags.Sort.Title -> R.string.sort_title_text
     TrackTags.Sort.Artist -> R.string.sort_artist_text
     TrackTags.Sort.Album -> R.string.sort_album_text
+    TrackTags.Sort.Genre -> R.string.sort_genre_text
     TrackTags.Sort.Bpm -> R.string.sort_bpm_text
     TrackTags.Sort.Camelot -> R.string.sort_camelot_text
 }
@@ -891,6 +898,7 @@ private fun sortIcon(sort: TrackTags.Sort?) = when (sort) {
     TrackTags.Sort.Title -> MkIcons.Sort
     TrackTags.Sort.Artist -> MkIcons.Subscriptions
     TrackTags.Sort.Album -> MkIcons.Album
+    TrackTags.Sort.Genre -> MkIcons.Music
     TrackTags.Sort.Bpm -> MkIcons.Speed
     TrackTags.Sort.Camelot -> MkIcons.Waves
 }

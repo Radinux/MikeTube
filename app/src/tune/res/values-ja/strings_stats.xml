@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.2.0 : genres (MusicBrainz), statistiques d'écoute -->
+<resources>
+    <string name="genre_jpop">J-POP</string>
+    <string name="genre_kpop">K-POP</string>
+    <string name="genre_rap">ラップ・ヒップホップ</string>
+    <string name="genre_rnb">R&amp;B・ソウル</string>
+    <string name="genre_metal">メタル</string>
+    <string name="genre_rock">ロック</string>
+    <string name="genre_electro">エレクトロ</string>
+    <string name="genre_chill">チル・ローファイ</string>
+    <string name="genre_latin">ラテン</string>
+    <string name="genre_afro">アフロ</string>
+    <string name="genre_reggae">レゲエ</string>
+    <string name="genre_funk">ファンク・ディスコ</string>
+    <string name="genre_jazz">ジャズ・ブルース</string>
+    <string name="genre_soundtrack">サウンドトラック</string>
+    <string name="genre_classical">クラシック</string>
+    <string name="genre_folk">フォーク・アコースティック</string>
+    <string name="genre_chanson">シャンソン</string>
+    <string name="genre_pop">ポップ</string>
+    <string name="sort_genre">ジャンル</string>
+    <string name="sort_genre_text">音楽ジャンルごと、次にアーティストごとにまとめます</string>
+    <string name="mix_genre_text">お気に入りと似ている曲</string>
+    <string name="stats_period_4w">4週間</string>
+    <string name="stats_period_6m">6か月</string>
+    <string name="stats_period_all">これまで</string>
+    <string name="stats_listening_time">再生時間</string>
+    <string name="stats_summary">%1$d 曲 · %2$d アーティスト</string>
+    <string name="stats_per_day">日ごと</string>
+    <string name="stats_per_week">週ごと</string>
+    <string name="stats_per_month">月ごと</string>
+    <string name="stats_hours">時間帯</string>
+    <string name="stats_top_artists">よく聴くアーティスト</string>
+    <string name="stats_top_tracks">よく聴く曲</string>
+    <string name="stats_top_genres">よく聴くジャンル</string>
+    <string name="stats_skipped">よくスキップする曲</string>
+    <string name="stats_tempo">テンポとキー</string>
+    <string name="stats_average_bpm">平均テンポ：%1$d BPM</string>
+    <string name="stats_top_keys">よく聴くキー：%1$s</string>
+    <string name="stats_empty">音楽を聴くと、ここに統計が表示されます。</string>
+    <string name="stats_genres_pending">%2$d 組中 %1$d 組のアーティストのジャンルが判明（MusicBrainz でバックグラウンド検索中）。</string>
+    <string name="stats_no_tempo">曲のテンポは、解析をオンにして再生すると分かります。</string>
+    <string name="stats_since">%1$s から</string>
+    <plurals name="stats_plays">
+        <item quantity="other">%1$d 回</item>
+    </plurals>
+    <plurals name="stats_skips">
+        <item quantity="other">%1$d 回スキップ</item>
+    </plurals>
+</resources>

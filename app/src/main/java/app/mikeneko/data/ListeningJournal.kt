@@ -10,8 +10,13 @@ import org.json.JSONObject
  * jusqu'au bout, à moitié, ou zappé, et quand. Les suggestions de la Musique (« Pour toi », mix,
  * Redécouvertes) s'en servent pour savoir ce que tu aimes vraiment, au lieu des 30 derniers morceaux
  * seulement. Gardé sur le téléphone (`files/ecoute.json`), [MAX] morceaux au plus.
+ *
+ * Chaque écoute est aussi ajoutée à `files/ecoute.log` (une ligne : heure, morceau, temps écouté, résultat),
+ * pour les statistiques (temps par semaine, heures de la journée, préférés sur une période) : [events].
  */
 class ListeningJournal private constructor(private val file: File) {
+    private val log = File(file.parentFile, "ecoute.log")
+
     data class Entry(
         /** [trackKey] : l'identifiant YouTube, ou l'adresse d'un fichier. */
         val key: String,
@@ -28,11 +33,16 @@ class ListeningJournal private constructor(private val file: File) {
         val skips: Int = 0,
         /** La dernière écoute (ms). */
         val last: Long = 0,
+        /** Le temps écouté en tout (ms). */
+        val totalMs: Long = 0,
     ) {
         fun toItem() = VideoItem(url, title, artist, thumbnail, durationSec = durationSec)
     }
 
-    enum class Outcome { Complete, Partial, Skip, Ignored }
+    enum class Outcome(val code: Char) { Complete('c'), Partial('p'), Skip('s'), Ignored('i') }
+
+    /** Une écoute du journal : quand, quel morceau ([trackKey]), combien de temps. */
+    class Event(val at: Long, val key: String, val playedMs: Long, val outcome: Outcome)
 
     private val entries = LinkedHashMap<String, Entry>()
 
@@ -57,12 +67,40 @@ class ListeningJournal private constructor(private val file: File) {
             partials = old.partials + if (outcome == Outcome.Partial) 1 else 0,
             skips = old.skips + if (outcome == Outcome.Skip) 1 else 0,
             last = at,
+            totalMs = old.totalMs + playedMs,
         )
         // Le plus ancien part en premier (l'ordre d'insertion suit la dernière écoute)
         while (entries.size > MAX) entries.remove(entries.keys.first())
         version++
         save()
+        runCatching {
+            log.appendText("$at;$key;$playedMs;${outcome.code}\n")
+            // Au-delà de MAX_EVENTS écoutes, on garde les plus récentes
+            if (log.length() > MAX_LOG_BYTES) {
+                val lines = log.readLines()
+                log.writeText(lines.takeLast(MAX_EVENTS).joinToString("\n", postfix = "\n"))
+            }
+        }
         return outcome
+    }
+
+    /** Toutes les écoutes notées depuis [since] (ms), de la plus ancienne à la plus récente. Lit le fichier : hors du fil de l'écran. */
+    fun events(since: Long = 0): List<Event> = runCatching {
+        log.readLines().mapNotNull { line ->
+            val parts = line.split(';')
+            if (parts.size < 4) return@mapNotNull null
+            val at = parts[0].toLongOrNull() ?: return@mapNotNull null
+            if (at < since) return@mapNotNull null
+            Event(at, parts[1], parts[2].toLongOrNull() ?: 0, Outcome.entries.firstOrNull { it.code == parts[3].firstOrNull() } ?: Outcome.Partial)
+        }
+    }.getOrDefault(emptyList())
+
+    /** Un morceau de « Récemment écoutés », au premier lancement : une écoute, sans temps ni ligne de statistiques. */
+    @Synchronized
+    private fun seed(item: VideoItem, at: Long) {
+        if (item.isLive) return
+        val key = trackKey(item.url)
+        entries[key] = Entry(key, item.url, item.title, cleanArtist(item.channel), item.thumbnail, item.durationSec, plays = 1, last = at)
     }
 
     @Synchronized
@@ -74,7 +112,7 @@ class ListeningJournal private constructor(private val file: File) {
             array.put(
                 JSONObject()
                     .put("k", e.key).put("u", e.url).put("t", e.title).put("a", e.artist).put("i", e.thumbnail ?: "")
-                    .put("d", e.durationSec).put("p", e.plays).put("h", e.partials).put("s", e.skips).put("l", e.last),
+                    .put("d", e.durationSec).put("p", e.plays).put("h", e.partials).put("s", e.skips).put("l", e.last).put("m", e.totalMs),
             )
         }
         val tmp = File(file.parentFile, file.name + ".tmp")
@@ -88,7 +126,7 @@ class ListeningJournal private constructor(private val file: File) {
             val o = array.getJSONObject(i)
             val e = Entry(
                 o.getString("k"), o.getString("u"), o.optString("t"), o.optString("a"), o.optString("i").ifEmpty { null },
-                o.optLong("d", -1), o.optInt("p"), o.optInt("h"), o.optInt("s"), o.optLong("l"),
+                o.optLong("d", -1), o.optInt("p"), o.optInt("h"), o.optInt("s"), o.optLong("l"), o.optLong("m"),
             )
             entries[e.key] = e
         }
@@ -96,6 +134,8 @@ class ListeningJournal private constructor(private val file: File) {
 
     companion object {
         const val MAX = 3000
+        private const val MAX_EVENTS = 100_000
+        private const val MAX_LOG_BYTES = 6_000_000L
 
         /** Ce que vaut une écoute. Moins d'une seconde : rien (un morceau passé en vitesse, une erreur). */
         fun outcome(playedMs: Long, durationMs: Long): Outcome = when {
@@ -118,8 +158,9 @@ class ListeningJournal private constructor(private val file: File) {
                         // Premier lancement avec le journal : « Récemment écoutés » sert de point de départ
                         val now = System.currentTimeMillis()
                         MusicHistory.get(context).items.value.asReversed().forEachIndexed { i, item ->
-                            journal.record(item, playedMs = 60_000, durationMs = 60_000, at = now - (30 - i) * 60_000L)
+                            journal.seed(item, at = now - (30 - i) * 60_000L)
                         }
+                        journal.save()
                     } else {
                         journal.load()
                     }

@@ -14,11 +14,15 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-/** L'onglet des réglages propre à MikeTune : la musique. */
-internal val FLAVOR_SETTINGS_TABS = setOf(SettingsTab.Music)
+/** Les onglets des réglages propres à MikeTune : la musique, et les statistiques d'écoute (4.2.0). */
+internal val FLAVOR_SETTINGS_TABS = setOf(SettingsTab.Music, SettingsTab.Stats)
 
 /** Le contenu de cet onglet (le cache hors ligne y est : pas d'onglet Lecture dans MikeTune). */
 internal fun androidx.compose.foundation.lazy.LazyListScope.flavorSettingsItems(tab: SettingsTab, context: android.content.Context) {
+    if (tab == SettingsTab.Stats) {
+        item { ListeningStatsSection() }
+        return
+    }
     if (tab != SettingsTab.Music) return
     item { MusicSection() }
     item { OfflineSection(context) }
@@ -42,6 +46,7 @@ internal fun FlavorImportSummary() = PlaylistImportSummary()
 internal val CREDITS = listOf(
     "NewPipe Extractor" to "https://github.com/TeamNewPipe/NewPipeExtractor",
     "LRCLIB" to "https://lrclib.net",
+    "MusicBrainz" to "https://musicbrainz.org",
     "Kuromoji" to "https://github.com/atilika/kuromoji",
     "Media3" to "https://github.com/androidx/media",
     "M PLUS Rounded 1c" to "https://fonts.google.com/specimen/M+PLUS+Rounded+1c",

@@ -215,7 +215,7 @@
     <string name="mix_of">%1$s Mix</string>
     <string name="mix_of_text">%1$s and similar artists</string>
     <string name="mix_rediscover">Rediscover</string>
-    <string name="mix_rediscover_text">From your playlists, not played lately</string>
+    <string name="mix_rediscover_text">Songs you love, not played lately</string>
     <string name="mix_keep">Keep</string>
     <string name="mix_kept_label">Kept</string>
     <string name="mix_kept">Playlist “%1$s” created</string>
@@ -808,6 +808,7 @@
     <string name="settings_tab_playback">Playback</string>
     <string name="settings_tab_foryou">For you</string>
     <string name="settings_tab_sync">Sync</string>
+    <string name="settings_tab_stats">Stats</string>
     <string name="settings_tab_about">About</string>
     <string name="settings_section_music">Music</string>
     <string name="settings_crossfade">Crossfade</string>

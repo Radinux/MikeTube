@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.2.0 : genres (MusicBrainz), statistiques d'écoute -->
+<resources>
+    <string name="genre_jpop">J-pop</string>
+    <string name="genre_kpop">K-pop</string>
+    <string name="genre_rap">Rap &amp; hip-hop</string>
+    <string name="genre_rnb">R&amp;B &amp; soul</string>
+    <string name="genre_metal">Metal</string>
+    <string name="genre_rock">Rock</string>
+    <string name="genre_electro">Electro</string>
+    <string name="genre_chill">Chill &amp; lo-fi</string>
+    <string name="genre_latin">Latin</string>
+    <string name="genre_afro">Afro</string>
+    <string name="genre_reggae">Reggae</string>
+    <string name="genre_funk">Funk &amp; disco</string>
+    <string name="genre_jazz">Jazz &amp; blues</string>
+    <string name="genre_soundtrack">Soundtracks</string>
+    <string name="genre_classical">Classical</string>
+    <string name="genre_folk">Folk &amp; acoustic</string>
+    <string name="genre_chanson">Chanson</string>
+    <string name="genre_pop">Pop</string>
+    <string name="sort_genre">Genre</string>
+    <string name="sort_genre_text">Grouped by music genre, then by artist</string>
+    <string name="mix_genre_text">Your favourites and similar songs</string>
+    <string name="stats_period_4w">4 weeks</string>
+    <string name="stats_period_6m">6 months</string>
+    <string name="stats_period_all">All time</string>
+    <string name="stats_listening_time">Listening time</string>
+    <string name="stats_summary">%1$d songs · %2$d artists</string>
+    <string name="stats_per_day">Per day</string>
+    <string name="stats_per_week">Per week</string>
+    <string name="stats_per_month">Per month</string>
+    <string name="stats_hours">Time of day</string>
+    <string name="stats_top_artists">Top artists</string>
+    <string name="stats_top_tracks">Top songs</string>
+    <string name="stats_top_genres">Top genres</string>
+    <string name="stats_skipped">Most skipped</string>
+    <string name="stats_tempo">Tempo &amp; keys</string>
+    <string name="stats_average_bpm">Average tempo: %1$d BPM</string>
+    <string name="stats_top_keys">Favourite keys: %1$s</string>
+    <string name="stats_empty">Listen to some music: your stats will show up here.</string>
+    <string name="stats_genres_pending">Genres known for %1$d of %2$d artists (looked up on MusicBrainz, in the background).</string>
+    <string name="stats_no_tempo">The tempo of a song is known once it has been played with the analysis on.</string>
+    <string name="stats_since">Since %1$s</string>
+    <plurals name="stats_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <plurals name="stats_skips">
+        <item quantity="one">%1$d skip</item>
+        <item quantity="other">%1$d skips</item>
+    </plurals>
+</resources>

@@ -360,7 +360,8 @@ private fun MyPlaylistContent(state: MusicState, id: String) {
     // Le tri automatique (2.15.0) : la liste affichée, et l'ordre de lecture
     val tags by remember { TrackTags.load(context) }.collectAsState()
     val sort = TrackTags.Sort.of(playlist.sort)
-    val ordered = remember(playlist.items, sort, tags) { TrackTags.sorted(playlist.items, sort, tags) }
+    val genres by app.mikeneko.data.Genres.known.collectAsState()
+    val ordered = remember(playlist.items, sort, tags, genres) { TrackTags.sorted(playlist.items, sort, tags, genre = { app.mikeneko.data.Genres.primary(it.channel)?.ordinal }) }
     // Tempo et tonalité des morceaux sur le téléphone, albums lus doucement en fond
     LaunchedEffect(playlist.items) {
         TrackAnalyzer.request(context, playlist.items.map { it.url })
@@ -429,6 +430,8 @@ private fun MyPlaylistContent(state: MusicState, id: String) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             // Trié par tempo ou tonalité : la valeur qui sert au tri, au bout de la ligne
                             if (sort == TrackTags.Sort.Bpm || sort == TrackTags.Sort.Camelot) TrackTagChips(tags[trackKey(track.url)], compact = true)
+                            // Trié par genre (4.2.0) : le genre de l'artiste
+                            if (sort == TrackTags.Sort.Genre) app.mikeneko.data.Genres.primary(track.channel)?.let { GenreChip(it) }
                             DownloadedMark(PlaylistDownloads.music, track.url)
                         }
                     }
@@ -457,7 +460,8 @@ private fun EditSongsContent(state: MusicState, id: String) {
     // Les morceaux dans l'ordre affiché (le tri automatique s'il y en a un) ; les tags BPM et Camelot à droite (2.15.0)
     val tags by remember { TrackTags.load(context) }.collectAsState()
     val sort = TrackTags.Sort.of(playlist.sort)
-    val ordered = remember(playlist.items, sort, tags) { TrackTags.sorted(playlist.items, sort, tags) }
+    val genres by app.mikeneko.data.Genres.known.collectAsState()
+    val ordered = remember(playlist.items, sort, tags, genres) { TrackTags.sorted(playlist.items, sort, tags, genre = { app.mikeneko.data.Genres.primary(it.channel)?.ordinal }) }
     LaunchedEffect(playlist.items) { TrackAnalyzer.request(context, playlist.items.map { it.url }) }
     val songs = remember(id) { androidx.compose.runtime.mutableStateListOf<VideoItem>().apply { addAll(ordered) } }
     val list = rememberLazyListState()
@@ -863,6 +867,17 @@ private fun MusicLibraryContent(state: MusicState) {
     }
 }
 
+
+/** Le genre de l'artiste d'un morceau (4.2.0), quand la playlist est triée par genre. */
+@Composable
+internal fun GenreChip(family: app.mikeneko.data.GenreFamily) {
+    Box(
+        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(stringResource(family.label), color = Pelage.Texte, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
+}
 
 /**
  * Les tags d'un morceau : son tempo (« 128 BPM ») et sa case de la roue Camelot (« 8A »), dans la

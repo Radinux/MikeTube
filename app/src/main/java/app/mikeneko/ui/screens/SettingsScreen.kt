@@ -218,6 +218,7 @@ internal enum class SettingsTab(val label: Int) {
     Playback(R.string.settings_tab_playback),
     Music(R.string.settings_tab_music), // 3.2.1 : son onglet à part (avant, dans Lecture)
     ForYou(R.string.settings_tab_foryou),
+    Stats(R.string.settings_tab_stats), // 4.2.0 : les statistiques d'écoute (MikeTune)
     Sync(R.string.settings_tab_sync),
     About(R.string.settings_tab_about);
 

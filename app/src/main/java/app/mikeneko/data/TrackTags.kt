@@ -125,7 +125,7 @@ object TrackTags {
 
     /** Les tris automatiques d'une playlist ([Playlist.sort]). */
     enum class Sort(val id: String) {
-        Title("titre"), Artist("artiste"), Album("album"), Bpm("bpm"), Camelot("camelot");
+        Title("titre"), Artist("artiste"), Album("album"), Genre("genre"), Bpm("bpm"), Camelot("camelot");
 
         companion object {
             fun of(id: String?): Sort? = entries.firstOrNull { it.id == id }
@@ -135,7 +135,8 @@ object TrackTags {
     /** [items] rangés selon [sort] (null : l'ordre de la playlist). Ce qui n'est pas encore connu va à la fin. */
     private fun albumOf(v: VideoItem, tag: TrackTag?): String? = v.album ?: tag?.album
 
-    fun sorted(items: List<VideoItem>, sort: Sort?, tags: Map<String, TrackTag>): List<VideoItem> {
+    /** [genre] : le rang de la famille de genre de l'artiste (4.2.0, MikeTune), null si inconnue. */
+    fun sorted(items: List<VideoItem>, sort: Sort?, tags: Map<String, TrackTag>, genre: (VideoItem) -> Int? = { null }): List<VideoItem> {
         if (sort == null) return items
         val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
         val byTitle = Comparator<VideoItem> { a, b -> collator.compare(a.title, b.title) }
@@ -150,6 +151,8 @@ object TrackTags {
                 .then { a, b -> collator.compare(albumOf(a, tag(a)).orEmpty(), albumOf(b, tag(b)).orEmpty()) }
                 .thenBy { it.albumId.orEmpty() }
                 .then(byArtist)
+            // Par genre (4.2.0), puis par artiste ; les genres pas encore connus à la fin
+            Sort.Genre -> compareBy<VideoItem> { genre(it) == null }.thenBy { genre(it) ?: 0 }.then(byArtist).then(byTitle)
             Sort.Bpm -> compareBy<VideoItem> { tag(it)?.bpm == null }.thenBy { tag(it)?.bpm ?: 0 }.then(byTitle)
             // La roue dans l'ordre : 1A, 1B, 2A, 2B… (deux cases voisines s'enchaînent bien), puis le tempo
             Sort.Camelot -> compareBy<VideoItem> { camelotParts(tag(it)?.camelot) == null }
