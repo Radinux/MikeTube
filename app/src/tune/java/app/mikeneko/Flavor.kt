@@ -16,6 +16,7 @@ object Flavor {
     fun start(context: android.content.Context) {
         app.mikeneko.player.TrackAnalyzer.watch(context)
         app.mikeneko.data.OfflineLyrics.watch(context)
+        app.mikeneko.player.FreezeLog.start(context) // TEMPORAIRE (4.1.0) : les gels, voir FreezeLog
     }
 
     /** Les shaders de la musique (vague, halo de la pochette) compilés en fond, au lancement. */
