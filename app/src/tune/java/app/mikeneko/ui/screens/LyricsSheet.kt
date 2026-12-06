@@ -150,8 +150,13 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
             d / 1000
         }
         val guess = guessSong(track.title, track.channel)
-        val videoId = if (app.mikeneko.data.LocalMusic.isLocal(track.url)) null else app.mikeneko.data.videoIdOf(track.url)
-        val found = runCatching { LyricsRepository.find(guess, duration, videoId) }.getOrNull()
+        val local = app.mikeneko.data.LocalMusic.isLocal(track.url)
+        val videoId = if (local) null else app.mikeneko.data.videoIdOf(track.url)
+        // Un fichier téléchargé (4.1.0) : les paroles écrites dedans d'abord, sans réseau
+        val embedded = if (!local) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            app.mikeneko.data.LocalMusic.fileOf(track.url)?.let(app.mikeneko.data.EmbeddedLyrics::read)?.let { app.mikeneko.data.lyricsFromText(it) }
+        }
+        val found = embedded ?: runCatching { LyricsRepository.find(guess, duration, videoId) }.getOrNull()
         state = if (found == null || found.isEmpty) LyricsState.NotFound else LyricsState.Found(found)
     }
 

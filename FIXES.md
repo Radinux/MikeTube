@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.1.0 (user asked): lyrics saved with downloads (embedded in files, stored for offline playlists /
+  albums); vinyl tempo effect exaggerated; smooth progress bars (player + pill). To check by ear/eye on the phone
 - [x] MikeTune 4.1.0: no more yt-dlp / Python / ffmpeg in MikeTune (user asked, ~47 MB less): downloads keep the
   original Opus or AAC with tags and cover, written by the app; MP3/FLAC dropped for now (user: maybe later)
 - [x] 4.0.0: one GitHub repository per app (Radinux/MikeTune, Radinux/MikeTube, same code in both); updates and

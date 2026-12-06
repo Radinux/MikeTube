@@ -322,7 +322,7 @@ private const val VINYL_DEGREES_PER_SECOND = 200f
  *
  * 4.0.0 : il tourne au rythme de la musique, comme sur une platine : à sa vitesse normale pour un
  * morceau à 120 BPM, plus vite pour un morceau rapide, plus lentement pour un lent ([BeatDetector.tempo],
- * de ×0,67 à ×1,33), et avec la vitesse de lecture (un « slowed » le ralentit). Il change de vitesse en
+ * de ×0,67 à ×1,33 ; 4.1.0 : exagéré, de ×0,35 à ×2,5), et avec la vitesse de lecture (un « slowed » le ralentit). Il change de vitesse en
  * douceur (~1 s), sans à-coup quand le morceau change.
  */
 @Composable
@@ -389,11 +389,13 @@ private fun DockVinyl(thumbnail: Any?, playing: Boolean, visible: () -> Boolean)
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private fun vinylSpeed(): Float {
     val bpm = app.mikeneko.player.BeatDetector.tempo
-    val tempo = if (bpm > 0f) (bpm / VINYL_REFERENCE_BPM).coerceIn(0.67f, 1.33f) else 1f
+    // 4.1.0 : l'écart au tempo de référence exagéré (puissance 2,5) : 90 BPM ≈ ×0,5, 150 BPM ≈ ×1,75
+    val tempo = if (bpm > 0f) Math.pow((bpm / VINYL_REFERENCE_BPM).toDouble(), VINYL_TEMPO_POWER).toFloat().coerceIn(0.35f, 2.5f) else 1f
     return tempo * PlayerHolder.playbackSpeed()
 }
 
 private const val VINYL_REFERENCE_BPM = 120f
+private const val VINYL_TEMPO_POWER = 2.5
 private const val VINYL_SPEED_EASE_S = 1f
 
 private val VINYL_BLACK = Color(0xFF0E0C0B)
@@ -416,10 +418,11 @@ internal fun DockProgressBand(key: String?, visible: () -> Boolean, modifier: Mo
         }
         snapshotFlow { visible() }.collectLatest { shown ->
             if (!shown) return@collectLatest
+            // À chaque image pendant la lecture (4.1.0 : toutes les 250 ms avant, elle avançait par à-coups)
             do {
                 val (p, d) = PlayerHolder.progress()
                 fraction = if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f
-                delay(250)
+                withFrameNanos { }
             } while (playing)
         }
     }

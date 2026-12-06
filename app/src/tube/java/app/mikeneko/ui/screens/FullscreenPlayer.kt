@@ -237,7 +237,7 @@ fun FullscreenPlayer(onExit: () -> Unit) {
                 ) {
                     if (!live && info != null) {
                         ProgressWithSegments(
-                            progress = progress.fraction,
+                            progress = { progress.fraction },
                             segments = sponsorFractions(info, progress.duration),
                             buffered = progress.bufferedFraction,
                             preview = { f -> SeekPreview(info.previewFrames, (f * progress.duration).toLong()) },

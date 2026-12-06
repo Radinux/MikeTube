@@ -519,6 +519,22 @@ Format (`android.util.Xml`, serializer and pull parser):
   ffprobe / ffmpeg on generated files and on two real downloads in the emulator, also read by Android's media scanner (decode without error, tags, identical cover, also a 700 KB cover
   spanning many Ogg pages); `AudioFilesTest` checks page CRCs, granules and the MP4 box layout.
 
+## 8 septies. Lyrics kept with downloads, smooth progress, vinyl (4.1.0)
+
+- File downloads embed the lyrics the player would show (`LyricsRepository.find`): LRC text when synced
+  (`Lyrics.toLrc`), else plain text; Opus comment `LYRICS=`, M4A item `©lyr` (both read by ffprobe).
+  `EmbeddedLyrics.read` reads them back for local files in `LyricsSheet`, before any network lookup.
+- Offline playlists / albums: `OfflineLyrics` (started by `Flavor.start`) follows
+  `PlaylistDownloads.music.saved`, fetches the lyrics of each saved song once (pause 1.5 s, only with a
+  validated network; offline is never recorded as "no lyrics") and keeps them in `LyricsStore`
+  (`files/paroles/<id>.json`, or `<id>.aucune` retried after a week). `LyricsRepository.find` reads the
+  store before the network. Lyrics of songs no longer downloaded are deleted.
+- Progress: `rememberPlayerFraction` re-reads the player position every frame while playing (Media3
+  estimates the position between internal updates) and `ProgressWithSegments` takes `progress: () -> Float`,
+  read in the draw and layout phases only, so nothing recomposes per frame. `DockProgressBand` does the same.
+  Before, both polled every 250 ms and moved in small steps.
+- Vinyl: speed = (BPM / 120)^2.5 clamped to ×0.35..×2.5, still eased over ~1 s.
+
 ## 8 quinquies. Updates from GitHub (2.1.0, moved in 2.6.7)
 
 - **4.0.0: one repository per app**, `Radinux/MikeTune` and `Radinux/MikeTube`, both holding the same

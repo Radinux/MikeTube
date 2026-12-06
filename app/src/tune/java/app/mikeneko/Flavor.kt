@@ -12,9 +12,10 @@ object Flavor {
     /** Langue ou région changée : rien de plus à recharger que le commun. */
     fun refreshContent() = Unit
 
-    /** Au lancement : le tempo et la tonalité des morceaux écoutés (2.15.0). */
+    /** Au lancement : le tempo et la tonalité des morceaux écoutés (2.15.0), les paroles des morceaux téléchargés (4.1.0). */
     fun start(context: android.content.Context) {
         app.mikeneko.player.TrackAnalyzer.watch(context)
+        app.mikeneko.data.OfflineLyrics.watch(context)
     }
 
     /** Les shaders de la musique (vague, halo de la pochette) compilés en fond, au lancement. */

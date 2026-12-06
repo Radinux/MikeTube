@@ -71,6 +71,11 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   Python or ffmpeg. A downloaded song keeps **YouTube's original sound, with no conversion**: Opus (the best
   sound, `.opus`) or AAC (`.m4a`), with its title, artist, album and cover from YouTube Music; sponsor parts
   are still cut out. MP3 and FLAC are gone from MikeTune for now (MikeTube keeps them).
+- **Lyrics saved with downloads**: written inside downloaded files (LRC when synced: `LYRICS` in Opus,
+  `©lyr` in M4A, read by MikeTune and other players), and kept next to the songs of downloaded playlists
+  and albums, so they show offline.
+- The vinyl's speed follows the tempo much more (×0.35 to ×2.5 instead of ×0.67 to ×1.33).
+- The progress bars of the music player and of the music pill move every frame instead of 4 times a second.
 
 ### 4.0
 

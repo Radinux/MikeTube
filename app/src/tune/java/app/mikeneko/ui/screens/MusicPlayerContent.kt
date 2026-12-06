@@ -503,9 +503,11 @@ private fun TrackProgress(key: String?, active: Boolean) {
         } while (active)
     }
     val shown = scrub?.let { (it * duration).toLong() } ?: position
+    // La barre avance à chaque image (4.1.0), les temps affichés restent à la seconde
+    val fraction = app.mikeneko.ui.components.rememberPlayerFraction(key, active)
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         ProgressWithSegments(
-            progress = if (duration > 0) position.toFloat() / duration else 0f,
+            progress = { fraction.floatValue },
             segments = emptyList(),
             buffered = if (duration > 0) buffered.toFloat() / duration else 0f,
             onSeek = { f -> if (duration > 0) PlayerHolder.seekTo((f * duration).toLong()) },

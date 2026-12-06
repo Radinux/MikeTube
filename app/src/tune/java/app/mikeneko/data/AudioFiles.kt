@@ -22,6 +22,8 @@ class AudioTags(
     val cover: ByteArray?,
     val coverWidth: Int = 0,
     val coverHeight: Int = 0,
+    /** Les paroles (4.1.0) : en LRC si elles sont synchronisées, sinon le texte seul. */
+    val lyrics: String? = null,
 )
 
 /**
@@ -128,6 +130,7 @@ class M4aWriter(
             add(text("©nam", tags.title))
             if (tags.artist.isNotBlank()) add(text("©ART", tags.artist))
             tags.album?.takeIf { it.isNotBlank() }?.let { add(text("©alb", it)) }
+            tags.lyrics?.takeIf { it.isNotBlank() }?.let { add(text("©lyr", it)) }
             add(text("©too", "MikeTune"))
             tags.cover?.let { add(box("covr", box("data", int(13), int(0), it))) } // 13 = JPEG
         }
@@ -232,6 +235,7 @@ class OggOpusWriter(file: File, opusHead: ByteArray, tags: AudioTags) {
             add("TITLE=${tags.title}")
             if (tags.artist.isNotBlank()) add("ARTIST=${tags.artist}")
             tags.album?.takeIf { it.isNotBlank() }?.let { add("ALBUM=$it") }
+            tags.lyrics?.takeIf { it.isNotBlank() }?.let { add("LYRICS=$it") }
             tags.cover?.let { add("METADATA_BLOCK_PICTURE=" + Base64.getEncoder().encodeToString(flacPicture(it, tags.coverWidth, tags.coverHeight))) }
         }
         val vendor = "MikeTune".toByteArray(Charsets.UTF_8)
@@ -291,6 +295,90 @@ class OggOpusWriter(file: File, opusHead: ByteArray, tags: AudioTags) {
         /** Un OpusHead quand la WebM n'en donne pas (rare) : version 1, 312 échantillons de pré-saut. */
         fun opusHead(channels: Int, inputRate: Int): ByteArray =
             concat(ascii("OpusHead"), byteArrayOf(1, channels.toByte()), le16(312), le32(inputRate), le16(0), byteArrayOf(0))
+    }
+}
+
+/**
+ * Les paroles écrites dans un fichier audio (4.1.0) : `LYRICS` / `UNSYNCEDLYRICS` d'un Ogg Opus, `©lyr`
+ * d'un M4A ; null s'il n'y en a pas (ou un autre format).
+ */
+object EmbeddedLyrics {
+    fun read(file: File): String? = runCatching {
+        when (file.extension.lowercase()) {
+            "opus", "ogg", "oga" -> fromOgg(file)
+            "m4a", "mp4", "aac" -> fromMp4(file)
+            else -> null
+        }
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /** Le 2e paquet d'un Ogg (les commentaires), recollé à travers les pages ; au plus 16 Mo lus. */
+    private fun fromOgg(file: File): String? {
+        val packets = mutableListOf<ByteArray>()
+        var current = ByteArrayOutputStream()
+        java.io.DataInputStream(java.io.BufferedInputStream(file.inputStream())).use { input ->
+            var read = 0L
+            while (packets.size < 2 && read < 16L * 1024 * 1024) {
+                val header = ByteArray(27)
+                input.readFully(header)
+                if (String(header, 0, 4, Charsets.US_ASCII) != "OggS") return null
+                val count = header[26].toInt() and 0xFF
+                val lacing = ByteArray(count).also { input.readFully(it) }
+                read += 27 + count
+                for (l in lacing) {
+                    val n = l.toInt() and 0xFF
+                    val chunk = ByteArray(n).also { input.readFully(it) }
+                    read += n
+                    current.write(chunk)
+                    if (n < 255) {
+                        packets += current.toByteArray()
+                        current = ByteArrayOutputStream()
+                    }
+                }
+            }
+        }
+        val tags = packets.getOrNull(1) ?: return null
+        var i = 8 // « OpusTags »
+        fun le(at: Int) = (tags[at].toInt() and 0xFF) or ((tags[at + 1].toInt() and 0xFF) shl 8) or ((tags[at + 2].toInt() and 0xFF) shl 16) or ((tags[at + 3].toInt() and 0xFF) shl 24)
+        i += 4 + le(i)
+        val count = le(i)
+        i += 4
+        repeat(count) {
+            val n = le(i)
+            val comment = String(tags, i + 4, n, Charsets.UTF_8)
+            i += 4 + n
+            val key = comment.substringBefore('=').uppercase()
+            if (key == "LYRICS" || key == "UNSYNCEDLYRICS") return comment.substringAfter('=')
+        }
+        return null
+    }
+
+    /** moov › udta › meta › ilst › ©lyr › data, en sautant d'une boîte à l'autre. */
+    private fun fromMp4(file: File): String? = RandomAccessFile(file, "r").use { raf ->
+        fun find(start: Long, end: Long, type: String): Pair<Long, Long>? {
+            var at = start
+            while (at + 8 <= end) {
+                raf.seek(at)
+                var size = raf.readInt().toLong() and 0xFFFFFFFFL
+                val name = ByteArray(4).also { raf.readFully(it) }
+                var header = 8L
+                if (size == 1L) { size = raf.readLong(); header = 16 }
+                if (size == 0L) size = end - at
+                if (size < header) return null
+                if (String(name, Charsets.ISO_8859_1) == type) return (at + header) to (at + size)
+                at += size
+            }
+            return null
+        }
+        val moov = find(0, raf.length(), "moov") ?: return null
+        val udta = find(moov.first, moov.second, "udta") ?: return null
+        val meta = find(udta.first, udta.second, "meta") ?: return null
+        val ilst = find(meta.first + 4, meta.second, "ilst") ?: return null
+        val lyr = find(ilst.first, ilst.second, "©lyr") ?: return null
+        val data = find(lyr.first, lyr.second, "data") ?: return null
+        val length = (data.second - data.first - 8).toInt()
+        if (length <= 0) return null
+        raf.seek(data.first + 8)
+        String(ByteArray(length).also { raf.readFully(it) }, Charsets.UTF_8)
     }
 }
 

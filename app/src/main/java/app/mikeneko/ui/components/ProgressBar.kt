@@ -1,5 +1,6 @@
 package app.mikeneko.ui.components
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.sp
@@ -54,6 +55,9 @@ internal const val POP_DROPS = 9
 /**
  * Barre de progression, avec les segments sponsor marqués en doré (fractions 0..1).
  *
+ * [progress] est lu au dessin seulement (4.1.0) : elle peut changer à chaque image (la musique, voir
+ * [rememberPlayerFraction]) sans tout recomposer.
+ *
  * Avec [onSeek] : un tap ou un glissé déplace la lecture, et le curseur devient une pilule
  * en liquid glass qui grossit la barre en dessous (et s'agrandit pendant qu'on la tient).
  * [onScrub] : la position visée pendant qu'on glisse (0..1), puis null quand on lâche
@@ -61,7 +65,7 @@ internal const val POP_DROPS = 9
  */
 @Composable
 fun ProgressWithSegments(
-    progress: Float,
+    progress: () -> Float,
     segments: List<Pair<Float, Float>>,
     modifier: Modifier = Modifier,
     color: Color = Pelage.Roux,
@@ -77,11 +81,11 @@ fun ProgressWithSegments(
     var dragging by remember { mutableStateOf<Float?>(null) }
     val seek by rememberUpdatedState(onSeek)
     val scrub by rememberUpdatedState(onScrub)
-    val shown = (dragging ?: progress).coerceIn(0f, 1f)
+    fun shown() = (dragging ?: progress()).coerceIn(0f, 1f)
     val seekLabel = stringResource(R.string.seek_to)
 
     if (onSeek == null) {
-        Canvas(modifier.fillMaxWidth().height(6.dp)) { drawTrack(shown, segments, color, draft, buffered) }
+        Canvas(modifier.fillMaxWidth().height(6.dp)) { drawTrack(shown(), segments, color, draft, buffered) }
         return
     }
 
@@ -118,7 +122,7 @@ fun ProgressWithSegments(
                 }
             }
             .semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(shown(), 0f..1f)
                 setProgress(seekLabel) { target -> seek?.invoke(target.coerceIn(0f, 1f)); true }
             },
     ) {
@@ -126,7 +130,7 @@ fun ProgressWithSegments(
 
         // La barre elle-même : c'est elle que la pilule réfracte (la pilule n'est pas dedans)
         Box(Modifier.matchParentSize().backdropSource(track), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(6.dp)) { drawTrack(shown, segments, color, draft, buffered) }
+            Canvas(Modifier.fillMaxWidth().height(6.dp)) { drawTrack(shown(), segments, color, draft, buffered) }
         }
 
         // Pendant le glissé : la vignette de la vidéo à cet endroit, au-dessus du curseur (sans changer la taille de la barre)
@@ -150,7 +154,7 @@ fun ProgressWithSegments(
                 .align(Alignment.CenterStart)
                 .offset {
                     val w = thumbWidth.toPx()
-                    IntOffset((shown * widthPx - w / 2f).coerceIn(0f, (widthPx - w).coerceAtLeast(0f)).roundToInt(), 0)
+                    IntOffset((shown() * widthPx - w / 2f).coerceIn(0f, (widthPx - w).coerceAtLeast(0f)).roundToInt(), 0)
                 }
                 .size(thumbWidth, thumbHeight),
             cornerRadius = thumbHeight / 2,
@@ -162,6 +166,31 @@ fun ProgressWithSegments(
             shadowElevation = 4.dp,
         )
     }
+}
+
+/**
+ * Où en est le morceau (0..1), relu à chaque image pendant la lecture (4.1.0 : avant, relu toutes les
+ * 250 ms, la barre avançait par petits sauts). Media3 estime la position entre deux mises à jour du
+ * lecteur, la lire souvent ne coûte presque rien. À lire au dessin (pas de recomposition à chaque image).
+ */
+@Composable
+fun rememberPlayerFraction(key: Any?, active: Boolean): androidx.compose.runtime.FloatState {
+    val fraction = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val playing by app.mikeneko.player.PlayerHolder.isPlaying.collectAsState()
+    fun read() {
+        val (p, d) = app.mikeneko.player.PlayerHolder.progress()
+        fraction.floatValue = if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f
+    }
+    androidx.compose.runtime.LaunchedEffect(key, active, playing) {
+        read()
+        if (!active) return@LaunchedEffect
+        // En pause : de temps en temps (un saut, un morceau qui change) ; en lecture : à chaque image
+        while (true) {
+            if (playing) androidx.compose.runtime.withFrameNanos { } else kotlinx.coroutines.delay(250)
+            read()
+        }
+    }
+    return fraction
 }
 
 private fun DrawScope.drawTrack(progress: Float, segments: List<Pair<Float, Float>>, color: Color, draft: Pair<Float, Float>? = null, buffered: Float = 0f) {

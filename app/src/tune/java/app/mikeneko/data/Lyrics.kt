@@ -1,6 +1,7 @@
 package app.mikeneko.data
 
 import android.content.Context
+import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,6 +39,8 @@ object LyricsRepository {
     suspend fun find(guess: SongGuess, durationSec: Long, videoId: String? = null): Lyrics? {
         val key = videoId?.let { "yt:$it" } ?: "${guess.artist}|${guess.track}".lowercase()
         cache.peek(key)?.let { return it }
+        // Gardées avec un morceau téléchargé (4.1.0) : lues sans réseau
+        videoId?.let { id -> LyricsStore.get(id) }?.let { stored -> return cache.get(key) { stored } }
         if (synchronized(missing) { key in missing }) return null
         val youtube = videoId?.let { id -> runCatching { YTMusicLyrics.lyrics(id) }.getOrNull() }
         val found = if (youtube != null && youtube.synced.isNotEmpty()) youtube else withContext(Dispatchers.IO) {
@@ -118,6 +121,79 @@ object LyricsOffsets {
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         if (ms == 0L) edit.remove(track) else edit.putLong(track, ms.coerceIn(-LIMIT, LIMIT))
         edit.apply()
+    }
+}
+
+/**
+ * Les paroles gardées sur le téléphone avec les morceaux téléchargés (4.1.0) : un petit fichier JSON par
+ * morceau (`paroles/<id>.json`, quelques Ko), lu avant le réseau, pour les avoir hors ligne. Un morceau sans
+ * paroles trouvées a un fichier `.aucune` : on ne redemande qu'au bout d'une semaine.
+ */
+object LyricsStore {
+    private var dir: File? = null
+    private const val RETRY_MS = 7 * 24 * 60 * 60_000L
+
+    fun init(context: Context) {
+        dir = File(context.filesDir, "paroles").apply { mkdirs() }
+    }
+
+    private fun file(id: String, ext: String) = dir?.let { File(it, id.replace(Regex("[^\\w-]"), "_") + ext) }
+
+    fun get(id: String): Lyrics? = runCatching {
+        val f = file(id, ".json")?.takeIf { it.exists() } ?: return null
+        val o = JSONObject(f.readText())
+        val lines = o.optJSONArray("synced") ?: JSONArray()
+        Lyrics(
+            synced = (0 until lines.length()).map { i -> lines.getJSONArray(i).let { LyricLine(it.getLong(0), it.getString(1)) } },
+            plain = o.optString("plain").ifBlank { null },
+            instrumental = o.optBoolean("instrumental"),
+        )
+    }.getOrNull()
+
+    /** Déjà gardées, ou cherchées sans succès il y a moins d'une semaine. */
+    fun known(id: String): Boolean =
+        file(id, ".json")?.exists() == true ||
+            file(id, ".aucune")?.let { it.exists() && System.currentTimeMillis() - it.lastModified() < RETRY_MS } == true
+
+    fun save(id: String, lyrics: Lyrics?) {
+        runCatching {
+            if (lyrics == null || lyrics.isEmpty) {
+                file(id, ".aucune")?.writeText("")
+                return
+            }
+            val lines = JSONArray().apply { lyrics.synced.forEach { put(JSONArray().put(it.timeMs).put(it.text)) } }
+            val o = JSONObject().put("synced", lines).put("plain", lyrics.plain.orEmpty()).put("instrumental", lyrics.instrumental)
+            file(id, ".json")?.writeText(o.toString())
+            file(id, ".aucune")?.delete()
+        }
+    }
+
+    /** Plus téléchargé : ses paroles partent aussi. */
+    fun forget(id: String) {
+        file(id, ".json")?.delete()
+        file(id, ".aucune")?.delete()
+    }
+
+    /** Les morceaux dont on a gardé (ou cherché) les paroles. */
+    fun ids(): Set<String> = dir?.listFiles().orEmpty().map { it.nameWithoutExtension }.toSet()
+}
+
+/** Les paroles en texte LRC (« [01:23.45] texte ») si elles sont synchronisées, sinon le texte seul. */
+fun Lyrics.toLrc(): String? = when {
+    synced.isNotEmpty() -> synced.joinToString("\n") { l ->
+        val cs = l.timeMs / 10
+        "[%02d:%02d.%02d]%s".format(cs / 6000, cs / 100 % 60, cs % 100, l.text)
+    }
+    else -> plain?.takeIf { it.isNotBlank() }
+}
+
+/** Des paroles écrites dans un fichier (LRC ou texte seul). */
+fun lyricsFromText(text: String): Lyrics? {
+    val lines = parseLrc(text)
+    return when {
+        lines.isNotEmpty() -> Lyrics(lines, null, false)
+        text.isNotBlank() -> Lyrics(emptyList(), text.trim(), false)
+        else -> null
     }
 }
 

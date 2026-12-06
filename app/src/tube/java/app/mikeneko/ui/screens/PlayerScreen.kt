@@ -451,7 +451,7 @@ fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onFullsc
                             }
                             if (shown != null && !shown.live) {
                                 ProgressWithSegments(
-                                    progress.fraction,
+                                    { progress.fraction },
                                     sponsorFractions(shown, progress.duration),
                                     buffered = progress.bufferedFraction,
                                     preview = { f -> SeekPreview(shown.previewFrames, (f * progress.duration).toLong()) },

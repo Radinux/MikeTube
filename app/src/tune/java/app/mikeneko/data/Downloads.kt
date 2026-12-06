@@ -39,7 +39,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
  * le son du morceau tel que YouTube le donne (adresse trouvée par NewPipe, lue par morceaux comme dans
  * le lecteur), sans conversion, en Opus (fichier .opus) ou en AAC (fichier .m4a). MediaExtractor en sort
  * les paquets, [OggOpusWriter] / [M4aWriter] les rangent dans le fichier avec le titre, l'artiste,
- * l'album et la pochette de YouTube Music. SponsorBlock : les paquets des passages coupés sont sautés.
+ * l'album, la pochette de YouTube Music et les paroles (4.1.0). SponsorBlock : les paquets des passages coupés sont sautés.
  * Plus de MP3 ni de FLAC (Android ne sait pas encoder le MP3, et le FLAC d'un son de YouTube n'était
  * qu'une copie plus lourde). Mêmes noms que les téléchargements de MikeTube (écran commun).
  */
@@ -220,13 +220,18 @@ object Downloads {
             ?.firstOrNull { id != null && videoIdOf(it.url) == id }
         val coverUrl = song?.let { AlbumArt.urlOf(it) } ?: info.thumbnails.maxByOrNull { it.height }?.url
         val cover = coverUrl?.let { runCatching { coverJpeg(it) }.getOrNull() }
+        val title = song?.title?.ifBlank { null } ?: info.name
+        val shownArtist = song?.channel?.ifBlank { null } ?: artist
+        // Les paroles dans le fichier (4.1.0) : celles que montre le lecteur, synchronisées si possible
+        val lyrics = runCatching { LyricsRepository.find(SongGuess(shownArtist, title), info.duration, id) }.getOrNull()
         return AudioTags(
-            title = song?.title?.ifBlank { null } ?: info.name,
-            artist = song?.channel?.ifBlank { null } ?: artist,
+            title = title,
+            artist = shownArtist,
             album = song?.album,
             cover = cover?.first,
             coverWidth = cover?.second ?: 0,
             coverHeight = cover?.second ?: 0,
+            lyrics = lyrics?.toLrc(),
         )
     }
 

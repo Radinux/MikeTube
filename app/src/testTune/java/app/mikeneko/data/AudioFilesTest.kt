@@ -71,4 +71,21 @@ class AudioFilesTest {
             file.delete()
         }
     }
+    @Test fun lyricsAreWrittenAndReadBack() {
+        val lrc = "[00:01.50]Première ligne\n[01:02.03]Deuxième"
+        val withLyrics = AudioTags("T", "A", null, null, lyrics = lrc)
+        val opus = File.createTempFile("test", ".opus")
+        val m4a = File.createTempFile("test", ".m4a")
+        try {
+            OggOpusWriter(opus, OggOpusWriter.opusHead(2, 48000), withLyrics).apply { write(byteArrayOf((31 shl 3).toByte(), 1)); finish() }
+            M4aWriter(m4a, 44100, 2, byteArrayOf(0x12, 0x10)).apply { write(ByteArray(10)); finish(withLyrics) }
+            assertEquals(lrc, EmbeddedLyrics.read(opus))
+            assertEquals(lrc, EmbeddedLyrics.read(m4a))
+            val parsed = lyricsFromText(lrc)!!
+            assertEquals(listOf(1500L, 62030L), parsed.synced.map { it.timeMs })
+            assertEquals(lrc, parsed.toLrc())
+        } finally {
+            opus.delete(); m4a.delete()
+        }
+    }
 }
