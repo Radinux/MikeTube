@@ -59,8 +59,6 @@ import app.mikeneko.ui.components.EmptyCat
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
 import app.mikeneko.ui.theme.Rounded
-import app.mikeneko.ui.theme.clay
-import app.mikeneko.ui.theme.jellyClickable
 import app.mikeneko.ui.theme.statusBarSpace
 
 @Composable

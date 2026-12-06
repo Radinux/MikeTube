@@ -17,19 +17,28 @@ Code comments are in French.
     replaces Mikeneko and keeps its data), version in `app/version-tune.properties`.
   - `tube` = **MikeTube**, the videos: `app.mikeneko.tube`, version in `app/version-tube.properties`,
     same signing key.
-  - `BuildConfig.MUSIC` / `BuildConfig.VIDEO` are compile-time constants: the other app's code behind
-    an `if` is stripped by R8. The app name is a `resValue`; the strings that name the app live in
-    `src/<flavor>/res/values(-fr)/strings_name.xml` (one copy per app, keep both in step), as do
+  - **Separate source sets** (4.0.0): `src/main` holds what both apps use (data and sync, backup,
+    the player core `PlayerHolder` and its audio effects, settings General / Sync / About, shared
+    components); `src/tune` holds the music UI (`MusicPages`, `MusicWindow`, `MusicDock`, lyrics,
+    romanizer and translation, song recognition, TuneMyMusic import `PlaylistImport`, `MusicSettings`)
+    and `src/tube` the video UI (home and For you `ForYou`, player, Shorts, channels, subscriptions,
+    comments, video library, `VideoSettings`). Each app has its own `ui/MikenekoRoot.kt` (MikeTune:
+    Music / Account / Settings / Downloads with `GlassDock` and `TUNE_TABS`; MikeTube: the video
+    routes with `FloatingDock`). What the shared code asks of each app goes through
+    `app.mikeneko.Flavor` (one per source set: menus to close, content to refresh, shaders to warm up,
+    extra import formats, background work) and, in settings, `FLAVOR_SETTINGS_TABS` /
+    `flavorSettingsItems` / `CREDITS` / `FlavorImport*`. Tests of tune-only code are in `src/testTune`.
+    A shared file must not reference a flavor file: both flavors must compile
+    (`compileTuneDebugKotlin` and `compileTubeDebugKotlin`).
+  - `BuildConfig.MUSIC` / `BuildConfig.VIDEO` remain for small differences in shared code (the sister
+    app row in About, the update channel, the new-video notifications). The app name is a `resValue`; the strings that name the app live in
+    `src/<flavor>/res/values(-fr/-es/-ja)/strings_name.xml` (one copy per app, keep both in step), as do
     `whats_new_title` / `whats_new_body`. Link filters: `src/<flavor>/AndroidManifest.xml`
     (MikeTune: music.youtube.com, MikeTube: the video hosts).
   - Both apps have an **Account** tab (`Route.Compte` = `AccountContent`: profile + one row per
-    settings tab); settings open from there and go back to it (the ⚙ of the video home is gone).
-  - What is gated: start screen (`HOME` in `MikenekoRoot`), the dock (MikeTube: `FloatingDock`
-    without Music tab, with Account; MikeTune: `GlassDock` with `TUNE_TABS` Home / Search / Library / Account, where
-    Search and Library are states of `MusicState` (search open, `MusicPage.Library` at the bottom of
-    the stack) and Account is `Route.Compte` = `AccountContent`: profile + one row per settings tab),
-    the radio button of the video player, settings tabs (`SettingsTab.shown`), the new-video check in
-    `WatchWorker`.
+    settings tab); settings open from there and go back to it.
+  - One app plays one kind: MikeTune plays songs only (links too, audio only), MikeTube videos only, so
+    the old "parking" of music behind a video (and back) is gone.
   - Data is NOT split: both apps sync the same encrypted Gist and read the same backup format
     (the sync merges and never erases, so each app keeps the other's data untouched). That is also
     how video data reaches MikeTube: connect GitHub or import a backup.

@@ -21,8 +21,6 @@ class SearchHistory private constructor(context: Context, file: String) {
 
     fun remove(query: String) = update(_items.value.filterNot { it == query })
 
-    fun clear() = update(emptyList())
-
     private fun update(list: List<String>) {
         _items.value = list.take(MAX)
         prefs.edit().putString(KEY, JSONArray(_items.value).toString()).apply()

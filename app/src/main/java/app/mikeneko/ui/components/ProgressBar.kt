@@ -1,0 +1,179 @@
+package app.mikeneko.ui.components
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import app.mikeneko.R
+import app.mikeneko.ui.glass.LiquidGlass
+import app.mikeneko.ui.glass.backdropSource
+import app.mikeneko.ui.glass.rememberBackdrop
+import app.mikeneko.ui.theme.Pelage
+import kotlin.math.roundToInt
+
+internal const val POP_MS = 520
+
+/** Part de l'animation où la bulle se gonfle, puis où son corps disparaît. */
+internal const val POP_INFLATE = 0.32f
+
+internal const val POP_BURST_END = 0.55f
+
+internal const val POP_DROPS = 9
+
+/**
+ * Barre de progression, avec les segments sponsor marqués en doré (fractions 0..1).
+ *
+ * Avec [onSeek] : un tap ou un glissé déplace la lecture, et le curseur devient une pilule
+ * en liquid glass qui grossit la barre en dessous (et s'agrandit pendant qu'on la tient).
+ * [onScrub] : la position visée pendant qu'on glisse (0..1), puis null quand on lâche
+ * (pour afficher le temps visé et ne pas masquer les commandes pendant le geste).
+ */
+@Composable
+fun ProgressWithSegments(
+    progress: Float,
+    segments: List<Pair<Float, Float>>,
+    modifier: Modifier = Modifier,
+    color: Color = Pelage.Roux,
+    onSeek: ((Float) -> Unit)? = null,
+    onScrub: ((Float?) -> Unit)? = null,
+    /** Passage en cours de marquage (fractions 0..1), dessiné en blanc. */
+    draft: Pair<Float, Float>? = null,
+    /** Ce qui est déjà chargé (0..1), en blanc transparent sous la progression. */
+    buffered: Float = 0f,
+    /** L'aperçu montré au-dessus du curseur pendant qu'on le fait glisser (la fraction visée). */
+    preview: (@Composable (Float) -> Unit)? = null,
+) {
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val seek by rememberUpdatedState(onSeek)
+    val scrub by rememberUpdatedState(onScrub)
+    val shown = (dragging ?: progress).coerceIn(0f, 1f)
+    val seekLabel = stringResource(R.string.seek_to)
+
+    if (onSeek == null) {
+        Canvas(modifier.fillMaxWidth().height(6.dp)) { drawTrack(shown, segments, color, draft, buffered) }
+        return
+    }
+
+    val track = rememberBackdrop()
+    val held = dragging != null
+    val thumbWidth by animateDpAsState(if (held) 48.dp else 34.dp, spring(dampingRatio = 0.6f), label = "pilule")
+    val thumbHeight by animateDpAsState(if (held) 28.dp else 20.dp, spring(dampingRatio = 0.6f), label = "pilule")
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { seek?.invoke((it.x / size.width).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        dragging = (it.x / size.width).coerceIn(0f, 1f)
+                        scrub?.invoke(dragging)
+                    },
+                    onDragEnd = {
+                        dragging?.let { f -> seek?.invoke(f) }
+                        dragging = null
+                        scrub?.invoke(null)
+                    },
+                    onDragCancel = {
+                        dragging = null
+                        scrub?.invoke(null)
+                    },
+                ) { change, _ ->
+                    dragging = (change.position.x / size.width).coerceIn(0f, 1f)
+                    scrub?.invoke(dragging)
+                }
+            }
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
+                setProgress(seekLabel) { target -> seek?.invoke(target.coerceIn(0f, 1f)); true }
+            },
+    ) {
+        val widthPx = constraints.maxWidth.toFloat()
+
+        // La barre elle-même : c'est elle que la pilule réfracte (la pilule n'est pas dedans)
+        Box(Modifier.matchParentSize().backdropSource(track), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxWidth().height(6.dp)) { drawTrack(shown, segments, color, draft, buffered) }
+        }
+
+        // Pendant le glissé : la vignette de la vidéo à cet endroit, au-dessus du curseur (sans changer la taille de la barre)
+        val target = dragging
+        if (preview != null && target != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .layout { measurable, _ ->
+                        val placeable = measurable.measure(Constraints())
+                        val gap = 6.dp.roundToPx()
+                        val x = (target * widthPx - placeable.width / 2f).coerceIn(0f, (widthPx - placeable.width).coerceAtLeast(0f)).roundToInt()
+                        layout(0, 0) { placeable.place(x, -placeable.height - gap) }
+                    },
+            ) { preview(target) }
+        }
+
+        LiquidGlass(
+            backdrop = track,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset {
+                    val w = thumbWidth.toPx()
+                    IntOffset((shown * widthPx - w / 2f).coerceIn(0f, (widthPx - w).coerceAtLeast(0f)).roundToInt(), 0)
+                }
+                .size(thumbWidth, thumbHeight),
+            cornerRadius = thumbHeight / 2,
+            // Bord fin et loupe au centre : la barre paraît grossie sous la pilule, sans se dédoubler
+            bezel = thumbHeight * 0.5f,
+            refraction = thumbHeight * 0.08f,
+            magnification = if (held) 1.9f else 1.5f,
+            tint = Color.White.copy(alpha = 0.18f),
+            shadowElevation = 4.dp,
+        )
+    }
+}
+
+private fun DrawScope.drawTrack(progress: Float, segments: List<Pair<Float, Float>>, color: Color, draft: Pair<Float, Float>? = null, buffered: Float = 0f) {
+    val radius = CornerRadius(size.height / 2)
+    drawRoundRect(Color.White.copy(alpha = 0.16f), cornerRadius = radius)
+    // Déjà chargé : blanc transparent, devant le fond et derrière la progression
+    if (buffered > 0f) drawRoundRect(Color.White.copy(alpha = 0.32f), size = Size(size.width * buffered.coerceIn(0f, 1f), size.height), cornerRadius = radius)
+    drawRoundRect(color, size = Size(size.width * progress, size.height), cornerRadius = radius)
+    segments.forEach { (start, end) ->
+        drawRect(Pelage.Dore, topLeft = Offset(size.width * start, 0f), size = Size(size.width * (end - start), size.height))
+    }
+    draft?.let { (start, end) ->
+        drawRect(Color.White.copy(alpha = 0.85f), topLeft = Offset(size.width * start, 0f), size = Size(size.width * (end - start).coerceAtLeast(0.004f), size.height))
+    }
+}

@@ -193,10 +193,9 @@ private const val PRESSED_SCALE = 0.86f
  */
 private val sharedGlassShader: GlassShader? by lazy { if (Build.VERSION.SDK_INT >= 33) runCatching { GlassShader() }.getOrNull() else null }
 
-/** Compile les shaders du verre et de la vague hors de l'écran (au lancement de l'appli). */
+/** Compile le shader du verre hors de l'écran (au lancement de l'appli ; ceux de MikeTune : [app.mikeneko.Flavor.warmUp]). */
 fun warmUpGlassShaders() {
     sharedGlassShader
-    liquidWaveSupported
 }
 
 @RequiresApi(33)

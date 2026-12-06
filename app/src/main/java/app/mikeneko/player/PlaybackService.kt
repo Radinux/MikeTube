@@ -20,7 +20,6 @@ import androidx.media3.session.SessionError
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import app.mikeneko.data.PlaylistImport
 import app.mikeneko.MainActivity
 import app.mikeneko.data.Downloads
 
@@ -59,7 +58,7 @@ class PlaybackService : MediaLibraryService() {
         session = null
         stopSelf()
         val downloading = Downloads.tasks.value.any { it.status == Downloads.Status.EN_COURS || it.status == Downloads.Status.EN_ATTENTE } ||
-            PlaylistDownloads.busy || PlaylistImport.busy
+            PlaylistDownloads.busy || app.mikeneko.Flavor.busy()
         if (!downloading) {
             // Le temps que la notification disparaisse, puis on quitte
             Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, 300)

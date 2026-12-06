@@ -18,7 +18,6 @@ import android.net.Uri
 import android.provider.Settings
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -60,10 +59,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,33 +73,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.mikeneko.R
-import app.mikeneko.data.Comments
-import app.mikeneko.data.PlaylistImport
-import app.mikeneko.ui.components.TasteChips
-import app.mikeneko.data.Impressions
-import app.mikeneko.data.Tastes
-import app.mikeneko.data.Feedback
-import app.mikeneko.data.ForYou
-import app.mikeneko.data.MikenekoBackup
-import app.mikeneko.data.SubscriptionImport
-import app.mikeneko.data.SubscriptionStore
-import app.mikeneko.data.WatchHistory
-import app.mikeneko.data.WatchPositions
 import app.mikeneko.data.YouTubeRepository
 import app.mikeneko.player.OfflineCache
-import app.mikeneko.player.PlayerHolder
-import app.mikeneko.player.StableVolume
 import app.mikeneko.settings.AppLocale
 import app.mikeneko.settings.AppSettings
-import app.mikeneko.ui.components.ambientSupported
-import app.mikeneko.ui.components.sponsorLabel
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
 import androidx.compose.ui.semantics.selected
@@ -113,13 +93,17 @@ import app.mikeneko.ui.components.ColorWheelDialog
 import app.mikeneko.ui.components.Capsule
 import app.mikeneko.ui.theme.statusBarSpacePadding
 import app.mikeneko.update.AppUpdates
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.material3.Button
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextAlign
+import app.mikeneko.data.SponsorBlock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
-private val Secondary = Color(0xFFCFC6BD)
-private val QUALITIES = listOf(2160, 1440, 1080, 720, 480, 360, 240, 144)
-private val SLEEP_DELAYS = listOf(30, 45, 60, 90, 120)
+internal val Secondary = Color(0xFFCFC6BD)
+internal val SLEEP_DELAYS = listOf(30, 45, 60, 90, 120)
 
 /** Les réglages de l'appli : langue, lecture, SponsorBlock, historique, bien-être, compte, à propos. */
 @Composable
@@ -212,23 +196,13 @@ private fun ColumnScope.SettingsTabContent(tab: SettingsTab, list: LazyListState
                 item { LanguageSection(context) }
                 item { WellbeingSection() }
             }
-            SettingsTab.Playback -> {
-                item { PlaybackSection() }
-                item { SponsorBlockSection() }
-                item { OfflineSection(context) }
-            }
-            SettingsTab.Music -> {
-                item { MusicSection() }
-                // MikeTune (4.0.0) : pas d'onglet Lecture (ses réglages sont ceux des vidéos), le cache hors ligne vient ici
-                if (!app.mikeneko.BuildConfig.VIDEO) item { OfflineSection(context) }
-            }
-            SettingsTab.ForYou -> item { HistorySection(context) }
             SettingsTab.Sync -> {
                 item { SyncSection() }
                 item { GitHubSection() }
                 item { BackupSection() }
             }
             SettingsTab.About -> item { AboutSection(context) }
+            else -> flavorSettingsItems(tab, context)
         }
     }
 }
@@ -248,14 +222,10 @@ internal enum class SettingsTab(val label: Int) {
     About(R.string.settings_tab_about);
 
     companion object {
-        /** Les onglets de cette appli (4.0.0) : MikeTune n'a pas ceux des vidéos, MikeTube pas celui de la musique. */
-        val shown = entries.filter {
-            when (it) {
-                Playback, ForYou -> app.mikeneko.BuildConfig.VIDEO
-                Music -> app.mikeneko.BuildConfig.MUSIC
-                else -> true
-            }
-        }
+        /** Les onglets de cette appli (4.0.0) : les communs, et les siens (voir `FLAVOR_SETTINGS_TABS`). */
+        private val COMMON_TABS = setOf(General, Sync, About)
+
+        val shown = entries.filter { it in COMMON_TABS || it in FLAVOR_SETTINGS_TABS }
     }
 }
 
@@ -413,12 +383,12 @@ private fun githubFailure(reason: app.mikeneko.data.GitHubSync.Reason) = when (r
  * l'export écrit un fichier `.mikeneko`.
  */
 @Composable
-private fun BackupSection() {
+internal fun BackupSection() {
     val importFile = rememberImportFile()
     val export = rememberExportBackup()
     Section(stringResource(R.string.settings_section_backup)) {
         ActionRow(MkIcons.Download, stringResource(R.string.import_file), stringResource(R.string.import_file_text), Pelage.Texte) { importFile() }
-        PlaylistImportProgress()
+        FlavorImportProgress()
         Divider()
         ActionRow(MkIcons.Share, stringResource(R.string.backup_export), stringResource(R.string.backup_export_text), Pelage.Texte) { export() }
     }
@@ -426,7 +396,7 @@ private fun BackupSection() {
 
 /** La sauvegarde hors ligne : sa place, et de quoi la vider (rien n'y est listé, l'appli s'en sert seule). */
 @Composable
-private fun OfflineSection(context: Context) {
+internal fun OfflineSection(context: Context) {
     var size by remember { mutableStateOf<Triple<Long, Long, Long>?>(null) }
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -608,244 +578,6 @@ private fun AppearanceSection() {
 }
 
 @Composable
-private fun PlaybackSection() {
-    val quality by PlayerHolder.quality.collectAsState()
-    val autoPip by AppSettings.autoPip.collectAsState()
-    val ambient by PlayerHolder.ambient.collectAsState()
-    val stable by PlayerHolder.stableVolume.collectAsState()
-    val autoplay by PlayerHolder.autoplay.collectAsState()
-    val context = LocalContext.current
-    Section(stringResource(R.string.settings_section_playback)) {
-        ChoiceRow(
-            icon = MkIcons.Quality,
-            title = stringResource(R.string.settings_default_quality),
-            options = listOf<Pair<Int?, String>>(null to stringResource(R.string.quality_auto)) + QUALITIES.map { it to "${it}p" },
-            selected = quality,
-        ) { PlayerHolder.setQuality(it) }
-        Divider()
-        SwitchRow(MkIcons.Next, stringResource(R.string.autoplay), stringResource(R.string.autoplay_text), autoplay) { PlayerHolder.setAutoplay(it) }
-        Divider()
-        SwitchRow(MkIcons.Bubble, stringResource(R.string.settings_auto_pip), stringResource(R.string.settings_auto_pip_text), autoPip) { AppSettings.setAutoPip(it) }
-        if (ambientSupported) {
-            Divider()
-            SwitchRow(MkIcons.Ambient, stringResource(R.string.ambient_mode), stringResource(R.string.ambient_mode_text), ambient) { PlayerHolder.setAmbient(it) }
-        }
-        if (StableVolume.supported) {
-            Divider()
-            SwitchRow(MkIcons.Waves, stringResource(R.string.stable_volume), stringResource(R.string.stable_volume_text), stable) { on ->
-                if (!PlayerHolder.setStableVolume(on)) {
-                    Toast.makeText(context, context.getString(R.string.stable_volume_refused), Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
-}
-
-/** La musique (3.2.0) : le fondu entre deux morceaux, la qualité du son selon la connexion, celle des téléchargements. */
-@Composable
-private fun MusicSection() {
-    val crossfade by AppSettings.crossfadeSeconds.collectAsState()
-    val wifi by AppSettings.musicQualityWifi.collectAsState()
-    val mobile by AppSettings.musicQualityMobile.collectAsState()
-    val downloads by AppSettings.downloadQuality.collectAsState()
-    val qualities = listOf(
-        app.mikeneko.settings.AudioQuality.High to stringResource(R.string.audio_quality_high),
-        app.mikeneko.settings.AudioQuality.Normal to stringResource(R.string.audio_quality_normal),
-        app.mikeneko.settings.AudioQuality.Low to stringResource(R.string.audio_quality_low),
-    )
-    Section(stringResource(R.string.settings_section_music)) {
-        ChoiceRow(
-            icon = MkIcons.Waves,
-            title = stringResource(R.string.settings_crossfade),
-            options = CROSSFADES.map { it to if (it == 0) stringResource(R.string.crossfade_off) else stringResource(R.string.crossfade_seconds, it) },
-            selected = crossfade,
-            subtitle = stringResource(R.string.settings_crossfade_text),
-        ) { AppSettings.setCrossfadeSeconds(it) }
-        Divider()
-        ChoiceRow(MkIcons.Quality, stringResource(R.string.settings_music_quality_wifi), qualities, wifi) { AppSettings.setMusicQualityWifi(it) }
-        Divider()
-        ChoiceRow(MkIcons.Globe, stringResource(R.string.settings_music_quality_mobile), qualities, mobile) { AppSettings.setMusicQualityMobile(it) }
-        Divider()
-        ChoiceRow(
-            MkIcons.Download,
-            stringResource(R.string.settings_download_quality),
-            qualities,
-            downloads,
-            subtitle = stringResource(R.string.settings_download_quality_text),
-        ) { AppSettings.setDownloadQuality(it) }
-        // L'import de playlists (3.7.0 : venu de Synchronisation › Sauvegarde, c'est de la musique)
-        Divider()
-        MusicImportRow()
-    }
-}
-
-/** Importer sa musique d'une autre appli (TuneMyMusic) : le même import que dans Sauvegarde, qui reconnaît le fichier. */
-@Composable
-private fun MusicImportRow() {
-    val importFile = rememberImportFile()
-    ActionRow(MkIcons.Music, stringResource(R.string.import_playlists), stringResource(R.string.import_playlists_text), Pelage.Texte) { importFile() }
-    PlaylistImportProgress()
-}
-
-/** Les durées de fondu proposées, en secondes (0 : aucun). */
-private val CROSSFADES = listOf(0, 2, 4, 6, 8, 10, 12)
-
-@Composable
-private fun SponsorBlockSection() {
-    val enabled by PlayerHolder.autoSkip.collectAsState()
-    val skip by AppSettings.skipCategories.collectAsState()
-    Section(stringResource(R.string.settings_section_sponsorblock)) {
-        SwitchRow(MkIcons.Paw, stringResource(R.string.settings_sponsorblock), stringResource(R.string.settings_sponsorblock_text), enabled) {
-            PlayerHolder.setAutoSkip(it)
-        }
-        AnimatedVisibility(enabled, enter = expandVertically(), exit = shrinkVertically()) {
-            Column(Modifier.padding(bottom = 6.dp)) {
-                AppSettings.SPONSOR_CATEGORIES.forEach { category ->
-                    CheckRow(sponsorLabel(category), category in skip) { AppSettings.setSkipCategory(category, it) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HistorySection(context: Context) {
-    val paused by AppSettings.historyPaused.collectAsState()
-    val history by remember { WatchHistory.get(context) }.entries.collectAsState()
-    val feedback = remember { Feedback.get(context) }
-    val hidden by feedback.hidden.collectAsState()
-    val blocked by feedback.blocked.collectAsState()
-    var blockedOpen by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
-    val tastes = remember { Tastes.get(context) }
-    val chosenTastes by tastes.chosen.collectAsState()
-    var tastesOpen by remember { mutableStateOf(false) }
-    Section(stringResource(R.string.settings_section_foryou)) {
-        // Les goûts du « Pour toi » (2.7.0) : les thèmes d'où part le fil
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 60.dp)
-                .clickable(role = Role.Button) { tastesOpen = !tastesOpen }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(MkIcons.Heart, null, tint = Color.White, modifier = Modifier.size(22.dp))
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(stringResource(R.string.settings_tastes), color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                val labels = Tastes.ALL.filter { it.id in chosenTastes }.map { stringResource(it.label) }
-                Text(
-                    labels.joinToString(", ").ifEmpty { stringResource(R.string.settings_tastes_none) },
-                    color = if (labels.isEmpty()) Secondary else Pelage.RouxClair,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(if (tastesOpen) MkIcons.ChevronDown else MkIcons.ChevronRight, null, tint = Secondary, modifier = Modifier.size(18.dp))
-        }
-        AnimatedVisibility(tastesOpen, enter = expandVertically(), exit = shrinkVertically()) {
-            TasteChips(chosenTastes, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp)) { id ->
-                tastes.toggle(id)
-                ForYou.clearCache()
-            }
-        }
-        // Pas de Shorts (3.7.0 : venu de Lecture ; il décide de ce que montrent les fils et le dock)
-        Divider()
-        val hideShorts by AppSettings.hideShorts.collectAsState()
-        SwitchRow(MkIcons.Shorts, stringResource(R.string.settings_hide_shorts), stringResource(R.string.settings_hide_shorts_text), hideShorts) { AppSettings.setHideShorts(it) }
-        Divider()
-        SwitchRow(MkIcons.Clock, stringResource(R.string.settings_history_pause), stringResource(R.string.settings_history_pause_text), paused) {
-            AppSettings.setHistoryPaused(it)
-        }
-        Divider()
-        ActionRow(
-            icon = MkIcons.Trash,
-            title = stringResource(R.string.settings_history_clear),
-            subtitle = stringResource(R.string.settings_history_clear_text) + "\n" + stringResource(R.string.settings_history_count, history.size),
-            color = Color(0xFFFF8A80),
-        ) { confirm = true }
-        Divider()
-        // Chaînes bloquées avec « Ne pas recommander »
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 60.dp)
-                .clickable(enabled = blocked.isNotEmpty(), role = Role.Button) { blockedOpen = !blockedOpen }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(MkIcons.Ban, null, tint = Color.White, modifier = Modifier.size(22.dp))
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(stringResource(R.string.settings_blocked_channels), color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (blocked.isEmpty()) stringResource(R.string.settings_blocked_none) else blocked.joinToString(", ") { it.name },
-                    color = if (blocked.isEmpty()) Secondary else Pelage.RouxClair,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (blocked.isNotEmpty()) Icon(if (blockedOpen) MkIcons.ChevronDown else MkIcons.ChevronRight, null, tint = Secondary, modifier = Modifier.size(18.dp))
-        }
-        AnimatedVisibility(blockedOpen && blocked.isNotEmpty(), enter = expandVertically(), exit = shrinkVertically()) {
-            Column(Modifier.padding(bottom = 6.dp)) {
-                blocked.forEach { channel ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 52.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(channel.name, Modifier.weight(1f), color = Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            stringResource(R.string.unblock),
-                            Modifier.clip(CircleShape).clickable(role = Role.Button) { feedback.unblock(channel.key) }.padding(horizontal = 12.dp, vertical = 10.dp),
-                            color = Pelage.RouxClair,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                }
-            }
-        }
-        if (hidden.isNotEmpty()) {
-            Divider()
-            ActionRow(
-                icon = MkIcons.EyeOff,
-                title = stringResource(R.string.settings_hidden_videos),
-                subtitle = stringResource(R.string.settings_hidden_count, hidden.size),
-                color = Color.White,
-            ) {
-                feedback.clearHidden()
-                Toast.makeText(context, context.getString(R.string.settings_hidden_cleared), Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-    if (confirm) {
-        AnimatedAlertDialog(
-            onDismissRequest = { confirm = false },
-            containerColor = Pelage.Coussin,
-            titleContentColor = Pelage.Texte,
-            textContentColor = Secondary,
-            title = { Text(stringResource(R.string.settings_history_confirm_title), fontWeight = FontWeight.ExtraBold) },
-            text = { Text(stringResource(R.string.settings_history_confirm_text)) },
-            confirmButton = { close ->
-                TextButton(onClick = {
-                    WatchHistory.get(context).clear()
-                    WatchPositions.clear(context)
-                    Impressions.get(context).clear()
-                    SubscriptionStore.get(context).clearWatched()
-                    ForYou.clearCache()
-                    close()
-                    Toast.makeText(context, context.getString(R.string.settings_history_cleared), Toast.LENGTH_SHORT).show()
-                }) { Text(stringResource(R.string.settings_history_confirm), color = Color(0xFFFF8A80), fontWeight = FontWeight.ExtraBold) }
-            },
-            dismissButton = { close ->
-                TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel), color = Pelage.Texte) }
-            },
-        )
-    }
-}
-
-@Composable
 private fun WellbeingSection() {
     val enabled by AppSettings.sleepReminder.collectAsState()
     val minutes by AppSettings.sleepMinutes.collectAsState()
@@ -1023,36 +755,13 @@ private fun UpdateRow(context: Context) {
     }
 }
 
-/** Merci à… (4.0.0 : chaque appli remercie ce qu'elle utilise ; le code source a sa ligne à part). */
-private val CREDITS = if (app.mikeneko.BuildConfig.MUSIC) {
-    listOf(
-        "NewPipe Extractor" to "https://github.com/TeamNewPipe/NewPipeExtractor",
-        "yt-dlp" to "https://github.com/yt-dlp/yt-dlp",
-        "LRCLIB" to "https://lrclib.net",
-        "Media3" to "https://github.com/androidx/media",
-        "M PLUS Rounded 1c" to "https://fonts.google.com/specimen/M+PLUS+Rounded+1c",
-        "Lucide" to "https://lucide.dev",
-    )
-} else {
-    listOf(
-        "NewPipe Extractor" to "https://github.com/TeamNewPipe/NewPipeExtractor",
-        "SponsorBlock" to "https://sponsor.ajay.app",
-        "Return YouTube Dislike" to "https://returnyoutubedislike.com",
-        "yt-dlp" to "https://github.com/yt-dlp/yt-dlp",
-        "Media3" to "https://github.com/androidx/media",
-        "M PLUS Rounded 1c" to "https://fonts.google.com/specimen/M+PLUS+Rounded+1c",
-        "Lucide" to "https://lucide.dev",
-    )
-}
-
 // ---------------------------------------------------------------- outils
 
 /** Langue ou région changée : contenus, « Pour toi » et commentaires sont à recharger. */
 private fun refreshContent() {
     AppLocale.refresh()
     YouTubeRepository.clearCache()
-    ForYou.clearCache()
-    Comments.reset()
+    app.mikeneko.Flavor.refreshContent()
 }
 
 private fun systemRegion(): String =
@@ -1065,7 +774,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-private fun durationLabel(minutes: Int): String = when {
+internal fun durationLabel(minutes: Int): String = when {
     minutes < 60 -> stringResource(R.string.duration_minutes, minutes)
     minutes % 60 == 0 -> stringResource(R.string.duration_hours, minutes / 60)
     else -> stringResource(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
@@ -1074,7 +783,7 @@ private fun durationLabel(minutes: Int): String = when {
 // ---------------------------------------------------------------- briques
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(top = 14.dp)) {
         Text(
             title.uppercase(),
@@ -1096,10 +805,10 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun Divider() = HorizontalDivider(Modifier.padding(start = 52.dp), thickness = 1.dp, color = Pelage.Bord)
+internal fun Divider() = HorizontalDivider(Modifier.padding(start = 52.dp), thickness = 1.dp, color = Pelage.Bord)
 
 @Composable
-private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1129,7 +838,7 @@ private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, check
 }
 
 @Composable
-private fun CheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1148,7 +857,7 @@ private fun CheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Uni
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, color: Color, onClick: () -> Unit) {
+internal fun ActionRow(icon: ImageVector, title: String, subtitle: String?, color: Color, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1167,7 +876,7 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, color
 
 /** Une ligne « titre — valeur » qui se déplie en liste de choix. */
 @Composable
-private fun <T> ChoiceRow(
+internal fun <T> ChoiceRow(
     icon: ImageVector,
     title: String,
     options: List<Pair<T, String>>,
@@ -1224,3 +933,18 @@ private fun <T> ChoiceRow(
         }
     }
 }
+
+/** Nom lisible d'une catégorie SponsorBlock. */
+@Composable
+fun sponsorLabel(category: String): String = stringResource(
+    when (category) {
+        "sponsor" -> R.string.sb_sponsor
+        "selfpromo" -> R.string.sb_selfpromo
+        "interaction" -> R.string.sb_interaction
+        "intro" -> R.string.sb_intro
+        "outro" -> R.string.sb_outro
+        "preview" -> R.string.sb_preview
+        "music_offtopic" -> R.string.sb_music_offtopic
+        else -> R.string.sb_filler
+    },
+)

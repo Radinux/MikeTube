@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 object MkIcons {
     val Home = stroke("accueil", "M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z")
     val Subscriptions = stroke("abonnements", "M6.5 8h11A2.5 2.5 0 0 1 20 10.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-7A2.5 2.5 0 0 1 6.5 8z M7 4.5h10 M10.5 11.5l4 2.5-4 2.5z")
-    val Radio = stroke("radio", "M4 15v-3a8 8 0 0 1 16 0v3 M4.5 14h1A1.5 1.5 0 0 1 7 15.5V19a1.5 1.5 0 0 1-1.5 1.5h-1A1.5 1.5 0 0 1 3 19v-3.5A1.5 1.5 0 0 1 4.5 14z M18.5 14h1a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5h-1A1.5 1.5 0 0 1 17 19v-3.5a1.5 1.5 0 0 1 1.5-1.5z")
     val Library = stroke("bibliotheque", "M5 4.5v15M9.5 4.5v15M14 5.5l5 13.5")
     val Download = stroke("telecharger", "M12 4v11M7 10l5 5 5-5M5 20h14")
     /** Le compte (4.0.0, dock de MikeTune) : une tête et des épaules. */
@@ -106,7 +105,6 @@ object MkIcons {
     val Sort = stroke("trier", "M4 6h16 M7 12h10 M10 18h4")
     val DragHandle = stroke("deplacer", "M5 9h14M5 15h14")
     /** Réordonner (2.11.3) : une flèche vers le haut et une vers le bas, lisibles même petites. */
-    val Reorder = stroke("reordonner", "M8 20V5 M4 9l4-4 4 4 M16 4v15 M12 15l4 4 4-4", width = 2.3f)
     val Mix = stroke("mix", "M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4z")
     /** Reconnaître un morceau (2.25.0) : un micro. */
     // Le Chromecast (3.4.0) : un écran avec les ondes dans le coin

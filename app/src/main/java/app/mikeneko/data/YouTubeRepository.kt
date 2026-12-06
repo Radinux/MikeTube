@@ -1,12 +1,8 @@
 package app.mikeneko.data
 
-import app.mikeneko.R
 import app.mikeneko.settings.AppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -68,9 +64,8 @@ object YouTubeRepository {
         forceContentCountry(ContentCountry(AppLocale.region()))
     }
 
-    /** Accueil, recherches et radios restent 10 min en mémoire. */
+    /** Recherches et radios restent 10 min en mémoire. */
     private val lists = TimedCache<List<VideoItem>>(10 * 60_000L)
-    private const val HOME = "accueil"
 
 
     /** Changement de langue / région : tout est à recharger. */
@@ -86,35 +81,6 @@ object YouTubeRepository {
             extractor.initialPage.items.filterIsInstance<StreamInfoItem>().map { it.toVideo() }.distinctBy { it.url }
         }
     }
-
-    /**
-     * « Pour toi » sans compte : un mélange de plusieurs fils et recherches, entrelacés pour
-     * qu'aucun thème ne prenne toute la place, sans directs. (Le fil « Tendances » de YouTube
-     * a disparu, et le fil par défaut de NewPipe n'est plus fait que de directs.)
-     * Ces sources servent aussi aux rubriques : les ouvrir ensuite est instantané.
-     */
-    suspend fun home(fresh: Boolean = false): List<VideoItem> = lists.get("$HOME:${AppLocale.language()}:${AppLocale.region()}", fresh) {
-        coroutineScope {
-            val sources = (HOME_KIOSKS.map { id -> async { runCatching { kiosk(id) }.getOrDefault(emptyList()) } } +
-                HOME_SEARCHES.map { q -> async { runCatching { search(q) }.getOrDefault(emptyList()) } })
-                .awaitAll()
-                // Rafraîchi : d'autres vidéos de chaque source (pas forcément les 8 premières), sans recharger
-                .map { list -> list.filterNot { it.isLive }.let { if (fresh) it.shuffled() else it }.take(PER_SOURCE) }
-                .filter { it.isNotEmpty() }
-                .shuffled() // un ordre différent à chaque rafraîchissement (toutes les 10 min)
-            interleave(sources).distinctBy { it.url }
-        }
-    }
-
-    /** a1, b1, c1, a2, b2, c2… */
-    private fun interleave(lists: List<List<VideoItem>>): List<VideoItem> {
-        val longest = lists.maxOfOrNull { it.size } ?: 0
-        return (0 until longest).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
-    }
-
-    private val HOME_KIOSKS = listOf("trending_gaming", "trending_podcasts_episodes", "trending_movies_and_shows")
-    private val HOME_SEARCHES get() = listOf(R.string.query_science, R.string.query_comedy, R.string.query_cooking, R.string.query_sport).map { AppLocale.string(it) }
-    private const val PER_SOURCE = 8
 
     /** [fresh] : recharge sans le cache, avec la page suivante en plus (plus de vidéos à montrer). */
     suspend fun search(query: String, fresh: Boolean = false): List<VideoItem> = lists.get("recherche:$query", fresh) {

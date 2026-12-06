@@ -97,13 +97,6 @@ class BackupFileTest {
         }
     }
 
-    @Test fun detectsAMusicExport() {
-        val csv = "Track name,Artist name,Album,Playlist name,Type,ISRC\nRain Song,Calm Artist,Album,Chill,Playlist,XX\nWind Song,Calm Artist,Album,Chill,Playlist,YY\n"
-        val found = Importer.detect(csv.toByteArray(), "My Library.csv")
-        assertTrue(found.toString(), found is Importer.Found.Playlists)
-        assertEquals(2, (found as Importer.Found.Playlists).preview.items.size)
-    }
-
     @Test fun binaryIsUnknown() {
         val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(2000) { (it % 7).toByte() }
         assertTrue(Importer.detect(png, "cat.png") is Importer.Found.Unknown)

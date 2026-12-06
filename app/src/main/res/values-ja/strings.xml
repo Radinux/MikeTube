@@ -141,7 +141,6 @@
     <string name="queue">キュー</string>
     <string name="queue_close">キューを閉じる</string>
     <string name="queue_empty">キューは空です：ラジオか曲を再生しよう</string>
-    <string name="radio">ミュージック</string>
     <string name="radio_favorite_badge">お気に入り</string>
     <string name="radio_favorites">お気に入り</string>
     <string name="radio_live_suffix">%1$s・ライブ</string>
@@ -340,19 +339,15 @@
     <string name="stable_volume_refused">このスマホでは音量の安定化を使えません</string>
     <string name="stable_volume_text">大きすぎる部分や小さすぎる部分をならします（動画のみ）</string>
     <string name="subs_empty">何もありません</string>
-    <string name="subs_import_none">このファイルに登録チャンネルが見つかりません</string>
     <string name="subs_none">まだチャンネルがありません</string>
     <string name="subs_none_text">NewPipe、FreeTube、Google Takeout の登録チャンネルを 設定 › バックアップ からインポートしよう。</string>
     <string name="subs_go_import">インポート</string>
-    <string name="settings_import_subs">登録チャンネルをインポート</string>
-    <string name="settings_import_subs_text">NewPipe、FreeTube、Google Takeout（takeout.google.com › YouTube）から。何も消えません。</string>
     <string name="subs_title">登録チャンネル</string>
     <string name="subtitles">字幕</string>
     <string name="subtitles_none_video">この動画にはありません</string>
     <string name="tab_account">アカウント</string>
     <string name="tab_search">検索</string>
     <string name="tab_home">ホーム</string>
-    <string name="tab_radio">ミュージック</string>
     <string name="tab_subscriptions">フォロー</string>
     <string name="unblock">ブロック解除</string>
     <string name="undo">元に戻す</string>
@@ -436,7 +431,6 @@
     <string name="profile_title">プロフィール</string>
     <string name="profile_local">このスマホにだけ保存：アカウントもサーバーもなし。リンクしたデバイスにはニックネームが表示されます。</string>
     <string name="profile_edit">プロフィールを編集</string>
-    <string name="profile_no_pseudo">ニックネームを決めよう</string>
     <string name="profile_pseudo">ニックネーム</string>
     <string name="profile_pseudo_hint">あなたのニックネーム</string>
     <string name="profile_pseudo_text">リンクしたデバイスに表示されます（設定 › 同期）</string>
@@ -492,10 +486,8 @@
     <string name="update_later">後で</string>
     <string name="backup_export">ファイルに書き出す</string>
     <string name="backup_export_text">すべてを1つの .mikeneko ファイルに：登録チャンネル、音楽と動画の再生リスト、保存したアルバムとアーティスト、お気に入り、後で見る、高評価、好きなテーマ、視聴履歴、設定。</string>
-    <string name="backup_import">ファイルをインポート</string>
     <string name="backup_exported">バックアップを保存しました</string>
     <string name="backup_export_failed">ファイルを書き込めませんでした</string>
-    <string name="backup_import_failed">このファイルは読み込めません</string>
     <string name="backup_import_nothing">このファイルに新しいものはありません</string>
     <string name="backup_imported">追加：チャンネル %1$d、再生リスト %2$d、アルバム/アーティスト %3$d、動画 %4$d</string>
     <string name="history_imported">%1$d本の動画を履歴に追加しました</string>
@@ -511,9 +503,6 @@
     <string name="music_library_hint">アルバムやアーティストをそのページから保存すると、ここに表示されます。</string>
     <string name="music_moods">ムード</string>
     <string name="radio_live_in">ライブ・%1$s</string>
-    <string name="music_downloaded">ダウンロード済み</string>
-    <string name="music_downloaded_none">ダウンロードしたものはありません</string>
-    <string name="music_downloaded_none_text">曲を MP3、FLAC、Opus、M4A でダウンロードすると、オフラインでもここで聴けます。</string>
     <string name="music_search">音楽を検索</string>
     <string name="music_search_hint">曲、アルバム、アーティスト…</string>
     <string name="music_search_help">YouTube Music で曲、アルバム、アーティスト、再生リストを検索します。</string>
@@ -691,7 +680,6 @@
     <string name="import_pick_estimate">検索 %1$d回・約%2$d分</string>
     <string name="import_pick_all">すべて</string>
     <string name="import_start">インポート</string>
-    <string name="import_empty">このファイルに曲が見つかりません</string>
     <string name="import_running">YouTube Music であなたの音楽を探しています… %1$d / %2$d</string>
     <string name="import_stop">停止</string>
     <string name="import_done_title">インポート完了</string>
@@ -747,7 +735,6 @@
     <string name="add_songs_empty_hint">曲を検索してこの再生リストを始めよう</string>
     <string name="add_songs_add">%1$s を追加</string>
     <string name="add_songs_added">%1$s を再生リストから削除</string>
-    <string name="playlist_reorder">並べ替え</string>
     <string name="playlist_reorder_hint">⊖ をタップで曲を削除、≡ を長押しで移動</string>
     <string name="playlist_search">この再生リスト内を検索</string>
     <string name="playlist_details">詳細</string>

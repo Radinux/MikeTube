@@ -99,14 +99,8 @@ class Playlists private constructor(context: Context, file: String) {
     /** Remplace les morceaux (le nouvel ordre après un déplacement, 2.11.13). */
     fun setItems(id: String, items: List<VideoItem>) = change(id) { it.copy(items = items) }
 
-    // (un déplacement ne retire rien : pas la peine de comparer toute la liste à chaque cran du doigt)
-    fun move(id: String, from: Int, to: Int) = change(id, track = false) { p ->
-        if (from !in p.items.indices || to !in p.items.indices) p
-        else p.copy(items = p.items.toMutableList().apply { add(to, removeAt(from)) })
-    }
-
-    private fun change(id: String, track: Boolean = true, block: (Playlist) -> Playlist) =
-        update(track) { list -> list.map { if (it.id == id) block(it) else it } }
+    private fun change(id: String, block: (Playlist) -> Playlist) =
+        update { list -> list.map { if (it.id == id) block(it) else it } }
 
     private fun update(track: Boolean = true, block: (List<Playlist>) -> List<Playlist>) {
         val before = _items.value

@@ -5,7 +5,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,8 +40,6 @@ import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.Mascot
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
-import app.mikeneko.ui.theme.clay
-import app.mikeneko.ui.theme.jellyClickable
 import kotlinx.coroutines.delay
 
 /**

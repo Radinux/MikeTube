@@ -141,7 +141,6 @@
     <string name="queue">Queue</string>
     <string name="queue_close">Close queue</string>
     <string name="queue_empty">The queue is empty: start a radio or a track</string>
-    <string name="radio">Music</string>
     <string name="radio_favorite_badge">Favorite</string>
     <string name="radio_favorites">Your favorites</string>
     <string name="radio_live_suffix">%1$s · live</string>
@@ -342,19 +341,15 @@
     <string name="stable_volume_refused">Your phone doesn\'t allow the stable volume effect</string>
     <string name="stable_volume_text">Evens out parts that are too loud or too quiet (videos only)</string>
     <string name="subs_empty">Nothing here</string>
-    <string name="subs_import_none">No subscriptions found in this file</string>
     <string name="subs_none">No channels yet</string>
     <string name="subs_none_text">Import your subscriptions from NewPipe, FreeTube or Google Takeout in Settings › Backup.</string>
     <string name="subs_go_import">Import</string>
-    <string name="settings_import_subs">Import subscriptions</string>
-    <string name="settings_import_subs_text">From NewPipe, FreeTube or Google Takeout (takeout.google.com › YouTube). Nothing is erased.</string>
     <string name="subs_title">Subscriptions</string>
     <string name="subtitles">Subtitles</string>
     <string name="subtitles_none_video">None for this video</string>
     <string name="tab_account">Account</string>
     <string name="tab_search">Search</string>
     <string name="tab_home">Home</string>
-    <string name="tab_radio">Music</string>
     <string name="tab_subscriptions">Follow</string>
     <string name="unblock">Unblock</string>
     <string name="undo">Undo</string>
@@ -448,7 +443,6 @@
     <string name="profile_title">Your profile</string>
     <string name="profile_local">Kept on this phone only: no account, no server. Your linked devices see your nickname.</string>
     <string name="profile_edit">Edit your profile</string>
-    <string name="profile_no_pseudo">Choose a nickname</string>
     <string name="profile_pseudo">Nickname</string>
     <string name="profile_pseudo_hint">Your nickname</string>
     <string name="profile_pseudo_text">Shown to your linked devices (Settings › Sync)</string>
@@ -504,10 +498,8 @@
     <string name="update_later">Later</string>
     <string name="backup_export">Export to a file</string>
     <string name="backup_export_text">Everything in one .mikeneko file: subscriptions, music and video playlists, saved albums and artists, favorites, Watch later and likes, your topics, watch history and settings.</string>
-    <string name="backup_import">Import a file</string>
     <string name="backup_exported">Backup saved</string>
     <string name="backup_export_failed">Couldn\'t write the file</string>
-    <string name="backup_import_failed">This file can\'t be read</string>
     <string name="backup_import_nothing">Nothing new in this file</string>
     <string name="backup_imported">Added: %1$d channels, %2$d playlists, %3$d albums/artists, %4$d videos</string>
     <string name="history_imported">%1$d videos added to your history</string>
@@ -523,9 +515,6 @@
     <string name="music_library_hint">Save albums and artists from their page: they\'ll show up here.</string>
     <string name="music_moods">Moods</string>
     <string name="radio_live_in">Live · %1$s</string>
-    <string name="music_downloaded">Downloaded</string>
-    <string name="music_downloaded_none">Nothing downloaded</string>
-    <string name="music_downloaded_none_text">Download a track as MP3, FLAC, Opus or M4A: you\'ll find it here, even offline.</string>
     <string name="music_search">Search music</string>
     <string name="music_search_hint">Song, album, artist…</string>
     <string name="music_search_help">Search YouTube Music for a song, an album, an artist or a playlist.</string>
@@ -708,7 +697,6 @@
     <string name="import_pick_estimate">%1$d searches · about %2$d min</string>
     <string name="import_pick_all">All</string>
     <string name="import_start">Import</string>
-    <string name="import_empty">No songs found in this file</string>
     <string name="import_running">Finding your music on YouTube Music… %1$d / %2$d</string>
     <string name="import_stop">Stop</string>
     <string name="import_done_title">Import finished</string>
@@ -764,7 +752,6 @@
     <string name="add_songs_empty_hint">Search for songs to start this playlist</string>
     <string name="add_songs_add">Add %1$s</string>
     <string name="add_songs_added">Remove %1$s from the playlist</string>
-    <string name="playlist_reorder">Reorder</string>
     <string name="playlist_reorder_hint">Tap ⊖ to remove a song, hold ≡ to move it</string>
     <string name="playlist_search">Search in this playlist</string>
     <string name="playlist_details">Details</string>

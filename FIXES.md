@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] 4.0.0: each app keeps only its own code (user asked): the music UI moved to `src/tune`, the video UI to
+  `src/tube`, one `MikenekoRoot` per app, shared code reaches the app through `Flavor`; dead code removed
+  (music/video "parking", old video home feed, unused helpers, icons and 13 unused strings, unused imports)
 - [x] 4.0.0: Spanish and Japanese app languages, in MikeTune and MikeTube (user asked): `values-es` / `values-ja`
   (strings, plurals, search arrays, per-app `strings_name.xml`), `AppLocale.LANGUAGES`, more content regions
   (MX, AR, CO); decimal comma in Spanish (`AppLocale.decimalComma`); Japanese counts in 万/億

@@ -1,6 +1,5 @@
 package app.mikeneko
 
-import app.mikeneko.player.TrackAnalyzer
 import app.mikeneko.data.LocalSync
 import app.mikeneko.update.Notifier
 import android.app.Application
@@ -10,7 +9,6 @@ import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.PlaylistDownloads
 import app.mikeneko.settings.AppLocale
 import app.mikeneko.settings.AppSettings
-import app.mikeneko.ui.components.PlaylistArtFetcher
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -33,16 +31,14 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
         // Les shaders AGSL (verre, vague, halo) compilés en fond, une fois : plus de gel à l'ouverture du lecteur
         Thread {
             app.mikeneko.ui.glass.warmUpGlassShaders()
-            app.mikeneko.ui.screens.warmUpCoverLights()
+            Flavor.warmUp()
         }.start()
         PlaylistDownloads.init(this) // reprend les playlists à télécharger
         Notifier.createChannels(this) // notifications : mises à jour, nouvelles vidéos (2.10.0)
         Notifier.schedule(this)
-        TrackAnalyzer.watch(this) // tempo et tonalité des morceaux écoutés (2.15.0)
+        Flavor.start(this) // ce que cette appli lance en plus (MikeTune : l'analyse des morceaux)
         LocalSync.start(this) // les appareils liés se resynchronisent sur le même réseau (2.17.0)
         app.mikeneko.data.AutoSync.start(this) // et dès qu'on change quelque chose (2.19.2)
-        // Le journal de diagnostic des gels (2.25.0 → 3.1.0) est retiré : son fichier part aussi
-        Thread { getExternalFilesDir(null)?.let { java.io.File(it, "lecture.log").delete() } }.start()
     }
 
     /**
@@ -54,8 +50,8 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { NewPipeDownloader.client }))
                 // Les mosaïques des playlists perso (4 pochettes en une)
-                add(PlaylistArtFetcher.Factory())
-                add(PlaylistArtFetcher.Key())
+                add(app.mikeneko.ui.components.PlaylistArtFetcher.Factory())
+                add(app.mikeneko.ui.components.PlaylistArtFetcher.Key())
                 // Les pochettes des morceaux, sous une clé stable : la même image partout (4.0.0)
                 add(app.mikeneko.ui.components.ArtworkFetcher.Factory())
                 add(app.mikeneko.ui.components.ArtworkFetcher.Key())

@@ -23,11 +23,6 @@ class MusicHistory private constructor(context: Context) {
         prefs.edit().putString("liste", array.toString()).apply()
     }
 
-    fun clear() {
-        _items.value = emptyList()
-        prefs.edit().remove("liste").apply()
-    }
-
     private fun load(): List<VideoItem> = runCatching {
         val array = JSONArray(prefs.getString("liste", "[]"))
         (0 until array.length()).map { trackFromJson(array.getJSONObject(it)) }

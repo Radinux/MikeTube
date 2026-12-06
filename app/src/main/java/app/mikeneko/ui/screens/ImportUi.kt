@@ -69,10 +69,10 @@ fun rememberImportFile(): () -> Unit {
     when (val f = found) {
         is Importer.Found.Backup -> BackupPreview(f.content) { found = null }
         is Importer.Found.Subscriptions -> SubscriptionsPreview(f.list) { found = null }
-        is Importer.Found.Playlists -> PlaylistImportPicker(f.preview) { found = null }
-        else -> Unit
+        Importer.Found.Unknown, null -> Unit
+        else -> FlavorImportFound(f) { found = null }
     }
-    PlaylistImportSummary()
+    FlavorImportSummary()
     return { pick.launch(arrayOf("*/*")) }
 }
 

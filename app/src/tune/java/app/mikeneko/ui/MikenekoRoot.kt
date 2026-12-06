@@ -1,0 +1,282 @@
+package app.mikeneko.ui
+
+import android.content.res.Configuration
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.mikeneko.R
+import app.mikeneko.player.PlayerHolder
+import app.mikeneko.settings.AppSettings
+import app.mikeneko.ui.components.DOCK_RAIL_SPACE
+import app.mikeneko.ui.components.DockTab
+import app.mikeneko.ui.components.GlassCircleButton
+import app.mikeneko.ui.components.GlassDock
+import app.mikeneko.ui.components.UpdatePill
+import app.mikeneko.ui.glass.backdropSource
+import app.mikeneko.ui.glass.rememberBackdrop
+import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.ui.screens.AccountContent
+import app.mikeneko.ui.screens.DownloadsContent
+import app.mikeneko.ui.screens.MusicContent
+import app.mikeneko.ui.screens.MusicDockWindow
+import app.mikeneko.ui.screens.MusicOverlay
+import app.mikeneko.ui.screens.MusicPage
+import app.mikeneko.ui.screens.MusicPlayerSheets
+import app.mikeneko.ui.screens.MusicSheet
+import app.mikeneko.ui.screens.MusicSheetHost
+import app.mikeneko.ui.screens.MusicState
+import app.mikeneko.ui.screens.SettingsContent
+import app.mikeneko.ui.screens.SettingsStart
+import app.mikeneko.ui.screens.SettingsTab
+import app.mikeneko.ui.screens.SleepReminder
+import app.mikeneko.ui.screens.onUserScroll
+import app.mikeneko.ui.screens.rememberMusicPlayerState
+import app.mikeneko.ui.theme.Pelage
+import app.mikeneko.ui.theme.statusBarSpace
+import app.mikeneko.update.TutorialSheet
+import app.mikeneko.update.WhatsNewSheet
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * La racine de MikeTune (4.0.0) : la musique, le Compte (profil et réglages) et les téléchargements.
+ * Structure de chaque écran :
+ *  1. le contenu qui défile, enregistré comme « backdrop » ;
+ *  2. par-dessus, ce qui est en verre (header, dock, fenêtre de la musique), qui réfracte le contenu.
+ */
+@Composable
+fun MikenekoRoot(
+    @Suppress("UNUSED_PARAMETER") inPip: Boolean,
+    links: StateFlow<String?>,
+    onLinkHandled: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onFullscreenChanged: (enabled: Boolean, fromRotation: Boolean) -> Boolean,
+    @Suppress("UNUSED_PARAMETER") onVideoScreen: (Boolean) -> Unit = {},
+) {
+    val context = LocalContext.current
+    var route by rememberSaveable { mutableStateOf(Route.Musique) }
+    var dockVisible by remember { mutableStateOf(true) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var downloadLink by remember { mutableStateOf("") }
+    /** Le dock musique et sa fenêtre en verre (ouverte en tirant le dock vers le haut). */
+    val music = rememberMusicPlayerState()
+    val musicPages = remember { MusicState(context) }
+    val backdrop = rememberBackdrop()
+    val link by links.collectAsState()
+
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+    fun go(target: Route) {
+        route = target
+        dockVisible = true
+    }
+
+    /** L'onglet du dock qui correspond à l'écran. Recherche et Bibliothèque sont des états de la Musique. */
+    fun tuneTab(): Int = when {
+        route == Route.Compte -> TuneTab.Account.ordinal
+        route != Route.Musique -> -1
+        musicPages.searching && musicPages.pages.isEmpty() -> TuneTab.Search.ordinal
+        musicPages.pages.firstOrNull() == MusicPage.Library -> TuneTab.Library.ordinal
+        else -> TuneTab.Home.ordinal
+    }
+
+    fun selectTuneTab(index: Int) {
+        val tab = TuneTab.entries[index]
+        if (tab == TuneTab.Account) {
+            go(Route.Compte)
+            return
+        }
+        musicPages.pages.clear()
+        when (tab) {
+            TuneTab.Search -> if (!musicPages.searching) musicPages.openSearch()
+            TuneTab.Library -> {
+                if (musicPages.searching) musicPages.closeSearch()
+                musicPages.open(MusicPage.Library)
+            }
+            else -> if (musicPages.searching) musicPages.closeSearch()
+        }
+        go(Route.Musique)
+    }
+
+    fun openDownloads(url: String) {
+        downloadLink = url
+        go(Route.Bibliotheque)
+    }
+
+    // Un lien partagé se joue en morceau, la fenêtre de la musique s'ouvre
+    LaunchedEffect(link) {
+        link?.let {
+            route = Route.Musique
+            PlayerHolder.launchPlayback(onError = { e -> toast(context.getString(R.string.error_play_video, e.message.orEmpty())) }) {
+                PlayerHolder.play(context, it, audioOnly = true)
+            }
+            music.expand()
+            onLinkHandled()
+        }
+    }
+
+    // Changer d'écran referme les panneaux de la musique et sa fenêtre
+    LaunchedEffect(route) {
+        MusicSheet.open.value = null
+        music.collapse()
+    }
+
+    SkippedToasts()
+    AskNotifications()
+
+    val sleepReminder by AppSettings.sleepReminder.collectAsState()
+    val sleepMinutes by AppSettings.sleepMinutes.collectAsState()
+    if (sleepReminder) SleepReminder(firstAfterMinutes = sleepMinutes)
+
+    BackHandler(enabled = route != Route.Musique) {
+        route = if (route == Route.Reglages) Route.Compte else Route.Musique // les réglages s'ouvrent depuis le Compte
+    }
+    // Sur la Musique : d'abord fermer la page ouverte (album, playlist…) ou la recherche
+    BackHandler(enabled = route == Route.Musique && musicPages.canGoBack) { musicPages.goBack() }
+
+    // Paysage : le dock devient une colonne à droite, le contenu s'arrête avant elle
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val showDock = route != Route.Reglages
+    val layoutDirection = LocalLayoutDirection.current
+    val safeSides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    val contentInset = if (landscape && showDock) {
+        Modifier.padding(start = safeSides.calculateStartPadding(layoutDirection), end = safeSides.calculateEndPadding(layoutDirection) + DOCK_RAIL_SPACE)
+    } else {
+        Modifier
+    }
+    val enterLayer = rememberEnterLayer(route)
+
+    Box(Modifier.fillMaxSize().background(Pelage.Nuit)) {
+        // Le fond est DANS la source : le verre recouvre alors vraiment ce qui est derrière
+        Box(Modifier.fillMaxSize().backdropSource(backdrop).background(Pelage.Nuit)) {
+            Box(Modifier.fillMaxSize().then(contentInset).then(enterLayer)) {
+                androidx.compose.runtime.key(route) {
+                    when (route) {
+                        Route.Bibliotheque -> DownloadsContent(downloadLink, top = 72.dp)
+                        Route.Reglages -> SettingsContent(onBack = { go(Route.Compte) })
+                        Route.Compte -> AccountContent(onOpenSettings = {
+                            SettingsStart.tab.value = it
+                            go(Route.Reglages)
+                        })
+                        // Faire défiler la page range les suggestions de recherche et le clavier
+                        else -> Box(Modifier.fillMaxSize().onUserScroll({ musicPages.suggesting }) { musicPages.dismissSuggestions(); keyboard?.hide() }) {
+                            MusicContent(musicPages, onPlayStations = { list, index ->
+                                PlayerHolder.launchPlayback(onError = { toast(context.getString(R.string.error_play_radio, it.message.orEmpty())) }) {
+                                    PlayerHolder.playQueue(context, list, index)
+                                }
+                                music.expand() // une station touchée : la fenêtre s'ouvre
+                            })
+                        }
+                    }
+                }
+            }
+        }
+
+        // Le header en verre arrive avec son écran
+        Box(Modifier.fillMaxSize().then(contentInset).then(enterLayer)) {
+            when (route) {
+                Route.Musique -> MusicOverlay(state = musicPages, backdrop = backdrop)
+                Route.Bibliotheque -> Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarSpace).padding(start = 16.dp, top = 10.dp)) {
+                    GlassCircleButton(backdrop, MkIcons.ChevronLeft, stringResource(R.string.back)) { go(Route.Musique) }
+                }
+                else -> Unit
+            }
+        }
+
+        // Le dock musique et sa fenêtre : sur la Musique et le Compte (la pilule au-dessus du dock)
+        val showMusic = route == Route.Musique || route == Route.Compte
+        if (showMusic) {
+            MusicDockWindow(
+                music,
+                backdrop,
+                onDownload = ::openDownloads,
+                // Depuis le lecteur : la page de l'artiste / de l'album s'ouvre dans Musique, la fenêtre se rabat
+                onOpenArtist = { musicPages.pages.add(MusicPage.Artist(it)); music.collapse(); go(Route.Musique) },
+                onOpenAlbum = { musicPages.pages.add(MusicPage.Album(it)); music.collapse(); go(Route.Musique) },
+            )
+        }
+
+        if (showDock) {
+            if (landscape) {
+                // Centré sur l'écran ; barre d'état affichée : centré entre elle et le bas de l'écran
+                val statusShown = !AppSettings.hideStatusBar.collectAsState().value
+                val statusTop = with(LocalDensity.current) { WindowInsets.statusBarSpace.getTop(this).toDp() }
+                val railTop by animateDpAsState(if (statusShown) statusTop else 0.dp, label = "rail")
+                GlassDock(
+                    backdrop, TUNE_TABS, tuneTab(), dockVisible,
+                    Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
+                        .padding(end = 12.dp, top = railTop + 12.dp, bottom = 12.dp),
+                    vertical = true,
+                    onSelect = ::selectTuneTab,
+                )
+            } else {
+                GlassDock(
+                    backdrop, TUNE_TABS, tuneTab(), dockVisible,
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                    onSelect = ::selectTuneTab,
+                )
+            }
+        }
+
+        // Barre d'état affichée (réglage « masquée » coupé) : une bande noire derrière elle
+        val hideStatusBar by AppSettings.hideStatusBar.collectAsState()
+        if (!hideStatusBar) StatusBarBand(Modifier.align(Alignment.TopCenter))
+
+        // Une mise à jour téléchargée : « Mettre à jour » tout de suite
+        UpdatePill(backdrop, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 16.dp, end = 16.dp))
+
+        // Les panneaux de la musique (file, paroles, minuteur) et le menu ⋮ des morceaux : après le dock
+        if (showMusic) MusicPlayerSheets(music, backdrop)
+        if (route == Route.Musique || music.open) {
+            MusicSheetHost(backdrop, anchor = music.lyricsAnchor.takeIf { music.open }, onPlaylistDeleted = { id -> musicPages.pages.removeAll { it == MusicPage.MyPlaylist(id) } })
+        }
+
+        // « Quoi de neuf » après une mise à jour, puis le tuto (premier lancement) : au-dessus de tout
+        WhatsNewSheet(backdrop)
+        TutorialSheet(onImport = {
+            SettingsStart.tab.value = SettingsTab.Sync
+            go(Route.Reglages)
+        })
+    }
+}
+
+/** Les onglets du dock de MikeTune, dans l'ordre. */
+private enum class TuneTab { Home, Search, Library, Account }
+
+private val TUNE_TABS = listOf(
+    DockTab(R.string.tab_home, MkIcons.Home),
+    DockTab(R.string.tab_search, MkIcons.Search),
+    DockTab(R.string.tab_library, MkIcons.Library),
+    DockTab(R.string.tab_account, MkIcons.Person),
+)

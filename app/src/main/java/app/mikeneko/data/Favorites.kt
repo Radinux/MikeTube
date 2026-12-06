@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
-import org.json.JSONObject
 
 /** Les radios en favori (le cœur du grand lecteur), gardées sur le téléphone. */
 class Favorites private constructor(context: Context) {

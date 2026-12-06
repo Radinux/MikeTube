@@ -5,7 +5,8 @@ package app.mikeneko.data
  * c'est, d'après son contenu (pas son nom ni son extension, que les applis de partage changent souvent) :
  * - une sauvegarde Mikeneko : le nouveau `.mikeneko` ([BackupFile]) ou l'ancien `.xml` ;
  * - des abonnements : NewPipe (.json), FreeTube (.db), Google Takeout (.csv) ;
- * - des playlists d'une autre appli de musique : un export TuneMyMusic (CSV ou TXT).
+ * - et ce que l'appli reconnaît en plus ([app.mikeneko.Flavor.detectImport] : MikeTune, les playlists
+ *   d'une autre appli de musique, un export TuneMyMusic en CSV ou TXT).
  *
  * Rien n'est importé ici : l'écran montre d'abord ce qui a été trouvé.
  */
@@ -13,7 +14,6 @@ object Importer {
     sealed interface Found {
         class Backup(val content: MikenekoBackup.Content) : Found
         class Subscriptions(val list: List<Subscription>) : Found
-        class Playlists(val preview: PlaylistImport.Preview) : Found
         data object Unknown : Found
     }
 
@@ -34,9 +34,7 @@ object Importer {
         // 3. Des abonnements (chaque ligne utile contient un identifiant de chaîne UC…)
         val subscriptions = runCatching { SubscriptionImport.parse(text) }.getOrDefault(emptyList())
         if (subscriptions.isNotEmpty()) return Found.Subscriptions(subscriptions)
-        // 4. Des playlists de musique (en dernier : un TXT « Artiste - Titre » ressemble à beaucoup de choses)
-        val preview = runCatching { PlaylistImport.preview(text, fileName) }.getOrNull()
-        if (preview != null && preview.items.isNotEmpty()) return Found.Playlists(preview)
-        return Found.Unknown
+        // 4. Ce que cette appli reconnaît en plus (en dernier : un TXT « Artiste - Titre » ressemble à beaucoup de choses)
+        return app.mikeneko.Flavor.detectImport(text, fileName) ?: Found.Unknown
     }
 }

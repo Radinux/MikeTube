@@ -21,7 +21,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.preferredFrameRate
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -30,7 +29,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import app.mikeneko.data.PlaylistImport
 import app.mikeneko.data.Downloads
 import app.mikeneko.data.youtubeLinkIn
 import app.mikeneko.player.PlaybackService
@@ -39,9 +37,7 @@ import app.mikeneko.player.PlaylistDownloads
 import app.mikeneko.settings.AppLocale
 import app.mikeneko.settings.AppSettings
 import app.mikeneko.ui.MikenekoRoot
-import app.mikeneko.ui.components.VideoMenu
 import app.mikeneko.ui.fixedSpeedRecomposer
-import app.mikeneko.ui.screens.MusicSheet
 import app.mikeneko.ui.theme.MikenekoTheme
 import app.mikeneko.update.AppUpdates
 import com.google.common.util.concurrent.ListenableFuture
@@ -51,6 +47,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
     private val inPip = MutableStateFlow(false)
@@ -72,8 +69,7 @@ class MainActivity : ComponentActivity() {
             if (links.value != null) app.mikeneko.ui.BootScreen.ready() // un lien : la vidéo, pas l'accueil
             if (intent?.getBooleanExtra(Notifier.EXTRA_UPDATE, false) == true) AppUpdates.check(this) // notification de mise à jour
             // Nouvelle ouverture : aucun menu resté ouvert de la fois d'avant
-            MusicSheet.open.value = null
-            VideoMenu.target.value = null
+            Flavor.closeMenus()
         }
 
         if (Build.VERSION.SDK_INT >= 31) {
@@ -146,7 +142,7 @@ class MainActivity : ComponentActivity() {
 
     private fun busy() = PlayerHolder.isPlaying.value ||
         Downloads.tasks.value.any { it.status == Downloads.Status.EN_COURS || it.status == Downloads.Status.EN_ATTENTE } ||
-        PlaylistDownloads.busy || PlaylistImport.busy
+        PlaylistDownloads.busy || app.mikeneko.Flavor.busy()
 
     /** En arrière-plan : toutes les minutes, on regarde si l'appli travaille encore ; 15 min sans rien → on vide. */
     private fun watchIdle() {

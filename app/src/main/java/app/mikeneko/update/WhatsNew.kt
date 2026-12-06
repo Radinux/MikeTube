@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,8 +45,6 @@ import app.mikeneko.ui.glass.LiquidGlass
 import app.mikeneko.ui.theme.GlassTextShadow
 import app.mikeneko.ui.theme.Pelage
 import app.mikeneko.ui.theme.Rounded
-import app.mikeneko.ui.theme.clay
-import app.mikeneko.ui.theme.jellyClickable
 
 /**
  * La page « Quoi de neuf » (2.7.0) : au premier lancement après une mise à jour (pas après une

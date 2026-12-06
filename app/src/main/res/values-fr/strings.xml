@@ -141,7 +141,6 @@
     <string name="queue">File d\'attente</string>
     <string name="queue_close">Fermer la file</string>
     <string name="queue_empty">La file est vide : lance une radio ou un morceau</string>
-    <string name="radio">Musique</string>
     <string name="radio_favorite_badge">En favori</string>
     <string name="radio_favorites">Tes favoris</string>
     <string name="radio_live_suffix">%1$s · en direct</string>
@@ -342,19 +341,15 @@
     <string name="stable_volume_refused">Ton téléphone refuse l\'effet de volume stable</string>
     <string name="stable_volume_text">Égalise les passages trop forts ou trop bas (vidéos seulement)</string>
     <string name="subs_empty">Rien par ici</string>
-    <string name="subs_import_none">Aucun abonnement trouvé dans ce fichier</string>
     <string name="subs_none">Aucune chaîne pour l\'instant</string>
     <string name="subs_none_text">Importe tes abonnements NewPipe, FreeTube ou Google Takeout dans Réglages › Sauvegarde.</string>
     <string name="subs_go_import">Importer</string>
-    <string name="settings_import_subs">Importer des abonnements</string>
-    <string name="settings_import_subs_text">Depuis NewPipe, FreeTube ou Google Takeout (takeout.google.com › YouTube). Rien n\'est effacé.</string>
     <string name="subs_title">Abonnements</string>
     <string name="subtitles">Sous-titres</string>
     <string name="subtitles_none_video">Aucun pour cette vidéo</string>
     <string name="tab_account">Compte</string>
     <string name="tab_search">Recherche</string>
     <string name="tab_home">Accueil</string>
-    <string name="tab_radio">Musique</string>
     <string name="tab_subscriptions">Abos</string>
     <string name="unblock">Débloquer</string>
     <string name="undo">Annuler</string>
@@ -461,7 +456,6 @@
     <string name="profile_title">Ton profil</string>
     <string name="profile_local">Gardé sur ce téléphone seulement : aucun compte, aucun serveur. Tes appareils liés voient ton pseudo.</string>
     <string name="profile_edit">Modifier ton profil</string>
-    <string name="profile_no_pseudo">Choisis un pseudo</string>
     <string name="profile_pseudo">Pseudo</string>
     <string name="profile_pseudo_hint">Ton pseudo</string>
     <string name="profile_pseudo_text">Montré à tes appareils liés (Réglages › Synchro)</string>
@@ -505,10 +499,8 @@
     <string name="sync_unlink_confirm">Touche encore pour arrêter</string>
     <string name="backup_export">Exporter dans un fichier</string>
     <string name="backup_export_text">Tout dans un fichier .mikeneko : abonnements, playlists musique et vidéo, albums et artistes sauvegardés, favoris, À regarder plus tard et j\'aime, tes sujets, l\'historique et les réglages.</string>
-    <string name="backup_import">Importer un fichier</string>
     <string name="backup_exported">Sauvegarde enregistrée</string>
     <string name="backup_export_failed">Impossible d\'écrire le fichier</string>
-    <string name="backup_import_failed">Ce fichier ne se lit pas</string>
     <string name="backup_import_nothing">Rien de nouveau dans ce fichier</string>
     <string name="backup_imported">Ajouté : %1$d chaînes, %2$d playlists, %3$d albums/artistes, %4$d vidéos</string>
     <string name="history_imported">%1$d vidéos ajoutées à ton historique</string>
@@ -524,9 +516,6 @@
     <string name="music_library_hint">Sauvegarde des albums et des artistes depuis leur page : ils apparaîtront ici.</string>
     <string name="music_moods">Ambiances</string>
     <string name="radio_live_in">En direct · %1$s</string>
-    <string name="music_downloaded">Téléchargés</string>
-    <string name="music_downloaded_none">Rien de téléchargé</string>
-    <string name="music_downloaded_none_text">Télécharge un morceau en MP3, FLAC, Opus ou M4A : il s\'écoutera ici, même hors ligne.</string>
     <string name="music_search">Chercher de la musique</string>
     <string name="music_search_hint">Morceau, album, artiste…</string>
     <string name="music_search_help">Cherche un morceau, un album, un artiste ou une playlist sur YouTube Music.</string>
@@ -710,7 +699,6 @@
     <string name="import_pick_estimate">%1$d recherches · environ %2$d min</string>
     <string name="import_pick_all">Tout</string>
     <string name="import_start">Importer</string>
-    <string name="import_empty">Aucun morceau trouvé dans ce fichier</string>
     <string name="import_running">Recherche de ta musique sur YouTube Music… %1$d / %2$d</string>
     <string name="import_stop">Arrêter</string>
     <string name="import_done_title">Import terminé</string>
@@ -766,7 +754,6 @@
     <string name="add_songs_empty_hint">Cherche des morceaux pour commencer cette playlist</string>
     <string name="add_songs_add">Ajouter %1$s</string>
     <string name="add_songs_added">Retirer %1$s de la playlist</string>
-    <string name="playlist_reorder">Réordonner</string>
     <string name="playlist_reorder_hint">Touche ⊖ pour retirer un morceau, tiens ≡ pour le déplacer</string>
     <string name="playlist_search">Chercher dans cette playlist</string>
     <string name="playlist_details">Infos</string>

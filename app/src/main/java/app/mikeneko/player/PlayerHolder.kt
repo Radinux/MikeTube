@@ -536,19 +536,9 @@ object PlayerHolder {
         // Une vidéo déjà commencée (parmi les 10 dernières) reprend où on l'avait laissée
         @Suppress("NAME_SHADOWING")
         val startAtMs = if (startAtMs == 0L && !audioOnly && !playingShort) WatchPositions.get(context, videoIdOf(url)) ?: 0L else startAtMs
-        // Une autre vidéo demandée : celle mise de côté par la musique ne reviendra plus
-        if (!audioOnly) parkedVideo.value = null
         val mine = ++ticket
         // Une autre lecture est demandée : le morceau préparé à l'avance ne doit pas prendre le relais
         dropPreload()
-        // Une vidéo démarre pendant une musique : la musique est mise de côté (morceau et position),
-        // elle reviendra en pause au retour dans Musique. Une nouvelle musique, elle, remplace tout.
-        val leaving = nowPlaying.value
-        if (!audioOnly && leaving != null && leaving.audioOnly) {
-            parkedMusic.value = ParkedMusic(leaving.url, player?.currentPosition ?: 0L, leaving.live)
-        } else if (audioOnly) {
-            parkedMusic.value = null
-        }
         if (LocalMusic.isLocal(url)) {
             playLocal(context, url, startAtMs, autoPlay)
             return
@@ -1375,9 +1365,6 @@ object PlayerHolder {
         )
     }
 
-    /** Il y a une autre station avant / après (la file boucle). */
-    fun canSkip(): Boolean = queue.value.size > 1 || autoMix.value
-
     /** Suivant (bouton) : au bout de la file, le mix se prolonge, sinon on repart au début. */
     suspend fun next(context: Context) {
         if (autoMix.value && queueIndex.value >= queue.value.size - 1) extendMix()
@@ -1500,47 +1487,6 @@ object PlayerHolder {
         val index = list.indexOfFirst { sameTrack(it.url, now.url) }
         val next = list.getOrNull(index + 1)?.takeIf { index >= 0 } ?: now.related.firstOrNull() ?: return
         play(context, next.url, audioOnly = false)
-    }
-
-    /** Une musique mise de côté par une vidéo : son adresse, où elle en était, si c'est un direct. */
-    data class ParkedMusic(val url: String, val positionMs: Long, val live: Boolean)
-
-    val parkedMusic = MutableStateFlow<ParkedMusic?>(null)
-
-    /** Une vidéo mise de côté en allant dans Musique : son adresse et où elle en était. */
-    data class ParkedVideo(val url: String, val positionMs: Long)
-
-    val parkedVideo = MutableStateFlow<ParkedVideo?>(null)
-
-    /**
-     * On entre dans Musique pendant une vidéo : elle se met en pause (son mini-lecteur se cache) et
-     * on retient où elle en était, au cas où un morceau la remplacerait dans le lecteur.
-     */
-    fun parkVideo() {
-        val now = nowPlaying.value ?: return
-        if (now.audioOnly) return
-        pause()
-        parkedVideo.value = ParkedVideo(now.url, if (now.live) 0L else player?.currentPosition ?: 0L)
-    }
-
-    /**
-     * On ressort de Musique : la vidéo est encore dans le lecteur (rien à faire, son mini-lecteur
-     * revient) ; sinon (un morceau l'a remplacée) elle revient en pause, là où elle en était.
-     */
-    suspend fun restoreParkedVideo(context: Context) {
-        val parked = parkedVideo.value ?: return
-        parkedVideo.value = null
-        val now = nowPlaying.value
-        if (now != null && !now.audioOnly && sameTrack(now.url, parked.url)) return
-        play(context, parked.url, audioOnly = false, startAtMs = parked.positionMs, autoPlay = false)
-    }
-
-    /** Remet la musique mise de côté, en pause (ou qui joue : [autoPlay]), là où elle en était (la file n'a pas bougé). */
-    suspend fun restoreParkedMusic(context: Context, autoPlay: Boolean = false) {
-        val parked = parkedMusic.value ?: return
-        val index = queue.value.indexOfFirst { sameTrack(it.url, parked.url) }
-        if (index >= 0) queueIndex.value = index
-        play(context, parked.url, audioOnly = true, startAtMs = if (parked.live) 0L else parked.positionMs, autoPlay = autoPlay)
     }
 
     /** La playlist d'où vient la vidéo en cours (vide sinon) : « suivante » en suit l'ordre. */
@@ -1717,7 +1663,6 @@ object PlayerHolder {
         endSwitchFade()
         app.mikeneko.cast.Cast.disconnect(resumeLocally = false) // le lecteur fermé : l'appareil s'arrête aussi
         playingShort = false
-        parkedVideo.value = null
         saveVideoPosition()
         positionOwner = null
         ticket++ // une vidéo encore en chargement ne doit pas démarrer après la fermeture
@@ -1757,9 +1702,8 @@ object PlayerHolder {
         if (!queue.value.mapTo(HashSet()) { keyOf(it.url) }.containsAll(ids)) return
         val now = nowPlaying.value
         val playingIt = now != null && now.audioOnly && keyOf(now.url) in ids
-        val parkedIt = parkedMusic.value?.let { keyOf(it.url) in ids } == true
-        if (!playingIt && !parkedIt) return
-        if (playingIt) stop()
+        if (!playingIt) return
+        stop()
         mixJob?.cancel()
         mixJob = null
         mixSeed = null
@@ -1768,7 +1712,6 @@ object PlayerHolder {
         queue.value = emptyList()
         queueIndex.value = -1
         unshuffled = null
-        parkedMusic.value = null
     }
 
     /** Une playlist de vidéos supprimée (3.2.2) : si c'est celle du tiroir « À suivre », elle en part (la vidéo continue). */
@@ -1801,7 +1744,6 @@ object PlayerHolder {
         videoHistory.value = emptyList()
         videoPlaylist.value = emptyList()
         videoPlaylistTitle.value = null
-        parkedMusic.value = null
         setSleepTimer(null)
     }
 
