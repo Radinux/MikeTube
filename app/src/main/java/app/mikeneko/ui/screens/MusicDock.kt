@@ -148,13 +148,23 @@ internal fun MusicDockRow(
     // de voisin à montrer (3.11.0 ; avant, le premier morceau s'affichait, puis le vrai suivant)
     val mixing by PlayerHolder.autoMix.collectAsState()
     val nextItem = if (canSwipe && !(mixing && index >= queue.size - 1)) queue.getOrNull((index + 1) % queue.size) else null
-    val previousItem = if (canSwipe) queue.getOrNull((index - 1 + queue.size) % queue.size) else null
+    // Et au début d'un mix, le morceau d'avant n'est pas le dernier du mix (la file ne boucle pas vers
+    // l'arrière) : pas de voisin, le glissé remet le morceau de départ au début (4.0.0)
+    val previousItem = if (canSwipe && !(mixing && index <= 0)) queue.getOrNull((index - 1 + queue.size) % queue.size) else null
     val nextLabel = stringResource(R.string.radio_next)
     val previousLabel = stringResource(R.string.radio_previous)
 
     /** Glissé validé : le titre voisin finit d'arriver à sa place, puis le morceau change. */
     fun skipBySwipe(forward: Boolean) {
         val target = if (forward) nextItem else previousItem
+        if (!forward && target == null) {
+            // Rien avant (début d'un mix) : le titre revient en place et le morceau repart du début
+            scope.launch {
+                swipe.animateTo(0f, spring(dampingRatio = 0.65f))
+            }
+            PlayerHolder.seekTo(0)
+            return
+        }
         // Sa place attendue dans la file : un morceau présent deux fois ne renvoie pas à sa première place
         val size = queue.size
         val expected = if (size == 0) -1 else if (forward) (index + 1) % size else (index - 1 + size) % size

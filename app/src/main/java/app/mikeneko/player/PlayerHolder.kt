@@ -1398,6 +1398,12 @@ object PlayerHolder {
             seekTo(0)
             return
         }
+        // Au début d'un mix, rien avant le morceau de départ : il repart du début (avant, la file bouclait et
+        // lançait le dernier morceau du mix à la place du morceau cherché)
+        if (autoMix.value && queueIndex.value <= 0) {
+            seekTo(0)
+            return
+        }
         withSwitchFade { playAt(context, queueIndex.value - 1) }
     }
 

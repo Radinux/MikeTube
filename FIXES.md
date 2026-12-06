@@ -12,6 +12,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
   drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
   calls the current handler (`rememberUpdatedState`) and targets the expected queue position
+- [x] Swiping back to a searched song in its auto-mix played another track (4.0.0): the frozen gesture
+  kept the mix's last track as "previous" (the queue wraps around), and "previous" at the start of a mix
+  also wrapped to its end. At the seed, swiping back / previous now restarts the seed
 
 - [x] Rotating the video → automatic full screen
 - [x] The screen turned off during video playback
