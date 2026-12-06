@@ -231,8 +231,8 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                     // elle n'avait plus de largeur et s'écrivait une lettre par ligne, très haut, sur les paroles)
                     // (et passent à la ligne s'ils ne tiennent pas côte à côte, avec un grand texte)
                     androidx.compose.foundation.layout.FlowRow(
-                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         androidx.compose.material3.FilledIconToggleButton(
