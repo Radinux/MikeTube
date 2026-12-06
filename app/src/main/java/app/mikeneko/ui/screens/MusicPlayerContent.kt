@@ -167,14 +167,8 @@ internal fun PlayerWindowContent(
     }
     val glass = rememberBackdrop()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    // Le téléphone affiche quelque chose par-dessus la fenêtre : le volet des notifications, le centre de
-    // contrôle, une boîte de dialogue (l'appli perd le focus), ou la barre de volume (elle ne prend pas le
-    // focus : voir SystemOverlay). 3.11.1 : la fenêtre ouverte faisait ramer ces fenêtres du téléphone
-    // (la puce graphique était prise par le halo et la vague, redessinés à chaque image, pendant que le
-    // téléphone floute et anime les siennes par-dessus). 3.11.5 : le halo et la vague restent affichés
-    // et continuent de bouger, mais à 30 images par seconde au lieu de 60 (en 3.11.1 ils disparaissaient,
-    // ce qui n'était pas voulu) ; ils repassent à 60 quand le téléphone enlève sa fenêtre
-    val covered = !LocalWindowInfo.current.isWindowFocused || app.mikeneko.ui.SystemOverlay.volumePanel
+    // 4.0.0 (essai) : plus de ralenti à 30 images par seconde quand le téléphone affiche quelque chose
+    // par-dessus (volet, centre de contrôle, barre de volume, 3.11.5) : le halo et la vague restent à 60
 
     Box(Modifier.fillMaxSize()) {
         // Le fond, que réfractent les boutons : un dégradé de la couleur de la pochette vers la nuit (il
@@ -336,7 +330,6 @@ internal fun PlayerWindowContent(
             if (now != null && !live) {
                 SpectrumWave(
                     state.open,
-                    slow = covered,
                     coverColor,
                     page,
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(maxHeight * if (landscape) 0.46f else 0.28f),
@@ -390,13 +383,6 @@ internal fun PlayerWindowContent(
  * léger flottement du rythme des images.
  */
 private const val WAVE_FRAME_NANOS = 15_000_000L
-
-/**
- * Pendant qu'une fenêtre du téléphone est par-dessus (volume, centre de contrôle…) : au plus toutes les
- * 30 ms, soit 30 images par seconde (3.11.5), pour lui laisser la puce graphique. Le halo de la pochette
- * suit (il est redessiné à chaque image de la vague).
- */
-private const val WAVE_SLOW_FRAME_NANOS = 30_000_000L
 
 /** Ce qui dépasse sous les commandes : le titre de la première section, pour montrer qu'on peut faire défiler. */
 private val DETAILS_PEEK = 44.dp
@@ -625,8 +611,6 @@ private fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boole
 @Composable
 private fun SpectrumWave(
     active: Boolean,
-    /** Le téléphone affiche quelque chose par-dessus : 30 images par seconde au lieu de 60 (3.11.5). */
-    slow: Boolean,
     cover: Color,
     backdrop: Backdrop,
     modifier: Modifier,
@@ -638,8 +622,6 @@ private fun SpectrumWave(
             BeatLights.calm() // (la pochette ne reste pas gonflée)
         }
     }
-    // Lu à chaque image, sans relancer la boucle (la tête de lecture ne repart pas de zéro)
-    val slowNow by rememberUpdatedState(slow)
     val playing by PlayerHolder.isPlaying.collectAsState()
     val level by animateFloatAsState(if (playing) 1f else 0f, tween(500), label = "spectre")
     // La couleur de la fenêtre est la pochette assombrie : on la ravive pour la vague
@@ -683,8 +665,8 @@ private fun SpectrumWave(
                 if (playhead > written) playhead = written.toDouble() // rattrapé : on attend le paquet suivant
                 if (playhead < written - 2.4 * behind) playhead = written - behind // trop en retard (saut)
                 // Pas à chaque image d'écran (2.10.4 : elle occupait la puce graphique en continu, les
-                // animations du système ramaient) : 30 par seconde, puis 60 depuis 3.11.1
-                if (now - drawn < if (slowNow) WAVE_SLOW_FRAME_NANOS else WAVE_FRAME_NANOS) return@withFrameNanos
+                // animations du système ramaient) : 30 par seconde, puis 60 depuis 3.11.1, toujours 60 depuis 4.0.0
+                if (now - drawn < WAVE_FRAME_NANOS) return@withFrameNanos
                 val steps = if (drawn == 0L) 1f else ((now - drawn) / 1e9f * 30f).coerceIn(0.1f, 3f)
                 drawn = now
                 AudioSpectrum.bandsAt(playhead.toLong(), bands, steps)
