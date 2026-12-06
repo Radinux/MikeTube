@@ -65,6 +65,17 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 ## 🎌 What's new ⸜(｡˃ ᵕ ˂ )⸝♡
 
+### 4.2
+
+- MikeTune 4.2.0: **better recommendations**. A listening journal on the phone notes which songs you play to
+  the end, which you skip, and when; « For you » ranks the YouTube Music radios of your best-loved songs
+  itself: songs suggested by several radios first, artists you love a bit higher, artists you skip lower,
+  never a song you keep skipping, 2 songs per artist at most and a little discovery. Artist mixes follow your
+  favourite artists, and Rediscover brings back songs you love but haven't played in three weeks.
+- The music player opens **full screen**: the window grows from the pill to the whole screen, its corners
+  squaring off, and the dock slides away.
+- Leaving Music now closes the search.
+
 ### 4.1
 
 - MikeTune 4.1.0: **four times lighter** (72 MB → 18 MB): its downloads no longer use yt-dlp,

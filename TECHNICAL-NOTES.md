@@ -535,6 +535,31 @@ Format (`android.util.Xml`, serializer and pull parser):
   Before, both polled every 250 ms and moved in small steps.
 - Vinyl: speed = (BPM / 120)^2.5 clamped to ×0.35..×2.5, still eased over ~1 s.
 
+## 8 octies. Music recommendations from a listening journal, full-screen player (4.2.0)
+
+- `ListeningJournal` (src/main, `files/ecoute.json`, 3000 tracks max, oldest dropped): per track, listens to the
+  end (`plays`), partial listens, skips and the last listen. `PlayerHolder.watchListening` measures the time
+  really played of each audio track (pauses excluded, × playback speed) and records it when the next track
+  takes its place; length from the queue item, else the player. `ListeningJournal.outcome`: < 1 s ignored;
+  ≥ 80 % (or ≤ 20 s from the end of a track of 1 min+) = complete; < 30 s and < half = skip; else partial
+  (`ListeningJournalTest`). The first run seeds it from the 30 « recently played ».
+- `Recommender` (src/tune, pure, `RecommenderTest`): track score = (complete + 0.4 × partial − 0.7 × skip)
+  halved every 45 days, + 1.5 when in a playlist; « disliked » = 2+ skips and more skips than listens (never
+  suggested). Seeds = the 2 latest full listens + the best-scored tracks, 6 max, 2 per artist. `MusicForYou`
+  fetches each seed's YouTube Music radio (6 requests instead of 3); a candidate scores Σ seed weight ×
+  (1 − rank / 30), × 1.5 per extra radio that suggests it, × artist taste (up to +30 % for loved artists, up
+  to −60 % with the artist's skip rate). Not suggested: playlist tracks, anything played in the last 3 weeks.
+  2 tracks per artist max, ≥ 10 % artists never played. Artist mixes: the 3 favourite artists that have a
+  seed. Rediscoveries: playlist tracks and tracks played 2+ times, not in the last 3 weeks, weighted random
+  draw (same all day). Cache key = the favourite artists (6 h); the home re-reads the journal off the main
+  thread at each new track and only asks YouTube again when that key changes.
+- Full-screen player: the music window's target is the whole screen (`WindowGeometry` gains
+  `windowBottom`; the glass grows from the pill to 0..width × 0..height). `LiquidGlass(cornerFor = …)`:
+  corner radius from the glass size (`SizedCornerShape`, also fed to the shader), 34 dp as a pill → 0 when
+  full. The content pads itself with the status bar space, navigation bar and side cutouts; the main dock
+  (and the landscape rail) slides out while the player covers the screen; the status bar band fades out.
+- Leaving Music (Account, settings, downloads) closes the music search (`go()` in `MikenekoRoot`).
+
 ## 8 quinquies. Updates from GitHub (2.1.0, moved in 2.6.7)
 
 - **4.0.0: one repository per app**, `Radinux/MikeTune` and `Radinux/MikeTube`, both holding the same

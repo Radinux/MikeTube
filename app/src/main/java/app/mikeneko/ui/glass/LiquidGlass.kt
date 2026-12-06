@@ -27,10 +27,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -42,7 +48,9 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
 
@@ -93,11 +101,16 @@ fun LiquidGlass(
     magnification: Float = 1f,
     /** Verre dépoli : floute ce qui est derrière (avant la réfraction). Pour les panneaux avec du texte. */
     frost: Dp = 0.dp,
+    /**
+     * L'arrondi (en px) selon la taille du verre, à la place de [cornerRadius] (4.2.0 : la fenêtre de la
+     * musique, arrondie en pilule, carrée une fois en plein écran). Relu à chaque changement de taille.
+     */
+    cornerFor: ((Size) -> Float)? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     var position by remember { mutableStateOf(Offset.Zero) }
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = if (cornerFor != null) remember(cornerFor) { SizedCornerShape(cornerFor) } else RoundedCornerShape(cornerRadius)
     // Un seul shader pour tous les verres (4.0.0) : avant, chaque verre compilait le sien en apparaissant,
     // une quinzaine d'un coup à l'ouverture du lecteur (et de la page derrière à sa fermeture) : gels
     val shader = if (Build.VERSION.SDK_INT >= 33) sharedGlassShader else null
@@ -137,7 +150,7 @@ fun LiquidGlass(
                 .graphicsLayer {
                     renderEffect = when {
                         shader != null && Build.VERSION.SDK_INT >= 33 -> {
-                            val glass = shader.effect(size.width, size.height, cornerRadius.toPx(), bezel.toPx(), refraction.toPx(), magnification)
+                            val glass = shader.effect(size.width, size.height, cornerFor?.invoke(size) ?: cornerRadius.toPx(), bezel.toPx(), refraction.toPx(), magnification)
                             // D'abord le flou (au moins le léger dépoli), puis la réfraction des bords par-dessus
                             val radius = maxOf(frost, LIGHT_FROST).toPx()
                             val blur = android.graphics.RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
@@ -174,6 +187,14 @@ fun LiquidGlass(
                 ),
         )
         content()
+    }
+}
+
+/** Un arrondi qui suit la taille ([LiquidGlass] `cornerFor`) : carré à 0. */
+private class SizedCornerShape(private val radius: (Size) -> Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val r = radius(size).coerceIn(0f, minOf(size.width, size.height) / 2f)
+        return if (r <= 0f) Outline.Rectangle(size.toRect()) else Outline.Rounded(RoundRect(size.toRect(), CornerRadius(r)))
     }
 }
 

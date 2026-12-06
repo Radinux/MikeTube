@@ -98,9 +98,11 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
         if (value == null) value = runCatching { Music.lives(ambiance) }.getOrDefault(emptyList())
     }
     // Les suggestions : d'abord ce qui est déjà prêt, puis (si besoin) 3 demandes à YouTube Music
-    val suggestions by produceState(initialValue = MusicForYou.cached(context), recent.firstOrNull()?.url) {
+    // 4.2.0 : à chaque nouveau morceau, le journal d'écoute est relu (hors du fil de l'écran) ; rien n'est redemandé
+    // à YouTube tant que tes artistes préférés restent les mêmes (6 h au plus)
+    val ready = remember { MusicForYou.cached(context) }
+    val suggestions by produceState(initialValue = ready, recent.firstOrNull()?.url) {
         if (recent.isEmpty()) return@produceState
-        MusicForYou.cached(context)?.let { value = it; return@produceState }
         runCatching { MusicForYou.load(context) }.onSuccess { value = it }
     }
     val top = WindowInsets.statusBarSpace.asPaddingValues().calculateTopPadding() + 30.dp

@@ -5,7 +5,9 @@ import app.mikeneko.R
 import app.mikeneko.settings.AppLocale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 
 /** Une playlist fabriquée par l'appli d'après ton écoute (« Mix Daft Punk », « Redécouvertes »…). */
 data class GeneratedMix(val id: String, val title: String, val subtitle: String, val tracks: List<VideoItem>)
@@ -14,77 +16,95 @@ data class GeneratedMix(val id: String, val title: String, val subtitle: String,
 class MusicSuggestions(val tracks: List<VideoItem>, val mixes: List<GeneratedMix>)
 
 /**
- * La Musique « Pour toi » (2.6.0), tirée de ce que tu écoutes :
- * - tes artistes les plus présents dans « Récemment écoutés » (3 au plus) donnent chacun un
- *   « Mix artiste » : le mix YouTube Music d'un de leurs morceaux (une seule demande par artiste) ;
- * - « Pour toi » mêle ces mix, sans ce que tu as déjà écouté ou mis en playlist ;
- * - « Redécouvertes » : des morceaux de tes playlists que tu n'as pas écoutés récemment (sans réseau).
- * Gardé 6 h en mémoire, et recalculé quand tes artistes changent.
+ * La Musique « Pour toi » (2.6.0 ; 4.2.0 : tirée du journal d'écoute, [ListeningJournal], triée par [Recommender]) :
+ * - les graines : tes morceaux les mieux notés (écoutés jusqu'au bout, dans tes playlists, pas zappés) et les
+ *   2 derniers écoutés en entier, 6 au plus ; chacune donne sa radio YouTube Music ;
+ * - « Pour toi » : les morceaux de ces radios, notés (proposés par plusieurs radios, artistes aimés…), sans
+ *   ce qui est dans tes playlists ou écouté ces 3 dernières semaines, 2 par artiste au plus, un peu de découverte ;
+ * - un « Mix artiste » pour chacun de tes 3 artistes préférés qui a une graine ;
+ * - « Redécouvertes » : tes morceaux aimés (playlists, écoutés souvent) pas écoutés depuis 3 semaines.
+ * Gardé 6 h en mémoire, et recalculé quand tes artistes préférés changent.
  */
 object MusicForYou {
     private const val MAX_ARTISTS = 3
     private const val MAX_TRACKS = 30
+    private const val RECENT_MS = 21 * 86_400_000L
     private val cache = TimedCache<MusicSuggestions>(6 * 60 * 60 * 1000L)
 
-    /** Les artistes qui reviennent le plus dans l'écoute récente, avec leur dernier morceau (la graine). */
-    private fun seeds(recent: List<VideoItem>): List<Pair<String, VideoItem>> =
-        recent.filter { !it.isLive && it.channel.isNotBlank() && videoIdOf(it.url) != null }
-            .groupBy { cleanArtist(it.channel) }
-            .entries
-            .sortedWith(compareByDescending<Map.Entry<String, List<VideoItem>>> { it.value.size }.thenBy { recent.indexOf(it.value.first()) })
-            .take(MAX_ARTISTS)
-            .map { it.key to it.value.first() }
+    /** La clé du dernier calcul : [cached] ne relit pas le journal (appelé pendant l'affichage). */
+    @Volatile private var lastKey: String? = null
 
-    private fun key(recent: List<VideoItem>) = seeds(recent).joinToString("|") { it.first }
-
-    /** Ce qui est déjà prêt (sans rien demander à YouTube). */
-    fun cached(context: Context): MusicSuggestions? = cache.peek(key(MusicHistory.get(context).items.value))
-
-    suspend fun load(context: Context, fresh: Boolean = false): MusicSuggestions {
-        val recent = MusicHistory.get(context).items.value
-        return cache.get(key(recent), fresh) { build(context, recent) }
+    private class Taste(
+        val entries: List<ListeningJournal.Entry>,
+        val scores: Map<String, Double>,
+        val tastes: Map<String, Recommender.Taste>,
+        val seeds: List<ListeningJournal.Entry>,
+        val favorites: List<String>,
+    ) {
+        val key: String get() = favorites.joinToString("|")
     }
 
-    private suspend fun build(context: Context, recent: List<VideoItem>): MusicSuggestions = coroutineScope {
-        val seeds = seeds(recent)
-        val mixes = seeds.map { (artist, seed) ->
+    private fun taste(context: Context): Taste {
+        val now = System.currentTimeMillis()
+        val entries = ListeningJournal.get(context).snapshot()
+        val inPlaylists = Playlists.get(context).items.value.flatMap { it.items }.mapTo(HashSet()) { trackKey(it.url) }
+        val scores = entries.associate { it.key to Recommender.score(it, now, it.key in inPlaylists) }
+        val tastes = Recommender.tastes(entries, scores)
+        val seeds = Recommender.seeds(entries, scores)
+        // Tes artistes préférés, parmi ceux qui ont une graine (leur mix vient de sa radio)
+        val seeded = seeds.map { it.artist }.filter { it.isNotBlank() }.distinct()
+        val favorites = seeded.sortedByDescending { tastes[it.lowercase()]?.score ?: 0.0 }.take(MAX_ARTISTS)
+        return Taste(entries, scores, tastes, seeds, favorites)
+    }
+
+    /** Ce qui est déjà prêt (sans rien demander à YouTube). */
+    fun cached(@Suppress("UNUSED_PARAMETER") context: Context): MusicSuggestions? = lastKey?.let(cache::peek)
+
+    suspend fun load(context: Context, fresh: Boolean = false): MusicSuggestions = withContext(Dispatchers.IO) {
+        val taste = taste(context)
+        lastKey = taste.key
+        cache.get(taste.key, fresh) { build(context, taste) }
+    }
+
+    private suspend fun build(context: Context, taste: Taste): MusicSuggestions = coroutineScope {
+        val now = System.currentTimeMillis()
+        val best = taste.seeds.maxOfOrNull { taste.scores[it.key] ?: 0.0 }?.coerceAtLeast(0.01) ?: 1.0
+        val radios = taste.seeds.map { seed ->
             async {
                 val tracks = runCatching { Music.mix(videoIdOf(seed.url)!!).tracks }.getOrDefault(emptyList())
                     .filter { !it.isLive }
-                    .distinctBy { videoIdOf(it.url) ?: it.url }
-                artist to tracks
+                    .distinctBy { trackKey(it.url) }
+                    // La radio commence par la graine elle-même
+                    .filterNot { trackKey(it.url) == seed.key }
+                Triple(seed, 0.5 + (taste.scores[seed.key] ?: 0.0) / best, tracks)
             }
-        }.awaitAll().filter { it.second.size >= 4 }
+        }.awaitAll().filter { it.third.size >= 4 }
 
-        // Ce que tu connais déjà : écouté récemment, ou dans tes playlists
+        // Ce que tu connais déjà : dans tes playlists, ou écouté ces 3 dernières semaines
         val playlists = Playlists.get(context).items.value
-        val known = (recent + playlists.flatMap { it.items }).mapNotNull { videoIdOf(it.url) }.toSet()
+        val known = HashSet<String>()
+        playlists.forEach { p -> p.items.forEach { known += trackKey(it.url) } }
+        MusicHistory.get(context).items.value.forEach { known += trackKey(it.url) }
+        taste.entries.forEach { if (now - it.last < RECENT_MS) known += it.key }
+        val journal = taste.entries.associateBy { it.key }
 
-        // « Pour toi » : les mix mêlés un à un (pour varier les artistes), sans le connu
-        val suggestions = mutableListOf<VideoItem>()
-        val seen = known.toMutableSet()
-        val lists = mixes.map { it.second }
-        var i = 0
-        while (suggestions.size < MAX_TRACKS && lists.any { i < it.size }) {
-            lists.forEach { list ->
-                val track = list.getOrNull(i) ?: return@forEach
-                val id = videoIdOf(track.url) ?: return@forEach
-                if (seen.add(id) && suggestions.size < MAX_TRACKS) suggestions += track
-            }
-            i++
-        }
+        val suggestions = Recommender.rank(radios.map { it.second to it.third }, known, journal, taste.tastes, MAX_TRACKS)
 
         val generated = buildList {
-            mixes.forEach { (artist, tracks) ->
+            taste.favorites.forEach { artist ->
+                val radio = radios.firstOrNull { it.first.artist == artist } ?: return@forEach
+                val seed = radio.first
+                val tracks = (listOf(seed.toItem()) + radio.third).filterNot { Recommender.disliked(journal[trackKey(it.url)]) }
                 add(GeneratedMix("mix:$artist", AppLocale.string(R.string.mix_of, artist), AppLocale.string(R.string.mix_of_text, artist), tracks.take(MAX_TRACKS)))
             }
-            // Redécouvertes : tes playlists, sans l'écoute récente, mélangées (stable sur la journée)
-            val recentIds = recent.mapNotNull { videoIdOf(it.url) }.toSet()
-            val forgotten = playlists.flatMap { it.items }
-                .filter { !it.isLive && videoIdOf(it.url)?.let { id -> id !in recentIds } == true }
-                .distinctBy { videoIdOf(it.url) }
-                .shuffled(kotlin.random.Random(System.currentTimeMillis() / 86_400_000L))
-                .take(MAX_TRACKS)
+            // Redécouvertes : tes playlists et tes morceaux souvent écoutés, sans l'écoute récente
+            val recentKeys = taste.entries.filter { now - it.last < RECENT_MS }.mapTo(HashSet()) { it.key }
+            val fromPlaylists = playlists.flatMap { it.items }
+                .filter { !it.isLive && videoIdOf(it.url) != null && trackKey(it.url) !in recentKeys }
+                .map { it to (taste.scores[trackKey(it.url)] ?: 0.5) }
+            val loved = taste.entries.filter { it.plays >= 2 && it.key !in recentKeys && videoIdOf(it.url) != null && !Recommender.disliked(it) }
+                .map { it.toItem() to (taste.scores[it.key] ?: 0.0) }
+            val forgotten = Recommender.rediscover(fromPlaylists + loved, seed = now / 86_400_000L, max = MAX_TRACKS)
             if (forgotten.size >= 4) {
                 add(GeneratedMix("redecouvertes", AppLocale.string(R.string.mix_rediscover), AppLocale.string(R.string.mix_rediscover_text), forgotten))
             }

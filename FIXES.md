@@ -4,6 +4,15 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.2.0 (user asked): better music recommendations: a listening journal (listens to the end,
+  partial listens, skips) and a local ranking of the YouTube Music radios of the best-loved tracks (shared
+  suggestions first, liked artists up, skipped ones down, 2 per artist, some discovery); smarter mixes and
+  rediscoveries (`ListeningJournalTest`, `RecommenderTest`)
+- [x] MikeTune 4.2.0 (user asked): the music player opens full screen (edge to edge, corners square once
+  open, the dock slides away); to check by eye on the phone
+- [x] MikeTune 4.2.0 (user report): the music search stayed open with its text and results after leaving
+  Music (Account tab, settings): now closed when leaving
+
 - [x] MikeTune 4.1.0 (user asked): lyrics saved with downloads (embedded in files, stored for offline playlists /
   albums); vinyl tempo effect exaggerated; smooth progress bars (player + pill). To check by ear/eye on the phone
 - [x] MikeTune 4.1.0: no more yt-dlp / Python / ffmpeg in MikeTune (user asked, ~47 MB less): downloads keep the

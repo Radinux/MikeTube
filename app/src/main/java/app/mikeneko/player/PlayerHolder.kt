@@ -77,6 +77,54 @@ object PlayerHolder {
     /** La vidéo en cours est un short (voir [play]) : en boucle, sans reprise. */
     private var playingShort = false
 
+    /**
+     * Le journal d'écoute (4.2.0, [ListeningJournal]) : le temps vraiment joué de chaque morceau (pauses
+     * exclues, × la vitesse de lecture), noté quand le morceau suivant prend sa place. Sa durée : celle de la
+     * file, sinon celle du lecteur quand il démarre.
+     */
+    private fun watchListening(context: Context) {
+        scope.launch {
+            val journal = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.mikeneko.data.ListeningJournal.get(context) }
+            var current: NowPlaying? = null
+            var item: VideoItem? = null
+            var played = 0.0
+            var since = 0L
+            var durationMs = 0L
+            fun stopClock() {
+                if (since > 0L) played += (android.os.SystemClock.elapsedRealtime() - since) * speed.value
+                since = 0L
+            }
+            combine(
+                nowPlaying.map { it?.takeIf { now -> now.audioOnly && !now.live } }.distinctUntilChanged { a, b -> a?.url == b?.url },
+                isPlaying,
+            ) { now, playing -> now to playing }.collect { (now, playing) ->
+                if (now?.url != current?.url) {
+                    stopClock()
+                    val done = item
+                    if (done != null) {
+                        val ms = played.toLong()
+                        val total = durationMs
+                        launch(kotlinx.coroutines.Dispatchers.IO) { journal.record(done, ms, total) }
+                    }
+                    current = now
+                    item = now?.let { n ->
+                        queue.value.firstOrNull { sameTrack(it.url, n.url) }
+                            ?: VideoItem(n.url, n.title, cleanArtist(n.channel), n.thumbnail)
+                    }
+                    played = 0.0
+                    durationMs = (item?.durationSec ?: -1L).takeIf { it > 0 }?.times(1000) ?: 0L
+                }
+                if (now == null) return@collect
+                if (playing && since == 0L) {
+                    since = android.os.SystemClock.elapsedRealtime()
+                    if (durationMs <= 0L) durationMs = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+                } else if (!playing) {
+                    stopClock()
+                }
+            }
+        }
+    }
+
     /** Retient où on en est dans la vidéo en cours (reprise, même après fermeture de l'appli). */
     private fun saveVideoPosition() {
         val owner = positionOwner ?: return
@@ -223,6 +271,7 @@ object PlayerHolder {
                 history.add(item)
             }
         }
+        watchListening(context.applicationContext)
         watchCrossfade()
         // Pendant le cast (3.4.0) : chaque nouveau morceau / vidéo part sur l'appareil
         scope.launch {
