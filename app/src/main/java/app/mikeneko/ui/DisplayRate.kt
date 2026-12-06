@@ -22,8 +22,9 @@ import kotlinx.coroutines.launch
  */
 object DisplayRate {
     /**
-     * 4.1.0 : 120 Hz pour toute l'appli (à l'essai, demandé : les gels de ~0,4 à 1,2 s relevés par FreezeLog
-     * attendaient tous la fin du dessin, peut-être des changements de fréquence de l'écran) ; 60 Hz en 4.0.0, 90 avant.
+     * 4.1.0 : 120 Hz pour toute l'appli, gardé pour sa fluidité. Essayé d'abord contre les gels relevés par
+     * FreezeLog (l'appli attendait la fin du dessin) : sans effet sur eux, ils viennent du téléphone. 60 Hz en
+     * 4.0.0, 90 avant.
      */
     private const val APP_HZ = 120f
     private const val VIDEO_FALLBACK_HZ = 60f

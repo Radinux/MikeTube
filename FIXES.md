@@ -181,7 +181,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
   side, no app code), 1 × PlayerSettingsSheet composition (306 ms), 1 × the GitHub sync merge (656–695 ms, seen twice):
   `Playlists.merge` compared every received track with every track of the playlist through `sameTrack` (a regex
   per comparison), on the main thread → now one pass with a `trackKey` set (also `VideoLibrary.addMissing` and
-  `Favorites.addAll`; `TrackKeyTest`). The app runs at 120 Hz as a trial against the render-side freezes
+  `Favorites.addAll`; `TrackKeyTest`). 120 Hz was tried against the render-side freezes: no effect (still 0.4–0.6 s
+  waits in nSyncAndDrawFrame / relayoutWindow), kept for its smoothness. Those freezes are not seen on an older
+  phone running 4.0.0: they look specific to the device (its display driver / system), not to app work
 
 ### Music: rest of the redesign (chosen on Nov 3, finished on Nov 4)
 - [x] 1.10: Music home in rows (greeting, quick access, recently played, playlists, moods, live)
