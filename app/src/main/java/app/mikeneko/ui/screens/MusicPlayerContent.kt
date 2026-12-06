@@ -167,7 +167,7 @@ internal fun PlayerWindowContent(
     }
     val glass = rememberBackdrop()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    // 4.0.0 (essai) : plus de ralenti à 30 images par seconde quand le téléphone affiche quelque chose
+    // 4.0.0 : plus de ralenti à 30 images par seconde quand le téléphone affiche quelque chose
     // par-dessus (volet, centre de contrôle, barre de volume, 3.11.5) : le halo et la vague restent à 60
 
     Box(Modifier.fillMaxSize()) {

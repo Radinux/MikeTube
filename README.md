@@ -77,6 +77,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - **Imports find the right song more often**: by its ISRC code when the file has one, otherwise only a
   result whose artist really matches and whose length is within 4 seconds, preferring the official album
   track.
+- The whole app runs at **60 frames per second**, and the music player's wave and halo stay at 60 even
+  while the volume bar, the notification shade or the control center is on top (they used to drop to 30).
 - **Saved albums can be downloaded** (the ⤓ button on the album page) and open without a network.
 - **One cover per song, everywhere**: lists, the music pill and the player all show the cover of the
   song's album, sharp and square, instead of a video frame in one place and another picture elsewhere.

@@ -12,6 +12,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] Swiping the music pill in a playlist went back to the same early track every time (4.0.0): the
   drag gesture (`pointerInput(canSwipe)`) kept the neighbors from when swiping became possible; it now
   calls the current handler (`rememberUpdatedState`) and targets the expected queue position
+- [x] 4.0.0: app display at 60 Hz (`DisplayRate.APP_HZ`, was 90: the 15 ms wave gate then drew every
+  other frame, ~45 fps) and no 30 fps slow-down under the phone's overlays (`WAVE_SLOW_FRAME_NANOS` and
+  `ui/SystemOverlay` removed); stable on the phone
 - [x] Swiping back to a searched song in its auto-mix played another track (4.0.0): the frozen gesture
   kept the mix's last track as "previous" (the queue wraps around), and "previous" at the start of a mix
   also wrapped to its end. At the seed, swiping back / previous now restarts the seed

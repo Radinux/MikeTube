@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
  * de la fréquence du fabricant) peut en décider autrement.
  */
 object DisplayRate {
-    /** 4.0.0 (essai) : 60 Hz pour toute l'appli (90 avant) ; la vague et le halo suivent chaque image. */
+    /** 4.0.0 : 60 Hz pour toute l'appli (90 avant) ; la vague et le halo suivent chaque image. */
     private const val APP_HZ = 60f
     private const val VIDEO_FALLBACK_HZ = 60f
 
