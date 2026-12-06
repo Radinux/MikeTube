@@ -1445,7 +1445,10 @@ mixed up). Playing a song then replaced its title, artist and cover with the vid
 `titleKey` (folded title without feat., edit, remaster, version, official video/audio/lyric brackets)
 and keeps the best version: ATV (+8), album in the first album carousel = main albums (+4) or elsewhere
 in the discography (+2), credited to the artist (+1). Order stays YouTube Music's. The name-search
-fallback goes through the same dedupe.
+fallback goes through the same dedupe. The main albums' pages (first carousel, up to 12, fetched in parallel and cached) are added
+to the candidates: YouTube Music's song list often gives a song only in a compilation or a later single,
+not in the album it came out on. Album-page tracks count as ATV. On equal priority, the row with a
+duration wins (top-song rows have none).
 
 ### Downloaded albums (4.0.0)
 

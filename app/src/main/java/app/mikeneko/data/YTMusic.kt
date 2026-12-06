@@ -2,6 +2,9 @@ package app.mikeneko.data
 
 import app.mikeneko.settings.AppLocale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -58,6 +61,8 @@ object YTMusic {
     )
 
     private val albumPages = TimedCache<AlbumPage>(30 * 60_000L)
+    /** Les albums lus pour la page d'un artiste (chacun une requête, en parallèle). */
+    private const val MAX_ARTIST_ALBUMS = 12
     private val artistPages = TimedCache<ArtistPage>(30 * 60_000L)
 
     suspend fun songs(query: String): List<VideoItem> =
@@ -107,10 +112,19 @@ object YTMusic {
         val page = YTMusicParser.artistPage(browseId, call("browse", JSONObject().put("browseId", browseId)))
             ?: error("YouTube Music : artiste $browseId illisible")
         page.albums.forEach { AlbumArt.learn(it.albumId, it.thumbnail) }
-        val all = page.songsBrowseId?.let { id ->
-            runCatching { YTMusicParser.playlistTracks(call("browse", JSONObject().put("browseId", id))) }.getOrNull()
-        }.orEmpty()
-        val songs = page.songs + all
+        // La liste complète et ses albums, en même temps. Les albums comptent : la liste de YouTube Music
+        // donne souvent un morceau dans une compilation ou un single, pas dans l'album où il est sorti
+        // (« The Day We Die » : compilation et « Memento Project Version », pas « Mantras of War »)
+        val (all, fromAlbums) = coroutineScope {
+            val list = async {
+                page.songsBrowseId?.let { id ->
+                    runCatching { YTMusicParser.playlistTracks(call("browse", JSONObject().put("browseId", id))) }.getOrNull()
+                }.orEmpty()
+            }
+            val albums = page.mainAlbumIds.take(MAX_ARTIST_ALBUMS).map { id -> async { runCatching { album(id).tracks }.getOrDefault(emptyList()) } }
+            list.await() to albums.awaitAll().flatten()
+        }
+        val songs = page.songs + all + fromAlbums
         learnCovers(songs)
         page.copy(songs = YTMusicParser.bestSongs(songs, browseId, page.mainAlbumIds, page.albums.mapNotNull { it.albumId }.toSet()))
     }
@@ -264,8 +278,9 @@ internal object YTMusicParser {
         val tracks = shelf?.optJSONArray("contents")?.objects()
             ?.mapNotNull { it.optJSONObject("musicResponsiveListItemRenderer") }
             ?.mapNotNull { song(it, fallbackArtist = artist, fallbackArtistId = artistId, fallbackAlbum = title, fallbackAlbumId = browseId, fallbackCover = cover) }
-            // Une ligne sans album à elle (le cas des albums) : c'est celui-ci
-            ?.map { it.copy(album = it.album ?: title, albumId = it.albumId ?: browseId, thumbnail = it.thumbnail ?: cover) }
+            // Une ligne sans album à elle (le cas des albums) : c'est celui-ci. Et c'est le morceau de
+            // l'album lui-même (son type y dit parfois « clip » quand il en existe un)
+            ?.map { it.copy(album = it.album ?: title, albumId = it.albumId ?: browseId, thumbnail = it.thumbnail ?: cover, musicType = YTMusic.ATV) }
             .orEmpty()
         val collection = MusicCollection(
             url = collectionUrl(playlistId, browseId),
@@ -309,7 +324,8 @@ internal object YTMusicParser {
         for (t in songs) {
             val key = titleKey(t.title)
             val best = groups[key]
-            if (best == null || priority(t) > priority(best)) groups[key] = t
+            // À égalité, celle qui a sa durée (les morceaux phares n'en donnent pas)
+            if (best == null || priority(t) > priority(best) || (priority(t) == priority(best) && best.durationSec <= 0 && t.durationSec > 0)) groups[key] = t
         }
         return groups.values.toList()
     }

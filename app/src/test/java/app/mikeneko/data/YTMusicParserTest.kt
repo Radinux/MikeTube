@@ -142,4 +142,14 @@ class YTMusicParserTest {
         assertEquals(YTMusicParser.titleKey("Get Lucky"), YTMusicParser.titleKey("Get Lucky feat. Pharrell"))
         assertFalse(YTMusicParser.titleKey("Derezzed") == YTMusicParser.titleKey("Derezzed (Remixed by The Glitch Mob)"))
     }
+
+    @Test fun mainAlbumVersionWinsOverCompilationAndReRecordedSingle() {
+        val songs = listOf(
+            t("compil00001", "The Day We Die", YTMusic.ATV, "MPREb_compilation"),
+            t("memento0001", "The Day We Die (The Memento Project Version)", YTMusic.ATV, "MPREb_single"),
+            t("album000001", "The Day We Die", YTMusic.ATV, "MPREb_album").copy(durationSec = 287),
+        )
+        val best = YTMusicParser.bestSongs(songs, "UCa", mainAlbums = setOf("MPREb_album"), discography = setOf("MPREb_album", "MPREb_single"))
+        assertEquals(listOf("album000001"), best.map { videoIdOf(it.url) })
+    }
 }
