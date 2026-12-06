@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thèmes variés pour les « surprises » du Pour toi (recherches YouTube) -->
+    <string-array name="surprise_topics">
+        <item>documental de astronomía</item>
+        <item>ruta de comida callejera</item>
+        <item>proyecto de carpintería</item>
+        <item>historia explicada</item>
+        <item>recorrido de arquitectura</item>
+        <item>criaturas de las profundidades</item>
+        <item>tutorial de origami</item>
+        <item>skateboarding</item>
+        <item>jazz en directo</item>
+        <item>cortometraje de animación</item>
+        <item>experimento de química</item>
+        <item>restauración de objetos</item>
+        <item>senderismo de montaña</item>
+        <item>filosofía explicada</item>
+        <item>exploración urbana</item>
+        <item>truco de magia revelado</item>
+        <item>dibujo timelapse</item>
+        <item>técnicas de supervivencia</item>
+        <item>curiosidades de geografía</item>
+        <item>hacer pan casero</item>
+        <item>historia de los videojuegos retro</item>
+        <item>documental de fauna salvaje</item>
+        <item>torno de alfarería</item>
+        <item>viaje a Japón</item>
+        <item>física explicada</item>
+        <item>maquetas de trenes</item>
+        <item>speedrun explicado</item>
+        <item>aprender idiomas</item>
+        <item>monólogos de humor</item>
+        <item>huerto en casa</item>
+    </string-array>
+
+    <!-- Recherches de chaque goût du « Pour toi » (Tastes.kt) -->
+    <string-array name="taste_q_cooking">
+        <item>recetas fáciles</item>
+        <item>ruta de comida callejera</item>
+        <item>pan y repostería casera</item>
+    </string-array>
+    <string-array name="taste_q_gaming">
+        <item>análisis de videojuegos</item>
+        <item>juegos indie</item>
+        <item>speedrun explicado</item>
+    </string-array>
+    <string-array name="taste_q_science">
+        <item>ciencia explicada</item>
+        <item>experimento de física</item>
+        <item>documental de biología</item>
+    </string-array>
+    <string-array name="taste_q_tech">
+        <item>análisis tecnología</item>
+        <item>cómo funcionan los ordenadores</item>
+        <item>tutorial de programación</item>
+    </string-array>
+    <string-array name="taste_q_music">
+        <item>sesión de música en directo</item>
+        <item>productor musical explica</item>
+        <item>cover acústico</item>
+    </string-array>
+    <string-array name="taste_q_comedy">
+        <item>sketch de humor</item>
+        <item>monólogos de humor</item>
+        <item>cortometraje de humor</item>
+    </string-array>
+    <string-array name="taste_q_sport">
+        <item>resumen deportes</item>
+        <item>táctica de fútbol explicada</item>
+        <item>deportes extremos</item>
+    </string-array>
+    <string-array name="taste_q_travel">
+        <item>vlog de viajes</item>
+        <item>paseo por la ciudad</item>
+        <item>viaje en carretera</item>
+    </string-array>
+    <string-array name="taste_q_nature">
+        <item>documental de fauna salvaje</item>
+        <item>animales adorables</item>
+        <item>vida en el océano</item>
+    </string-array>
+    <string-array name="taste_q_history">
+        <item>historia explicada</item>
+        <item>civilizaciones antiguas</item>
+        <item>documental de la guerra mundial</item>
+    </string-array>
+    <string-array name="taste_q_diy">
+        <item>proyecto de carpintería</item>
+        <item>restauración de objetos</item>
+        <item>bricolaje en casa</item>
+    </string-array>
+    <string-array name="taste_q_art">
+        <item>dibujo timelapse</item>
+        <item>tutorial de pintura</item>
+        <item>proceso de arte digital</item>
+    </string-array>
+    <string-array name="taste_q_cars">
+        <item>análisis de coches</item>
+        <item>restauración de coches</item>
+        <item>resumen de motor</item>
+    </string-array>
+    <string-array name="taste_q_movies">
+        <item>análisis de películas</item>
+        <item>crítica de cine</item>
+        <item>detrás de las cámaras película</item>
+    </string-array>
+    <string-array name="taste_q_anime">
+        <item>análisis de anime</item>
+        <item>manga explicado</item>
+        <item>opening de anime</item>
+    </string-array>
+    <string-array name="taste_q_fitness">
+        <item>entrenamiento en casa</item>
+        <item>calistenia</item>
+        <item>consejos para correr</item>
+    </string-array>
+    <string-array name="taste_q_space">
+        <item>documental del espacio</item>
+        <item>lanzamiento de cohete</item>
+        <item>astronomía explicada</item>
+    </string-array>
+    <string-array name="taste_q_podcasts">
+        <item>entrevista larga</item>
+        <item>episodio de pódcast</item>
+        <item>debate</item>
+    </string-array>
+    <string-array name="taste_q_fashion">
+        <item>haul de moda</item>
+        <item>tutorial de maquillaje</item>
+        <item>rutina de cuidado de la piel</item>
+    </string-array>
+    <string-array name="taste_q_learning">
+        <item>aprender idiomas</item>
+        <item>cómo se hace</item>
+        <item>trucos explicados</item>
+    </string-array>
+</resources>

@@ -43,7 +43,7 @@ No ads · no Google account · with cat ears (=^･ω･^=)
   black background for OLED screens, and Material 3 buttons.
 - 🔔 **Notifications**: a bell next to Subscribe for a channel's new videos, and a heads-up when an
   update is available.
-- 🍥 **Automatic updates** from GitHub, in 🇬🇧 English and 🇫🇷 French.
+- 🍥 **Automatic updates** from GitHub, in 🇬🇧 English, 🇫🇷 French, 🇪🇸 Spanish and 🇯🇵 Japanese.
 
 ## 🎴 Install (｀・ω・´)ゞ
 
@@ -708,12 +708,17 @@ into `…Content` (what scrolls) and `…Overlay` (what is made of glass).
 
 ## 🗾 Languages
 
-The app is in English and French (English is the default everywhere else). To add a language
-(Spanish, for example):
+The app is in English, French, Spanish and Japanese (English is the default everywhere else). To add
+a language (German, for example):
 
-1. Copy `app/src/main/res/values/strings.xml` to `app/src/main/res/values-es/strings.xml` and
-   translate every string (keep the `%1$s`, `%1$d`).
-2. Add `"es" to "Español"` to `AppLocale.LANGUAGES` (`settings/AppLocale.kt`).
+1. Copy `app/src/main/res/values/strings.xml` and `arrays.xml` to `app/src/main/res/values-de/`, and each
+   app's `app/src/tune/res/values/strings_name.xml` / `app/src/tube/res/values/strings_name.xml` to
+   `values-de/` next to it, then translate every string (keep the `%1$s`, `%1$d`).
+2. Add `"de" to "Deutsch"` to `AppLocale.LANGUAGES` (`settings/AppLocale.kt`), and to `decimalComma` if
+   the language writes 1,5.
+
+Japanese counts views and subscribers by 万 (10,000) and 億 (100 million): `formatCount` in
+`data/Models.kt`.
 
 The home categories' searches (`query_*`) are translated strings too: they bring videos in the right
 language.

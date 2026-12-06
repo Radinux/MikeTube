@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] 4.0.0: Spanish and Japanese app languages, in MikeTune and MikeTube (user asked): `values-es` / `values-ja`
+  (strings, plurals, search arrays, per-app `strings_name.xml`), `AppLocale.LANGUAGES`, more content regions
+  (MX, AR, CO); decimal comma in Spanish (`AppLocale.decimalComma`); Japanese counts in 万/億
+  ("15万回視聴"). Lyrics sheet: translate button on the left, sync button on the right
 - [x] Wrong artist / album and "- Topic" names in the music: search, albums and artists from YouTube Music
   itself (4.0.0), canonical song metadata never replaced by the video's
 - [x] Download saved albums (4.0.0)

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les textes qui nomment l'appli (4.0.0) : une copie par appli (src/tune, src/tube), avec son nom.
+     Généré depuis les textes de Mikeneko : en changer un, c'est le changer dans les deux. -->
+<resources>
+    <string name="comments_loading">MikeTune está buscando entre los comentarios…</string>
+    <string name="downloads_empty_text">Pega un enlace, o comparte un vídeo con MikeTune desde cualquier app.</string>
+    <string name="not_interested_text">Oculta el vídeo, y MikeTune te sugerirá menos este canal</string>
+    <string name="nothing_found_text">MikeTune buscó por todas partes… prueba con otra palabra.</string>
+    <string name="settings_sleep_reminder_text">MikeTune te sugiere un descanso tras un rato en la app</string>
+    <string name="sleep_goodnight">Buenas noches, MikeTune</string>
+    <string name="sleep_text">Llevas un buen rato deslizando. MikeTune se va a dormir… ¿y tú?</string>
+    <string name="subs_empty_text">MikeTune duerme la siesta mientras espera vídeos nuevos.</string>
+    <string name="sync_searching">Buscando MikeTune en esta wifi…</string>
+    <string name="sync_auto_text">Los dispositivos vinculados se sincronizan solos en cuanto algo cambia, siempre que estén en la misma red privada (con MikeTune abierta).</string>
+    <string name="update_downloading">Descargando MikeTune %1$s… %2$d %%</string>
+    <string name="update_ready_label">MikeTune %1$s está lista: se instala sola cuando sales de la app.</string>
+    <string name="update_allow_label">MikeTune %1$s está lista. Permite que MikeTune instale apps y se actualizará sola.</string>
+    <string name="update_installing">Instalando… MikeTune se cerrará.</string>
+    <string name="update_allow_hint">Permite que MikeTune instale sus actualizaciones (una vez, sin tocar nada después)</string>
+    <string name="update_pill_version">MikeTune %1$s</string>
+    <string name="backup_import_text">Un archivo .xml de MikeTune: se añade lo que falta, no se borra nada.</string>
+    <string name="recognize_mic_text">Para reconocer una canción, MikeTune escucha unos segundos. Solo se envía una huella del sonido, nunca el sonido.</string>
+    <string name="tuto_welcome_title">Bienvenido a MikeTune</string>
+    <string name="tuto_import_3">O una copia de seguridad de MikeTune de otro teléfono. Nunca se borra nada.</string>
+    <string name="tuto_devices_3">Guarda todo MikeTune en un solo archivo (Ajustes › Sincronizar).</string>
+    <string name="notif_update_available">MikeTune %1$s está disponible</string>
+    <string name="notif_update_ready">MikeTune %1$s está lista</string>
+    <string name="bell_denied">Permite las notificaciones de MikeTune en los ajustes de Android</string>
+    <string name="github_private_text">Tus datos van a un Gist secreto de tu cuenta, cifrados antes en este teléfono: GitHub solo ve texto ilegible. MikeTune solo puede tocar tus Gists. Revoca el acceso cuando quieras en GitHub › Settings › Applications.</string>
+    <string name="import_file_text">Una copia de seguridad de MikeTune, suscripciones (NewPipe, FreeTube, Google Takeout) o listas (exportación de TuneMyMusic): MikeTune reconoce el archivo y muestra lo que encontró antes de importar. No se borra nada.</string>
+    <string name="import_unknown">MikeTune no reconoce este archivo</string>
+    <string name="import_backup_title">Copia de seguridad de MikeTune</string>
+    <string name="import_backup_from">Hecha con MikeTune %1$s el %2$s</string>
+    <string name="whats_new_title">Novedades de MikeTune %1$s ✨</string>
+    <string name="whats_new_body">🎧 Mikeneko se convierte en MikeTune\n\n• Mikeneko ahora son dos apps: MikeTune para la música (esta: tus listas, me gusta y ajustes están todos aquí) y MikeTube para los vídeos.\n• MikeTune se abre directamente en tu música, con su propio dock: Inicio, Buscar, Biblioteca (listas, álbumes, artistas) y Cuenta (tu perfil y los ajustes).\n• Tus vídeos no se pierden: instala MikeTube y conecta la misma cuenta de GitHub (Ajustes › Sincronizar), o importa una copia de seguridad, y vuelven tus suscripciones, historial y listas de vídeos.\n• La portada y su halo golpean con cada pulso de bajo, más fuerte cuanto más fuerte es el golpe.\n• Las letras vienen primero de YouTube Music, de la canción exacta que suena, y siguen la música más a menudo. El botón de traducir muestra cada línea en tu idioma, con la versión en alfabeto latino primero para otras escrituras (el japonés en romaji).\n• El vinilo del reproductor pequeño gira con la música: más rápido con una canción rápida, más lento con una lenta o un preset slowed.\n• La música llega directamente de YouTube Music: el verdadero artista y álbum de cada canción, páginas de artista con sus canciones, álbumes y foto.\n• Las importaciones encuentran la canción correcta más a menudo.\n• Los álbumes guardados se pueden descargar, para escucharlos sin red.\n• La app ahora está en español y japonés.</string>
+    <string name="about_tagline">Tu música, gratis y sin anuncios: búsqueda, listas, letras, efectos y una portada que baila con el bajo.</string>
+    <string name="about_sister">MikeTube, los vídeos</string>
+    <string name="about_sister_text">La app hermana, para los vídeos: suscripciones, Shorts, SponsorBlock</string>
+</resources>

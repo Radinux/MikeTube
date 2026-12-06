@@ -12,16 +12,16 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 
 /**
- * La langue de l'appli. « Système » suit le téléphone (français si le téléphone est en
- * français, sinon anglais : c'est la langue par défaut des ressources).
+ * La langue de l'appli. « Système » suit le téléphone (sa langue si l'appli la parle, sinon
+ * anglais : c'est la langue par défaut des ressources).
  * Pour ajouter une langue : un dossier res/values-xx/strings.xml + une entrée dans [LANGUAGES].
  */
 object AppLocale {
     /** Langues proposées : code → nom dans sa propre langue. */
-    val LANGUAGES = linkedMapOf("fr" to "Français", "en" to "English")
+    val LANGUAGES = linkedMapOf("fr" to "Français", "en" to "English", "es" to "Español", "ja" to "日本語")
 
     /** Régions des contenus proposées (codes pays). */
-    val REGIONS = listOf("FR", "BE", "CH", "CA", "LU", "MA", "SN", "US", "GB", "IE", "AU", "DE", "ES", "IT", "PT", "BR", "JP")
+    val REGIONS = listOf("FR", "BE", "CH", "CA", "LU", "MA", "SN", "US", "GB", "IE", "AU", "DE", "ES", "MX", "AR", "CO", "IT", "PT", "BR", "JP")
 
     private lateinit var appContext: Context
     private var localized: Context? = null
@@ -32,7 +32,7 @@ object AppLocale {
         applyContentLocalization()
     }
 
-    /** La langue réellement utilisée (« fr » ou « en »). */
+    /** La langue réellement utilisée (« fr », « en », « es » ou « ja »). */
     fun language(): String {
         val chosen = AppSettings.language.value
         if (chosen != AppSettings.LANGUAGE_SYSTEM && chosen in LANGUAGES) return chosen
@@ -41,6 +41,11 @@ object AppLocale {
     }
 
     fun locale(): Locale = Locale.forLanguageTag(language())
+
+    /** La langue écrit les décimales avec une virgule (« 1,5 k » en français, « 1,5 mil » en espagnol). */
+    fun decimalComma(): Boolean = language() in COMMA_LANGUAGES
+
+    private val COMMA_LANGUAGES = setOf("fr", "es")
 
     /** Le pays des contenus : celui choisi, sinon celui du téléphone. */
     fun region(): String {

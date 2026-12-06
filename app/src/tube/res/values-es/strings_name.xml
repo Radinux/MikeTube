@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les textes qui nomment l'appli (4.0.0) : une copie par appli (src/tune, src/tube), avec son nom.
+     Généré depuis les textes de Mikeneko : en changer un, c'est le changer dans les deux. -->
+<resources>
+    <string name="comments_loading">MikeTube está buscando entre los comentarios…</string>
+    <string name="downloads_empty_text">Pega un enlace, o comparte un vídeo con MikeTube desde cualquier app.</string>
+    <string name="not_interested_text">Oculta el vídeo, y MikeTube te sugerirá menos este canal</string>
+    <string name="nothing_found_text">MikeTube buscó por todas partes… prueba con otra palabra.</string>
+    <string name="settings_sleep_reminder_text">MikeTube te sugiere un descanso tras un rato en la app</string>
+    <string name="sleep_goodnight">Buenas noches, MikeTube</string>
+    <string name="sleep_text">Llevas un buen rato deslizando. MikeTube se va a dormir… ¿y tú?</string>
+    <string name="subs_empty_text">MikeTube duerme la siesta mientras espera vídeos nuevos.</string>
+    <string name="sync_searching">Buscando MikeTube en esta wifi…</string>
+    <string name="sync_auto_text">Los dispositivos vinculados se sincronizan solos en cuanto algo cambia, siempre que estén en la misma red privada (con MikeTube abierta).</string>
+    <string name="update_downloading">Descargando MikeTube %1$s… %2$d %%</string>
+    <string name="update_ready_label">MikeTube %1$s está lista: se instala sola cuando sales de la app.</string>
+    <string name="update_allow_label">MikeTube %1$s está lista. Permite que MikeTube instale apps y se actualizará sola.</string>
+    <string name="update_installing">Instalando… MikeTube se cerrará.</string>
+    <string name="update_allow_hint">Permite que MikeTube instale sus actualizaciones (una vez, sin tocar nada después)</string>
+    <string name="update_pill_version">MikeTube %1$s</string>
+    <string name="backup_import_text">Un archivo .xml de MikeTube: se añade lo que falta, no se borra nada.</string>
+    <string name="recognize_mic_text">Para reconocer una canción, MikeTube escucha unos segundos. Solo se envía una huella del sonido, nunca el sonido.</string>
+    <string name="tuto_welcome_title">Bienvenido a MikeTube</string>
+    <string name="tuto_import_3">O una copia de seguridad de MikeTube de otro teléfono. Nunca se borra nada.</string>
+    <string name="tuto_devices_3">Guarda todo MikeTube en un solo archivo (Ajustes › Sincronizar).</string>
+    <string name="notif_update_available">MikeTube %1$s está disponible</string>
+    <string name="notif_update_ready">MikeTube %1$s está lista</string>
+    <string name="bell_denied">Permite las notificaciones de MikeTube en los ajustes de Android</string>
+    <string name="github_private_text">Tus datos van a un Gist secreto de tu cuenta, cifrados antes en este teléfono: GitHub solo ve texto ilegible. MikeTube solo puede tocar tus Gists. Revoca el acceso cuando quieras en GitHub › Settings › Applications.</string>
+    <string name="import_file_text">Una copia de seguridad de MikeTube, suscripciones (NewPipe, FreeTube, Google Takeout) o listas (exportación de TuneMyMusic): MikeTube reconoce el archivo y muestra lo que encontró antes de importar. No se borra nada.</string>
+    <string name="import_unknown">MikeTube no reconoce este archivo</string>
+    <string name="import_backup_title">Copia de seguridad de MikeTube</string>
+    <string name="import_backup_from">Hecha con MikeTube %1$s el %2$s</string>
+    <string name="whats_new_title">Novedades de MikeTube %1$s ✨</string>
+    <string name="whats_new_body">📺 MikeTube: los vídeos de Mikeneko\n\n• Mikeneko ahora son dos apps: MikeTube para los vídeos (esta) y MikeTune para la música.\n• Recupera tus suscripciones, historial y listas: conecta la misma cuenta de GitHub (Ajustes › Sincronizar), o importa una copia de seguridad.\n• Una nueva pestaña Cuenta: tu perfil y todos los ajustes.\n• La música vive en MikeTune: aquí no hay pestaña Música ni radio, y un vídeo ya no pausa y luego reanuda tu música.\n• La app ahora está en español y japonés.</string>
+    <string name="about_tagline">YouTube, gratis y sin anuncios: suscripciones, Shorts, patrocinios saltados, descargas y un Para ti que aprende tus gustos.</string>
+    <string name="about_sister">MikeTune, la música</string>
+    <string name="about_sister_text">La app hermana, para la música: listas, letras, efectos</string>
+</resources>

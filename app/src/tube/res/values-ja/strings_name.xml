@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les textes qui nomment l'appli (4.0.0) : une copie par appli (src/tune, src/tube), avec son nom.
+     Généré depuis les textes de Mikeneko : en changer un, c'est le changer dans les deux. -->
+<resources>
+    <string name="comments_loading">MikeTube がコメントを探しています…</string>
+    <string name="downloads_empty_text">リンクを貼り付けるか、ほかのアプリから動画を MikeTube に共有しよう。</string>
+    <string name="not_interested_text">動画を隠し、MikeTube はこのチャンネルをあまりおすすめしなくなります</string>
+    <string name="nothing_found_text">MikeTube はあちこち探しました… 別の言葉で試してみて。</string>
+    <string name="settings_sleep_reminder_text">アプリをしばらく使うと MikeTube が休憩をすすめます</string>
+    <string name="sleep_goodnight">おやすみ、MikeTube</string>
+    <string name="sleep_text">ずいぶん長くスクロールしてるね。MikeTube はもう寝ます… あなたは？</string>
+    <string name="subs_empty_text">MikeTube は新しい動画を待ちながらお昼寝中。</string>
+    <string name="sync_searching">この Wi-Fi で MikeTube を探しています…</string>
+    <string name="sync_auto_text">リンクしたデバイスは、同じプライベートネットワークにいれば、何か変わるとすぐに自動で同期します（MikeTube を開いている間）。</string>
+    <string name="update_downloading">MikeTube %1$s をダウンロード中… %2$d%%</string>
+    <string name="update_ready_label">MikeTube %1$s の準備ができました：アプリを離れると自動でインストールされます。</string>
+    <string name="update_allow_label">MikeTube %1$s の準備ができました。MikeTube にアプリのインストールを許可すると、自動でアップデートします。</string>
+    <string name="update_installing">インストール中… MikeTube は閉じます。</string>
+    <string name="update_allow_hint">MikeTube がアップデートをインストールできるよう許可（一度だけ、その後はタップ不要）</string>
+    <string name="update_pill_version">MikeTube %1$s</string>
+    <string name="backup_import_text">MikeTube の .xml ファイル：足りないものが追加され、何も消えません。</string>
+    <string name="recognize_mic_text">曲を認識するため、MikeTube は数秒間聴きます。送るのは音の指紋だけで、音そのものは送りません。</string>
+    <string name="tuto_welcome_title">MikeTube へようこそ</string>
+    <string name="tuto_import_3">または別のスマホの MikeTube バックアップ。何も消えません。</string>
+    <string name="tuto_devices_3">MikeTube のすべてを1つのファイルに保存（設定 › 同期）。</string>
+    <string name="notif_update_available">MikeTube %1$s が利用可能です</string>
+    <string name="notif_update_ready">MikeTube %1$s の準備ができました</string>
+    <string name="bell_denied">Android の設定で MikeTube の通知を許可してください</string>
+    <string name="github_private_text">データはあなたのアカウントの秘密の Gist に送られ、先にこのスマホで暗号化されます：GitHub に見えるのは読めない文字だけ。MikeTube が触れるのはあなたの Gist だけです。アクセスはいつでも GitHub › Settings › Applications で取り消せます。</string>
+    <string name="import_file_text">MikeTube のバックアップ、登録チャンネル（NewPipe、FreeTube、Google Takeout）、再生リスト（TuneMyMusic の書き出し）：MikeTube がファイルを判別し、インポート前に見つけたものを表示します。何も消えません。</string>
+    <string name="import_unknown">MikeTube はこのファイルを認識できません</string>
+    <string name="import_backup_title">MikeTube のバックアップ</string>
+    <string name="import_backup_from">MikeTube %1$s で %2$s に作成</string>
+    <string name="whats_new_title">MikeTube %1$s の新機能 ✨</string>
+    <string name="whats_new_body">📺 MikeTube：Mikeneko の動画\n\n• Mikeneko は2つのアプリになりました：動画の MikeTube（このアプリ）と、音楽の MikeTune。\n• 登録チャンネル、履歴、再生リストを取り戻そう：同じ GitHub アカウントにつなぐか（設定 › 同期）、バックアップをインポート。\n• 新しいアカウントタブ：プロフィールとすべての設定。\n• 音楽は MikeTune に：ここにはミュージックタブもラジオもなく、動画が音楽を一時停止してから再開することもなくなりました。\n• アプリが日本語とスペイン語に対応しました。</string>
+    <string name="about_tagline">YouTube を無料で広告なしで：登録チャンネル、ショート、スポンサーのスキップ、ダウンロード、好みを学ぶおすすめ。</string>
+    <string name="about_sister">MikeTune、音楽のアプリ</string>
+    <string name="about_sister_text">音楽のための姉妹アプリ：再生リスト、歌詞、エフェクト</string>
+</resources>

@@ -106,6 +106,12 @@ fun formatAgo(instant: Instant): String {
 /** « 1,5 k » en français, « 1.5K » en anglais. */
 fun formatCount(n: Long): String = when {
     n < 0 -> ""
+    // En japonais on compte par 万 (10 000) et 億 (100 millions) : « 15万回視聴 »
+    AppLocale.language() == "ja" -> when {
+        n < 10_000 -> n.toString()
+        n < 99_995_000 -> AppLocale.string(R.string.count_millions, compact(n / 10_000.0))
+        else -> AppLocale.string(R.string.count_billions, compact(n / 100_000_000.0))
+    }
     n < 1_000 -> n.toString()
     // 999 950 s'arrondirait en « 1000 k » : on passe en millions avant
     n < 999_950 -> AppLocale.string(R.string.count_thousands, compact(n / 1_000.0))
@@ -122,10 +128,10 @@ fun VideoItem.uploadedLabel(): String? = uploadedAt?.let { formatAgo(Instant.ofE
 /** « 1,5 k vues » / « 1.5K views », ou null si inconnu. */
 fun formatViews(n: Long): String? = formatCount(n).ifEmpty { null }?.let { AppLocale.string(R.string.views_count, it) }
 
-/** Une décimale au plus, avec le séparateur de la langue (virgule en français). */
+/** Une décimale au plus, avec le séparateur de la langue (virgule en français et en espagnol). */
 private fun compact(value: Double): String {
     val text = String.format(Locale.ROOT, "%.1f", value).removeSuffix(".0")
-    return if (AppLocale.language() == "fr") text.replace('.', ',') else text
+    return if (AppLocale.decimalComma()) text.replace('.', ',') else text
 }
 
 

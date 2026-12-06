@@ -73,7 +73,8 @@ Code comments are in French.
 
 ## 1. Working conventions
 
-- The app's **default language is English**; the French translations live in `values-fr`.
+- The app's **default language is English**; translations live in `values-fr`, `values-es` and
+  `values-ja` (main `strings.xml` + `arrays.xml`, and each flavor's `strings_name.xml`).
 - **Every shipped change = a new version.**
   - `patch` and `code` go up on their own with every `assembleRelease`, `installRelease` or
     `bundleRelease` (`app/build.gradle.kts`).

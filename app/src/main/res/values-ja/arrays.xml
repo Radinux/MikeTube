@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thèmes variés pour les « surprises » du Pour toi (recherches YouTube) -->
+    <string-array name="surprise_topics">
+        <item>天文学 ドキュメンタリー</item>
+        <item>屋台グルメ 食べ歩き</item>
+        <item>木工 DIY</item>
+        <item>歴史 解説</item>
+        <item>建築 探訪</item>
+        <item>深海生物</item>
+        <item>折り紙 作り方</item>
+        <item>スケートボード</item>
+        <item>ジャズ ライブ</item>
+        <item>短編アニメーション</item>
+        <item>化学 実験</item>
+        <item>修復 動画</item>
+        <item>登山</item>
+        <item>哲学 解説</item>
+        <item>廃墟 探索</item>
+        <item>マジック 種明かし</item>
+        <item>イラスト メイキング</item>
+        <item>サバイバル 技術</item>
+        <item>地理 雑学</item>
+        <item>パン作り</item>
+        <item>レトロゲーム 歴史</item>
+        <item>野生動物 ドキュメンタリー</item>
+        <item>陶芸 ろくろ</item>
+        <item>日本 旅行</item>
+        <item>物理 解説</item>
+        <item>鉄道模型</item>
+        <item>RTA 解説</item>
+        <item>語学 勉強</item>
+        <item>漫才</item>
+        <item>家庭菜園</item>
+    </string-array>
+
+    <!-- Recherches de chaque goût du « Pour toi » (Tastes.kt) -->
+    <string-array name="taste_q_cooking">
+        <item>簡単 レシピ</item>
+        <item>屋台グルメ 食べ歩き</item>
+        <item>手作り パン お菓子</item>
+    </string-array>
+    <string-array name="taste_q_gaming">
+        <item>ゲーム レビュー</item>
+        <item>インディーゲーム</item>
+        <item>RTA 解説</item>
+    </string-array>
+    <string-array name="taste_q_science">
+        <item>科学 解説</item>
+        <item>物理 実験</item>
+        <item>生物 ドキュメンタリー</item>
+    </string-array>
+    <string-array name="taste_q_tech">
+        <item>ガジェット レビュー</item>
+        <item>コンピューターの仕組み</item>
+        <item>プログラミング 入門</item>
+    </string-array>
+    <string-array name="taste_q_music">
+        <item>ライブ セッション</item>
+        <item>作曲 解説</item>
+        <item>弾き語り カバー</item>
+    </string-array>
+    <string-array name="taste_q_comedy">
+        <item>コント</item>
+        <item>漫才</item>
+        <item>面白い 短編</item>
+    </string-array>
+    <string-array name="taste_q_sport">
+        <item>スポーツ ハイライト</item>
+        <item>サッカー 戦術 解説</item>
+        <item>エクストリームスポーツ</item>
+    </string-array>
+    <string-array name="taste_q_travel">
+        <item>旅行 vlog</item>
+        <item>街歩き</item>
+        <item>ドライブ 旅</item>
+    </string-array>
+    <string-array name="taste_q_nature">
+        <item>野生動物 ドキュメンタリー</item>
+        <item>かわいい 動物</item>
+        <item>海の生き物</item>
+    </string-array>
+    <string-array name="taste_q_history">
+        <item>歴史 解説</item>
+        <item>古代文明</item>
+        <item>世界大戦 ドキュメンタリー</item>
+    </string-array>
+    <string-array name="taste_q_diy">
+        <item>木工 DIY</item>
+        <item>修復 動画</item>
+        <item>DIY リフォーム</item>
+    </string-array>
+    <string-array name="taste_q_art">
+        <item>イラスト メイキング</item>
+        <item>絵の描き方</item>
+        <item>デジタルイラスト 制作過程</item>
+    </string-array>
+    <string-array name="taste_q_cars">
+        <item>車 レビュー</item>
+        <item>車 レストア</item>
+        <item>モータースポーツ ハイライト</item>
+    </string-array>
+    <string-array name="taste_q_movies">
+        <item>映画 考察</item>
+        <item>映画 レビュー</item>
+        <item>映画 メイキング</item>
+    </string-array>
+    <string-array name="taste_q_anime">
+        <item>アニメ 感想</item>
+        <item>マンガ 解説</item>
+        <item>アニメ OP</item>
+    </string-array>
+    <string-array name="taste_q_fitness">
+        <item>自宅 筋トレ</item>
+        <item>自重トレーニング</item>
+        <item>ランニング コツ</item>
+    </string-array>
+    <string-array name="taste_q_space">
+        <item>宇宙 ドキュメンタリー</item>
+        <item>ロケット 打ち上げ</item>
+        <item>天文学 解説</item>
+    </string-array>
+    <string-array name="taste_q_podcasts">
+        <item>対談</item>
+        <item>ポッドキャスト</item>
+        <item>討論</item>
+    </string-array>
+    <string-array name="taste_q_fashion">
+        <item>購入品紹介 ファッション</item>
+        <item>メイク 方法</item>
+        <item>スキンケア ルーティン</item>
+    </string-array>
+    <string-array name="taste_q_learning">
+        <item>語学 勉強</item>
+        <item>工場見学</item>
+        <item>ライフハック 解説</item>
+    </string-array>
+</resources>

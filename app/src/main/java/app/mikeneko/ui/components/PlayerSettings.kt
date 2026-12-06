@@ -445,7 +445,7 @@ private fun qualityLabel(quality: Int?, playing: Int): String = when {
 @Composable
 private fun speedLabel(speed: Float): String =
     if (speed == 1f) stringResource(R.string.speed_normal)
-    else speed.toString().removeSuffix(".0").let { if (AppLocale.language() == "fr") it.replace('.', ',') else it } + "×"
+    else speed.toString().removeSuffix(".0").let { if (AppLocale.decimalComma()) it.replace('.', ',') else it } + "×"
 
 /** « 12 min », « 45 s », « Fin de la vidéo » ou « Désactivé », rafraîchi chaque seconde. */
 @Composable
