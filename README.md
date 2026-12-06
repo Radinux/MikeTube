@@ -77,6 +77,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - **Imports find the right song more often**: by its ISRC code when the file has one, otherwise only a
   result whose artist really matches and whose length is within 4 seconds, preferring the official album
   track.
+- **Lyrics come from YouTube Music first**, for the exact song playing, synced line by line most of the
+  time; LRCLIB stays as the fallback (songs YouTube Music has no lyrics for, or only plain text).
 - The **vinyl of the little player spins with the music**: its speed follows the song's tempo (found from
   the bass hits, 120 BPM = normal speed, from ×0.67 to ×1.33) and the playback speed, and eases from one
   speed to the next.

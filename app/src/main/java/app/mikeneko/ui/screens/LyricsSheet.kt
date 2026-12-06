@@ -152,7 +152,8 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
             d / 1000
         }
         val guess = guessSong(track.title, track.channel)
-        val found = runCatching { LyricsRepository.find(guess, duration) }.getOrNull()
+        val videoId = if (app.mikeneko.data.LocalMusic.isLocal(track.url)) null else app.mikeneko.data.videoIdOf(track.url)
+        val found = runCatching { LyricsRepository.find(guess, duration, videoId) }.getOrNull()
         state = if (found == null || found.isEmpty) LyricsState.NotFound else LyricsState.Found(found)
     }
 

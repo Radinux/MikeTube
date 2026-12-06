@@ -152,4 +152,18 @@ class YTMusicParserTest {
         val best = YTMusicParser.bestSongs(songs, "UCa", mainAlbums = setOf("MPREb_album"), discography = setOf("MPREb_album", "MPREb_single"))
         assertEquals(listOf("album000001"), best.map { videoIdOf(it.url) })
     }
+
+    @Test fun readsSyncedLyricsFromTheAndroidClientAndLyricsTabId() {
+        val next = JSONObject("""{"tabs":[{"tabRenderer":{"endpoint":{"browseEndpoint":{"browseId":"MPTRt_x"}}}},
+            {"tabRenderer":{"endpoint":{"browseEndpoint":{"browseId":"MPLYt_abc-5"}}}}]}""")
+        assertEquals("MPLYt_abc-5", YTMusicParser.lyricsBrowseId(next))
+        val timed = JSONObject("""{"contents":{"elementRenderer":{"newElement":{"type":{"componentType":{"model":{"timedLyricsModel":{"lyricsData":{"timedLyricsData":[
+            {"lyricLine":"Second line","cueRange":{"startTimeMilliseconds":"34220"}},
+            {"lyricLine":"♪","cueRange":{"startTimeMilliseconds":"0"}},
+            {"lyricLine":"Let go","cueRange":{"startTimeMilliseconds":"31700"}}]}}}}}}}}}""")
+        assertEquals(listOf(LyricLine(0, ""), LyricLine(31_700, "Let go"), LyricLine(34_220, "Second line")), YTMusicParser.timedLyrics(timed))
+        val plain = JSONObject("""{"contents":{"sectionListRenderer":{"contents":[{"musicDescriptionShelfRenderer":{"description":{"runs":[{"text":"Let go\nSecond line"}]}}}]}}}""")
+        assertEquals("Let go\nSecond line", YTMusicParser.plainLyrics(plain))
+        assertEquals(null, YTMusicParser.lyricsBrowseId(JSONObject("{}")))
+    }
 }

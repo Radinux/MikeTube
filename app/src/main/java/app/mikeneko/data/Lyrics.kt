@@ -21,8 +21,10 @@ data class Lyrics(val synced: List<LyricLine>, val plain: String?, val instrumen
 data class SongGuess(val artist: String, val track: String)
 
 /**
- * Paroles via LRCLIB (https://lrclib.net) : base libre et gratuite, sans clé ni compte.
- * Une seule requête de recherche par morceau, gardée en mémoire.
+ * Les paroles d'un morceau. 4.0.0 : d'abord celles de YouTube Music pour ce morceau précis
+ * ([YTMusic.lyrics], synchronisées le plus souvent) ; sinon (ou s'il n'y a que le texte seul) LRCLIB
+ * (https://lrclib.net) : base libre et gratuite, sans clé ni compte, cherchée par artiste et titre.
+ * Gardées en mémoire.
  */
 object LyricsRepository {
     private const val USER_AGENT = "Mikeneko (client YouTube libre pour Android)"
@@ -32,18 +34,22 @@ object LyricsRepository {
 
     fun cached(key: String): Lyrics? = cache.peek(key)
 
-    /** null : rien trouvé. */
-    suspend fun find(guess: SongGuess, durationSec: Long): Lyrics? {
-        val key = "${guess.artist}|${guess.track}".lowercase()
+    /** null : rien trouvé. [videoId] : le morceau sur YouTube (ses paroles chez YouTube Music d'abord). */
+    suspend fun find(guess: SongGuess, durationSec: Long, videoId: String? = null): Lyrics? {
+        val key = videoId?.let { "yt:$it" } ?: "${guess.artist}|${guess.track}".lowercase()
         cache.peek(key)?.let { return it }
         if (synchronized(missing) { key in missing }) return null
-        val found = withContext(Dispatchers.IO) {
+        val youtube = videoId?.let { id -> runCatching { YTMusic.lyrics(id) }.getOrNull() }
+        val found = if (youtube != null && youtube.synced.isNotEmpty()) youtube else withContext(Dispatchers.IO) {
             search(guess.artist, guess.track, durationSec)
                 // Sans « feat. … » : LRCLIB ne range pas toujours les invités dans le titre
                 ?: stripFeat(guess.track).takeIf { it != guess.track }?.let { search(guess.artist, it, durationSec) }
                 // En dernier recours, une recherche libre « artiste titre »
                 ?: searchFree("${guess.artist} ${guess.track}", durationSec)
-        }
+        }?.let { lrclib ->
+            // Le texte seul de YouTube Music vaut mieux que celui d'un homonyme ; pas mieux que des lignes synchronisées
+            if (lrclib.synced.isEmpty() && youtube != null) youtube else lrclib
+        } ?: youtube
         if (found == null) synchronized(missing) { missing += key } else cache.get(key) { found }
         return found
     }

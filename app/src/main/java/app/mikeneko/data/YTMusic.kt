@@ -28,6 +28,7 @@ import org.json.JSONObject
 object YTMusic {
     private const val BASE = "https://music.youtube.com/youtubei/v1/"
     private const val CLIENT_VERSION = "1.20241127.01.00"
+    private const val ANDROID_VERSION = "7.27.52"
     private val JSON = "application/json".toMediaType()
 
     /** Le morceau officiel (celui de l'album, image carrée de la pochette). */
@@ -132,21 +133,45 @@ object YTMusic {
     private suspend fun search(query: String, filter: Filter): List<JSONObject> =
         YTMusicParser.searchItems(call("search", JSONObject().put("query", query).put("params", filter.params)))
 
-    private suspend fun call(endpoint: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+    /**
+     * Les paroles du morceau [videoId] chez YouTube Music (4.0.0) : celles de ce morceau précis, pas d'un
+     * homonyme. Synchronisées ligne par ligne quand YouTube Music les a (elles ne sont données qu'à son
+     * appli Android), sinon le texte seul ; null s'il n'en a pas (vidéo, morceau sans paroles).
+     */
+    suspend fun lyrics(videoId: String): Lyrics? {
+        val id = YTMusicParser.lyricsBrowseId(call("next", JSONObject().put("videoId", videoId))) ?: return null
+        val body = { JSONObject().put("browseId", id) }
+        val synced = runCatching { YTMusicParser.timedLyrics(call("browse", body(), android = true)) }.getOrNull().orEmpty()
+        if (synced.isNotEmpty()) return Lyrics(synced, synced.joinToString("\n") { it.text }, instrumental = false)
+        val plain = YTMusicParser.plainLyrics(call("browse", body())) ?: return null
+        return Lyrics(emptyList(), plain, instrumental = false)
+    }
+
+    /** [android] : le client de l'appli Android de YouTube Music (seul à recevoir les paroles synchronisées). */
+    private suspend fun call(endpoint: String, body: JSONObject, android: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
         val client = JSONObject()
-            .put("clientName", "WEB_REMIX")
-            .put("clientVersion", CLIENT_VERSION)
+            .put("clientName", if (android) "ANDROID_MUSIC" else "WEB_REMIX")
+            .put("clientVersion", if (android) ANDROID_VERSION else CLIENT_VERSION)
             .put("hl", AppLocale.language())
             .put("gl", AppLocale.region())
+        if (android) client.put("androidSdkVersion", 34)
         body.put("context", JSONObject().put("client", client))
         val request = Request.Builder()
             .url("$BASE$endpoint?prettyPrint=false")
             .post(body.toString().toRequestBody(JSON))
-            .header("Origin", "https://music.youtube.com")
-            .header("Referer", "https://music.youtube.com/")
-            .header("User-Agent", NewPipeDownloader.USER_AGENT)
-            .header("X-YouTube-Client-Name", "67")
-            .header("X-YouTube-Client-Version", CLIENT_VERSION)
+            .apply {
+                if (android) {
+                    header("User-Agent", "com.google.android.apps.youtube.music/$ANDROID_VERSION (Linux; U; Android 14) gzip")
+                    header("X-YouTube-Client-Name", "21")
+                    header("X-YouTube-Client-Version", ANDROID_VERSION)
+                } else {
+                    header("Origin", "https://music.youtube.com")
+                    header("Referer", "https://music.youtube.com/")
+                    header("User-Agent", NewPipeDownloader.USER_AGENT)
+                    header("X-YouTube-Client-Name", "67")
+                    header("X-YouTube-Client-Version", CLIENT_VERSION)
+                }
+            }
             .build()
         NewPipeDownloader.client.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "YouTube Music : ${response.code}" }
@@ -406,6 +431,48 @@ internal object YTMusicParser {
     internal fun seconds(text: String): Long = text.split(':').fold(0L) { total, part -> total * 60 + (part.toLongOrNull() ?: 0L) }
 
     private fun JSONObject.browseId(): String? = path("navigationEndpoint", "browseEndpoint")?.optString("browseId")?.ifEmpty { null }
+
+    /** L'onglet « Paroles » de la page de lecture (`next`) : son identifiant `MPLYt…`, s'il y en a. */
+    fun lyricsBrowseId(next: JSONObject): String? = findString(next, "browseId") { it.startsWith("MPLYt") }
+
+    /**
+     * Les paroles synchronisées (réponse du client Android) : `timedLyricsData`, une ligne et son début
+     * en ms. Les « ♪ » (passages sans voix) deviennent des lignes vides, comme dans les fichiers LRC.
+     */
+    fun timedLyrics(root: JSONObject): List<LyricLine> {
+        val lines = findArray(root, "timedLyricsData") ?: return emptyList()
+        return lines.objects().mapNotNull { o ->
+            val start = o.optJSONObject("cueRange")?.optString("startTimeMilliseconds")?.toLongOrNull() ?: return@mapNotNull null
+            val text = o.optString("lyricLine").trim()
+            LyricLine(start, if (text == "♪") "" else text)
+        }.sortedBy { it.timeMs }
+    }
+
+    /** Le texte seul (réponse du client web) : la description du `musicDescriptionShelfRenderer`. */
+    fun plainLyrics(root: JSONObject): String? {
+        val shelf = findObject(root, "musicDescriptionShelfRenderer") ?: return null
+        return shelf.optJSONObject("description")?.optJSONArray("runs")?.objects()
+            ?.joinToString("") { it.optString("text") }?.trim()?.ifEmpty { null }
+    }
+
+    private fun findString(o: Any?, key: String, accept: (String) -> Boolean): String? = when (o) {
+        is JSONObject -> o.optString(key).takeIf { o.opt(key) is String && accept(it) }
+            ?: o.keys().asSequence().firstNotNullOfOrNull { findString(o.opt(it), key, accept) }
+        is JSONArray -> (0 until o.length()).firstNotNullOfOrNull { findString(o.opt(it), key, accept) }
+        else -> null
+    }
+
+    private fun findArray(o: Any?, key: String): JSONArray? = when (o) {
+        is JSONObject -> o.optJSONArray(key) ?: o.keys().asSequence().firstNotNullOfOrNull { findArray(o.opt(it), key) }
+        is JSONArray -> (0 until o.length()).firstNotNullOfOrNull { findArray(o.opt(it), key) }
+        else -> null
+    }
+
+    private fun findObject(o: Any?, key: String): JSONObject? = when (o) {
+        is JSONObject -> o.optJSONObject(key) ?: o.keys().asSequence().firstNotNullOfOrNull { findObject(o.opt(it), key) }
+        is JSONArray -> (0 until o.length()).firstNotNullOfOrNull { findObject(o.opt(it), key) }
+        else -> null
+    }
 
     private fun JSONObject.path(vararg keys: String): JSONObject? {
         var o: JSONObject? = this
