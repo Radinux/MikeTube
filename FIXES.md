@@ -11,6 +11,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTune 4.2.0 (user asked): music genres of artists from MusicBrainz (playlists sorted by genre, genre
   mixes) and listening stats in Settings › Stats (time per day/week/month and hour, top artists, songs and
   genres, most skipped, tempo and keys) (`GenresTest`, `ListeningStatsTest`)
+- [x] MikeTune 4.2.0 (user report): the queue, lyrics and add-to-playlist buttons of the music player looked
+  alike (three icons made of horizontal lines) → a stack of cards, a microphone, a circled « + » (`MkIcons`)
 - [x] MikeTune 4.2.0: a full-screen music player was tried (edge to edge, dock sliding away) and removed: the
   user preferred the window
 - [x] MikeTune 4.2.0 (user report): the progress bars were still not smooth in 4.1.0 (the player position re-read

@@ -80,6 +80,7 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   or month, time of day, top artists, songs and genres, the songs you skip the most, average tempo and
   favourite keys. All computed on the phone from the listening journal.
 - The progress bars of the music player and of the music pill advance at a **constant speed**.
+- New icons for the queue, lyrics and add-to-playlist buttons, which looked alike.
 - Leaving Music now closes the search.
 
 ### 4.1

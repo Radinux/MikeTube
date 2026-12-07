@@ -24,7 +24,9 @@ object MkIcons {
     val Heart = stroke("jaime", "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z")
     val HeartFilled = fill("jaime_plein", "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z")
     val Moon = stroke("minuteur", "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z")
-    val Queue = stroke("file", "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01")
+    // 4.2.0 : file, paroles et ajout à une playlist ne sont plus trois listes de traits qui se ressemblaient
+    // (dans la barre de boutons du lecteur) : une pile de cartes, un micro, un « + » cerclé
+    val Queue = stroke("file", "M7 2h10 M5 6h14 M5 10h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z")
     val Share = stroke("partager", "M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5")
     val Bell = stroke("cloche", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0")
     val BellFilled = fill("cloche_pleine", "M12 2a6 6 0 0 0-6 6c0 7-3 9-3 9h18s-3-2-3-9a6 6 0 0 0-6-6z M10.3 21a1.94 1.94 0 0 0 3.4 0z")
@@ -99,8 +101,8 @@ object MkIcons {
     val Shuffle = stroke("aleatoire", "M16 3h5v5 M4 20L21 3 M21 16v5h-5 M15 15l6 6 M4 4l5 5")
     val Repeat = stroke("repeter", "M17 2l4 4-4 4 M3 11v-1a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3")
     val RepeatOne = stroke("repeter_un", "M17 2l4 4-4 4 M3 11v-1a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3 M11 10h1v4")
-    val Lyrics = stroke("paroles", "M4 6h16M4 10h16M4 14h10M4 18h7 M18 14v6 M18 20a1.6 1.6 0 1 1-3.2 0a1.6 1.6 0 1 1 3.2 0z")
-    val PlaylistAdd = stroke("ajouter_playlist", "M4 6h12M4 11h12M4 16h7 M18 13v7M14.5 16.5h7")
+    val Lyrics = stroke("paroles", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3")
+    val PlaylistAdd = stroke("ajouter_playlist", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M8 12h8 M12 8v8")
     /** Trier (2.15.1) : trois traits de plus en plus courts. */
     val Sort = stroke("trier", "M4 6h16 M7 12h10 M10 18h4")
     val DragHandle = stroke("deplacer", "M5 9h14M5 15h14")
