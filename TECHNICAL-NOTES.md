@@ -1601,13 +1601,19 @@ opens offline and the download does not depend on YouTube Music. A reloaded albu
   builds and music `downloadPlan`s (a video's sound stays the best). Playback uses
   `AppSettings.musicQuality(context)` = mobile setting when `ConnectivityManager.isActiveNetworkMetered`, else the
   Wi-Fi one. Cache keys contain the itag, so another quality is another cache entry; downloaded/cached entries
-  keep playing as they are. Crossfade (`PlayerHolder`, « Le fondu enchaîné »): a 100 ms check while playing; at
-  `fade + CROSSFADE_LEAD_MS` before the end, with a preloaded next item, `tail` (a plain ExoPlayer, no audio focus)
-  gets the leaving item rebuilt from its MediaItem (`customCacheKey` → `MediaSources.cachedAudio` on the music
-  cache, `mikeneko-hors-ligne://` → `OfflineCache.sourceForKey`, local files → `DefaultMediaSourceFactory`),
-  prepared at `position + 400 ms`, started when the main player reaches it; then `jumping = Forward` +
-  `seekToNextMediaItem()` (the usual `adoptPreloaded` path) and an equal-power volume ramp. `endCrossfade()` in
-  `play()` and `stop()`; `player.volume` is otherwise always 1.
+  keep playing as they are. Crossfade (`PlayerHolder`, « Le fondu enchaîné », redone in 4.2.1): a 100 ms check
+  while playing; at `fade + CROSSFADE_PREPARE_MS` (3 s) before the end, with a preloaded next item, `incoming` (a
+  plain ExoPlayer, no audio focus, same effects and speed) prepares the NEXT item from its MediaItem
+  (`customCacheKey` → `MediaSources.cachedAudio` on the music cache, `mikeneko-hors-ligne://` →
+  `OfflineCache.sourceForKey`, local files → `DefaultMediaSourceFactory`) at 0, paused. At `fade` before the end it
+  starts; the main player keeps playing the leaving song untouched to its natural end; equal-power ramps driven by
+  the leaving song's position (so they follow speed and stalls). At the auto transition the main player is on the
+  next item (the usual `adoptPreloaded` path) at volume 0: `handOver` seeks it to `incoming`'s position + the
+  measured seek latency, checks the offset after 350 ms, retries with the corrected latency (4 tries), and once
+  within 12 ms crosses the two copies of the same song over 120 ms; else a plain seek to `incoming`'s position.
+  One try per track end (`crossfadeTried`). Until 4.2.1 the main player jumped to the next song at the start of the
+  fade and the leaving song was restarted in the second player, an audible splice at full volume.
+  `endCrossfade()` in `play()`, `stop()`, cast and the song-change fade; `player.volume` is otherwise always 1.
 
 ## 8 bis. One import button and the `.mikeneko` file (3.7.0)
 

@@ -13,6 +13,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
   genres, most skipped, tempo and keys) (`GenresTest`, `ListeningStatsTest`)
 - [x] MikeTune 4.2.0 (user report): the queue, lyrics and add-to-playlist buttons of the music player looked
   alike (three icons made of horizontal lines) → a stack of cards, a microphone, a circled « + » (`MkIcons`)
+- [ ] MikeTune 4.2.1 (user report: the crossfade was bad): redone the way the user describes it — the current song
+  plays to its natural end in the main player while fading out, the next one starts from the beginning in a second
+  player while fading in; then the main player takes the next song over, muted, lined up on the second player
+  (measured seek latency, ≤ 12 ms) and crosses over in 120 ms. Before, the leaving song was restarted in the second
+  player at the start of the fade, an audible splice — to check by ear
 - [x] MikeTune 4.2.1 (user asked): a new launcher icon for MikeTune, drawn by the author (a vinyl record with a
   calico cat head on the label, pink background), polished (calico colours, grooves, soft sheen, each ear in one
   piece); source `docs/miketune-logo.svg`, bitmap foreground and themed-icon layer in `src/tune/res`; MikeTube

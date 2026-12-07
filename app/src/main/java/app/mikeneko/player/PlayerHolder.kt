@@ -956,18 +956,24 @@ object PlayerHolder {
         }
     }
 
-    // ---- Le fondu enchaîné (3.2.0) ----
+    // ---- Le fondu enchaîné (3.2.0 ; refait en 4.2.1) ----
     //
-    // Les dernières secondes d'un morceau ([AppSettings.crossfadeSeconds]) : le suivant, déjà préparé,
-    // part dans le lecteur principal (qui passe donc au morceau suivant, file et écran compris), pendant
-    // qu'un second lecteur, [tail], finit le morceau qu'on quitte. Les deux volumes se croisent (à
-    // puissance égale : pas de creux au milieu). Seulement pour la musique, quand le suivant est
-    // préparé (pas en « répéter le morceau », ni au bout de la file, ni avec le minuteur « fin du morceau »).
+    // Les dernières secondes d'un morceau ([AppSettings.crossfadeSeconds]) : le morceau en cours finit
+    // tranquillement dans le lecteur principal, sans être touché, en baissant ; le suivant démarre du début
+    // dans un second lecteur, [incoming], en montant (à puissance égale : pas de creux au milieu). Quand le
+    // premier est fini, le lecteur principal passe au suivant (file et écran compris), muet, se cale à
+    // l'endroit où en est [incoming], puis reprend la main par un fondu très court entre les deux copies du
+    // même morceau. Avant 4.2.1, c'était l'inverse : le principal sautait au suivant dès le début du fondu et
+    // le morceau qu'on quittait était repris dans le second lecteur, avec un raccord audible à plein volume.
+    // Seulement pour la musique, quand le suivant est préparé (pas en « répéter le morceau », ni au bout de
+    // la file).
 
-    private var tail: ExoPlayer? = null
-    /** Le lecteur du morceau qu'on quitte est préparé ce temps-là avant le début du fondu. */
-    private val CROSSFADE_LEAD_MS = 400L
+    private var incoming: ExoPlayer? = null
+    /** Le second lecteur est préparé ce temps-là avant le début du fondu. */
+    private const val CROSSFADE_PREPARE_MS = 3_000L
     private var crossfadeJob: Job? = null
+    /** Le morceau pour lequel un fondu a déjà été tenté (un seul essai par fin de morceau). */
+    private var crossfadeTried: MediaItem? = null
 
     private fun watchCrossfade() {
         scope.launch {
@@ -992,80 +998,104 @@ object PlayerHolder {
         val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
         if (duration < fade * 2 + 5_000) return // un morceau très court : pas de fondu
         val remaining = duration - p.currentPosition
-        if (remaining > fade + CROSSFADE_LEAD_MS || remaining < 1_500) return
+        if (remaining > fade + CROSSFADE_PREPARE_MS || remaining < 1_500) return
         val context = appContext ?: return
+        if (crossfadeTried === p.currentMediaItem) return
+        crossfadeTried = p.currentMediaItem
         crossfadeJob = scope.launch {
             try {
-                crossfade(context, p, minOf(fade, remaining - CROSSFADE_LEAD_MS).coerceAtLeast(1_000))
+                crossfade(context, p, duration, fade)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // (un fondu raté ne doit jamais couper la musique)
             } finally {
-                releaseTail()
+                releaseIncoming()
+                if (player === p) p.volume = 1f
             }
         }
     }
 
-    private suspend fun crossfade(context: Context, p: ExoPlayer, fade: Long) {
+    private suspend fun crossfade(context: Context, p: ExoPlayer, duration: Long, fadeMs: Long) {
         val index = p.currentMediaItemIndex
-        val t = startTail(context, p, CROSSFADE_LEAD_MS, readyWithinMs = 2_000) { tail = it } ?: return
-        // Entre-temps : un autre morceau, une pause, un saut en arrière… pas de fondu
-        if (player !== p || p.currentMediaItemIndex != index || !p.playWhenReady || preloaded == null) return
-        if (p.mediaItemCount <= index + 1) return
+        val next = p.getMediaItemAt(index + 1)
+        val source = tailSource(context, next) ?: return
+        // Le suivant, prêt au début, en pause
+        val b = ExoPlayer.Builder(context, EffectsRenderersFactory(context))
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
+            .build()
+        incoming = b
+        b.playbackParameters = p.playbackParameters
+        b.volume = 0f
+        b.setMediaSource(source)
+        b.prepare()
+        fun same() = player === p && p.playWhenReady && p.currentMediaItemIndex == index
+        // Jusqu'au début du fondu ; un saut en arrière, une pause, un autre morceau : pas de fondu
+        while (true) {
+            if (!same()) return
+            val remaining = duration - p.currentPosition
+            if (remaining > fadeMs + CROSSFADE_PREPARE_MS + 500) return
+            if (remaining <= fadeMs) break
+            delay(10)
+        }
+        if (b.playbackState != Player.STATE_READY) return // pas prêt à temps : enchaînement normal
+        val fade = (duration - p.currentPosition).coerceAtLeast(500)
+        b.play()
+        // Le fondu, réglé sur le temps du morceau qui finit (il suit la vitesse et une attente de chargement)
+        while (true) {
+            if (player !== p || !p.playWhenReady) return
+            if (p.currentMediaItemIndex != index) break // fini : le principal est passé au suivant
+            val left = duration - p.currentPosition
+            val f = (1f - left.toFloat() / fade).coerceIn(0f, 1f)
+            p.volume = if (left < 120) 0f else kotlin.math.cos(f * Math.PI / 2).toFloat()
+            b.volume = kotlin.math.sin(f * Math.PI / 2).toFloat()
+            delay(15)
+        }
         p.volume = 0f
-        jumping = Jump.Forward
-        p.seekToNextMediaItem()
-        val arrived = p.currentMediaItemIndex
-        val start = android.os.SystemClock.uptimeMillis()
-        try {
-            while (true) {
-                val f = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / fade).coerceIn(0f, 1f)
-                // Mis en pause pendant le fondu : le morceau qu'on quitte s'arrête là. 3.8.0 : un autre morceau
-                // choisi pendant le fondu aussi (avant, la fin du morceau d'avant continuait par-dessus)
-                if (player !== p || !p.playWhenReady || p.currentMediaItemIndex != arrived) break
-                p.volume = kotlin.math.sin(f * Math.PI / 2).toFloat()
-                t.volume = kotlin.math.cos(f * Math.PI / 2).toFloat()
-                if (f >= 1f) break
-                delay(30)
+        b.volume = 1f
+        if (p.currentMediaItemIndex != index + 1) return
+        handOver(p, b, index + 1)
+    }
+
+    /**
+     * Le principal, muet, sur le morceau que joue [b] : il se cale à l'endroit où en est [b] (à quelques
+     * millisecondes près : on mesure le retard d'un saut, puis on vise en en tenant compte), puis reprend le
+     * son par un fondu de [HANDOVER_MS] entre les deux copies du même morceau.
+     */
+    private suspend fun handOver(p: ExoPlayer, b: ExoPlayer, index: Int) {
+        fun same() = player === p && p.playWhenReady && p.currentMediaItemIndex == index
+        var latency = 250L // le retard d'un saut (temps du morceau), mesuré au premier essai
+        repeat(4) {
+            if (!same()) return
+            p.seekTo(b.currentPosition + latency)
+            withTimeoutOrNull(3_000) { while (!(p.playbackState == Player.STATE_READY && p.isPlaying)) delay(10) } ?: return
+            delay(350) // la position annoncée se stabilise
+            if (!same()) return
+            val offset = p.currentPosition - b.currentPosition // > 0 : le principal est en avance
+            if (kotlin.math.abs(offset) <= HANDOVER_TOLERANCE_MS) {
+                val start = android.os.SystemClock.uptimeMillis()
+                while (true) {
+                    if (!same()) return
+                    val f = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / HANDOVER_MS).coerceIn(0f, 1f)
+                    p.volume = kotlin.math.sin(f * Math.PI / 2).toFloat()
+                    b.volume = kotlin.math.cos(f * Math.PI / 2).toFloat()
+                    if (f >= 1f) break
+                    delay(8)
+                }
+                p.volume = 1f
+                return
             }
-        } finally {
+            latency = (latency - offset).coerceIn(0, 1_500)
+        }
+        // Pas réussi à se caler : raccord simple, à l'endroit où en est le second lecteur
+        if (same()) {
+            p.seekTo(b.currentPosition)
             p.volume = 1f
         }
     }
 
-    /**
-     * Le morceau en cours, repris dans un second lecteur (mêmes effets audio et vitesse), lancé pile à
-     * l'endroit où en est le lecteur principal, [leadMs] plus tard (le temps qu'il soit prêt). Null s'il
-     * n'est pas prêt dans [readyWithinMs] ou si le morceau a changé entre-temps. [keep] reçoit le lecteur
-     * dès sa création (pour pouvoir l'arrêter de dehors).
-     */
-    private suspend fun startTail(context: Context, p: ExoPlayer, leadMs: Long, readyWithinMs: Long, keep: (ExoPlayer) -> Unit): ExoPlayer? {
-        val leaving = p.currentMediaItem ?: return null
-        val source = tailSource(context, leaving) ?: return null
-        val index = p.currentMediaItemIndex
-        val t = ExoPlayer.Builder(context, EffectsRenderersFactory(context))
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
-            .build()
-        keep(t)
-        t.playbackParameters = p.playbackParameters
-        // Prêt un peu en avance, à l'endroit où en sera le morceau, puis lancé pile à ce moment-là
-        var target = p.currentPosition + leadMs
-        t.setMediaSource(source, target)
-        t.prepare()
-        repeat(3) {
-            withTimeoutOrNull(readyWithinMs) { while (t.playbackState != Player.STATE_READY) delay(15) } ?: return null
-            if (p.currentPosition <= target) return@repeat
-            // Prêt trop tard : on le recale un peu plus loin
-            target = p.currentPosition + leadMs
-            t.seekTo(target)
-        }
-        val reached = withTimeoutOrNull(leadMs + 1_000) { while (p.currentPosition < target) delay(4) }
-        if (reached == null || player !== p || p.currentMediaItemIndex != index) return null
-        t.volume = 1f
-        t.play()
-        return t
-    }
+    private const val HANDOVER_MS = 120L
+    private const val HANDOVER_TOLERANCE_MS = 12L
 
     // ---- Le fondu au changement de morceau (3.8.0 ; 3.8.1 : un simple fondu rapide) ----
     //
@@ -1128,7 +1158,7 @@ object PlayerHolder {
         if (active) player?.volume = 1f
     }
 
-    /** Le son du morceau en cours pour [tail] : depuis le cache (lu en entier pendant sa lecture), ou le fichier du téléphone. */
+    /** Le son d'un morceau de la file pour [incoming] : depuis le cache (avec le réseau derrière), ou le fichier du téléphone. */
     @OptIn(UnstableApi::class)
     private fun tailSource(context: Context, item: MediaItem): MediaSource? {
         val config = item.localConfiguration ?: return null
@@ -1140,17 +1170,17 @@ object PlayerHolder {
         }
     }
 
-    private fun releaseTail() {
-        tail?.release()
-        tail = null
+    private fun releaseIncoming() {
+        incoming?.release()
+        incoming = null
     }
 
-    /** Arrête un fondu en cours : le morceau qu'on quittait se tait, le principal reprend tout son volume. */
+    /** Arrête un fondu en cours : le second lecteur se tait, le principal reprend tout son volume. */
     private fun endCrossfade() {
-        val active = crossfadeJob != null || tail != null
+        val active = crossfadeJob != null || incoming != null
         crossfadeJob?.cancel()
         crossfadeJob = null
-        releaseTail()
+        releaseIncoming()
         // (seulement si un fondu tournait : sinon, il couperait le fondu de changement de morceau)
         if (active) player?.volume = 1f
     }
