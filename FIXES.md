@@ -13,6 +13,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
   genres, most skipped, tempo and keys) (`GenresTest`, `ListeningStatsTest`)
 - [x] MikeTune 4.2.0 (user report): the queue, lyrics and add-to-playlist buttons of the music player looked
   alike (three icons made of horizontal lines) → a stack of cards, a microphone, a circled « + » (`MkIcons`)
+- [x] MikeTune 4.2.1 (user asked): a new launcher icon for MikeTune, drawn by the author (a vinyl record with a
+  calico cat head on the label, pink background), polished (calico colours, grooves, soft sheen, each ear in one
+  piece); source `docs/miketune-logo.svg`, bitmap foreground and themed-icon layer in `src/tune/res`; MikeTube
+  keeps the cat head
 - [x] MikeTune 4.2.0 (user report): the player's artist card kept the previous artist's photo after a track
   change (and the artist page opened from it showed that artist's name over the new artist's songs):
   `produceState` keeps its value when its keys change, and only fetched when the value was null → keyed on the
