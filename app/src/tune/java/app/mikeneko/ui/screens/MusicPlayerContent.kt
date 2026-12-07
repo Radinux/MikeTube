@@ -42,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -393,10 +394,14 @@ private fun MusicDetails(now: NowPlaying?, wanted: Boolean, onOpenArtist: (Chann
         value = null
         if (asked && !now.live) value = runCatching { Music.albumOf(artist, now.description, now.albumId) }.getOrNull()
     }
-    // L'artiste de YouTube Music (4.0.0) : sa photo vient de sa page (pas de la chaîne qui a mis la vidéo en ligne)
-    val artistPage by produceState(now.artistId?.let { YTMusic.cachedArtist(it) }, now.artistId, asked) {
-        val id = now.artistId
-        if (id != null && value == null && asked) value = runCatching { YTMusic.artist(id) }.getOrNull()
+    // L'artiste de YouTube Music (4.0.0) : sa photo vient de sa page (pas de la chaîne qui a mis la vidéo en ligne).
+    // remember(artistId) (4.2.0) : produceState garde sa valeur quand ses clés changent, et la carte gardait la page
+    // de l'artiste du morceau d'avant (sa photo, et son nom sur la page ouverte depuis la carte)
+    val artistPage by key(now.artistId) {
+        produceState(now.artistId?.let { YTMusic.cachedArtist(it) }, asked) {
+            val id = now.artistId
+            if (id != null && value == null && asked) value = runCatching { YTMusic.artist(id) }.getOrNull()
+        }
     }
     val avatar = artistPage?.avatar ?: now.channelAvatar
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

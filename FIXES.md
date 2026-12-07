@@ -13,6 +13,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
   genres, most skipped, tempo and keys) (`GenresTest`, `ListeningStatsTest`)
 - [x] MikeTune 4.2.0 (user report): the queue, lyrics and add-to-playlist buttons of the music player looked
   alike (three icons made of horizontal lines) → a stack of cards, a microphone, a circled « + » (`MkIcons`)
+- [x] MikeTune 4.2.0 (user report): the player's artist card kept the previous artist's photo after a track
+  change (and the artist page opened from it showed that artist's name over the new artist's songs):
+  `produceState` keeps its value when its keys change, and only fetched when the value was null → keyed on the
+  artist id
 - [x] MikeTune 4.2.0: a full-screen music player was tried (edge to edge, dock sliding away) and removed: the
   user preferred the window
 - [x] MikeTune 4.2.0 (user report): the progress bars were still not smooth in 4.1.0 (the player position re-read

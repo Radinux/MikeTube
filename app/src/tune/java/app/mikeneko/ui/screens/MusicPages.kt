@@ -229,6 +229,8 @@ private fun ArtistContent(state: MusicState, artist: ChannelItem) {
     val id = artist.channelId
     var pageDone by remember(id) { mutableStateOf(id == null || YTMusic.cachedArtist(id) != null) }
     val page by produceState(id?.let { YTMusic.cachedArtist(it) }, id) {
+        // Repartir de zéro quand l'artiste change (4.2.0) : produceState garde la valeur de l'artiste d'avant
+        value = id?.let { YTMusic.cachedArtist(it) }
         if (id != null && value == null) value = runCatching { YTMusic.artist(id) }.getOrNull()
         pageDone = true
     }
