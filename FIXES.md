@@ -13,6 +13,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
   genres, most skipped, tempo and keys) (`GenresTest`, `ListeningStatsTest`)
 - [x] MikeTune 4.2.0 (user report): the queue, lyrics and add-to-playlist buttons of the music player looked
   alike (three icons made of horizontal lines) → a stack of cards, a microphone, a circled « + » (`MkIcons`)
+- [x] MikeTube 4.0.1 (user asked): its own launcher icon — a calico cat head shaped like a play button (rounded
+  rectangle whose top corners become ears, red play triangle, whiskers) on red; vector foreground and themed-icon
+  layer in `src/tube/res` (inside the 66 dp safe zone). Kept as an evocation, not a copy of YouTube's logo
 - [ ] MikeTune 4.2.3 (user report: a wrong translation of Japanese lyrics): human translations from Genius for
   lyrics in kana / kanji / hangul (`GeniusLyrics`, `GeniusLyricsTest`) — search by artist + title, the song's
   `translation_songs` in the app language else English (then English → app language by the machine
