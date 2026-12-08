@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -86,6 +87,9 @@ import java.time.LocalTime
 @Composable
 internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int) -> Unit) {
     val context = LocalContext.current
+    // L'accueil de la Musique est prêt tout de suite (playlists, favoris, suggestions gardées) : l'écran de
+    // démarrage peut partir (4.2.1 ; avant, MikeTune ne le prévenait jamais et il restait ses 4 s maximum)
+    LaunchedEffect(Unit) { app.mikeneko.ui.BootScreen.ready() }
     val favorites by remember { Favorites.get(context) }.items.collectAsState()
     val playlists by remember { Playlists.get(context) }.items.collectAsState()
     val recent by remember { MusicHistory.get(context) }.items.collectAsState()

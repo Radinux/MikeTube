@@ -1,5 +1,6 @@
 package app.mikeneko
 
+import androidx.compose.foundation.layout.size
 import app.mikeneko.ui.screens.MusicSheet
 
 /** Ce que le code commun demande à MikeTune (4.0.0 : chaque appli a ses propres écrans). */
@@ -38,4 +39,11 @@ object Flavor {
 
     /** Un travail en fond à ne pas couper (l'import de playlists). */
     fun busy(): Boolean = app.mikeneko.data.PlaylistImport.busy
+
+    /** Le logo de l'écran de démarrage (4.2.1) : le vinyle de l'icône, qui se met à tourner. */
+    @androidx.compose.runtime.Composable
+    fun BootLogo(modifier: androidx.compose.ui.Modifier) = app.mikeneko.ui.BootVinyl(modifier.size(BOOT_LOGO_SIZE))
+
+    /** La taille du vinyle, la même que dans drawable/splash_icon.xml (160 dp sur 288). */
+    val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(160f)
 }

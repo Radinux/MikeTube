@@ -1310,6 +1310,13 @@ users: the point is to take them from the videos really watched.
   the 288 dp icon area, centred) and the overlay draws the same 110 dp cat at the window centre on the
   same `#141210` (even with pure black on). The ring follows real time (`SystemClock`, not the
   animation clock): `0.9 × (1 − e^(−t/1.4 s))`, then 400 ms (Compose time) to full.
+  4.2.2: the logo comes from `Flavor.BootLogo` / `Flavor.BOOT_LOGO_SIZE` (ring = logo + 40 dp). MikeTube: the
+  110 dp cat as above. MikeTune: `ui/BootVinyl.kt`, 160 dp — `boot_vinyl_disc` (the record of
+  `docs/miketune-logo.svg` without its sheen, cropped to the disc) turned by `rotationZ` from frame time,
+  smoothstep spin-up to 200°/s (33⅓ rpm) in 0.8 s, under a still `boot_vinyl_sheen`; its
+  `drawable/splash_icon.xml` insets `splash_vinyl` (record + sheen) by 22.22 % (160 of 288 dp), so Android's
+  splash and the overlay match at angle 0. WebP, xxhdpi + xxxhdpi. `MusicHome` calls `BootScreen.ready()` on
+  first composition (MikeTune never called it before, so it always waited the 4 s maximum).
 - 3.0.2: `BarsGlow` (FullscreenPlayer.kt): `PlayerHolder.videoAspect` (from `onVideoSizeChanged`) gives
   the Fit rect of the picture; the backdrop layer (whole screen, bars included) is scaled around the
   centre so the picture covers the screen ×1.1, recorded into a 1/8 layer with a 36 dp / 8 blur

@@ -31,7 +31,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.mikeneko.ui.components.Mascot
 import app.mikeneko.ui.theme.Pelage
 import app.mikeneko.ui.theme.Rounded
 import kotlin.math.exp
@@ -42,7 +41,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * L'écran de démarrage (3.0.2) : au lancement de l'appli, Mikeneko et son nom sur le fond, le temps
+ * L'écran de démarrage (3.0.2) : au lancement de l'appli, le logo et son nom sur le fond, le temps
  * que l'accueil ait ses vidéos, puis il s'efface en grandissant un peu. Cache la page encore vide
  * et le chat qui rebondit. Une seule fois par lancement : revenir dans l'appli déjà ouverte, ou la
  * tourner, ne le remontre pas.
@@ -103,9 +102,9 @@ object BootScreen {
                 scaleX = scale
                 scaleY = scale
             }
-            // Le chat pile à la place de celui d'Android (centré, CAT_SIZE) : on passe de l'un à l'autre
-            // sans saut ; le nom apparaît dessous
-            Mascot(grown, size = CAT_SIZE)
+            // Le logo pile à la place de celui d'Android (centré, à la même taille) : on passe de l'un à
+            // l'autre sans saut ; le nom apparaît dessous. MikeTube : le chat ; MikeTune : le vinyle (4.2.1)
+            app.mikeneko.Flavor.BootLogo(grown)
             // Le cercle de progression : un anneau pâle, rempli dans la couleur d'accent depuis le haut.
             // Il n'est pas sur l'écran d'Android : il apparaît en fondu avec le nom
             Canvas(grown.size(RING_SIZE).graphicsLayer { alpha = name.value }) {
@@ -131,9 +130,8 @@ object BootScreen {
         }
     }
 
-    /** La taille du chat, la même que dans drawable/splash_icon.xml (110 dp sur 288). */
-    private val CAT_SIZE = 110.dp
-    private val RING_SIZE = 150.dp
+    /** L'anneau, 40 dp de plus que le logo (la taille du logo : Flavor.BOOT_LOGO_SIZE). */
+    private val RING_SIZE = app.mikeneko.Flavor.BOOT_LOGO_SIZE + 40.dp
     private val RING_STROKE = 4.dp
     private val SPLASH_BACKGROUND = Color(0xFF141210)
     private const val MAX_WAIT_MS = 4_000L

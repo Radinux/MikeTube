@@ -27,4 +27,10 @@ object Flavor {
 
     /** Pas de travail en fond propre à MikeTube. */
     fun busy(): Boolean = false
+
+    /** Le logo de l'écran de démarrage : le chat (la même taille que dans drawable/splash_icon.xml). */
+    @androidx.compose.runtime.Composable
+    fun BootLogo(modifier: androidx.compose.ui.Modifier) = app.mikeneko.ui.components.Mascot(modifier, size = BOOT_LOGO_SIZE)
+
+    val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(110f)
 }

@@ -13,6 +13,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
   genres, most skipped, tempo and keys) (`GenresTest`, `ListeningStatsTest`)
 - [x] MikeTune 4.2.0 (user report): the queue, lyrics and add-to-playlist buttons of the music player looked
   alike (three icons made of horizontal lines) → a stack of cards, a microphone, a circled « + » (`MkIcons`)
+- [x] MikeTune 4.2.2 (user asked): new boot animation for MikeTune — the vinyl of the icon instead of the cat, on
+  Android's splash screen (`src/tune/res/drawable/splash_icon.xml`, 160 dp of 288) then in `BootScreen` at the same
+  place, where it spins up like a turntable to 33⅓ rpm while its sheen stays still (`ui/BootVinyl.kt`,
+  `Flavor.BootLogo`); MikeTube keeps the cat. Also: MikeTune never called `BootScreen.ready()`, so the boot screen
+  always stayed its 4 s maximum; the music home now calls it
 - [ ] MikeTune 4.2.1 (user report: the crossfade was bad): redone the way the user describes it — the current song
   plays to its natural end in the main player while fading out, the next one starts from the beginning in a second
   player while fading in; then the main player takes the next song over, muted, lined up on the second player

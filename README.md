@@ -82,6 +82,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - The progress bars of the music player and of the music pill advance at a **constant speed**.
 - The **crossfade** is redone: the song plays to its end while fading out, and the next one fades in from its
   start over the chosen time.
+- MikeTune has a **new icon** (a vinyl record with a calico cat on its label) and a new **boot animation**: the
+  record spins up like on a turntable. It also starts faster: the boot screen no longer waits 4 seconds.
 - New icons for the queue, lyrics and add-to-playlist buttons, which looked alike.
 - Leaving Music now closes the search.
 
