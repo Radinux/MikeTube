@@ -68,12 +68,16 @@ class PresetAudioProcessor(private val which: () -> AudioPreset = { AudioEffects
     private val frame = FloatArray(2)
 
     // 3.6.0 : au changement de préréglage en pleine lecture, l'ancien son (son effet, ou le son d'origine)
-    // se fond dans le nouveau en quelques millisecondes, au lieu d'un saut qui pouvait claquer
+    // se fond dans le nouveau, au lieu d'un saut qui pouvait claquer. 4.2.7 : en 2 s, pour qu'on entende
+    // le passage d'un son à l'autre. Changé encore pendant un fondu : chaque son qui part garde sa part
+    // du moment et s'efface à la même vitesse ; le nouveau prend le reste (pas de saut, même en passant
+    // vite d'un préréglage à l'autre).
     private var shown: AudioPreset? = null // le préréglage du dernier tampon (null : rien n'a encore joué)
-    private var fadeFrom: EffectChain? = null // la chaîne qui s'efface (null : le son d'origine)
-    private var fadeLeft = 0
-    private var fadeTotal = 1
+    private class Leaving(val chain: EffectChain?, var weight: Float) // chain null : le son d'origine
+    private val leaving = ArrayList<Leaving>()
+    private var fadeStep = 0f // part perdue par trame (1 / durée du fondu en trames)
     private val old = FloatArray(2)
+    private val mix = FloatArray(2)
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         val encoding = inputAudioFormat.encoding
@@ -94,9 +98,15 @@ class PresetAudioProcessor(private val which: () -> AudioPreset = { AudioEffects
         var current = chain
         val sameRate = current == null || current.sampleRate == format.sampleRate
         if (shown != null && shown != preset && sameRate) {
-            fadeFrom = current
-            fadeTotal = (format.sampleRate * FADE_SECONDS).toInt().coerceAtLeast(1)
-            fadeLeft = fadeTotal
+            // Le son qui jouait part avec la part qu'il avait (tout, hors fondu en cours)
+            val share = 1f - leaving.sumOf { smooth(it.weight).toDouble() }.toFloat()
+            leaving += Leaving(current, unsmooth(share))
+            leaving.removeAll { it.weight <= 0f }
+            // Au plus 4 sons à la fois (chacun calcule son effet) : le plus effacé part
+            while (leaving.size > MAX_LEAVING) leaving.remove(leaving.minBy { it.weight })
+            fadeStep = 1f / (format.sampleRate * FADE_SECONDS).toFloat().coerceAtLeast(1f)
+        } else if (!sameRate) {
+            leaving.clear()
         }
         shown = preset
         if (preset != AudioPreset.Normal && (current == null || current.preset != preset || current.sampleRate != format.sampleRate)) {
@@ -114,14 +124,24 @@ class PresetAudioProcessor(private val which: () -> AudioPreset = { AudioEffects
             frame[0] = l
             frame[1] = r
             current?.process(frame)
-            if (fadeLeft > 0) {
-                old[0] = l
-                old[1] = r
-                fadeFrom?.process(old)
-                val t = fadeLeft.toFloat() / fadeTotal // la part de l'ancien son : de 1 à 0
-                frame[0] += (old[0] - frame[0]) * t
-                frame[1] += (old[1] - frame[1]) * t
-                if (--fadeLeft == 0) fadeFrom = null
+            if (leaving.isNotEmpty()) {
+                // nouveau × (1 − Σ parts) + Σ ancien × part ; les parts suivent une courbe douce (début et fin lents)
+                var rest = 1f
+                mix[0] = 0f
+                mix[1] = 0f
+                for (layer in leaving) {
+                    old[0] = l
+                    old[1] = r
+                    layer.chain?.process(old)
+                    val w = smooth(layer.weight)
+                    mix[0] += old[0] * w
+                    mix[1] += old[1] * w
+                    rest -= w
+                    layer.weight -= fadeStep
+                }
+                frame[0] = frame[0] * rest + mix[0]
+                frame[1] = frame[1] * rest + mix[1]
+                leaving.removeAll { it.weight <= 0f }
             }
             if (float) {
                 out.putFloat(frame[0])
@@ -147,14 +167,23 @@ class PresetAudioProcessor(private val which: () -> AudioPreset = { AudioEffects
     }
 
     private fun endFade() {
-        fadeFrom = null
-        fadeLeft = 0
+        leaving.clear()
     }
+
+    /** 0 → 0, 1 → 1, lent aux deux bouts (le son ne bascule pas d'un coup au début ni à la fin du fondu). */
+    private fun smooth(x: Float): Float {
+        val t = x.coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    /** L'inverse de [smooth] : la position sur la courbe qui donne cette part. */
+    private fun unsmooth(y: Float): Float = (0.5 - sin(kotlin.math.asin(1.0 - 2.0 * y.coerceIn(0f, 1f)) / 3.0)).toFloat()
 
     private fun toShort(x: Float): Short = (x.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
 
     private companion object {
-        const val FADE_SECONDS = 0.008
+        const val FADE_SECONDS = 2.0
+        const val MAX_LEAVING = 4
     }
 }
 
@@ -554,7 +583,10 @@ class EffectChain(val preset: AudioPreset, val sampleRate: Int) {
         when (preset) {
             AudioPreset.Normal -> Unit
             AudioPreset.Slowed -> {
-                eq(Biquad.lowPass(fs, 10_000.0, 0.6), Biquad.lowShelf(fs, 120.0, 2.0))
+                // 4.2.7 : moins étouffé. Le ralenti (×0,85) descend déjà tout le spectre ; le passe-bas à 10 kHz
+                // (qui commençait à mordre vers 5 kHz) est retiré, les aigus remontés un peu (+3 dB au-dessus
+                // de 5 kHz) pour garder l'air et la voix claire, les basses moins poussées (+2 → +1 dB)
+                eq(Biquad.highShelf(fs, 5_000.0, 3.0), Biquad.lowShelf(fs, 120.0, 1.0))
                 preGain = db(-2.0)
                 reverb = Reverb(fs, 2.6, 0.20f, 180.0) // 3.4.0 : 0,25 → 0,20 (un peu moins de réverbération)
             }

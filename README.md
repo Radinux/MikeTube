@@ -90,6 +90,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   accurate than translating straight from Japanese. Lines Genius doesn't have keep the automatic translation.
 - Lyrics are now found for songs whose title names the guest in YouTube's language (« (with …) », « (avec …) »…),
   and Genius finds more songs (title in another script, artist spelt differently).
+- Switching audio effects now takes 2 seconds: the old sound melts into the new one and the speed glides like a
+  turntable, so you hear the change. Slowed + Reverb is less muffled.
 - MikeTune's mixes and « For you » now come from YouTube Music's radio: official songs with their album cover,
   instead of music videos. The same song no longer shows up twice with two different covers.
 - **A new tutorial for each app**: MikeTune presents lyrics, sound effects, crossfade and stats instead of the video

@@ -16,6 +16,15 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTube 4.0.1 (user asked): its own launcher icon — a calico cat head shaped like a play button (rounded
   rectangle whose top corners become ears, red play triangle, whiskers) on red; vector foreground and themed-icon
   layer in `src/tube/res` (inside the 66 dp safe zone). Kept as an evocation, not a copy of YouTube's logo
+- [x] MikeTune 4.2.7 (user asked): 2 s transitions between audio presets, to hear the change. In
+  `PresetAudioProcessor` the old sound (its effect chain, or the dry sound) fades into the new one over 2 s
+  (was 8 ms), on a smoothstep curve; switching again mid-fade keeps every leaving sound at its current share
+  (`Leaving` layers, the new one's share placed with `unsmooth`), all fading at the same rate (at most 4), so
+  quick switches never jump. The preset speed / pitch (Slowed, Sped Up, Nightcore, Lo-Fi) glides over the same
+  2 s (`PlayerHolder.fxSpeed`, 40 ms steps, only while playing). (`switchingPresetFadesOverTwoSeconds`; the
+  « no jump » test still passes with switches every 0.1 s)
+- [x] MikeTune 4.2.7 (user report: Slowed + Reverb a bit too muffled): the 10 kHz low-pass (biting from about
+  5 kHz, on top of the ×0.85 pitch drop) is removed, +3 dB high shelf above 5 kHz, low shelf +2 → +1 dB
 - [x] MikeTune 4.2.6 (user report: the chorus of « ループザルーム » kept the machine translation though Genius has
   it): Genius' original chorus has 6 lines, its English translation 4, our (LRCLIB) lyrics 4 — sections with
   different line counts were dropped. `GeniusLyrics.blocks`: those sections as (whole text key, translated

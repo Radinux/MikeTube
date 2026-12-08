@@ -135,6 +135,46 @@ class AudioEffectsTest {
         assertTrue("saut de $worst au changement de préréglage", worst < 0.03f)
     }
 
+    /** 4.2.7 : le passage d'un préréglage à l'autre dure 2 s (on l'entend), et finit bien sur le nouveau. */
+    @Test fun switchingPresetFadesOverTwoSeconds() {
+        var preset = AudioPreset.Normal
+        val processor = PresetAudioProcessor { preset }
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT))
+        processor.flush()
+        var n = 0
+        // Le niveau (crête) d'un sinus de 6 kHz sur [frames] trames : Muffled le coupe presque entièrement
+        fun peak(frames: Int): Float {
+            var peak = 0f
+            var left = frames
+            while (left > 0) {
+                val chunk = minOf(left, 2_400)
+                val input = ByteBuffer.allocateDirect(chunk * 8).order(ByteOrder.nativeOrder())
+                repeat(chunk) {
+                    val x = (0.5 * sin(2 * PI * 6_000 * n++ / 48_000.0)).toFloat()
+                    input.putFloat(x)
+                    input.putFloat(x)
+                }
+                input.flip()
+                processor.queueInput(input)
+                val output = processor.output.order(ByteOrder.nativeOrder())
+                while (output.remaining() >= 8) {
+                    peak = maxOf(peak, abs(output.float))
+                    output.float
+                }
+                left -= chunk
+            }
+            return peak
+        }
+        val before = peak(9_600)
+        preset = AudioPreset.Muffled
+        peak(24_000) // les 0,5 premières secondes
+        val half = peak(4_800) // vers 0,6 s : encore une bonne part du son d'avant
+        peak(57_600) // jusqu'à 1,9 s
+        val after = peak(48_000) // après 2 s : le nouveau son seul
+        assertTrue("le fondu est trop court ($before → $half)", half > before * 0.4f)
+        assertTrue("le fondu ne finit pas ($after)", after < before * 0.1f)
+    }
+
     /** Deep Bass (3.8.1) : l'octave en dessous apparaît, et le reste baisse quand la basse frappe. */
     @Test fun deepBassAddsTheOctaveBelowAndDucksTheRest() {
         val fs = 48_000

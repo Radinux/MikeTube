@@ -1877,11 +1877,37 @@ object PlayerHolder {
     /** Le préréglage choisi (gardé entre les lancements). */
     val audioPreset = MutableStateFlow(AudioPreset.Normal)
 
+    /** Pendant le passage d'un préréglage à l'autre (4.2.7) : la vitesse du préréglage, en train de glisser. */
+    private var fxSpeed: Float? = null
+    private var fxRamp: Job? = null
+
     fun setAudioPreset(preset: AudioPreset) {
+        val from = fxSpeed ?: audioPreset.value.speed
         audioPreset.value = preset
         AudioEffects.preset = preset
         prefs?.edit()?.putString("effet_audio", preset.id)?.apply()
-        player?.let { applySpeed(it, if (boosted.value) HOLD_SPEED else speed.value) }
+        fxRamp?.cancel()
+        fxSpeed = null
+        val p = player ?: return
+        val to = preset.speed
+        // La vitesse (et la hauteur) glisse en 2 s, comme un vinyle qui ralentit ou accélère, en même temps
+        // que le son de l'effet se fond dans le nouveau (PresetAudioProcessor)
+        if (from == to || !p.isPlaying) {
+            applySpeed(p, if (boosted.value) HOLD_SPEED else speed.value)
+            return
+        }
+        fxRamp = scope.launch {
+            val start = SystemClock.uptimeMillis()
+            while (true) {
+                val t = ((SystemClock.uptimeMillis() - start) / PRESET_FADE_MS.toFloat()).coerceAtMost(1f)
+                fxSpeed = from + (to - from) * t * t * (3f - 2f * t)
+                player?.let { applySpeed(it, if (boosted.value) HOLD_SPEED else speed.value) }
+                if (t >= 1f) break
+                delay(40)
+            }
+            fxSpeed = null
+            player?.let { applySpeed(it, if (boosted.value) HOLD_SPEED else speed.value) }
+        }
     }
 
     /**
@@ -1890,7 +1916,7 @@ object PlayerHolder {
      */
     private fun applySpeed(p: ExoPlayer, base: Float) {
         val now = nowPlaying.value
-        val fx = if (now != null && now.audioOnly && !now.live) audioPreset.value.speed else 1f
+        val fx = if (now != null && now.audioOnly && !now.live) fxSpeed ?: audioPreset.value.speed else 1f
         p.playbackParameters = androidx.media3.common.PlaybackParameters(base * fx, fx)
     }
 
@@ -1915,6 +1941,8 @@ object PlayerHolder {
     }
 
     const val HOLD_SPEED = 2f
+    /** La durée du passage d'un préréglage audio à l'autre (4.2.7, comme le fondu de PresetAudioProcessor). */
+    const val PRESET_FADE_MS = 2_000L
 
     fun setLoop(on: Boolean) {
         loop.value = on
