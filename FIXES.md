@@ -13,6 +13,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
   genres, most skipped, tempo and keys) (`GenresTest`, `ListeningStatsTest`)
 - [x] MikeTune 4.2.0 (user report): the queue, lyrics and add-to-playlist buttons of the music player looked
   alike (three icons made of horizontal lines) → a stack of cards, a microphone, a circled « + » (`MkIcons`)
+- [ ] MikeTune 4.2.3 (user report: a wrong translation of Japanese lyrics): human translations from Genius for
+  lyrics in kana / kanji / hangul (`GeniusLyrics`, `GeniusLyricsTest`) — search by artist + title, the song's
+  `translation_songs` in the app language else English (then English → app language by the machine
+  translator), lyrics pages read with jsoup, original and translation paired section by section, our lines
+  matched on Genius' original lines (exact, else bigram Dice ≥ 0.6); unmatched lines keep the machine
+  translation. Checked live on a YOASOBI song: Spanish 56/56 lines, English 27/56 (via repeated choruses) — to
+  check in the app
 - [x] MikeTune 4.2.2 (user asked): new boot animation for MikeTune — the vinyl of the icon instead of the cat, on
   Android's splash screen (`src/tune/res/drawable/splash_icon.xml`, 160 dp of 288) then in `BootScreen` at the same
   place, where it spins up like a turntable to 33⅓ rpm while its sheen stays still (`ui/BootVinyl.kt`,

@@ -578,7 +578,17 @@ Format (`android.util.Xml`, serializer and pull parser):
 - A full-screen player (window edge to edge, corners squaring off, dock sliding away) was tried in 4.2.0 and
   removed: the user preferred the window.
 - Leaving Music (Account, settings, downloads) closes the music search (`go()` in `MikenekoRoot`).
-
+- Lyrics translation, 4.2.3 (`GeniusLyrics`, src/tune; jsoup 1.23.2 made visible to MikeTune, the version
+  NewPipeExtractor already ships): only when the lyrics contain kana, kanji or hangul. `api/search/multi` with
+  « artist title » → the first `song` hit whose primary artist and title match loosely (normalized NFKC,
+  letters/digits only) and isn't a « Genius … » translation page; `api/songs/{id}` → `translation_songs`, the one
+  in the app language, else English. Both pages: `div[data-lyrics-container=true]` minus
+  `[data-exclude-from-selection=true]`, `<br>` = new line, `[Section]` lines split the parts. Pairing: line by line
+  if both have as many lines, else sections matched in order by name (looking up to 2 ahead), kept when their
+  line counts are equal. Our lines → Genius' original lines: exact key, else bigram Dice ≥ 0.6. Fewer than a third
+  found → nothing. `LyricsTranslator.translate(lines, target, artist, title)` runs it next to the machine
+  translation; English results go through the machine translator into the app language; lines Genius lacks keep
+  the machine translation; `source` stays the machine-detected language (for « already in your language »).
 ## 8 quinquies. Updates from GitHub (2.1.0, moved in 2.6.7)
 
 - **4.0.0: one repository per app**, `Radinux/MikeTune` and `Radinux/MikeTube`, both holding the same

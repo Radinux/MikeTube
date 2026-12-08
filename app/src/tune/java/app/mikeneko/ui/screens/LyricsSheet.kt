@@ -122,7 +122,11 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
     val target = remember { app.mikeneko.settings.AppLocale.language() }
     val translation by androidx.compose.runtime.produceState<app.mikeneko.data.LyricsTranslator.Translation?>(null, lyricLines, translateOn) {
         value = null
-        if (translateOn && lyricLines.isNotEmpty()) value = app.mikeneko.data.LyricsTranslator.translate(lyricLines, target)
+        if (translateOn && lyricLines.isNotEmpty()) {
+            // L'artiste et le titre : pour retrouver la chanson sur Genius (paroles asiatiques, 4.2.3)
+            val song = now?.let { guessSong(it.title, it.channel) }
+            value = app.mikeneko.data.LyricsTranslator.translate(lyricLines, target, song?.artist.orEmpty(), song?.track.orEmpty())
+        }
     }
     // Déjà dans la langue de l'appli : ni traduction ni romanisation
     val sameLanguage = translation?.sameLanguage(target) == true

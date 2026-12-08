@@ -84,6 +84,10 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   start over the chosen time.
 - MikeTune has a **new icon** (a vinyl record with a calico cat on its label) and a new **boot animation**: the
   record spins up like on a turntable. It also starts faster: the boot screen no longer waits 4 seconds.
+- **Better translations of Japanese, Korean and Chinese lyrics**: the translate button now uses the translations
+  written by people on Genius when the song has one (only the artist and title are sent to find it). In your
+  language when there is one; otherwise the English one, then put into your language, which is far more
+  accurate than translating straight from Japanese. Lines Genius doesn't have keep the automatic translation.
 - New icons for the queue, lyrics and add-to-playlist buttons, which looked alike.
 - Leaving Music now closes the search.
 
@@ -833,6 +837,8 @@ Code comments are in French. Ideas and bug reports are welcome in the issues.
 - [Kuromoji](https://github.com/atilika/kuromoji) (Apache-2.0) and its IPADIC dictionary (NAIST, IPADIC
   license): reading Japanese lyrics to write them in romaji (MikeTune).
 - [LRCLIB](https://lrclib.net): free synced lyrics, the fallback when YouTube Music has none.
+- [Genius](https://genius.com): its community translations of song lyrics, used to translate Japanese, Korean and
+  Chinese lyrics (MikeTune).
 - [MusicBrainz](https://musicbrainz.org) (open music database, CC0 data): the music genre of artists (MikeTune).
 - **M PLUS Rounded 1c** font (The M+ FONTS Project Authors), SIL Open Font License 1.1, trimmed to
   Latin, kana and "三毛猫".

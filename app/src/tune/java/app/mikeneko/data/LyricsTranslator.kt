@@ -28,8 +28,32 @@ object LyricsTranslator {
         fun sameLanguage(target: String) = source != null && source.substringBefore('-').equals(target, ignoreCase = true)
     }
 
-    /** null : pas de réseau, ou le service n'a pas répondu. */
-    suspend fun translate(lines: List<String>, target: String): Translation? {
+    /**
+     * null : pas de réseau, ou le service n'a pas répondu. Paroles en japonais, coréen ou chinois (4.2.3) : la
+     * traduction écrite à la main de Genius ([GeniusLyrics]) passe avant, ligne par ligne, quand [artist] et
+     * [title] y retrouvent la chanson ; la traduction automatique ne sert qu'aux lignes qu'elle n'a pas. Genius
+     * n'a la chanson qu'en anglais : ses lignes anglaises sont traduites dans la langue de l'appli.
+     */
+    suspend fun translate(lines: List<String>, target: String, artist: String = "", title: String = ""): Translation? = coroutineScope {
+        val human = if (GeniusLyrics.asian(lines)) async { GeniusLyrics.translate(artist, title, lines, target) } else null
+        val machine = machine(lines, target)
+        val genius = human?.await()?.let { h ->
+            if (h.language == target) h.lines
+            else {
+                // De l'anglais vers la langue de l'appli
+                val english = h.lines.map { it.orEmpty() }
+                val relay = machine(english, target) ?: return@let null
+                h.lines.indices.map { i -> if (h.lines[i] == null) null else relay.lines.getOrNull(i) ?: h.lines[i] }
+            }
+        }
+        when {
+            genius == null -> machine
+            machine == null -> Translation(genius, null)
+            else -> Translation(lines.indices.map { genius.getOrNull(it) ?: machine.lines.getOrNull(it) }, machine.source)
+        }
+    }
+
+    private suspend fun machine(lines: List<String>, target: String): Translation? {
         val key = target + "|" + lines.joinToString("\n").hashCode()
         cache.peek(key)?.let { return it }
         val result = runCatching { withContext(Dispatchers.IO) { fetch(lines, target) } }.getOrNull() ?: return null

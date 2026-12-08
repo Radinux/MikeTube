@@ -186,6 +186,10 @@ dependencies {
     // ~13 Mo), pour MikeTune seulement
     "tuneImplementation"("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
     testImplementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
+    // Lire les pages de paroles de Genius (traductions des paroles asiatiques, 4.2.3) : la version que
+    // NewPipeExtractor embarque déjà (rien de plus dans l'appli), rendue visible au code de MikeTune
+    "tuneImplementation"("org.jsoup:jsoup:1.23.2")
+    "testTuneImplementation"("org.jsoup:jsoup:1.23.2")
 
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 }
