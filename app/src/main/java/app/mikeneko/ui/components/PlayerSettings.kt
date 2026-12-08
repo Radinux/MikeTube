@@ -307,30 +307,11 @@ private fun MenuPage(audioOnly: Boolean) {
 @Composable
 private fun EffectsPage(onBack: () -> Unit) {
     val preset by PlayerHolder.audioPreset.collectAsState()
+    val kept by PlayerHolder.keptPreset.collectAsState()
     PageHeader(stringResource(R.string.audio_effects), onBack)
+    PresetHint()
     app.mikeneko.player.AudioPreset.entries.forEach { p ->
-        val selected = p == preset
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(role = Role.RadioButton) { PlayerHolder.setAudioPreset(p) }
-                .padding(horizontal = 22.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) {
-                if (selected) Icon(MkIcons.Check, stringResource(R.string.selected), tint = Pelage.RouxClair, modifier = Modifier.size(20.dp))
-            }
-            Column(Modifier.padding(start = 16.dp)) {
-                Text(
-                    presetName(p),
-                    color = if (selected) Pelage.RouxClair else Pelage.Texte,
-                    fontSize = 15.sp,
-                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                )
-                Text(presetVibe(p), color = Secondary, fontSize = 12.sp)
-            }
-        }
+        PresetRow(p, selected = p == preset, kept = p == kept, vibeColor = Secondary)
     }
 }
 

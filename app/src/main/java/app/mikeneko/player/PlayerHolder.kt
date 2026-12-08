@@ -218,7 +218,8 @@ object PlayerHolder {
         quality.value = p.getInt("qualite", 0).takeIf { it > 0 } // 0 = Auto
         autoSkip.value = p.getBoolean("sponsorblock_auto", true)
         autoplay.value = p.getBoolean("lecture_auto", true)
-        audioPreset.value = AudioPreset.of(p.getString("effet_audio", null))
+        keptPreset.value = AudioPreset.of(p.getString("effet_audio", null))
+        audioPreset.value = keptPreset.value
         AudioEffects.preset = audioPreset.value
     }
 
@@ -273,6 +274,7 @@ object PlayerHolder {
         }
         watchListening(context.applicationContext)
         watchCrossfade()
+        watchPresetTrack()
         // Pendant le cast (3.4.0) : chaque nouveau morceau / vidéo part sur l'appareil
         scope.launch {
             nowPlaying.map { it?.url }.distinctUntilChanged().collect { url ->
@@ -1888,11 +1890,47 @@ object PlayerHolder {
     private var fxSpeed: Float? = null
     private var fxRamp: Job? = null
 
+    /**
+     * L'effet gardé (4.2.8) : celui de tous les morceaux, choisi en gardant le doigt 3 s dessus (gardé entre
+     * les lancements). Un simple appui ([setAudioPreset]) ne vaut que pour le morceau en cours : au suivant,
+     * l'effet gardé revient (avec la même transition de 2 s).
+     */
+    val keptPreset = MutableStateFlow(AudioPreset.Normal)
+    /** Le morceau pour lequel un effet a été choisi d'un appui (null : l'effet gardé joue). */
+    private var presetTrack: String? = null
+
+    /** Un appui : l'effet pour le morceau en cours seulement. */
     fun setAudioPreset(preset: AudioPreset) {
+        presetTrack = nowPlaying.value?.url?.let { u -> app.mikeneko.data.trackKey(u) }
+        if (preset == keptPreset.value) presetTrack = null
+        applyPreset(preset)
+    }
+
+    /** Le doigt maintenu 3 s : l'effet pour tous les morceaux. */
+    fun keepAudioPreset(preset: AudioPreset) {
+        keptPreset.value = preset
+        presetTrack = null
+        prefs?.edit()?.putString("effet_audio", preset.id)?.apply()
+        applyPreset(preset)
+    }
+
+    /** Un autre morceau : l'effet choisi d'un appui pour le précédent laisse la place à l'effet gardé. */
+    private fun watchPresetTrack() {
+        scope.launch {
+            nowPlaying.map { now -> now?.takeIf { it.audioOnly }?.url?.let { u -> app.mikeneko.data.trackKey(u) } }.distinctUntilChanged().collect { key ->
+                val chosenFor = presetTrack ?: return@collect
+                if (key == null || key == chosenFor) return@collect
+                presetTrack = null
+                if (audioPreset.value != keptPreset.value) applyPreset(keptPreset.value)
+            }
+        }
+    }
+
+    private fun applyPreset(preset: AudioPreset) {
+        if (preset == audioPreset.value && fxSpeed == null) return
         val from = fxSpeed ?: audioPreset.value.speed
         audioPreset.value = preset
         AudioEffects.preset = preset
-        prefs?.edit()?.putString("effet_audio", preset.id)?.apply()
         fxRamp?.cancel()
         fxSpeed = null
         val p = player ?: return

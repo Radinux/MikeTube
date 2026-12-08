@@ -877,4 +877,7 @@
     <string name="favorites_empty">まだお気に入りはありません</string>
     <string name="favorites_empty_text">音楽プレーヤーのハートをタップすると、曲がここに入ります。</string>
     <string name="favorites_remove">お気に入りから削除</string>
+    <string name="fx_hint">タップ：この曲だけ。3秒長押し：すべての曲に。</string>
+    <string name="fx_kept">すべての曲に適用中</string>
+    <string name="fx_keep_action">すべての曲に適用</string>
 </resources>

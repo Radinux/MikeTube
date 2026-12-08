@@ -900,4 +900,7 @@
     <string name="favorites_empty">Pas encore de favoris</string>
     <string name="favorites_empty_text">Touche le cœur dans le lecteur musique : le morceau arrive ici.</string>
     <string name="favorites_remove">Retirer des favoris</string>
+    <string name="fx_hint">Touche : pour ce morceau. Garde le doigt 3 s : pour tous les morceaux.</string>
+    <string name="fx_kept">Gardé pour tous les morceaux</string>
+    <string name="fx_keep_action">Garder pour tous les morceaux</string>
 </resources>

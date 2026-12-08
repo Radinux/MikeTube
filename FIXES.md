@@ -23,6 +23,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
   quick switches never jump. The preset speed / pitch (Slowed, Sped Up, Nightcore, Lo-Fi) glides over the same
   2 s (`PlayerHolder.fxSpeed`, 40 ms steps, only while playing). (`switchingPresetFadesOverTwoSeconds`; the
   « no jump » test still passes with switches every 0.1 s)
+- [x] MikeTune 4.2.8 (user asked): an audio effect tapped plays for the current song only; holding a finger 3 s
+  on it keeps it for every song (the row fills with orange, a vibration, a pin on the kept effect, saved as
+  before in `lecteur/effet_audio`). `PlayerHolder.keptPreset` + `presetTrack` (the song a tapped effect was
+  chosen for); `watchPresetTrack`: on another song the kept effect comes back (same 2 s transition).
+  `PresetRow` (main, `ui/components`) is shared by the music player's effects sheet and the player settings
+  page; TalkBack: click = this song, long click = keep
 - [x] MikeTune 4.2.7 (user report: the sound crackled during preset transitions): every playback-speed change
   makes ExoPlayer drain and `flush` its audio processors (`DefaultAudioSink.setAudioProcessorPlaybackParameters`
   → `setupAudioProcessors`); the 2 s speed glide changed it every 40 ms, so `PresetAudioProcessor` reset its

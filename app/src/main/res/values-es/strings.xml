@@ -897,4 +897,7 @@
     <string name="favorites_empty">Aún no hay favoritos</string>
     <string name="favorites_empty_text">Toca el corazón en el reproductor de música: la canción llega aquí.</string>
     <string name="favorites_remove">Quitar de favoritos</string>
+    <string name="fx_hint">Toca: para esta canción. Mantén 3 s: para todas las canciones.</string>
+    <string name="fx_kept">Guardado para todas las canciones</string>
+    <string name="fx_keep_action">Guardar para todas las canciones</string>
 </resources>

@@ -897,4 +897,7 @@
     <string name="favorites_empty">No favorites yet</string>
     <string name="favorites_empty_text">Tap the heart in the music player: the song lands here.</string>
     <string name="favorites_remove">Remove from favorites</string>
+    <string name="fx_hint">Tap: for this song. Hold 3 s: for every song.</string>
+    <string name="fx_kept">Kept for every song</string>
+    <string name="fx_keep_action">Keep for every song</string>
 </resources>

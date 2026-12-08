@@ -50,6 +50,7 @@ import app.mikeneko.ui.theme.Pelage
 @Composable
 internal fun EffectsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: () -> Unit) {
     val preset by PlayerHolder.audioPreset.collectAsState()
+    val kept by PlayerHolder.keptPreset.collectAsState()
     BackHandler(enabled = visible, onBack = onClose)
     MorphSheet(
         backdrop, visible, anchor, onClose,
@@ -66,29 +67,9 @@ internal fun EffectsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, o
             }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 6.dp)) {
+            item(key = "aide") { app.mikeneko.ui.components.PresetHint() }
             items(AudioPreset.entries, key = { it.id }) { p ->
-                val selected = p == preset
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .clickable(role = Role.RadioButton) { PlayerHolder.setAudioPreset(p) }
-                        .padding(horizontal = 22.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) {
-                        if (selected) Icon(MkIcons.Check, stringResource(R.string.selected), tint = Pelage.RouxClair, modifier = Modifier.size(20.dp))
-                    }
-                    Column(Modifier.padding(start = 16.dp)) {
-                        Text(
-                            presetName(p),
-                            color = if (selected) Pelage.RouxClair else Pelage.Texte,
-                            fontSize = 15.sp,
-                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        )
-                        Text(presetVibe(p), color = Color(0xFFCFC6BD), fontSize = 12.sp)
-                    }
-                }
+                app.mikeneko.ui.components.PresetRow(p, selected = p == preset, kept = p == kept, vibeColor = Color(0xFFCFC6BD))
             }
         }
     }
