@@ -391,6 +391,36 @@ private fun Bars(modifier: Modifier, color: Color, height: (Int) -> Float) {
     }
 }
 
+/**
+ * D'où vient la musique (4.2.7) : la playlist (ou les favoris, un mix) qui joue a les petites barres, comme
+ * le morceau en cours. Une liste « joue » si le morceau en cours en fait partie et que tous ses morceaux sont
+ * dans la file ; si plusieurs collent (une playlist dont tous les morceaux sont aussi dans les favoris), la plus
+ * grande, celle qu'on a lancée.
+ */
+class PlayingFrom(private val now: String?, private val queue: Set<String>) {
+    private fun matches(items: List<VideoItem>): Boolean {
+        if (now == null || items.isEmpty()) return false
+        var hasNow = false
+        for (item in items) {
+            val key = trackKey(item.url)
+            if (key !in queue) return false
+            if (key == now) hasNow = true
+        }
+        return hasNow
+    }
+
+    /** La clé de la liste qui joue parmi [lists] (null : aucune). */
+    fun pick(lists: Map<String, List<VideoItem>>): String? = lists.entries.filter { matches(it.value) }.maxByOrNull { it.value.size }?.key
+}
+
+@Composable
+fun rememberPlayingFrom(): PlayingFrom {
+    val now by PlayerHolder.nowPlaying.collectAsState()
+    val queue by PlayerHolder.queue.collectAsState()
+    val key = now?.takeIf { it.audioOnly }?.url?.let(::trackKey)
+    return remember(key, queue) { PlayingFrom(key, queue.mapTo(HashSet()) { trackKey(it.url) }) }
+}
+
 @Composable
 fun TrackRow(
     track: VideoItem,
@@ -458,6 +488,8 @@ fun CollectionRow(
     selected: Boolean? = null,
     onLongClick: (() -> Unit)? = null,
     pinned: Boolean = false,
+    /** La musique vient de là (4.2.7) : les petites barres qui dansent, le titre en roux. */
+    playing: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
@@ -470,9 +502,17 @@ fun CollectionRow(
     ) {
         Cover(thumbnail, 60.dp, if (round) 30.dp else 12.dp, icon = icon)
         Column(Modifier.weight(1f)) {
-            Text(title, color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                title,
+                color = if (playing) Pelage.RouxClair else Pelage.Texte,
+                fontSize = 15.sp,
+                fontWeight = if (playing) FontWeight.ExtraBold else FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (subtitle.isNotBlank()) Text(subtitle, color = Pelage.Gris, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (playing) PlayingBars()
         // Épinglée en tête (3.1.0)
         if (pinned) Icon(MkIcons.Pin, stringResource(R.string.playlist_pinned), tint = Pelage.RouxClair, modifier = Modifier.size(16.dp))
         if (selected == null) {

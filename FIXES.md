@@ -23,6 +23,16 @@ Items marked "to check on the phone" are built and published but not confirmed o
   quick switches never jump. The preset speed / pitch (Slowed, Sped Up, Nightcore, Lo-Fi) glides over the same
   2 s (`PlayerHolder.fxSpeed`, 40 ms steps, only while playing). (`switchingPresetFadesOverTwoSeconds`; the
   « no jump » test still passes with switches every 0.1 s)
+- [x] MikeTune 4.2.7 (user report: the sound crackled during preset transitions): every playback-speed change
+  makes ExoPlayer drain and `flush` its audio processors (`DefaultAudioSink.setAudioProcessorPlaybackParameters`
+  → `setupAudioProcessors`); the 2 s speed glide changed it every 40 ms, so `PresetAudioProcessor` reset its
+  reverb and ended its fade 25 times a second. While the speed glides (`AudioEffects.gliding`, until 600 ms after
+  the last step) `onFlush` keeps the chains and the fade; steps every 80 ms
+- [x] MikeTune 4.2.7 (user asked): the playlist the music comes from shows the dancing bars (`PlayingBars`) like
+  the song playing — library rows (`CollectionRow(playing)`), home cards (`SquareCard(playing)`, bars on the
+  cover) and quick tiles, for favorites, your playlists and your mixes. `PlayingFrom`: a list plays if the song
+  playing is in it and all its songs are in the queue; the biggest such list wins (a playlist whose songs are
+  all in the favorites)
 - [x] MikeTune 4.2.7 (user report: with crossfade the sound cut when the next song took over): the crossfade
   followed the songs by their index in the player's list, but at the transition `adoptPreloaded` removes the
   older kept song and every index moves back by one — the fade loop then thought the old song was still

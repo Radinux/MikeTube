@@ -53,6 +53,13 @@ object AudioEffects {
     /** Ça joue de la musique (les vidéos gardent leur son tel quel). */
     @Volatile var musicPlaying: Boolean = false
 
+    /**
+     * La vitesse d'un préréglage est en train de glisser (4.2.7) : chaque changement de vitesse fait vider
+     * et repartir la chaîne audio d'ExoPlayer (`flush`) ; pendant ce temps, [PresetAudioProcessor] garde ses
+     * filtres, sa réverbération et son fondu (sinon : 25 coupures par seconde, le son grésillait).
+     */
+    @Volatile var gliding: Boolean = false
+
     /** Le préréglage à appliquer au son qui passe : rien pour une vidéo. */
     val active: AudioPreset get() = if (musicPlaying) preset else AudioPreset.Normal
 }
@@ -156,6 +163,8 @@ class PresetAudioProcessor(private val which: () -> AudioPreset = { AudioEffects
     }
 
     override fun onFlush() {
+        // Un changement de vitesse (la vitesse d'un préréglage qui glisse) : le son continue, rien ne repart
+        if (AudioEffects.gliding) return
         chain?.reset() // un saut : les traînes (réverbération, délais) repartent à vide
         endFade()
     }

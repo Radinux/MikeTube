@@ -703,6 +703,11 @@ private fun MusicLibraryContent(state: MusicState) {
     // Le filtre change : ce qu'on ne voit plus sort de la sélection
     LaunchedEffect(filter) { selection = selection?.filter(::shown)?.toSet()?.ifEmpty { null } }
 
+    // La liste d'où vient la musique (4.2.7) : ses petites barres
+    val playingFrom = rememberPlayingFrom()
+    val playingList = remember(playingFrom, favorites, playlists) {
+        playingFrom.pick(mapOf("favoris" to favorites) + playlists.associate { "pl:" + it.id to it.items })
+    }
     // Le titre est dans la barre du haut (pilule en verre), les filtres en verre juste dessous
     FixedPageBar(state, stringResource(R.string.music_library))
     Box(Modifier.fillMaxSize()) {
@@ -713,7 +718,13 @@ private fun MusicLibraryContent(state: MusicState) {
             }
             // La playlist « Favoris » (3.8.0), toujours là, en premier ; pas de sélection (pas supprimable)
             item(key = "favoris") {
-                CollectionRow(stringResource(R.string.favorites_title), pluralStringResource(R.plurals.track_count, favorites.size, favorites.size), favorites.firstOrNull()?.thumbnail, icon = MkIcons.HeartFilled) {
+                CollectionRow(
+                    stringResource(R.string.favorites_title),
+                    pluralStringResource(R.plurals.track_count, favorites.size, favorites.size),
+                    favorites.firstOrNull()?.thumbnail,
+                    icon = MkIcons.HeartFilled,
+                    playing = playingList == "favoris",
+                ) {
                     state.open(MusicPage.Favorites)
                 }
             }
@@ -726,6 +737,7 @@ private fun MusicLibraryContent(state: MusicState) {
                     selected = selection?.let { playlistKey(pl.id) in it },
                     onLongClick = { if (selection == null) selection = setOf(playlistKey(pl.id)) else toggle(playlistKey(pl.id)) },
                     pinned = pl.pinned,
+                    playing = playingList == "pl:" + pl.id,
                 ) {
                     if (selection != null) toggle(playlistKey(pl.id)) else state.open(MusicPage.MyPlaylist(pl.id))
                 }

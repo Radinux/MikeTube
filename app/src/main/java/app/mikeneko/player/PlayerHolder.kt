@@ -1903,17 +1903,23 @@ object PlayerHolder {
             applySpeed(p, if (boosted.value) HOLD_SPEED else speed.value)
             return
         }
+        AudioEffects.gliding = true
         fxRamp = scope.launch {
-            val start = SystemClock.uptimeMillis()
-            while (true) {
-                val t = ((SystemClock.uptimeMillis() - start) / PRESET_FADE_MS.toFloat()).coerceAtMost(1f)
-                fxSpeed = from + (to - from) * t * t * (3f - 2f * t)
+            try {
+                val start = SystemClock.uptimeMillis()
+                while (true) {
+                    val t = ((SystemClock.uptimeMillis() - start) / PRESET_FADE_MS.toFloat()).coerceAtMost(1f)
+                    fxSpeed = from + (to - from) * t * t * (3f - 2f * t)
+                    player?.let { applySpeed(it, if (boosted.value) HOLD_SPEED else speed.value) }
+                    if (t >= 1f) break
+                    delay(PRESET_GLIDE_STEP_MS)
+                }
+                fxSpeed = null
                 player?.let { applySpeed(it, if (boosted.value) HOLD_SPEED else speed.value) }
-                if (t >= 1f) break
-                delay(40)
+                delay(600) // le dernier changement de vitesse passe dans la chaîne audio un peu après
+            } finally {
+                AudioEffects.gliding = false
             }
-            fxSpeed = null
-            player?.let { applySpeed(it, if (boosted.value) HOLD_SPEED else speed.value) }
         }
     }
 
@@ -1950,6 +1956,8 @@ object PlayerHolder {
     const val HOLD_SPEED = 2f
     /** La durée du passage d'un préréglage audio à l'autre (4.2.7, comme le fondu de PresetAudioProcessor). */
     const val PRESET_FADE_MS = 2_000L
+    /** Un pas de vitesse tous les 80 ms (chaque pas fait repartir la chaîne audio d'ExoPlayer). */
+    const val PRESET_GLIDE_STEP_MS = 80L
 
     fun setLoop(on: Boolean) {
         loop.value = on

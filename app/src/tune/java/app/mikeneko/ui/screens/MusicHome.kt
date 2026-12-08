@@ -109,6 +109,15 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
         if (recent.isEmpty()) return@produceState
         runCatching { MusicForYou.load(context) }.onSuccess { value = it }
     }
+    // La liste d'où vient la musique (4.2.7) : ses petites barres (favoris, tes playlists, tes mix)
+    val playingFrom = rememberPlayingFrom()
+    val playingList = remember(playingFrom, favorites, playlists, suggestions) {
+        playingFrom.pick(
+            mapOf("favoris" to favorites.filter { !it.isLive }) +
+                playlists.associate { "pl:" + it.id to it.items } +
+                suggestions?.mixes.orEmpty().associate { "mix:" + it.id to it.tracks },
+        )
+    }
     val top = WindowInsets.statusBarSpace.asPaddingValues().calculateTopPadding() + 30.dp
     val quickColumns = columnsFor(170.dp).coerceIn(2, 4)
 
@@ -119,8 +128,8 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
     // 3.8.0 : plus de « Téléchargés » : une musique téléchargée est un fichier du téléphone (Download/Mikeneko)
     val quick = buildList {
         add(QuickTile(context.getString(R.string.music_library), null, MkIcons.Library) { state.open(MusicPage.Library) })
-        add(QuickTile(context.getString(R.string.favorites_title), favorites.firstOrNull { !it.isLive }?.thumbnail, MkIcons.HeartFilled) { state.open(MusicPage.Favorites) })
-        playlists.pinnedFirst().take(3).forEach { pl -> add(QuickTile(pl.name, pl.coverModel(), MkIcons.Music) { state.open(MusicPage.MyPlaylist(pl.id)) }) }
+        add(QuickTile(context.getString(R.string.favorites_title), favorites.firstOrNull { !it.isLive }?.thumbnail, MkIcons.HeartFilled, playingList == "favoris") { state.open(MusicPage.Favorites) })
+        playlists.pinnedFirst().take(3).forEach { pl -> add(QuickTile(pl.name, pl.coverModel(), MkIcons.Music, playingList == "pl:" + pl.id) { state.open(MusicPage.MyPlaylist(pl.id)) }) }
         recent.take((6 - size).coerceAtLeast(0)).forEach { track -> add(QuickTile(track.title, app.mikeneko.data.AlbumArt.of(track), MkIcons.Music) { replay(track) }) }
     }
 
@@ -165,7 +174,7 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
             item(key = "tes_mix") {
                 Shelf(stringResource(R.string.music_your_mixes)) {
                     items(forYou.mixes, key = { "mix:" + it.id }) { mix ->
-                        SquareCard(mix.coverModel(), mix.title, pluralStringResource(R.plurals.track_count, mix.tracks.size, mix.tracks.size), icon = MkIcons.Music) {
+                        SquareCard(mix.coverModel(), mix.title, pluralStringResource(R.plurals.track_count, mix.tracks.size, mix.tracks.size), icon = MkIcons.Music, playing = playingList == "mix:" + mix.id) {
                             state.open(MusicPage.Generated(mix))
                         }
                     }
@@ -188,12 +197,12 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
                 }
                 item(key = "favoris") {
                     val songs = favorites.count { !it.isLive } // (les directs ont leur rubrique, plus bas)
-                    SquareCard(favorites.firstOrNull { !it.isLive }?.thumbnail, stringResource(R.string.favorites_title), pluralStringResource(R.plurals.track_count, songs, songs), icon = MkIcons.HeartFilled) {
+                    SquareCard(favorites.firstOrNull { !it.isLive }?.thumbnail, stringResource(R.string.favorites_title), pluralStringResource(R.plurals.track_count, songs, songs), icon = MkIcons.HeartFilled, playing = playingList == "favoris") {
                         state.open(MusicPage.Favorites)
                     }
                 }
                 items(playlists, key = { "pl:" + it.id }) { pl ->
-                    SquareCard(pl.coverModel(), pl.name, pluralStringResource(R.plurals.track_count, pl.items.size, pl.items.size)) {
+                    SquareCard(pl.coverModel(), pl.name, pluralStringResource(R.plurals.track_count, pl.items.size, pl.items.size), playing = playingList == "pl:" + pl.id) {
                         state.open(MusicPage.MyPlaylist(pl.id))
                     }
                 }
@@ -248,7 +257,7 @@ private fun greeting(): Int = when (LocalTime.now().hour) {
 }
 
 /** Une tuile de l'accès rapide. */
-private class QuickTile(val title: String, val cover: Any?, val icon: ImageVector, val onClick: () -> Unit)
+private class QuickTile(val title: String, val cover: Any?, val icon: ImageVector, val playing: Boolean = false, val onClick: () -> Unit)
 
 @Composable
 private fun QuickTileView(tile: QuickTile, modifier: Modifier = Modifier) {
@@ -264,13 +273,15 @@ private fun QuickTileView(tile: QuickTile, modifier: Modifier = Modifier) {
         // Le texte rétrécit pour tenir (un long mot comme « Téléchargés » ne se coupe pas en deux)
         BasicText(
             tile.title,
-            Modifier.padding(horizontal = 10.dp),
-            style = TextStyle(color = Pelage.Texte, fontWeight = FontWeight.ExtraBold, lineHeight = 15.sp),
+            Modifier.weight(1f).padding(horizontal = 10.dp),
+            style = TextStyle(color = if (tile.playing) Pelage.RouxClair else Pelage.Texte, fontWeight = FontWeight.ExtraBold, lineHeight = 15.sp),
             // Un seul mot (« Téléchargés ») : une ligne, il rétrécit plutôt que d'être coupé en deux
             maxLines = if (tile.title.trim().contains(' ')) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp, stepSize = 0.5.sp),
         )
+        // La musique vient de là (4.2.7)
+        if (tile.playing) PlayingBars(Modifier.padding(end = 10.dp))
     }
 }
 
@@ -305,6 +316,8 @@ private fun SquareCard(
     favorite: Boolean = false,
     /** Rond : un artiste. */
     round: Boolean = false,
+    /** La musique vient de là (4.2.7) : les petites barres qui dansent sur la pochette, le titre en roux. */
+    playing: Boolean = false,
     onClick: () -> Unit,
 ) {
     Column(
@@ -316,8 +329,22 @@ private fun SquareCard(
             Cover(cover, 140.dp, if (round) 70.dp else 12.dp, icon = icon)
             if (live) Tag(stringResource(R.string.live_badge), Modifier.padding(8.dp), background = Pelage.Roux)
             if (favorite) FavoriteBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
+            if (playing) {
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(8.dp).size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) { PlayingBars() }
+            }
         }
-        Text(title, Modifier.padding(top = 4.dp), color = Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            title,
+            Modifier.padding(top = 4.dp),
+            color = if (playing) Pelage.RouxClair else Pelage.Texte,
+            fontSize = 14.sp,
+            fontWeight = if (playing) FontWeight.ExtraBold else FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (subtitle.isNotBlank()) Text(subtitle, color = Pelage.Gris, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

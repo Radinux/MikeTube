@@ -93,6 +93,7 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - Switching audio effects now takes 2 seconds: the old sound melts into the new one and the speed glides like a
   turntable, so you hear the change. Slowed + Reverb is less muffled.
 - Crossfade: the sound no longer cuts when the next song takes over.
+- The playlist your music comes from shows the little dancing bars, like the song playing.
 - MikeTune's mixes and « For you » now come from YouTube Music's radio: official songs with their album cover,
   instead of music videos. The same song no longer shows up twice with two different covers.
 - **A new tutorial for each app**: MikeTune presents lyrics, sound effects, crossfade and stats instead of the video
