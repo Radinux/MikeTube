@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le tuto de MikeTune (4.2.4) : ses pages à lui, la musique (Flavor.TUTORIAL_PAGES) -->
+<resources>
+    <string name="tuto_tune_welcome_1">YouTube music, with no ads and no account.</string>
+    <string name="tuto_tune_lyrics_title">Lyrics</string>
+    <string name="tuto_tune_lyrics_1">Lyrics that follow the song, line by line.</string>
+    <string name="tuto_tune_lyrics_2">Japanese, Korean and Chinese also shown in the Latin alphabet.</string>
+    <string name="tuto_tune_lyrics_3">The translate button puts them in your language, with the Genius community\'s translations when there are some.</string>
+    <string name="tuto_tune_sound_title">The sound</string>
+    <string name="tuto_tune_sound_1">Effects in one tap on the player: Slowed + Reverb, Sped Up, Nightcore, 8D audio…</string>
+    <string name="tuto_tune_sound_2">Crossfade: each song slides into the next one (Settings).</string>
+    <string name="tuto_tune_stats">Your listening stats: favourite artists, songs and genres.</string>
+    <string name="tuto_tune_ready_1">Play a song: your home page and your mixes learn from what you listen to.</string>
+</resources>

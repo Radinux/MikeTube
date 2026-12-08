@@ -46,4 +46,15 @@ object Flavor {
 
     /** La taille du vinyle, la même que dans drawable/splash_icon.xml (160 dp sur 288). */
     val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(160f)
+
+    /** Le tuto de MikeTune (4.2.4) : la musique, plus rien sur les vidéos (c'est MikeTube). */
+    val TUTORIAL_PAGES = listOf(
+        app.mikeneko.update.TutorialPage(null, R.string.tuto_welcome_title, listOf(R.string.tuto_tune_welcome_1, R.string.tuto_welcome_2)),
+        app.mikeneko.update.TutorialPage(app.mikeneko.ui.icons.MkIcons.Download, R.string.tuto_import_title, listOf(R.string.tuto_import_2, R.string.tuto_import_3), import = true),
+        app.mikeneko.update.TutorialPage(app.mikeneko.ui.icons.MkIcons.Lyrics, R.string.tuto_tune_lyrics_title, listOf(R.string.tuto_tune_lyrics_1, R.string.tuto_tune_lyrics_2, R.string.tuto_tune_lyrics_3)),
+        app.mikeneko.update.TutorialPage(app.mikeneko.ui.icons.MkIcons.Equalizer, R.string.tuto_tune_sound_title, listOf(R.string.tuto_tune_sound_1, R.string.tuto_tune_sound_2)),
+        app.mikeneko.update.TutorialPage(app.mikeneko.ui.icons.MkIcons.Music, R.string.tuto_music_title, listOf(R.string.tuto_music_3, R.string.tuto_music_4, R.string.tuto_tune_stats)),
+        app.mikeneko.update.TutorialPage(app.mikeneko.ui.icons.MkIcons.Globe, R.string.tuto_devices_title, listOf(R.string.tuto_devices_1, R.string.tuto_devices_2, R.string.tuto_devices_3)),
+        app.mikeneko.update.TutorialPage(app.mikeneko.ui.icons.MkIcons.Paw, R.string.tuto_ready_title, listOf(R.string.tuto_tune_ready_1)),
+    )
 }

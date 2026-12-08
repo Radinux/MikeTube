@@ -50,4 +50,5 @@
         <item quantity="one">%1$d skip</item>
         <item quantity="other">%1$d skips</item>
     </plurals>
+    <string name="lyrics_translation_genius">Translation: Genius community</string>
 </resources>

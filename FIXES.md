@@ -16,13 +16,27 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTube 4.0.1 (user asked): its own launcher icon — a calico cat head shaped like a play button (rounded
   rectangle whose top corners become ears, red play triangle, whiskers) on red; vector foreground and themed-icon
   layer in `src/tube/res` (inside the 66 dp safe zone). Kept as an evocation, not a copy of YouTube's logo
-- [ ] MikeTune 4.2.3 (user report: a wrong translation of Japanese lyrics): human translations from Genius for
+- [x] MikeTune 4.2.4 / MikeTube 4.0.2 (user report: the tutorial no longer fit): each app has its own pages
+  (`Flavor.TUTORIAL_PAGES`, `TutorialPage` public in `update/Tutorial.kt`); the welcome page shows the app's boot
+  logo (the spinning vinyl in MikeTune, the cat in MikeTube). MikeTune: no more video-player gestures,
+  SponsorBlock or « For you » topics; new pages Lyrics (synced, Latin alphabet, translations) and Sound
+  (effects, crossfade), stats on the Music page (`src/tune/res/values*/strings_tuto.xml`). MikeTube: no more
+  music page, no music-playlist import line. Checked on the emulator
+- [x] MikeTune 4.2.4 (found while checking Genius): no lyrics for songs whose title has the guest in YouTube's
+  language, « ループザルーム (avec Hatsune Miku) » — `stripFeat` only knew « feat. / ft. ». It now also drops
+  « (avec / with / con / com / mit / met / z / с … ) », in brackets only (`GeniusLyricsTest`)
+- [x] MikeTune 4.2.4: Genius search more forgiving — title compared without brackets / « feat. », artist written
+  differently (« ルシノ » for « rusino ») accepted when the title is identical on the first hit, and when the search
+  only returns Genius translation pages, their `translation_of` relation leads to the song; the app-language
+  translation is skipped for the English one when it can't be aligned. The lyrics source line says
+  « Translation: Genius community » when Genius gave lines (2 lines allowed). Checked in the app on the emulator
+  (rusino, « ループザルーム »: 21/29 lines from Genius' English translation, then into French)
+- [x] MikeTune 4.2.3 (user report: a wrong translation of Japanese lyrics): human translations from Genius for
   lyrics in kana / kanji / hangul (`GeniusLyrics`, `GeniusLyricsTest`) — search by artist + title, the song's
   `translation_songs` in the app language else English (then English → app language by the machine
   translator), lyrics pages read with jsoup, original and translation paired section by section, our lines
   matched on Genius' original lines (exact, else bigram Dice ≥ 0.6); unmatched lines keep the machine
-  translation. Checked live on a YOASOBI song: Spanish 56/56 lines, English 27/56 (via repeated choruses) — to
-  check in the app
+  translation. Checked live on a YOASOBI song: Spanish 56/56 lines, English 27/56 (via repeated choruses)
 - [x] MikeTune 4.2.2 (user asked): new boot animation for MikeTune — the vinyl of the icon instead of the cat, on
   Android's splash screen (`src/tune/res/drawable/splash_icon.xml`, 160 dp of 288) then in `BootScreen` at the same
   place, where it spins up like a turntable to 33⅓ rpm while its sheen stays still (`ui/BootVinyl.kt`,

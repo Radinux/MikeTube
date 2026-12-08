@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le tuto de MikeTune (4.2.4) : ses pages à lui, la musique (Flavor.TUTORIAL_PAGES) -->
+<resources>
+    <string name="tuto_tune_welcome_1">La musique de YouTube, sans pub et sans compte.</string>
+    <string name="tuto_tune_lyrics_title">Les paroles</string>
+    <string name="tuto_tune_lyrics_1">Des paroles qui suivent la chanson, ligne par ligne.</string>
+    <string name="tuto_tune_lyrics_2">Le japonais, le coréen et le chinois aussi en alphabet latin.</string>
+    <string name="tuto_tune_lyrics_3">Le bouton traduire les met dans ta langue, avec les traductions de la communauté Genius quand il y en a.</string>
+    <string name="tuto_tune_sound_title">Le son</string>
+    <string name="tuto_tune_sound_1">Des effets en un geste sur le lecteur : Slowed + Reverb, Sped Up, Nightcore, Audio 8D…</string>
+    <string name="tuto_tune_sound_2">Le fondu enchaîné : chaque morceau glisse dans le suivant (Réglages).</string>
+    <string name="tuto_tune_stats">Tes stats d\'écoute : tes artistes, morceaux et genres préférés.</string>
+    <string name="tuto_tune_ready_1">Lance un morceau : ton accueil et tes mix apprennent de ce que tu écoutes.</string>
+</resources>

@@ -2,6 +2,8 @@ package app.mikeneko
 
 import app.mikeneko.data.Comments
 import app.mikeneko.ui.components.VideoMenu
+import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.update.TutorialPage
 
 /** Ce que le code commun demande à MikeTube (4.0.0 : chaque appli a ses propres écrans). */
 object Flavor {
@@ -33,4 +35,13 @@ object Flavor {
     fun BootLogo(modifier: androidx.compose.ui.Modifier) = app.mikeneko.ui.components.Mascot(modifier, size = BOOT_LOGO_SIZE)
 
     val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(110f)
+
+    /** Le tuto de MikeTube : les vidéos (la musique est dans MikeTune). */
+    val TUTORIAL_PAGES = listOf(
+        TutorialPage(null, R.string.tuto_welcome_title, listOf(R.string.tuto_welcome_1, R.string.tuto_welcome_2)),
+        TutorialPage(MkIcons.Download, R.string.tuto_import_title, listOf(R.string.tuto_import_1, R.string.tuto_import_3), import = true),
+        TutorialPage(MkIcons.Video, R.string.tuto_player_title, listOf(R.string.tuto_player_1, R.string.tuto_player_2, R.string.tuto_player_3, R.string.tuto_player_4, R.string.tuto_player_5)),
+        TutorialPage(MkIcons.Globe, R.string.tuto_devices_title, listOf(R.string.tuto_devices_1, R.string.tuto_devices_2, R.string.tuto_devices_3)),
+        TutorialPage(MkIcons.Paw, R.string.tuto_ready_title, listOf(R.string.tuto_ready_1)),
+    )
 }

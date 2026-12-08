@@ -224,7 +224,13 @@ private val NOISE = Regex(
 private val FEAT = Regex("\\s*[(\\[]?\\b(feat\\.?|ft\\.?|featuring)\\s[^)\\]]*[)\\]]?", RegexOption.IGNORE_CASE)
 private val DASH = Regex("\\s+[-–—]\\s+")
 
-private fun stripFeat(text: String) = FEAT.replace(text, "").trim()
+/**
+ * L'invité écrit dans la langue de YouTube (4.2.4) : « ループザルーム (avec Hatsune Miku) » en français,
+ * « (with …) », « (con …) »… Seulement entre parenthèses, pour ne pas couper « Avec toi ».
+ */
+private val GUEST = Regex("\\s*[(\\[](avec|with|con|com|mit|met|z|с)\\s[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE)
+
+internal fun stripFeat(text: String) = GUEST.replace(FEAT.replace(text, ""), "").trim()
 
 /**
  * Devine l'artiste et le titre. « Artiste - Topic » (YouTube Music) : la chaîne est l'artiste et le

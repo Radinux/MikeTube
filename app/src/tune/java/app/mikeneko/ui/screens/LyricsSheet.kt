@@ -235,12 +235,15 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                             ) { adjusting = !adjusting }
                         }
                     }
+                    // La traduction vient (en partie) de Genius (4.2.3) : on le dit
+                    val source = stringResource(R.string.lyrics_source) +
+                        if (translated != null && translation?.genius == true) " · " + stringResource(R.string.lyrics_translation_genius) else ""
                     Text(
-                        stringResource(R.string.lyrics_source),
+                        source,
                         Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 8.dp),
                         color = Pelage.Gris.copy(alpha = 0.7f),
                         fontSize = 11.sp,
-                        maxLines = 1,
+                        maxLines = 2, // la mention de Genius en plus
                         overflow = TextOverflow.Ellipsis,
                     )
     }

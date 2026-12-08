@@ -24,7 +24,7 @@ object LyricsTranslator {
      * [lines] traduites : une par ligne (null : ligne vide ou rien de changé), et la langue reconnue.
      * [sameLanguage] : les paroles sont déjà dans la langue demandée.
      */
-    data class Translation(val lines: List<String?>, val source: String?) {
+    data class Translation(val lines: List<String?>, val source: String?, val genius: Boolean = false) {
         fun sameLanguage(target: String) = source != null && source.substringBefore('-').equals(target, ignoreCase = true)
     }
 
@@ -48,8 +48,8 @@ object LyricsTranslator {
         }
         when {
             genius == null -> machine
-            machine == null -> Translation(genius, null)
-            else -> Translation(lines.indices.map { genius.getOrNull(it) ?: machine.lines.getOrNull(it) }, machine.source)
+            machine == null -> Translation(genius, null, genius = true)
+            else -> Translation(lines.indices.map { genius.getOrNull(it) ?: machine.lines.getOrNull(it) }, machine.source, genius = true)
         }
     }
 

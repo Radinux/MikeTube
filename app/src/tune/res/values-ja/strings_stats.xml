@@ -48,4 +48,5 @@
     <plurals name="stats_skips">
         <item quantity="other">%1$d 回スキップ</item>
     </plurals>
+    <string name="lyrics_translation_genius">翻訳：Genius コミュニティ</string>
 </resources>

@@ -54,23 +54,35 @@ object GeniusLyrics {
         val translations = details.optJSONArray("translation_songs") ?: return null
         val all = (0 until translations.length()).map { translations.getJSONObject(it) }
         fun inLanguage(code: String) = all.firstOrNull { it.optString("language").substringBefore('-').equals(code, ignoreCase = true) }
-        val wanted = inLanguage(target) ?: inLanguage("en") ?: return null
+        val candidates = listOfNotNull(inLanguage(target), inLanguage("en").takeIf { target != "en" })
+        if (candidates.isEmpty()) return null
         val original = parseLines(getText(details.optString("url")) ?: return null)
-        val translated = parseLines(getText(wanted.optString("url")) ?: return null)
-        val pairs = pair(original, translated)
-        if (pairs.isEmpty()) return null
-        val found = align(lines, pairs)
-        // Trop peu de lignes retrouvées : ce n'est sans doute pas la même version des paroles
-        if (found.count { it != null } < lines.count { it.isNotBlank() } / 3) return null
-        return Human(found, wanted.optString("language").substringBefore('-').lowercase())
+        // Dans la langue de l'appli ; si elle est découpée trop autrement pour s'aligner, l'anglaise
+        for (wanted in candidates) {
+            val translated = parseLines(getText(wanted.optString("url")) ?: continue)
+            val pairs = pair(original, translated)
+            if (pairs.isEmpty()) continue
+            val found = align(lines, pairs)
+            // Trop peu de lignes retrouvées : ce n'est sans doute pas la même version des paroles
+            if (found.count { it != null } < lines.count { it.isNotBlank() } / 3) continue
+            return Human(found, wanted.optString("language").substringBefore('-').lowercase())
+        }
+        return null
     }
 
-    /** La chanson de cet artiste à ce titre (pas une page de traduction ou de romanisation de Genius). */
+    /**
+     * La chanson de cet artiste à ce titre (pas une page de traduction ou de romanisation de Genius). Le titre
+     * est comparé sans ce qui est entre parenthèses ni « feat. » (« ループザルーム (feat. 初音ミク) » =
+     * « ループザルーム (Looping the Rooms) »). L'artiste peut être écrit autrement (« ルシノ » pour « rusino ») :
+     * un titre identique suffit alors, pour le premier résultat seulement.
+     */
     private fun findSong(artist: String, title: String): Long? {
-        val q = URLEncoder.encode("$artist $title", "UTF-8").replace("+", "%20")
+        val q = URLEncoder.encode("$artist ${bareTitle(title)}", "UTF-8").replace("+", "%20")
         val sections = getJson("$SITE/api/search/multi?per_page=5&q=$q")?.optJSONObject("response")?.optJSONArray("sections") ?: return null
         val wantedArtist = key(artist)
-        val wantedTitle = key(title)
+        val wantedTitle = key(bareTitle(title))
+        var first = true
+        var translationPage: Long? = null
         for (s in 0 until sections.length()) {
             val hits = sections.getJSONObject(s).optJSONArray("hits") ?: continue
             for (h in 0 until hits.length()) {
@@ -78,15 +90,39 @@ object GeniusLyrics {
                 if (hit.optString("type") != "song") continue
                 val result = hit.optJSONObject("result") ?: continue
                 val name = key(result.optJSONObject("primary_artist")?.optString("name").orEmpty())
-                if (name.isEmpty() || name.startsWith("genius")) continue
-                val songTitle = key(result.optString("title"))
-                val artistOk = name.contains(wantedArtist) || wantedArtist.contains(name)
-                val titleOk = songTitle.contains(wantedTitle) || wantedTitle.contains(songTitle)
-                if (artistOk && titleOk) return result.optLong("id").takeIf { it > 0 }
+                if (name.startsWith("genius")) {
+                    // Une page de traduction de Genius à ce titre (« ルシノ (rusino) - ループザルーム … ») : elle mène
+                    // à la chanson, si la recherche ne la donne pas elle-même
+                    if (translationPage == null && wantedTitle.isNotEmpty() && key(result.optString("title")).contains(wantedTitle)) {
+                        translationPage = result.optLong("id").takeIf { it > 0 }
+                    }
+                    continue
+                }
+                if (name.isEmpty()) continue
+                val names = key(result.optString("artist_names"))
+                val full = key(result.optString("title"))
+                val bare = key(bareTitle(result.optString("title")))
+                val artistOk = wantedArtist.isNotEmpty() && (name.contains(wantedArtist) || wantedArtist.contains(name) || names.contains(wantedArtist))
+                val titleOk = wantedTitle.isNotEmpty() && (bare == wantedTitle || full.contains(wantedTitle) || (bare.isNotEmpty() && wantedTitle.contains(bare)))
+                if (titleOk && (artistOk || (first && bare == wantedTitle))) return result.optLong("id").takeIf { it > 0 }
+                first = false
             }
+        }
+        val page = translationPage ?: return null
+        val relations = getJson("$SITE/api/songs/$page")?.optJSONObject("response")?.optJSONObject("song")?.optJSONArray("song_relationships") ?: return null
+        for (i in 0 until relations.length()) {
+            val r = relations.getJSONObject(i)
+            if (r.optString("relationship_type") != "translation_of") continue
+            return r.optJSONArray("songs")?.optJSONObject(0)?.optLong("id")?.takeIf { it > 0 }
         }
         return null
     }
+
+    /** Le titre sans ce qui est entre parenthèses ou crochets, ni « feat. … ». */
+    internal fun bareTitle(title: String): String =
+        title.replace(Regex("[(（\\[【][^)）\\]】]*[)）\\]】]"), " ")
+            .replace(Regex("(?i)\\s(feat\\.?|ft\\.)\\s.*$"), "")
+            .trim()
 
     private fun get(url: String): String? = runCatching {
         val request = Request.Builder().url(url).header("User-Agent", NewPipeDownloader.USER_AGENT).build()

@@ -50,4 +50,5 @@
         <item quantity="one">saltada %1$d vez</item>
         <item quantity="other">saltada %1$d veces</item>
     </plurals>
+    <string name="lyrics_translation_genius">Traducción: comunidad de Genius</string>
 </resources>

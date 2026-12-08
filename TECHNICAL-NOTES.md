@@ -586,7 +586,11 @@ Format (`android.util.Xml`, serializer and pull parser):
   `[data-exclude-from-selection=true]`, `<br>` = new line, `[Section]` lines split the parts. Pairing: line by line
   if both have as many lines, else sections matched in order by name (looking up to 2 ahead), kept when their
   line counts are equal. Our lines → Genius' original lines: exact key, else bigram Dice ≥ 0.6. Fewer than a third
-  found → nothing. `LyricsTranslator.translate(lines, target, artist, title)` runs it next to the machine
+  found → nothing (4.2.4: then the English translation is tried too). Search (4.2.4): titles compared without
+  brackets / « feat. »; another spelling of the artist is accepted for an identical title on the first hit; when
+  only « Genius … » translation pages come back, `api/songs/{id}` → `song_relationships` `translation_of` gives the
+  song. `Translation.genius` → « Translation: Genius community » on the source line.
+  `LyricsTranslator.translate(lines, target, artist, title)` runs it next to the machine
   translation; English results go through the machine translator into the app language; lines Genius lacks keep
   the machine translation; `source` stays the machine-detected language (for « already in your language »).
 ## 8 quinquies. Updates from GitHub (2.1.0, moved in 2.6.7)
@@ -1380,6 +1384,8 @@ users: the point is to take them from the videos really watched.
   startup `POST_NOTIFICATIONS` request waits for `Tutorial.open` to be false. Replay: About.
   Gestures described were checked in code: `TapToSeek` (±10 s, more taps add 10 s, hold = 2×),
   `pullToMinimize` (swipe down → mini player).
+  4.2.4: the pages come from `Flavor.TUTORIAL_PAGES` (each app its own; `TutorialPage.import` = the page with
+  *Import now*), the welcome page shows `Flavor.BootLogo`. MikeTune strings: `src/tune/res/values*/strings_tuto.xml`.
 - 2.26.0: video page action row: `FilledTonalButton` measures 48 dp (minimum touch target) for a 40 dp
   shape; the custom like capsule is 40 dp, so a top-aligned Row put it 4 dp higher. Center the row.
 - 2.25.0: playback hiccup suspects. `PlayerHolder` saves the video position every 10 s

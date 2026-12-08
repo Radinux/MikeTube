@@ -88,6 +88,10 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   written by people on Genius when the song has one (only the artist and title are sent to find it). In your
   language when there is one; otherwise the English one, then put into your language, which is far more
   accurate than translating straight from Japanese. Lines Genius doesn't have keep the automatic translation.
+- Lyrics are now found for songs whose title names the guest in YouTube's language (« (with …) », « (avec …) »…),
+  and Genius finds more songs (title in another script, artist spelt differently).
+- **A new tutorial for each app**: MikeTune presents lyrics, sound effects, crossfade and stats instead of the video
+  player; MikeTube no longer talks about music.
 - New icons for the queue, lyrics and add-to-playlist buttons, which looked alike.
 - Leaving Music now closes the search.
 

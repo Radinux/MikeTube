@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mikeneko.R
-import app.mikeneko.ui.components.Mascot
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
 import app.mikeneko.ui.theme.Rounded
@@ -111,17 +110,13 @@ object Tutorial {
     }
 }
 
-private class TutorialPage(val icon: ImageVector?, val title: Int, val lines: List<Int>)
+/**
+ * Une page du tuto : son icône (null : le logo de l'appli), son titre, ses lignes ; [import] : avec le
+ * bouton « Importer maintenant ». Chaque appli a les siennes (4.2.4 : `Flavor.TUTORIAL_PAGES`).
+ */
+class TutorialPage(val icon: ImageVector?, val title: Int, val lines: List<Int>, val import: Boolean = false)
 
-private val PAGES = listOf(
-    TutorialPage(null, R.string.tuto_welcome_title, listOf(R.string.tuto_welcome_1, R.string.tuto_welcome_2)),
-    TutorialPage(MkIcons.Download, R.string.tuto_import_title, listOf(R.string.tuto_import_1, R.string.tuto_import_2, R.string.tuto_import_3)),
-    TutorialPage(MkIcons.Video, R.string.tuto_player_title, listOf(R.string.tuto_player_1, R.string.tuto_player_2, R.string.tuto_player_3, R.string.tuto_player_4, R.string.tuto_player_5)),
-    TutorialPage(MkIcons.Music, R.string.tuto_music_title, listOf(R.string.tuto_music_1, R.string.tuto_music_2, R.string.tuto_music_3, R.string.tuto_music_4)),
-    TutorialPage(MkIcons.Globe, R.string.tuto_devices_title, listOf(R.string.tuto_devices_1, R.string.tuto_devices_2, R.string.tuto_devices_3)),
-    TutorialPage(MkIcons.Paw, R.string.tuto_ready_title, listOf(R.string.tuto_ready_1)),
-)
-private const val IMPORT_PAGE = 1
+private val PAGES get() = app.mikeneko.Flavor.TUTORIAL_PAGES
 
 /**
  * Les pages, en plein écran au-dessus de tout. *Passer* en haut à droite sur chaque page (sauf la
@@ -156,7 +151,7 @@ fun TutorialSheet(onImport: () -> Unit) {
                     }
                 }
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { index ->
-                    Page(PAGES[index], showImport = index == IMPORT_PAGE) {
+                    Page(PAGES[index], showImport = PAGES[index].import) {
                         Tutorial.close(context)
                         onImport()
                     }
@@ -184,7 +179,7 @@ private fun Page(page: TutorialPage, showImport: Boolean, onImport: () -> Unit) 
         verticalArrangement = Arrangement.Center,
     ) {
         if (page.icon == null) {
-            Mascot(size = 132.dp)
+            app.mikeneko.Flavor.BootLogo(Modifier) // le chat de MikeTube, le vinyle de MikeTune
         } else {
             Box(Modifier.size(120.dp).clip(CircleShape).background(Pelage.Roux), contentAlignment = Alignment.Center) {
                 Icon(page.icon, null, tint = Pelage.Encre, modifier = Modifier.size(58.dp))

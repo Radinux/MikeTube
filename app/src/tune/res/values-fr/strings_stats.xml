@@ -50,4 +50,5 @@
         <item quantity="one">zappé %1$d fois</item>
         <item quantity="other">zappé %1$d fois</item>
     </plurals>
+    <string name="lyrics_translation_genius">Traduction : communauté Genius</string>
 </resources>

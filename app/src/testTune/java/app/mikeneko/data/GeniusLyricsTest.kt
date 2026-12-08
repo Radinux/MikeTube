@@ -45,4 +45,13 @@ class GeniusLyricsTest {
         assertTrue(GeniusLyrics.asian(listOf("사랑해")))
         assertFalse(GeniusLyrics.asian(listOf("Bonjour", "Hola")))
     }
+
+    @Test
+    fun guestsInYouTubesLanguageAreRemoved() {
+        assertEquals("ループザルーム", stripFeat("ループザルーム (avec Hatsune Miku)"))
+        assertEquals("Song", stripFeat("Song (with Someone)"))
+        assertEquals("Song", stripFeat("Song (feat. Someone)"))
+        assertEquals("Avec toi", stripFeat("Avec toi"))
+        assertEquals("ループザルーム", GeniusLyrics.bareTitle("ループザルーム (avec Hatsune Miku)"))
+    }
 }
