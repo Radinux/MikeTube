@@ -173,7 +173,20 @@ object Music {
      * Le mix de YouTube à partir d'un morceau (la playlist « RD » + identifiant) : une suite de titres
      * proches, sans fin. [next] : la page suivante, pour continuer.
      */
-    suspend fun mix(videoId: String, next: Page? = null): TrackPage = YouTubeRepository.youtube {
+    suspend fun mix(videoId: String, next: Page? = null): TrackPage {
+        // MikeTune (4.2.5) : la radio de YouTube Music, en morceaux officiels (pas les clips du mix de YouTube :
+        // la même chanson revenait avec une autre pochette). En cas d'échec, le mix de YouTube.
+        if (app.mikeneko.Flavor.MUSIC_RADIO) {
+            val radio = runCatching { YTMusic.radio(videoId, next?.takeIf { it.url == RADIO_PAGE }?.id) }.getOrNull()
+            if (radio != null && radio.first.isNotEmpty()) return TrackPage(radio.first, radio.second?.let { Page(RADIO_PAGE, it) })
+            if (next?.url == RADIO_PAGE) return TrackPage(emptyList(), null)
+        }
+        return youtubeMix(videoId, next)
+    }
+
+    private const val RADIO_PAGE = "ytmusic:radio"
+
+    private suspend fun youtubeMix(videoId: String, next: Page?): TrackPage = YouTubeRepository.youtube {
         val url = mixUrl(videoId)
         if (next != null) {
             val more = PlaylistInfo.getMoreItems(yt, url, next)

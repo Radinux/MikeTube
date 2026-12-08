@@ -44,6 +44,9 @@ object Flavor {
     @androidx.compose.runtime.Composable
     fun BootLogo(modifier: androidx.compose.ui.Modifier) = app.mikeneko.ui.BootVinyl(modifier.size(BOOT_LOGO_SIZE))
 
+    /** Les mix (radio d'un morceau, « Pour toi ») viennent de YouTube Music, en morceaux officiels (4.2.5). */
+    const val MUSIC_RADIO = true
+
     /** La taille du vinyle, la même que dans drawable/splash_icon.xml (160 dp sur 288). */
     val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(160f)
 

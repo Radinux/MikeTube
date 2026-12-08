@@ -94,7 +94,12 @@ object MusicForYou {
         taste.entries.forEach { if (now - it.last < RECENT_MS) known += it.key }
         val journal = taste.entries.associateBy { it.key }
 
-        val suggestions = Recommender.rank(radios.map { it.second to it.third }, known, journal, taste.tastes, MAX_TRACKS)
+        // 4.2.5 : pas une autre version (clip, vidéo de fan…) d'une chanson que tu as déjà, et chaque chanson
+        // une seule fois (la même chanson revenait, avec une autre pochette)
+        val songs = SongVersions(playlists.flatMap { it.items } + MusicHistory.get(context).items.value)
+        val radioTracks = radios.map { (_, weight, tracks) -> weight to tracks.filterNot { songs.otherVersion(it) } }
+        val suggestions = Recommender.rank(radioTracks, known, journal, taste.tastes, MAX_TRACKS)
+            .distinctBy { SongVersions.key(it) }
 
         val generated = buildList {
             taste.favorites.forEach { artist ->
@@ -140,5 +145,53 @@ object MusicForYou {
             }
         }
         MusicSuggestions(suggestions, generated)
+    }
+}
+
+/**
+ * Les chansons qu'on a déjà (4.2.5) : pour reconnaître une autre version de l'une d'elles (le clip d'un morceau
+ * des favoris, un autre envoi…), à une autre adresse. Même artiste, et même titre (sans les mentions de version
+ * ni « Artiste - » devant), ou même durée à 1 s près quand l'une des deux n'est pas le morceau officiel (le
+ * titre du clip peut être écrit autrement : « Looping the Rooms » / « ループザルーム »).
+ */
+internal class SongVersions(items: List<VideoItem>) {
+    private class Known(val id: String, val title: String, val artist: String, val duration: Long, val official: Boolean)
+
+    private val known = items.map { Known(videoIdOf(it.url) ?: it.url, title(it), artist(it), it.durationSec, it.musicType == YTMusic.ATV) }
+
+    /** Une chanson qu'on a déjà, mais à une autre adresse. */
+    fun otherVersion(item: VideoItem): Boolean {
+        val id = videoIdOf(item.url) ?: item.url
+        val title = title(item)
+        val artist = artist(item)
+        val official = item.musicType == YTMusic.ATV
+        return known.any { k ->
+            k.id != id && sameArtist(k.artist, artist) && (
+                k.title == title ||
+                    (!(official && k.official) && k.duration > 0 && item.durationSec > 0 && kotlin.math.abs(k.duration - item.durationSec) <= 1)
+                )
+        }
+    }
+
+    companion object {
+        /** La même chanson, quelle que soit sa version (titre sans mentions de version + artiste). */
+        fun key(item: VideoItem): String = title(item) + "|" + artist(item).substringBefore(' ')
+
+        private fun artist(item: VideoItem) = folded(cleanArtist(item.channel))
+
+        private fun title(item: VideoItem) = YTMusicParser.titleKey(stripArtist(item.title, artist(item)))
+
+        /** « rusino - Looping the Rooms » (titre d'un clip) : sans « rusino - ». */
+        private fun stripArtist(title: String, artist: String): String {
+            val dash = Regex("\\s+[-–—]\\s+").find(title) ?: return title
+            val before = folded(title.substring(0, dash.range.first))
+            val matches = before.isNotEmpty() && (artist.contains(before) || before.contains(artist.substringBefore(' ')))
+            return if (matches) title.substring(dash.range.last + 1) else title
+        }
+
+        internal fun sameArtist(a: String, b: String): Boolean {
+            if (a.isEmpty() || b.isEmpty()) return false
+            return a.contains(b) || b.contains(a) || a.substringBefore(' ') == b.substringBefore(' ')
+        }
     }
 }

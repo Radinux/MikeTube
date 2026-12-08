@@ -768,6 +768,14 @@ A full screen player like YouTube's; next shorts = the original list, then the s
   = the mixes interleaved, without ids already played or in a playlist (30 at most). Mixes kept if ≥ 4
   songs: `GeneratedMix("mix:artist", …)`; plus "Rediscover" (your playlists minus recent plays, a
   shuffle stable over the day). `TimedCache` of 6 h, key = the seed artists.
+- 4.2.5: in MikeTune `Music.mix` = `YTMusic.radio` (YouTube Music `next`, playlist `RDAMVM<id>`,
+  `isAudioOnly`; continuation = `nextRadioContinuationData`, carried as `Page("ytmusic:radio", token)`; any failure
+  → YouTube's RD mix). The radio has the type of its seed (song → official songs, music video → music videos, no
+  `counterpart` anonymously), so a non-official seed is first swapped for `YTMusic.songVersion` (search « artist
+  title », official song of the same artist with the same `titleKey`, else the same duration ± 2 s). Seed and its
+  official version are dropped. `MusicForYou` drops `SongVersions.otherVersion` (another address for a song in
+  your playlists or history: same artist + same title without « Artist - », or duration ± 1 s unless both are
+  official) and keeps each `SongVersions.key` once. `Flavor.MUSIC_RADIO` = false in MikeTube.
 - UI: `MusicHome` (`produceState` on the last song played: `cached` otherwise `load`), "For you"
   shelves (`SquareCard`, plays the list from the tapped song) and "Your mixes" (`PlaylistArt` mosaic);
   `MusicPage.Generated(mix)` → `GeneratedMixContent` (header, shuffle,

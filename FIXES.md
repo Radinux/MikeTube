@@ -16,6 +16,18 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTube 4.0.1 (user asked): its own launcher icon — a calico cat head shaped like a play button (rounded
   rectangle whose top corners become ears, red play triangle, whiskers) on red; vector foreground and themed-icon
   layer in `src/tube/res` (inside the 66 dp safe zone). Kept as an evocation, not a copy of YouTube's logo
+- [x] MikeTune 4.2.5 (user report: the same song twice in the favorites, with two covers — the official song
+  from the artist page and the music video proposed by « For you »): MikeTune's mixes (player auto-mix, « For
+  you » radios, playlist suggestions) now come from YouTube Music's radio (`YTMusic.radio`: `next` with
+  `RDAMVM<id>`, parsed by `YTMusicParser.radio`, continuation in a `Page("ytmusic:radio", token)`), not from
+  YouTube's RD mix (music videos). That radio follows the type of its seed, so a seed that isn't an official
+  song is first replaced by its official song (`YTMusic.songVersion`: same artist, same title key or same
+  duration ± 2 s); the seed and its official version are dropped from the result. « For you » also skips other
+  versions of songs you already have (`SongVersions`: same artist, and same title without « Artist - » / version
+  mentions, or same duration ± 1 s when one of them isn't official) and keeps each song once. `titleKey` also
+  drops « (avec / con / mit …) ». MikeTube keeps YouTube's mixes (`Flavor.MUSIC_RADIO`). (`SongVersionsTest`;
+  parser checked on saved responses: song seed → 50 official songs, clip seed → clips, hence `songVersion`;
+  checked on the emulator: the auto-mix of « アイドル » is all official songs with album covers)
 - [x] MikeTune 4.2.4 / MikeTube 4.0.2 (user report: the tutorial no longer fit): each app has its own pages
   (`Flavor.TUTORIAL_PAGES`, `TutorialPage` public in `update/Tutorial.kt`); the welcome page shows the app's boot
   logo (the spinning vinyl in MikeTune, the cat in MikeTube). MikeTune: no more video-player gestures,

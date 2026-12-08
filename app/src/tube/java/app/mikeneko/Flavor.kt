@@ -34,6 +34,9 @@ object Flavor {
     @androidx.compose.runtime.Composable
     fun BootLogo(modifier: androidx.compose.ui.Modifier) = app.mikeneko.ui.components.Mascot(modifier, size = BOOT_LOGO_SIZE)
 
+    /** Les mix viennent de YouTube (des vidéos), pas de la radio de YouTube Music. */
+    const val MUSIC_RADIO = false
+
     val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(110f)
 
     /** Le tuto de MikeTube : les vidéos (la musique est dans MikeTune). */

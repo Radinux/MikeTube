@@ -66,6 +66,45 @@ object YTMusic {
     private const val MAX_ARTIST_ALBUMS = 12
     private val artistPages = TimedCache<ArtistPage>(30 * 60_000L)
 
+    /**
+     * La radio de YouTube Music à partir d'un morceau (4.2.5, MikeTune) : `next` avec la playlist `RDAMVM…`.
+     * Elle suit le type de son point de départ : d'un morceau officiel ([ATV]), des morceaux officiels ; d'un
+     * clip, des clips (sans lien vers leur morceau). Un départ qui n'est pas un morceau officiel est donc
+     * d'abord remplacé par son morceau officiel, trouvé par la recherche. Le point de départ n'est pas rendu
+     * (ni sa version officielle : sinon la même chanson deux fois, avec deux pochettes). [continuation] :
+     * la suite ; rendue avec les morceaux (null : fin).
+     */
+    suspend fun radio(videoId: String, continuation: String? = null): Pair<List<VideoItem>, String?> {
+        if (continuation != null) {
+            return YTMusicParser.radio(call("next", JSONObject().put("continuation", continuation)))
+        }
+        val first = YTMusicParser.radio(radioCall(videoId))
+        val seed = first.first.firstOrNull()?.takeIf { videoIdOf(it.url) == videoId }
+        if (seed == null || seed.musicType == ATV) return first.first.drop(if (seed != null) 1 else 0) to first.second
+        val song = runCatching { songVersion(seed) }.getOrNull()?.let { videoIdOf(it.url) } ?: return first.first.drop(1) to first.second
+        val again = runCatching { YTMusicParser.radio(radioCall(song)) }.getOrNull()?.takeIf { it.first.size > 1 } ?: return first.first.drop(1) to first.second
+        return again.first.filterNot { videoIdOf(it.url) == song || videoIdOf(it.url) == videoId } to again.second
+    }
+
+    private suspend fun radioCall(videoId: String) = call(
+        "next",
+        JSONObject().put("videoId", videoId).put("playlistId", "RDAMVM$videoId").put("isAudioOnly", true).put("enablePersistentPlaylistPanel", true),
+    )
+
+    /**
+     * Le morceau officiel d'un clip ou d'une vidéo : même artiste, et même titre (sans les mentions de version)
+     * ou, le titre pouvant être écrit autrement (« Looping the Rooms » / « ループザルーム »), même durée à 2 s près.
+     */
+    suspend fun songVersion(item: VideoItem): VideoItem? {
+        val title = YTMusicParser.titleKey(item.title)
+        val artist = folded(item.channel)
+        val candidates = songs("${item.channel} ${item.title}").filter { song ->
+            song.musicType == ATV && folded(song.channel).let { it.isNotEmpty() && (artist.contains(it) || it.contains(artist)) }
+        }
+        return candidates.firstOrNull { YTMusicParser.titleKey(it.title) == title }
+            ?: candidates.firstOrNull { item.durationSec > 0 && it.durationSec > 0 && kotlin.math.abs(it.durationSec - item.durationSec) <= 2 }
+    }
+
     suspend fun songs(query: String): List<VideoItem> =
         search(query, Filter.Songs).mapNotNull { YTMusicParser.song(it) }.distinctBy { it.url }.also(::learnCovers)
 
@@ -226,6 +265,56 @@ internal object YTMusicParser {
         )
     }
 
+    /**
+     * Les morceaux d'une radio (`next` : `playlistPanelRenderer`, ou `playlistPanelContinuation` pour la
+     * suite) et le jeton de la suite. Un morceau avec sa version officielle à côté (`counterpart`) : celle-là.
+     */
+    fun radio(root: JSONObject): Pair<List<VideoItem>, String?> {
+        val panel = root.path("continuationContents", "playlistPanelContinuation") ?: findPanel(root) ?: return emptyList<VideoItem>() to null
+        val tracks = panel.optJSONArray("contents")?.objects().orEmpty().mapNotNull { entry ->
+            val renderer = entry.optJSONObject("playlistPanelVideoRenderer") ?: entry.optJSONObject("playlistPanelVideoWrapperRenderer")?.let { wrapper ->
+                val primary = wrapper.path("primaryRenderer", "playlistPanelVideoRenderer")
+                val counterpart = wrapper.optJSONArray("counterpart")?.objects()?.firstNotNullOfOrNull { it.path("counterpartRenderer", "playlistPanelVideoRenderer") }
+                counterpart?.takeIf { musicType(it) == YTMusic.ATV } ?: primary
+            }
+            renderer?.let(::panelSong)
+        }
+        val next = panel.optJSONArray("continuations")?.objects()?.firstNotNullOfOrNull {
+            it.path("nextRadioContinuationData")?.optString("continuation")?.ifEmpty { null }
+                ?: it.path("nextContinuationData")?.optString("continuation")?.ifEmpty { null }
+        }
+        return tracks to next
+    }
+
+    private fun findPanel(o: Any?): JSONObject? = when (o) {
+        is JSONObject -> o.optJSONObject("playlistPanelRenderer") ?: o.keys().asSequence().firstNotNullOfOrNull { findPanel(o.opt(it)) }
+        is JSONArray -> (0 until o.length()).firstNotNullOfOrNull { findPanel(o.opt(it)) }
+        else -> null
+    }
+
+    private fun musicType(renderer: JSONObject): String? =
+        renderer.path("navigationEndpoint", "watchEndpoint", "watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig")?.optString("musicVideoType")?.ifEmpty { null }
+
+    /** Une ligne de radio : titre, « Artiste • Album • 2025 » (avec leurs identifiants), durée, pochette. */
+    private fun panelSong(r: JSONObject): VideoItem? {
+        val videoId = r.optString("videoId").ifEmpty { null } ?: return null
+        val byline = r.path("longBylineText")?.optJSONArray("runs")?.objects().orEmpty()
+        val artistRuns = byline.takeWhile { it.optString("text") != SEPARATOR }
+        val albumRun = byline.firstOrNull { it.browseId()?.startsWith("MPREb_") == true }
+        val cover = r.path("thumbnail")?.optJSONArray("thumbnails")?.objects()?.lastOrNull()?.optString("url")?.ifEmpty { null }?.let(::large)
+        return VideoItem(
+            url = "https://www.youtube.com/watch?v=$videoId",
+            title = r.path("title")?.optJSONArray("runs")?.objects()?.joinToString("") { it.optString("text") }.orEmpty(),
+            channel = cleanArtist(artistRuns.joinToString("") { it.optString("text") }),
+            thumbnail = cover,
+            durationSec = r.path("lengthText")?.optJSONArray("runs")?.objects()?.firstOrNull()?.optString("text")?.let(::seconds) ?: -1,
+            album = albumRun?.optString("text")?.ifEmpty { null },
+            artistId = artistRuns.firstNotNullOfOrNull { run -> run.browseId()?.takeIf { it.startsWith("UC") } },
+            albumId = albumRun?.browseId(),
+            musicType = musicType(r),
+        )
+    }
+
     /** Un album trouvé par la recherche (« Album • Artiste • 2013 »). */
     fun album(item: JSONObject): MusicCollection? {
         val browseId = item.path("navigationEndpoint", "browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("MPREb_") } ?: return null
@@ -343,7 +432,7 @@ internal object YTMusicParser {
     internal fun titleKey(title: String): String =
         folded(title.replace(VERSION_BRACKETS, "").replace(VERSION_DASH, "").replace(FEAT, "")).ifEmpty { folded(title) }
 
-    private val VERSION_BRACKETS = Regex("""\s*[(\[][^)\]]*(feat|ft\.|with|edit|remaster|version|mono|stereo|explicit|clean|single|album|official|video|audio|lyric|visuali|clip)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
+    private val VERSION_BRACKETS = Regex("""\s*[(\[][^)\]]*(feat|ft\.|with|\bavec\s|\bcon\s|\bmit\s|edit|remaster|version|mono|stereo|explicit|clean|single|album|official|video|audio|lyric|visuali|clip)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
     private val VERSION_DASH = Regex("""\s+-\s+.*(edit|remaster|version|mono|stereo|single|album).*$""", RegexOption.IGNORE_CASE)
     private val FEAT = Regex("""\s+(feat\.?|ft\.)\s.*$""", RegexOption.IGNORE_CASE)
 
