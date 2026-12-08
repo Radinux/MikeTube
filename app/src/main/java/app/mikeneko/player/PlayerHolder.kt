@@ -1017,8 +1017,12 @@ object PlayerHolder {
     }
 
     private suspend fun crossfade(context: Context, p: ExoPlayer, duration: Long, fadeMs: Long) {
-        val index = p.currentMediaItemIndex
-        val next = p.getMediaItemAt(index + 1)
+        // 4.2.7 : les morceaux suivis par eux-mêmes, pas par leur place dans la liste du lecteur : à la
+        // transition, adoptPreloaded retire l'ancien morceau gardé et tout recule d'un cran ; le fondu croyait
+        // alors être encore sur le morceau qui finit (même place), remettait le principal à plein volume au
+        // début du suivant et coupait le second lecteur
+        val leavingItem = p.currentMediaItem ?: return
+        val next = p.getMediaItemAt(p.currentMediaItemIndex + 1)
         val source = tailSource(context, next) ?: return
         // Le suivant, prêt au début, en pause
         val b = ExoPlayer.Builder(context, EffectsRenderersFactory(context))
@@ -1029,7 +1033,7 @@ object PlayerHolder {
         b.volume = 0f
         b.setMediaSource(source)
         b.prepare()
-        fun same() = player === p && p.playWhenReady && p.currentMediaItemIndex == index
+        fun same() = player === p && p.playWhenReady && p.currentMediaItem == leavingItem
         // Jusqu'au début du fondu ; un saut en arrière, une pause, un autre morceau : pas de fondu
         while (true) {
             if (!same()) return
@@ -1044,7 +1048,7 @@ object PlayerHolder {
         // Le fondu, réglé sur le temps du morceau qui finit (il suit la vitesse et une attente de chargement)
         while (true) {
             if (player !== p || !p.playWhenReady) return
-            if (p.currentMediaItemIndex != index) break // fini : le principal est passé au suivant
+            if (p.currentMediaItem != leavingItem) break // fini : le principal est passé au suivant
             val left = duration - p.currentPosition
             val f = (1f - left.toFloat() / fade).coerceIn(0f, 1f)
             p.volume = if (left < 120) 0f else kotlin.math.cos(f * Math.PI / 2).toFloat()
@@ -1053,8 +1057,8 @@ object PlayerHolder {
         }
         p.volume = 0f
         b.volume = 1f
-        if (p.currentMediaItemIndex != index + 1) return
-        handOver(p, b, index + 1)
+        if (p.currentMediaItem != next) return
+        handOver(p, b, next)
     }
 
     /**
@@ -1062,21 +1066,27 @@ object PlayerHolder {
      * millisecondes près : on mesure le retard d'un saut, puis on vise en en tenant compte), puis reprend le
      * son par un fondu de [HANDOVER_MS] entre les deux copies du même morceau.
      */
-    private suspend fun handOver(p: ExoPlayer, b: ExoPlayer, index: Int) {
-        fun same() = player === p && p.playWhenReady && p.currentMediaItemIndex == index
+    private suspend fun handOver(p: ExoPlayer, b: ExoPlayer, item: MediaItem) {
+        fun same() = player === p && p.playWhenReady && p.currentMediaItem == item
         var latency = 250L // le retard d'un saut (temps du morceau), mesuré au premier essai
-        repeat(4) {
+        repeat(HANDOVER_TRIES) { attempt ->
             if (!same()) return
             p.seekTo(b.currentPosition + latency)
-            withTimeoutOrNull(3_000) { while (!(p.playbackState == Player.STATE_READY && p.isPlaying)) delay(10) } ?: return
+            // Le second lecteur continue de jouer pendant ce temps : on attend le principal autant qu'il faut
+            // (4.2.7 : avant, au bout de 3 s, le second lecteur était coupé pendant que le principal chargeait)
+            withTimeoutOrNull(15_000) { while (!(p.playbackState == Player.STATE_READY && p.isPlaying)) delay(10) } ?: return
             delay(350) // la position annoncée se stabilise
             if (!same()) return
             val offset = p.currentPosition - b.currentPosition // > 0 : le principal est en avance
-            if (kotlin.math.abs(offset) <= HANDOVER_TOLERANCE_MS) {
+            val close = kotlin.math.abs(offset) <= HANDOVER_TOLERANCE_MS
+            // Calé, ou dernier essai (4.2.7 : avant, un raccord sec, qui coupait le son le temps du saut) : le
+            // principal, qui joue déjà, reprend le son par un fondu ; un peu plus long s'il est moins bien calé
+            if (close || attempt == HANDOVER_TRIES - 1) {
+                val length = if (close) HANDOVER_MS else HANDOVER_LOOSE_MS
                 val start = android.os.SystemClock.uptimeMillis()
                 while (true) {
                     if (!same()) return
-                    val f = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / HANDOVER_MS).coerceIn(0f, 1f)
+                    val f = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / length).coerceIn(0f, 1f)
                     p.volume = kotlin.math.sin(f * Math.PI / 2).toFloat()
                     b.volume = kotlin.math.cos(f * Math.PI / 2).toFloat()
                     if (f >= 1f) break
@@ -1087,15 +1097,12 @@ object PlayerHolder {
             }
             latency = (latency - offset).coerceIn(0, 1_500)
         }
-        // Pas réussi à se caler : raccord simple, à l'endroit où en est le second lecteur
-        if (same()) {
-            p.seekTo(b.currentPosition)
-            p.volume = 1f
-        }
     }
 
     private const val HANDOVER_MS = 120L
+    private const val HANDOVER_LOOSE_MS = 400L
     private const val HANDOVER_TOLERANCE_MS = 12L
+    private const val HANDOVER_TRIES = 6
 
     // ---- Le fondu au changement de morceau (3.8.0 ; 3.8.1 : un simple fondu rapide) ----
     //

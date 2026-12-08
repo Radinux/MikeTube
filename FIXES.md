@@ -23,6 +23,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
   quick switches never jump. The preset speed / pitch (Slowed, Sped Up, Nightcore, Lo-Fi) glides over the same
   2 s (`PlayerHolder.fxSpeed`, 40 ms steps, only while playing). (`switchingPresetFadesOverTwoSeconds`; the
   « no jump » test still passes with switches every 0.1 s)
+- [x] MikeTune 4.2.7 (user report: with crossfade the sound cut when the next song took over): the crossfade
+  followed the songs by their index in the player's list, but at the transition `adoptPreloaded` removes the
+  older kept song and every index moves back by one — the fade loop then thought the old song was still
+  playing (same index), put the main player back to full volume at the start of the next song and muted the
+  second player. Songs are now followed by `MediaItem`. `handOver` no longer gives up while the main player
+  loads after its seek (15 s instead of 3, the second player keeps playing), and its last try (6 now) also ends
+  with a fade (400 ms) instead of a dry seek that cut the sound
 - [x] MikeTune 4.2.7 (user report: Slowed + Reverb a bit too muffled): the 10 kHz low-pass (biting from about
   5 kHz, on top of the ×0.85 pitch drop) is removed, +3 dB high shelf above 5 kHz, low shelf +2 → +1 dB
 - [x] MikeTune 4.2.6 (user report: the chorus of « ループザルーム » kept the machine translation though Genius has
