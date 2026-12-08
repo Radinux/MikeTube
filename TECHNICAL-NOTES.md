@@ -586,7 +586,8 @@ Format (`android.util.Xml`, serializer and pull parser):
   `[data-exclude-from-selection=true]`, `<br>` = new line, `[Section]` lines split the parts. Pairing: line by line
   if both have as many lines, else sections matched in order by name (looking up to 2 ahead), kept when their
   line counts are equal. Our lines → Genius' original lines: exact key, else bigram Dice ≥ 0.6. Fewer than a third
-  found → nothing (4.2.4: then the English translation is tried too). Search (4.2.4): titles compared without
+  found → nothing (4.2.4: then the English translation is tried too). 4.2.6: sections matched by name whose line counts
+  differ (`blocks`) go to runs of as many of our consecutive lines whose joined text is the whole section. Search (4.2.4): titles compared without
   brackets / « feat. »; another spelling of the artist is accepted for an identical title on the first hit; when
   only « Genius … » translation pages come back, `api/songs/{id}` → `song_relationships` `translation_of` gives the
   song. `Translation.genius` → « Translation: Genius community » on the source line.

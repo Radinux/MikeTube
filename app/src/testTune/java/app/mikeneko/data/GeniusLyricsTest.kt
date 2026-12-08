@@ -54,4 +54,14 @@ class GeniusLyricsTest {
         assertEquals("Avec toi", stripFeat("Avec toi"))
         assertEquals("ループザルーム", GeniusLyrics.bareTitle("ループザルーム (avec Hatsune Miku)"))
     }
+
+    @Test
+    fun aSectionSplitDifferentlyIsMatchedAsABlock() {
+        // L'original de Genius : 6 lignes ; sa traduction : 4 ; nos paroles : 4 (deux lignes réunies en une)
+        val a = listOf(GeniusLyrics.Section("[Chorus]", listOf("くるくるくるくる", "くりかえす、くりかえす", "くりかえす、くりかえす", "ふらふらふらふら", "ふらくたる、ふらくたる", "ふらくたる、ふらくたる")))
+        val b = listOf(GeniusLyrics.Section("[Chorus]", listOf("Spinning round", "Round and round", "Dizzy", "Fracturing")), GeniusLyrics.Section("[Outro]", listOf("x")))
+        val ours = listOf("くるくるくるくる", "くりかえす、くりかえす、くりかえす、くりかえす", "ふらふらふらふら", "ふらくたる、ふらくたる、ふらくたる、ふらくたる", "", "くるくるくるくる", "くりかえす、くりかえす、くりかえす、くりかえす", "ふらふらふらふら", "ふらくたる、ふらくたる、ふらくたる、ふらくたる")
+        val out = GeniusLyrics.align(ours, GeniusLyrics.pair(a, b), GeniusLyrics.blocks(a, b))
+        assertEquals(listOf("Spinning round", "Round and round", "Dizzy", "Fracturing", null, "Spinning round", "Round and round", "Dizzy", "Fracturing"), out)
+    }
 }

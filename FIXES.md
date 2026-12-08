@@ -16,6 +16,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTube 4.0.1 (user asked): its own launcher icon — a calico cat head shaped like a play button (rounded
   rectangle whose top corners become ears, red play triangle, whiskers) on red; vector foreground and themed-icon
   layer in `src/tube/res` (inside the 66 dp safe zone). Kept as an evocation, not a copy of YouTube's logo
+- [x] MikeTune 4.2.6 (user report: the chorus of « ループザルーム » kept the machine translation though Genius has
+  it): Genius' original chorus has 6 lines, its English translation 4, our (LRCLIB) lyrics 4 — sections with
+  different line counts were dropped. `GeniusLyrics.blocks`: those sections as (whole text key, translated
+  lines); `align` gives them to as many of our consecutive non-blank lines whose joined text is the section's
+  (exact or Dice ≥ 0.85), every occurrence (`GeniusLyricsTest`; the song: 21/29 → 29/29 lines from Genius)
 - [x] MikeTune 4.2.5 (user report: the same song twice in the favorites, with two covers — the official song
   from the artist page and the music video proposed by « For you »): MikeTune's mixes (player auto-mix, « For
   you » radios, playlist suggestions) now come from YouTube Music's radio (`YTMusic.radio`: `next` with

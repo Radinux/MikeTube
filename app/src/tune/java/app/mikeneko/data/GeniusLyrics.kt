@@ -61,8 +61,9 @@ object GeniusLyrics {
         for (wanted in candidates) {
             val translated = parseLines(getText(wanted.optString("url")) ?: continue)
             val pairs = pair(original, translated)
-            if (pairs.isEmpty()) continue
-            val found = align(lines, pairs)
+            val blocks = blocks(original, translated)
+            if (pairs.isEmpty() && blocks.isEmpty()) continue
+            val found = align(lines, pairs, blocks)
             // Trop peu de lignes retrouvées : ce n'est sans doute pas la même version des paroles
             if (found.count { it != null } < lines.count { it.isNotBlank() } / 3) continue
             return Human(found, wanted.optString("language").substringBefore('-').lowercase())
@@ -182,33 +183,64 @@ object GeniusLyrics {
         val a = original.flatMap { it.lines }
         val b = translated.flatMap { it.lines }
         if (a.size == b.size) return a.zip(b)
-        val out = mutableListOf<Pair<String, String>>()
+        return sameSections(original, translated).filter { (x, y) -> x.lines.size == y.lines.size }.flatMap { (x, y) -> x.lines.zip(y.lines) }
+    }
+
+    /** Les parties retrouvées dans l'ordre par leur nom ([Refrain]…), ici ou un peu plus loin (une partie absente). */
+    private fun sameSections(original: List<Section>, translated: List<Section>): List<Pair<Section, Section>> {
+        val out = mutableListOf<Pair<Section, Section>>()
         var j = 0
         for (x in original) {
             if (j >= translated.size) break
-            // La même partie, ici ou un peu plus loin (une partie absente de la traduction)
             val at = (j until minOf(j + 3, translated.size)).firstOrNull { key(translated[it].header.orEmpty()) == key(x.header.orEmpty()) }
                 ?: continue
-            val y = translated[at]
-            if (x.lines.size == y.lines.size) out += x.lines.zip(y.lines)
+            out += x to translated[at]
             j = at + 1
         }
         return out
     }
 
+    /**
+     * Les parties dont la traduction est découpée autrement (4.2.6) : le refrain a 6 lignes dans l'original de
+     * Genius, 4 dans sa traduction… et souvent 4 aussi dans nos paroles (« くりかえす、くりかえす » deux fois sur
+     * une ligne). Chacune : le texte de toute la partie (clé), et ses lignes traduites, pour [align].
+     */
+    internal fun blocks(original: List<Section>, translated: List<Section>): List<Pair<String, List<String>>> =
+        sameSections(original, translated).filter { (x, y) -> x.lines.size != y.lines.size && y.lines.isNotEmpty() }
+            .map { (x, y) -> key(x.lines.joinToString("")) to y.lines }
+
     /** Pour chacune de nos lignes, la traduction de la ligne de Genius qui lui correspond (même texte, ou très proche). */
-    internal fun align(lines: List<String>, pairs: List<Pair<String, String>>): List<String?> {
+    internal fun align(lines: List<String>, pairs: List<Pair<String, String>>, blocks: List<Pair<String, List<String>>> = emptyList()): List<String?> {
         val exact = HashMap<String, String>()
         pairs.forEach { (o, t) -> exact.putIfAbsent(key(o), t) }
         val keyed = pairs.map { (o, t) -> bigrams(key(o)) to t }
-        return lines.map { line ->
+        val out = lines.map { line ->
             val k = key(line)
             if (k.isEmpty()) return@map null
             exact[k] ?: run {
                 val mine = bigrams(k)
                 keyed.maxByOrNull { dice(mine, it.first) }?.takeIf { dice(mine, it.first) >= 0.6 }?.second
             }
+        }.toMutableList()
+        // Les parties découpées autrement : autant de nos lignes (non vides, à la suite) que de lignes traduites,
+        // dont le texte mis bout à bout est celui de la partie → une ligne traduite chacune, dans l'ordre
+        val filled = lines.indices.filter { key(lines[it]).isNotEmpty() }
+        for ((whole, translation) in blocks) {
+            val n = translation.size
+            val target = bigrams(whole)
+            var i = 0
+            while (i + n <= filled.size) {
+                val run = filled.subList(i, i + n)
+                val text = key(run.joinToString("") { lines[it] })
+                if (text == whole || dice(bigrams(text), target) >= 0.85) {
+                    run.forEachIndexed { k, index -> out[index] = translation[k] }
+                    i += n
+                } else {
+                    i++
+                }
+            }
         }
+        return out
     }
 
     /** Pour comparer : sans accents ni ponctuation ni espaces, en minuscules, en largeur normale. */
