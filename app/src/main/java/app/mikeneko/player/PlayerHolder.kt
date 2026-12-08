@@ -218,9 +218,11 @@ object PlayerHolder {
         quality.value = p.getInt("qualite", 0).takeIf { it > 0 } // 0 = Auto
         autoSkip.value = p.getBoolean("sponsorblock_auto", true)
         autoplay.value = p.getBoolean("lecture_auto", true)
-        keptPreset.value = AudioPreset.of(p.getString("effet_audio", null))
-        audioPreset.value = keptPreset.value
-        AudioEffects.preset = audioPreset.value
+        // 4.2.8 : chaque lancement repart sur « Normal » (l'effet gardé ne survit pas à la sortie de l'appli)
+        p.edit().remove("effet_audio").apply()
+        keptPreset.value = AudioPreset.Normal
+        audioPreset.value = AudioPreset.Normal
+        AudioEffects.preset = AudioPreset.Normal
     }
 
     /** Au démarrage de l'app : relit les réglages gardés (mode ambiant, volume stable). */
@@ -1819,6 +1821,7 @@ object PlayerHolder {
      */
     fun reset() {
         stop()
+        resetAudioPreset() // 4.2.8 : sortie de l'appli : les effets repartent sur « Normal »
         player?.stop()
         player?.clearMediaItems()
         mixJob?.cancel()
@@ -1891,13 +1894,24 @@ object PlayerHolder {
     private var fxRamp: Job? = null
 
     /**
-     * L'effet gardé (4.2.8) : celui de tous les morceaux, choisi en gardant le doigt 3 s dessus (gardé entre
-     * les lancements). Un simple appui ([setAudioPreset]) ne vaut que pour le morceau en cours : au suivant,
+     * L'effet gardé (4.2.8) : celui de tous les morceaux, choisi en gardant le doigt 3 s dessus, jusqu'à la
+     * sortie de l'appli ou la fermeture du lecteur (puis « Normal »). Un simple appui ([setAudioPreset]) ne vaut que pour le morceau en cours : au suivant,
      * l'effet gardé revient (avec la même transition de 2 s).
      */
     val keptPreset = MutableStateFlow(AudioPreset.Normal)
     /** Le morceau pour lequel un effet a été choisi d'un appui (null : l'effet gardé joue). */
     private var presetTrack: String? = null
+
+    /** Plus d'effet, ni gardé ni pour le morceau (l'appli quittée). */
+    private fun resetAudioPreset() {
+        fxRamp?.cancel()
+        fxSpeed = null
+        AudioEffects.gliding = false
+        presetTrack = null
+        keptPreset.value = AudioPreset.Normal
+        audioPreset.value = AudioPreset.Normal
+        AudioEffects.preset = AudioPreset.Normal
+    }
 
     /** Un appui : l'effet pour le morceau en cours seulement. */
     fun setAudioPreset(preset: AudioPreset) {
@@ -1910,7 +1924,6 @@ object PlayerHolder {
     fun keepAudioPreset(preset: AudioPreset) {
         keptPreset.value = preset
         presetTrack = null
-        prefs?.edit()?.putString("effet_audio", preset.id)?.apply()
         applyPreset(preset)
     }
 

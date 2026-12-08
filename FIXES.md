@@ -28,7 +28,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
   before in `lecteur/effet_audio`). `PlayerHolder.keptPreset` + `presetTrack` (the song a tapped effect was
   chosen for); `watchPresetTrack`: on another song the kept effect comes back (same 2 s transition).
   `PresetRow` (main, `ui/components`) is shared by the music player's effects sheet and the player settings
-  page; TalkBack: click = this song, long click = keep
+  page; TalkBack: click = this song, long click = keep. Then (user asked): leaving the app resets to Normal — the
+  kept effect is no longer saved (`effet_audio` removed at launch, dropped from the settings backup), and
+  `reset()` (app swiped away from recents) puts everything back to Normal
 - [x] MikeTune 4.2.7 (user report: the sound crackled during preset transitions): every playback-speed change
   makes ExoPlayer drain and `flush` its audio processors (`DefaultAudioSink.setAudioProcessorPlaybackParameters`
   → `setupAudioProcessors`); the 2 s speed glide changed it every 40 ms, so `PresetAudioProcessor` reset its

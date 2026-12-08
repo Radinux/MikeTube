@@ -16,7 +16,7 @@ object SettingsBackup {
             "shorts_masques", "musique_qualite_wifi", "musique_qualite_mobile", "musique_qualite_telechargement",
             "fondu_secondes", "accent", "accent_perso", "accents_perso", "amoled",
         ),
-        "lecteur" to setOf("ambiant", "volume_stable", "qualite", "sponsorblock_auto", "lecture_auto", "effet_audio"),
+        "lecteur" to setOf("ambiant", "volume_stable", "qualite", "sponsorblock_auto", "lecture_auto"),
     )
 
     fun capture(context: Context): Map<String, Map<String, Any>> = KEYS.mapValues { (file, keys) ->

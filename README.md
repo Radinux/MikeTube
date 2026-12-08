@@ -91,7 +91,7 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - Lyrics are now found for songs whose title names the guest in YouTube's language (« (with …) », « (avec …) »…),
   and Genius finds more songs (title in another script, artist spelt differently).
 - Audio effects: a tap applies an effect to the song playing only; hold your finger 3 seconds on it to keep it for
-  every song.
+  every song, until you leave the app.
 - Switching audio effects now takes 2 seconds: the old sound melts into the new one and the speed glides like a
   turntable, so you hear the change. Slowed + Reverb is less muffled.
 - Crossfade: the sound no longer cuts when the next song takes over.
