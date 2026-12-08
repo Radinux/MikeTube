@@ -422,7 +422,11 @@ fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onFullsc
                                 playSize = playSize, skipSize = 46.dp, spacing = 26.dp,
                             ) { poke++ }
                         }
-                        AutoplaySwitch(Modifier.align(Alignment.TopEnd).padding(12.dp)) { poke++ }
+                        // MikeTube 4.0.3 : les réglages en haut à droite, avec l'interrupteur de lecture auto
+                        Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AutoplaySwitch { poke++ }
+                            GlassCircleButton(video, MkIcons.Gear, stringResource(R.string.video_settings), size = 44.dp) { PlayerHolder.settingsPage.value = SettingsPage.Menu }
+                        }
                         // En paysage, pas de ligne « Now playing » au-dessus : la flèche pour réduire est ici
                         if (landscape) {
                             GlassCircleButton(video, MkIcons.ChevronDown, stringResource(R.string.player_minimize), Modifier.align(Alignment.TopStart).padding(12.dp), size = 44.dp, onClick = onMinimize)
@@ -445,7 +449,6 @@ fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onFullsc
                                         poke++
                                     }
                                     app.mikeneko.ui.components.CastButton(video) // le Chromecast (3.4.0)
-                                    GlassCircleButton(video, MkIcons.Gear, stringResource(R.string.video_settings), size = 44.dp) { PlayerHolder.settingsPage.value = SettingsPage.Menu }
                                     GlassCircleButton(video, MkIcons.Fullscreen, stringResource(R.string.fullscreen), size = 44.dp, onClick = onFullscreen)
                                 }
                             }

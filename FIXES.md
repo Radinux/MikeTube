@@ -23,6 +23,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
   quick switches never jump. The preset speed / pitch (Slowed, Sped Up, Nightcore, Lo-Fi) glides over the same
   2 s (`PlayerHolder.fxSpeed`, 40 ms steps, only while playing). (`switchingPresetFadesOverTwoSeconds`; the
   « no jump » test still passes with switches every 0.1 s)
+- [x] MikeTube 4.0.3 (user asked): in the video player (not full screen), the settings button moved from the
+  bottom row to the top right, next to the autoplay switch (`PlayerScreen`)
 - [x] MikeTune 4.2.8 (user asked): an audio effect tapped plays for the current song only; holding a finger 3 s
   on it keeps it for every song (the row fills with orange, a vibration, a pin on the kept effect, saved as
   before in `lecteur/effet_audio`). `PlayerHolder.keptPreset` + `presetTrack` (the song a tapped effect was
