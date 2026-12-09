@@ -554,15 +554,14 @@ private fun TonalButton(
     onClick: () -> Unit,
 ) = app.mikeneko.ui.components.NeuButton(icon, label, size = size, fill = container, content = content, enabled = enabled, onClick = onClick)
 
-/** Lecture / pause : en relief, de la couleur du thème ; rond en pause, carré arrondi pendant la lecture. */
+/** Lecture / pause : de la couleur du thème, toujours rond (4.3.2 : plus de carré arrondi pendant la lecture). */
 @Composable
 private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
-    val corner by androidx.compose.animation.core.animateDpAsState(if (playing) 24.dp else 38.dp, label = "lecture")
     app.mikeneko.ui.components.NeuButton(
         if (playing) MkIcons.Pause else MkIcons.Play,
         stringResource(if (playing) R.string.pause else R.string.play),
         size = 76.dp,
-        shape = RoundedCornerShape(corner),
+        shape = CircleShape,
         fill = Pelage.Roux,
         content = Pelage.Encre,
         iconSize = 34.dp,
