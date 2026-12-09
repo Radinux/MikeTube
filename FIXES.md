@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.0 (user asked): no more minimize arrow in the music player (nor the « Music » label next to
+  it): the cover takes the room. The player still closes by swiping down, with back, or by tapping above it
 - [x] MikeTune 4.4.0 (user asked): the sleep timer and cast buttons moved under the playback controls, symbol only
   (theme colour when active). Cast became a broader « Devices » button: « Listen on » lists this phone (speaker,
   wired headphones or the connected Bluetooth device, read from `AudioManager` without Bluetooth permission),

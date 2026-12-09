@@ -205,18 +205,8 @@ internal fun PlayerWindowContent(
                     bare = true,
                 ) { PlayerHolder.settingsPage.value = SettingsPage.Minuteur }
             }
-            val topRow: @Composable () -> Unit = {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TonalButton(MkIcons.ChevronDown, stringResource(R.string.player_minimize)) { state.collapse() }
-                    Text(
-                        stringResource(if (PlayerHolder.autoMix.collectAsState().value) R.string.radio_mode_mix else R.string.radio_mode),
-                        Modifier.weight(1f),
-                        style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, shadow = GlassTextShadow, textAlign = TextAlign.Center),
-                    )
-                    // 4.4.0 : le cast et le minuteur sont passés sous les commandes ; la place, pour garder le titre centré
-                    Spacer(Modifier.size(44.dp))
-                }
-            }
+            // 4.4.0 : plus de ligne du haut (réduire, « Musique ») : la pochette prend la place. Le lecteur se ferme
+            // en glissant vers le bas, par le geste retour ou en touchant au-dessus
             val coverArt: @Composable () -> Unit = {
                 // Derrière la pochette (3.9.0) : des lumières qui tapent avec la basse et les temps forts
                 Box(contentAlignment = Alignment.Center) {
@@ -352,11 +342,8 @@ internal fun PlayerWindowContent(
                 Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     // 3.8.0 : réduire, Cast et minuteur sous la pochette (avant, sur la ligne du titre, qui
                     // n'avait plus que quelques lettres) ; la pochette prend le reste de la hauteur
-                    Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
-                        // (4.4.0 : le cast et le minuteur sont sous les commandes, à droite)
-                        TonalButton(MkIcons.ChevronDown, stringResource(R.string.player_minimize)) { state.collapse() }
-                    }
+                    // 4.4.0 : plus de bouton réduire sous la pochette (cast et minuteur : sous les commandes, à droite)
+                    Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
                     Column(Modifier.weight(1f).fillMaxHeight().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                         titleRow()
                         controls()
@@ -370,7 +357,6 @@ internal fun PlayerWindowContent(
                         Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, top = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        topRow()
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
                         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
