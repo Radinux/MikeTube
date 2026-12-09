@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.1 (user: the cover was still the same size): the cover was limited by the height, not the
+  width. The open music window now reaches the bottom of the screen (`WindowGeometry.windowBottom`; the tab dock
+  slides away while the player is open), ~88 dp more for the cover
 - [x] MikeTune 4.4.0 (user asked): no more minimize arrow in the music player (nor the « Music » label next to
   it): the cover takes the room. The player still closes by swiping down, with back, or by tapping above it
 - [x] MikeTune 4.4.0 (user asked): the sleep timer and cast buttons moved under the playback controls, symbol only

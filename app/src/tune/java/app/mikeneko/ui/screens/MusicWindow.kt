@@ -112,6 +112,7 @@ fun MusicDockWindow(
                         windowLeft = (startInset + 10.dp).toPx(),
                         windowRight = width - (endInset + 10.dp).toPx(),
                         windowTop = (statusTop + 10.dp).toPx(),
+                        windowBottom = pillBottom,
                     )
                 }
                 val pillBottom = height - (navBottom + MUSIC_DOCK_BOTTOM).toPx()
@@ -123,6 +124,9 @@ fun MusicDockWindow(
                     windowLeft = 10.dp.toPx(),
                     windowRight = width - 10.dp.toPx(),
                     windowTop = (statusTop + 10.dp).toPx(),
+                    // 4.4.0 : ouverte, la fenêtre descend jusqu'en bas de l'écran (le dock des onglets s'efface) :
+                    // ~88 dp de plus pour la pochette
+                    windowBottom = height - (navBottom + 12.dp).toPx(),
                 )
             }
         }
@@ -230,7 +234,7 @@ fun MusicDockWindow(
                 Modifier
                     .layout { measurable, constraints ->
                         val w = (geometry.windowRight - geometry.windowLeft).roundToInt()
-                        val h = (geometry.bottom - geometry.windowTop).roundToInt()
+                        val h = (geometry.windowBottom - geometry.windowTop).roundToInt()
                         val placeable = measurable.measure(Constraints.fixed(w, h))
                         layout(constraints.maxWidth, constraints.maxHeight) {
                             // Dès le début de l'ouverture (avant : à 30 %), invisible jusque-là : ses surfaces restent prêtes
@@ -259,7 +263,7 @@ fun MusicDockWindow(
 /** Jusqu'où on peut tirer la fenêtre ouverte (au-delà de 1 : élastique). */
 private const val OVERPULL = 1.08f
 
-/** Les deux formes de la vitre (en px) : la pilule et la fenêtre, toutes deux posées sur [bottom]. */
+/** Les deux formes de la vitre (en px) : la pilule, posée sur [bottom], et la fenêtre, jusqu'à [windowBottom]. */
 @Immutable
 private class WindowGeometry(
     val pillLeft: Float,
@@ -269,6 +273,8 @@ private class WindowGeometry(
     val windowLeft: Float,
     val windowRight: Float,
     val windowTop: Float,
+    /** Le bas de la fenêtre ouverte (4.4.0 : plus bas que la pilule en portrait, à la place du dock). */
+    val windowBottom: Float,
 ) {
     val travel get() = pillTop - windowTop
 
@@ -290,7 +296,8 @@ private class WindowGeometry(
         val left = lerp(pillLeft, windowLeft, t)
         val right = lerp(pillRight, windowRight, t)
         val top = lerp(pillTop, windowTop, t)
-        return Box(left, top, right - left, bottom - top)
+        val low = lerp(bottom, windowBottom, t)
+        return Box(left, top, right - left, low - top)
     }
 }
 

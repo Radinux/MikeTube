@@ -354,7 +354,7 @@ internal fun PlayerWindowContent(
                 val page = maxHeight - DETAILS_PEEK
                 Column(Modifier.fillMaxSize().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                     Column(
-                        Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, top = 14.dp),
+                        Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, top = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
