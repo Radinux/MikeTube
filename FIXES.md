@@ -12,7 +12,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTune 4.4.2 (user: keep the frosted glass, not opaque): the open music window keeps the frosted glass
   (the blur), only the liquid edge refraction fades out as it opens; the solid fill of 4.4.0 is gone
   (`LiquidGlass(liquid)`: 0 = blur only, no refraction shader)
-- [x] MikeTune 4.4.2 (user asked): the player's layout reaches the bottom of the window, 4 dp above it so the actions tray isn't clipped (no « Artist » peek; the
+- [x] MikeTune 4.4.2 (user asked): the player's layout reaches the bottom of the window, 8 dp above it so the actions tray isn't clipped (no « Artist » peek; the
   details are still there by scrolling), with more room between the arrow and the cover; the spectrum wave
   refracts the window's own background instead of the page behind it (bits of the page showed through it now
   that the window isn't glass)
