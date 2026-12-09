@@ -595,8 +595,10 @@ class EffectChain(val preset: AudioPreset, val sampleRate: Int) {
                 // 4.2.7 : moins étouffé. Le ralenti (×0,85) descend déjà tout le spectre ; le passe-bas à 10 kHz
                 // (qui commençait à mordre vers 5 kHz) est retiré, les aigus remontés un peu (+3 dB au-dessus
                 // de 5 kHz) pour garder l'air et la voix claire, les basses moins poussées (+2 → +1 dB)
-                eq(Biquad.highShelf(fs, 5_000.0, 3.0), Biquad.lowShelf(fs, 120.0, 1.0))
-                preGain = db(-2.0)
+                // 4.3.2 : les voix un peu plus en avant (+3 dB de présence autour de 2,5 kHz, en cloche large) ;
+                // un demi-dB de marge en plus contre la saturation
+                eq(Biquad.highShelf(fs, 5_000.0, 3.0), Biquad.lowShelf(fs, 120.0, 1.0), Biquad.peak(fs, 2_500.0, 3.0, 0.8))
+                preGain = db(-2.5)
                 reverb = Reverb(fs, 2.6, 0.20f, 180.0) // 3.4.0 : 0,25 → 0,20 (un peu moins de réverbération)
             }
             AudioPreset.SpedUp, AudioPreset.Nightcore -> eq(Biquad.highShelf(fs, 10_000.0, 2.0))

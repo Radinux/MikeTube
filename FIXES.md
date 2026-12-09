@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.3.2 (user asked): Slowed + Reverb with the voices a bit more forward: +3 dB presence bell
+  around 2.5 kHz (Q 0.8), pre-gain −2 → −2.5 dB against clipping
 - [x] MikeTune 4.3.2 (user asked): a « Not for me » cross next to the heart in the music player: the song isn't
   suggested for 30 days (For you, generated mixes, YouTube Music radios, autoplay), then comes back; the player
   skips to the next song. `data/NotForMe.kt` (prefs `pas_pour_moi`: track key → end of the ban), filtered in
