@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,16 +69,25 @@ fun Modifier.jelly(shape: Shape, color: Color, pressed: Boolean = false, subtle:
         drawPath(path, Color.Black.copy(alpha = if (subtle) 0.06f else 0.1f), style = edge)
         drawPath(path, Color.Black.copy(alpha = if (subtle) 0.06f else 0.12f), style = Stroke(width = 2.dp.toPx()))
         if (!subtle) {
-            // Le reflet : une lueur et un trait blanc vif, en haut à droite, penchés selon l'arrondi
+            // Le reflet (4.3.2) : un arc qui suit le contour du bouton, un peu en retrait du bord, vif en haut à
+            // droite et qui s'efface en s'en éloignant (une lueur large, puis un trait fin par-dessus)
             val m = minOf(size.width, size.height)
-            val center = Offset(size.width - m * 0.3f, m * 0.2f)
-            val glow = if (pressed) 0.18f else 0.32f
-            val shine = if (pressed) 0.5f else 0.92f
-            rotate(32f, center) {
-                drawOval(Color.White.copy(alpha = glow), topLeft = center - Offset(m * 0.2f, m * 0.08f), size = Size(m * 0.4f, m * 0.16f))
-                drawOval(Color.White.copy(alpha = shine), topLeft = center - Offset(m * 0.12f, m * 0.035f), size = Size(m * 0.24f, m * 0.07f))
+            val inset = m * 0.09f
+            val inner = Path().apply {
+                addOutline(shape.createOutline(Size(size.width - 2 * inset, size.height - 2 * inset), layoutDirection, this@drawBehind))
+                translate(Offset(inset, inset))
             }
-            drawCircle(Color.White.copy(alpha = shine * 0.8f), radius = m * 0.03f, center = center + Offset(-m * 0.2f, m * 0.07f))
+            val spot = Offset(size.width - m * 0.24f, m * 0.2f)
+            fun light(alpha: Float) = Brush.radialGradient(
+                0f to Color.White.copy(alpha = alpha),
+                0.55f to Color.White.copy(alpha = alpha * 0.35f),
+                1f to Color.Transparent,
+                center = spot,
+                radius = m * 0.62f,
+            )
+            val strength = if (pressed) 0.5f else 1f
+            drawPath(inner, light(0.28f * strength), style = Stroke(width = m * 0.11f))
+            drawPath(inner, light(0.95f * strength), style = Stroke(width = m * 0.035f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
     }
 }
