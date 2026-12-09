@@ -92,6 +92,8 @@ fun Modifier.tonal(shape: Shape, color: Color, rim: Color, light: Float = 1f): M
  * Un bouton rond (par défaut) : fond tonal ([fill] null) ou d'une couleur (le bouton lecture, le minuteur en
  * marche), liseré de la couleur de la pochette. [checked] : actif (aléatoire, répéter), un peu plus clair.
  *
+ * [bare] (4.3.2, les 5 boutons de lecture) : juste le symbole, sans fond, ni ombre, ni liseré.
+ *
  * L'appui : le bouton rentre dans l'écran (il rapetisse depuis son centre, son ombre se réduit), avec une
  * micro-vibration ; au lâcher, il rebondit un peu plus gros que sa taille et ondule. Un appui très rapide joue
  * tout : le bouton finit de s'enfoncer avant de rebondir.
@@ -107,6 +109,7 @@ fun NeuButton(
     iconSize: Dp = size * 0.46f,
     enabled: Boolean = true,
     checked: Boolean = false,
+    bare: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -141,13 +144,13 @@ fun NeuButton(
                 scaleX = scale
                 scaleY = scale
                 alpha = if (enabled) 1f else 0.55f
-                shadowElevation = if (enabled) rest.toPx() * (1f - 0.8f * v.coerceIn(0f, 1f)) else 0f
+                shadowElevation = if (enabled && !bare) rest.toPx() * (1f - 0.8f * v.coerceIn(0f, 1f)) else 0f
                 this.shape = shape
                 clip = false
                 ambientShadowColor = Color.Black
                 spotShadowColor = Color.Black
             }
-            .tonal(shape, color, rim)
+            .then(if (bare) Modifier else Modifier.tonal(shape, color, rim))
             .clip(shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,

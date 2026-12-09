@@ -287,9 +287,9 @@ internal fun PlayerWindowContent(
                     ModeToggle(MkIcons.Shuffle, stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on), active = shuffle) {
                         PlayerHolder.setShuffle(!shuffle)
                     }
-                    TonalButton(MkIcons.Previous, stringResource(R.string.radio_previous), size = 58.dp, enabled = canSkip || (now != null && !live)) { skip { PlayerHolder.previous(context) } }
+                    TransportButton(MkIcons.Previous, stringResource(R.string.radio_previous), enabled = canSkip || (now != null && !live)) { skip { PlayerHolder.previous(context) } }
                     PlayButton(playing) { if (now != null) PlayerHolder.togglePlay() } // pas la vidéo qui joue peut-être en ce moment
-                    TonalButton(MkIcons.Next, stringResource(R.string.radio_next), size = 58.dp, enabled = canSkip) { skip { PlayerHolder.next(context) } }
+                    TransportButton(MkIcons.Next, stringResource(R.string.radio_next), enabled = canSkip) { skip { PlayerHolder.next(context) } }
                     ModeToggle(
                         if (repeat == Repeat.One) MkIcons.RepeatOne else MkIcons.Repeat,
                         stringResource(
@@ -564,35 +564,42 @@ private fun TonalButton(
     onClick: () -> Unit,
 ) = app.mikeneko.ui.components.NeuButton(icon, label, size = size, fill = container, content = content, enabled = enabled, onClick = onClick)
 
-/** Lecture / pause : de la couleur du thème, toujours rond (4.3.2 : plus de carré arrondi pendant la lecture). */
+/**
+ * Les 5 boutons de lecture (4.3.2, à la demande) : juste le symbole, en grand, sans fond ; l'appui garde son
+ * enfoncement, son rebond et sa micro-vibration.
+ */
+@Composable
+private fun TransportButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) =
+    app.mikeneko.ui.components.NeuButton(icon, label, size = 62.dp, iconSize = 42.dp, enabled = enabled, bare = true, onClick = onClick)
+
+/** Lecture / pause : le plus grand des symboles. */
 @Composable
 private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
     app.mikeneko.ui.components.NeuButton(
         if (playing) MkIcons.Pause else MkIcons.Play,
         stringResource(if (playing) R.string.pause else R.string.play),
-        size = 76.dp,
-        shape = CircleShape,
-        fill = Pelage.Roux,
-        content = Pelage.Encre,
-        iconSize = 34.dp,
+        size = 80.dp,
+        iconSize = 62.dp,
+        bare = true,
         onClick = onClick,
     )
 }
 
-/** Aléatoire / répéter : actif, le bouton reste enfoncé, l'icône de la couleur du thème (et un point dessous). */
+/** Aléatoire / répéter : juste le symbole (4.3.2) ; actif, de la couleur du thème avec un point dessous. */
 @Composable
 private fun ModeToggle(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     Box(Modifier.semantics { stateDescription = if (active) "✓" else "" }, contentAlignment = Alignment.Center) {
         app.mikeneko.ui.components.NeuButton(
             icon,
             label,
-            size = 46.dp,
+            size = 52.dp,
             content = if (active) Pelage.RouxClair else Color.White.copy(alpha = 0.85f),
-            iconSize = 22.dp,
+            iconSize = 30.dp,
             checked = active,
+            bare = true,
             onClick = onClick,
         )
-        if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp).clip(CircleShape).background(Pelage.RouxClair))
+        if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp).size(4.dp).clip(CircleShape).background(Pelage.RouxClair))
     }
 }
 

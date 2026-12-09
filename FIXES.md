@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.3.2 (user asked): the 5 playback buttons (shuffle, previous, play/pause, next, repeat) keep only
+  their symbol, bigger (30 / 42 / 62 / 42 / 30 dp), with no background, shadow or rim (`NeuButton(bare = true)`);
+  the press still sinks, bounces and vibrates. Active shuffle/repeat: theme colour with a dot below. The other
+  player buttons keep the Material look
 - [x] MikeTune 4.3.2 (user asked, after the jelly and pop tries): the music player's buttons are simple Material
   ones: a solid tonal fill (the play button in the theme colour), a little light and shadow (a soft hardware
   shadow, a light top / dark bottom gradient) and a rim in a dynamic colour: the cover colour made vivid
