@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -205,8 +206,8 @@ internal fun PlayerWindowContent(
                     bare = true,
                 ) { PlayerHolder.settingsPage.value = SettingsPage.Minuteur }
             }
-            // 4.4.0 : plus de ligne du haut (réduire, « Musique ») : la pochette prend la place. Le lecteur se ferme
-            // en glissant vers le bas, par le geste retour ou en touchant au-dessus
+            // 4.4.0 : plus de ligne du haut (réduire, « Musique ») : la pochette prend la place. 4.4.1 : juste une
+            // petite flèche au centre en haut (portrait)
             val coverArt: @Composable () -> Unit = {
                 // Derrière la pochette (3.9.0) : des lumières qui tapent avec la basse et les temps forts
                 Box(contentAlignment = Alignment.Center) {
@@ -238,7 +239,13 @@ internal fun PlayerWindowContent(
             val titleRow: @Composable () -> Unit = {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(now?.title ?: stringResource(R.string.radio_pick), style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        // 4.4.1 : sur une seule ligne, qui défile quand le titre est trop long (la pochette garde la place)
+                        Text(
+                            now?.title ?: stringResource(R.string.radio_pick),
+                            Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                            style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow),
+                            maxLines = 1,
+                        )
                         Text(now?.channel.orEmpty(), style = TextStyle(fontFamily = Rounded, color = Color(0xFFE3DAD2), fontSize = 14.sp, shadow = GlassTextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // 4.3.2 : « Pas pour moi » : plus proposé pendant un mois, et on passe au suivant. 4.4.0 : pas sur
@@ -276,7 +283,6 @@ internal fun PlayerWindowContent(
                 } else if (now != null) {
                     TrackProgress(now?.url, state.open)
                 }
-                if (now != null) SoundInfo(now?.url)
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     ModeToggle(MkIcons.Shuffle, stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on), active = shuffle) {
@@ -297,9 +303,13 @@ internal fun PlayerWindowContent(
                         active = repeat != Repeat.Off,
                     ) { PlayerHolder.cycleRepeat() }
                 }
-                // 4.4.0 : sous les commandes, juste les symboles : les appareils (cast, Bluetooth) et le minuteur
+                // 4.4.0 : sous les commandes, juste les symboles : les appareils (cast, Bluetooth) et le minuteur ;
+                // 4.4.1 : entre les deux, le son (codec, débit) et où il sort
                 Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     app.mikeneko.ui.components.DevicesButton()
+                    Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                        if (now != null) SoundInfo(now?.url)
+                    }
                     sleepButton()
                 }
                 Spacer(Modifier.height(if (landscape) 6.dp else 10.dp))
@@ -357,9 +367,19 @@ internal fun PlayerWindowContent(
                         Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, top = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        // 4.4.1 : une flèche en haut au centre, juste le symbole : le lecteur se rabat vers le bas
+                        app.mikeneko.ui.components.NeuButton(
+                            MkIcons.ChevronDown,
+                            stringResource(R.string.player_minimize),
+                            size = 34.dp,
+                            iconSize = 28.dp,
+                            content = Color.White.copy(alpha = 0.8f),
+                            bare = true,
+                        ) { state.collapse() }
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                        // 4.4.2 : de l'air entre la flèche et la pochette
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp, bottom = 8.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
                         titleRow()
                         controls()
                     }
@@ -468,29 +488,22 @@ private fun SoundInfo(key: String?) {
     val output = castSession?.takeIf { it.phase == app.mikeneko.cast.Cast.Phase.Connected }
         ?.let { app.mikeneko.ui.components.AudioOutput(it.device.name, MkIcons.Cast) } ?: local
     val style = TextStyle(fontFamily = Rounded, color = Color(0xFFE3DAD2), fontSize = 12.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow)
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            details?.let { d ->
-                val khz = d.sampleRate.takeIf { it > 0 }?.let { rate ->
-                    val k = rate / 1000.0
-                    if (k % 1.0 == 0.0) "${k.toInt()} kHz" else String.format(java.util.Locale.getDefault(), "%.1f kHz", k)
-                }
-                Text(listOfNotNull(d.codec, d.kbps?.let { "$it kb/s" }, khz).joinToString(" · "), style = style, maxLines = 1)
+    // 4.4.1 : entre le bouton Appareils et la lune, sur deux lignes centrées : le son, puis où il sort (pendant
+    // le cast, l'appareil : la capsule « Lecture sur … » d'avant n'est plus là, le bouton Appareils est roux)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        details?.let { d ->
+            val khz = d.sampleRate.takeIf { it > 0 }?.let { rate ->
+                val k = rate / 1000.0
+                if (k % 1.0 == 0.0) "${k.toInt()} kHz" else String.format(java.util.Locale.getDefault(), "%.1f kHz", k)
             }
-            output?.let { o ->
-                Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(o.icon, null, tint = Color(0xFFE3DAD2), modifier = Modifier.size(15.dp))
-                    Text(o.label, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
-                }
+            Text(listOfNotNull(d.codec, d.kbps?.let { "$it kb/s" }, khz).joinToString(" · "), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        output?.let { o ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(o.icon, null, tint = Color(0xFFE3DAD2), modifier = Modifier.size(14.dp))
+                Text(o.label, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
             }
         }
-        // (L'effet audio en cours est sur la ligne des temps, au-dessus : voir TrackProgress)
-        // Pendant le cast (3.6.0) : où part le son, bien visible
-        app.mikeneko.ui.components.CastIndicator(Modifier.padding(top = 8.dp))
     }
 }
 
