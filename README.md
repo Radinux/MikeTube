@@ -65,6 +65,18 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 ## 🎌 What's new ⸜(｡˃ ᵕ ˂ )⸝♡
 
+### MikeTune 4.4
+
+- **Bubble dock** (MikeTune and MikeTube): the selected tab sits in a glass bubble that swells under your finger,
+  magnifies the tabs like a lens and follows your finger from tab to tab.
+- **New player**: a bigger cover with an ambient light in its own colours, a one-line scrolling title, big
+  playback symbols, and under them a Devices button (this phone, Bluetooth, cast devices), the sound info and the
+  sleep timer.
+- **« Not for me »**: the cross next to the heart hides a song from suggestions for 30 days.
+- **Playlist suggestions**: 6 songs at the end of each playlist, with a +; the next ones follow what you add.
+- Playlist total times are right (missing durations are filled in), the vinyl spins at turntable speeds set by
+  the audio effect, and voices are a bit more forward in Slowed + Reverb.
+
 ### MikeTune 4.3 · MikeTube 4.1
 
 - **Optional YouTube account** (Settings › YouTube account), synced both ways. MikeTube: subscriptions, liked

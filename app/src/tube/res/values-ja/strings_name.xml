@@ -32,7 +32,7 @@
     <string name="import_backup_title">MikeTube のバックアップ</string>
     <string name="import_backup_from">MikeTube %1$s で %2$s に作成</string>
     <string name="whats_new_title">MikeTube %1$s の新機能 ✨</string>
-    <string name="whats_new_body">📺 MikeTube：Mikeneko の動画\n\n• Mikeneko は2つのアプリになりました：動画の MikeTube（このアプリ）と、音楽の MikeTune。\n• 登録チャンネル、履歴、再生リストを取り戻そう：同じ GitHub アカウントにつなぐか（設定 › 同期）、バックアップをインポート。\n• 新しいアカウントタブ：プロフィールとすべての設定。\n• 音楽は MikeTune に：ここにはミュージックタブもラジオもなく、動画が音楽を一時停止してから再開することもなくなりました。\n• アプリが日本語とスペイン語に対応しました。</string>
+    <string name="whats_new_body">🔑 4.1：YouTube アカウント（任意）と泡のドック\n\n• 設定で YouTube にログインすると、登録チャンネル、高く評価した動画、後で見る、プレイリストを双方向に同期し、ホームにアカウントのおすすめを表示できます。先に注意をお読みください：非公式アプリで使われたアカウントは YouTube に停止されることがあります。サブアカウントの方が安全です。\n• タブのドック：選択中のタブはガラスの泡の中にあり、指を置くとふくらんでタブを拡大し、指に合わせてタブからタブへ移動します。\n• 液体ガラスが軽く、より丸くなりました。\n\n📺 MikeTube：Mikeneko の動画\n\n• Mikeneko は2つのアプリになりました：動画の MikeTube（このアプリ）と、音楽の MikeTune。\n• 登録チャンネル、履歴、再生リストを取り戻そう：同じ GitHub アカウントにつなぐか（設定 › 同期）、バックアップをインポート。\n• 新しいアカウントタブ：プロフィールとすべての設定。\n• 音楽は MikeTune に：ここにはミュージックタブもラジオもなく、動画が音楽を一時停止してから再開することもなくなりました。\n• アプリが日本語とスペイン語に対応しました。</string>
     <string name="about_tagline">YouTube を無料で広告なしで：登録チャンネル、ショート、スポンサーのスキップ、ダウンロード、好みを学ぶおすすめ。</string>
     <string name="about_sister">MikeTune、音楽のアプリ</string>
     <string name="about_sister_text">音楽のための姉妹アプリ：再生リスト、歌詞、エフェクト</string>
