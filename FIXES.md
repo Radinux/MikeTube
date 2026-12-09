@@ -7,6 +7,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTune 4.3.1 / MikeTube 4.1.0 (user asked): no more rainbow fringe (per-colour offset) in the liquid
   glass shader (`LiquidGlass.kt`) nor in the spectrum wave (`LiquidWave.kt`): it couldn't be seen; one
   texture read instead of three
+- [x] MikeTune 4.3.1 / MikeTube 4.1.0 (user asked): lighter liquid glass for the GPU, with a more convex edge:
+  no texture read past the bezel's maths in the flat middle, the rounded box's normal computed directly
+  (4 extra distances per pixel before), the bend reaches deeper into the bezel (`s²` instead of `s^2.5`)
+  and is 1.5× stronger. If the new AGSL doesn't compile on a phone, the previous shader is used
+  (`LIQUID_GLASS_AGSL_SAFE`). Not seen on a screen yet: to check on the phone
 - [x] MikeTune 4.3.0 / MikeTube 4.1.0 (user asked): optional YouTube account through a WebView sign-in, with a
   warning first (unofficial apps may get the account suspended). Two-way sync (MikeTube: subscriptions,
   liked videos, Watch later, video playlists; MikeTune: liked songs, playlists, saved albums, artists) and,

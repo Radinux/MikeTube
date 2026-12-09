@@ -200,7 +200,8 @@ fun warmUpGlassShaders() {
 
 @RequiresApi(33)
 private class GlassShader {
-    private val shader = RuntimeShader(LIQUID_GLASS_AGSL)
+    // 4.3.1 : le verre allégé ; s'il ne compile pas sur un téléphone, l'ancien (éprouvé) plutôt que pas de verre
+    private val shader = runCatching { RuntimeShader(LIQUID_GLASS_AGSL) }.getOrElse { RuntimeShader(LIQUID_GLASS_AGSL_SAFE) }
 
     fun effect(width: Float, height: Float, radius: Float, bezel: Float, refraction: Float, zoom: Float): android.graphics.RenderEffect {
         shader.setFloatUniform("size", width, height)
@@ -213,11 +214,47 @@ private class GlassShader {
 }
 
 /**
- * Même idée que la maquette : bord bombé façon squircle, l'image près du bord est
- * prise plus vers l'intérieur (comme une lentille). 4.3.1 : plus de frange arc-en-ciel (un décalage par
- * couleur), à la demande : elle ne se voyait pas.
+ * Même idée que la maquette : bord bombé façon squircle, l'image près du bord est prise plus vers l'intérieur
+ * (comme une lentille). 4.3.1, à la demande : plus de frange arc-en-ciel (un décalage par couleur, invisible),
+ * un verre plus léger pour le GPU et un bord plus bombé :
+ * - une seule lecture de l'image par pixel (trois avant), et aucune au-delà du bord : le milieu du verre lit
+ *   l'image directement, sans calculer de normale ;
+ * - la normale du bord se calcule d'un coup sur le rectangle arrondi (avant : quatre distances de plus par pixel) ;
+ * - la courbure descend plus loin dans le bord et dévie 1,5 fois plus : le bord paraît plus bombé.
  */
 private const val LIQUID_GLASS_AGSL = """
+uniform shader content;
+uniform float2 size;
+uniform float radius;
+uniform float bezel;
+uniform float refraction;
+uniform float zoom;
+
+half4 main(float2 coord) {
+    float2 center = size * 0.5;
+    float2 p = coord - center;
+    // Distance au bord du rectangle arrondi (positive dedans)
+    float2 q = abs(p) - center + float2(radius);
+    float dist = radius - length(max(q, float2(0.0))) - min(max(q.x, q.y), 0.0);
+    if (dist <= 0.0) {
+        return content.eval(coord);
+    }
+    // Effet loupe : on lit l'image plus près du centre, elle paraît donc plus grande
+    float2 base = center + p / zoom;
+    if (dist >= bezel) {
+        return content.eval(base);
+    }
+    // La normale : dans un coin, depuis le centre de l'arrondi ; le long d'un côté, perpendiculaire à lui
+    float2 n = (q.x > 0.0 && q.y > 0.0) ? q : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    float2 normal = normalize(n) * sign(p);
+    float s = 1.0 - dist / bezel;
+    float bend = s * s;
+    return content.eval(base - normal * (bend * refraction * 1.5));
+}
+"""
+
+/** Le verre d'avant 4.3.1 (sans la frange arc-en-ciel) : la roue de secours de [LIQUID_GLASS_AGSL]. */
+private const val LIQUID_GLASS_AGSL_SAFE = """
 uniform shader content;
 uniform float2 size;
 uniform float radius;
@@ -244,9 +281,7 @@ half4 main(float2 coord) {
     float2 normal = normalize(grad + float2(0.0001));
     float t = clamp(dist / bezel, 0.0, 1.0);
     float bend = pow(1.0 - t, 2.5);
-    float2 offset = -normal * bend * refraction;
-    // Effet loupe : on lit l'image plus près du centre, elle paraît donc plus grande
     float2 base = center + p / zoom;
-    return content.eval(base + offset);
+    return content.eval(base - normal * bend * refraction);
 }
 """
