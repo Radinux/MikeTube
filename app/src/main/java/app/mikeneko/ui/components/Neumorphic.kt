@@ -15,11 +15,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,51 +34,59 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Les boutons du lecteur musique : neumorphiques en 3.9.0 (de la couleur du fond, en relief), en verre gelé
- * depuis 4.3.2 (à la demande) : une pastille laiteuse translucide, un reflet en haut, un liseré clair, sans
- * ombre portée ni flou (le fond du lecteur est un dégradé presque uni : un vrai flou n'y changerait rien à
- * l'œil, et coûterait à la puce graphique ; les ombres `setShadowLayer` aussi). [LocalNeuBase] : la couleur
- * du fond (celle de la pochette), qui teinte un peu le verre.
+ * Les boutons du lecteur musique : neumorphiques en 3.9.0, en gelée depuis 4.3.2 (à la demande, d'après une
+ * image de boutons « bonbon ») : une couleur pleine et bombée, plus claire en haut, plus sombre vers les bords et
+ * en bas, un petit reflet blanc vif en haut à droite, une ombre douce dessous. Pas de flou, et l'ombre est celle
+ * du rendu matériel (pas `setShadowLayer`) : léger pour la puce graphique. [LocalNeuBase] : la couleur du fond
+ * (celle de la pochette), dont les boutons sans couleur à eux prennent une teinte.
  */
 val LocalNeuBase = compositionLocalOf { Color(0xFF221D1A) }
 
+/** La couleur des boutons de gelée sans couleur à eux : celle du fond, éclaircie. */
+fun jellyTone(base: Color, active: Boolean = false): Color = lerp(base, Color.White, if (active) 0.34f else 0.2f)
+
 /**
- * Le verre gelé d'une forme : laiteux ([fill] null) ou teinté d'une couleur ([fill] : le bouton lecture, le
- * minuteur en marche). [pressed] : appuyé ou actif, le verre s'éclaircit et son reflet se voit moins.
+ * La gelée d'une forme, de la couleur [color]. [pressed] : enfoncée (un peu plus sombre, le reflet s'atténue) ;
+ * [subtle] : moins de relief (le plateau des actions, sous ses boutons).
  */
-fun Modifier.frosted(shape: Shape, base: Color, fill: Color? = null, pressed: Boolean = false, subtle: Boolean = false): Modifier = drawBehind {
+fun Modifier.jelly(shape: Shape, color: Color, pressed: Boolean = false, subtle: Boolean = false): Modifier = drawBehind {
     val outline = shape.createOutline(size, layoutDirection, this)
-    val body = when {
-        fill != null -> fill.copy(alpha = if (pressed) 0.72f else 0.88f)
-        subtle -> lerp(base, Color.White, 0.5f).copy(alpha = 0.08f)
-        else -> lerp(base, Color.White, 0.55f).copy(alpha = if (pressed) 0.30f else 0.16f)
+    val path = Path().apply { addOutline(outline) }
+    val body = if (pressed) lerp(color, Color.Black, 0.1f) else color
+    drawPath(path, body)
+    clipPath(path) {
+        // Le bombé : clair en haut, sombre en bas
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = if (subtle) 0.08f else 0.2f),
+                0.45f to Color.Transparent,
+                1f to Color.Black.copy(alpha = if (subtle) 0.16f else 0.3f),
+                startY = 0f,
+                endY = size.height,
+            ),
+        )
+        // Les bords plus sombres (la gelée est plus épaisse vers le milieu)
+        val edge = Stroke(width = 5.dp.toPx())
+        drawPath(path, Color.Black.copy(alpha = if (subtle) 0.06f else 0.1f), style = edge)
+        drawPath(path, Color.Black.copy(alpha = if (subtle) 0.06f else 0.12f), style = Stroke(width = 2.dp.toPx()))
+        if (!subtle) {
+            // Le reflet : une lueur et un trait blanc vif, en haut à droite, penchés selon l'arrondi
+            val m = minOf(size.width, size.height)
+            val center = Offset(size.width - m * 0.3f, m * 0.2f)
+            val glow = if (pressed) 0.18f else 0.32f
+            val shine = if (pressed) 0.5f else 0.92f
+            rotate(32f, center) {
+                drawOval(Color.White.copy(alpha = glow), topLeft = center - Offset(m * 0.2f, m * 0.08f), size = Size(m * 0.4f, m * 0.16f))
+                drawOval(Color.White.copy(alpha = shine), topLeft = center - Offset(m * 0.12f, m * 0.035f), size = Size(m * 0.24f, m * 0.07f))
+            }
+            drawCircle(Color.White.copy(alpha = shine * 0.8f), radius = m * 0.03f, center = center + Offset(-m * 0.2f, m * 0.07f))
+        }
     }
-    drawOutline(outline, body)
-    // Le reflet : de la lumière en haut, qui s'efface vers le milieu
-    drawOutline(
-        outline,
-        Brush.verticalGradient(
-            0f to Color.White.copy(alpha = if (pressed) 0.06f else 0.16f),
-            0.55f to Color.Transparent,
-            startY = 0f,
-            endY = size.height,
-        ),
-    )
-    // Le liseré : clair en haut à gauche, presque rien au milieu, un peu en bas à droite
-    drawOutline(
-        outline,
-        Brush.linearGradient(
-            listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.22f)),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height),
-        ),
-        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
-    )
 }
 
 /**
- * Un bouton en verre gelé : rond par défaut, laiteux ([fill] null) ou teinté (le bouton lecture, le minuteur en
- * marche). [checked] le garde éclairci (aléatoire, répéter actifs). À l'appui, il s'écrase un peu.
+ * Un bouton de gelée : rond par défaut, de la teinte du fond ([fill] null) ou d'une couleur (le bouton lecture,
+ * le minuteur en marche). [checked] : actif (aléatoire, répéter), un peu plus clair. À l'appui, il s'enfonce.
  */
 @Composable
 fun NeuButton(
@@ -90,17 +104,19 @@ fun NeuButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val down = (pressed && enabled) || checked
+    val down = pressed && enabled
+    val color = fill ?: jellyTone(LocalNeuBase.current, active = checked)
     Box(
         modifier
             .size(size)
             .graphicsLayer {
-                val s = if (pressed && enabled) 0.93f else 1f
+                val s = if (down) 0.93f else 1f
                 scaleX = s
                 scaleY = s
-                alpha = if (enabled) 1f else 0.6f
+                alpha = if (enabled) 1f else 0.55f
             }
-            .frosted(shape, LocalNeuBase.current, fill, pressed = down)
+            .shadow(if (down || !enabled) 2.dp else if (size >= 56.dp) 9.dp else 6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .jelly(shape, color, pressed = down)
             .clip(shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
