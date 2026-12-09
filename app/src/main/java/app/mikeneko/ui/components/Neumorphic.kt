@@ -104,8 +104,8 @@ fun Modifier.jelly(shape: Shape, color: Color, pressed: Boolean = false, subtle:
  * Un bouton de gelée : rond par défaut, de la teinte du fond ([fill] null) ou d'une couleur (le bouton lecture,
  * le minuteur en marche). [checked] : actif (aléatoire, répéter), un peu plus clair.
  *
- * L'appui (4.3.2) : le bouton s'enfonce en s'étalant (plus large, moins haut, l'ombre se réduit), avec une
- * micro-vibration ; au lâcher, il rebondit en ondulant comme une gelée. Un appui très rapide joue tout : le
+ * L'appui (4.3.2) : le bouton rentre dans l'écran (il rapetisse depuis son centre, son ombre se réduit, il fonce un
+ * peu), avec une micro-vibration ; au lâcher, il rebondit un peu plus gros que sa taille et ondule comme une gelée. Un appui très rapide joue tout : le
  * bouton finit de s'enfoncer avant de rebondir (avant, un tap trop court ne montrait rien).
  */
 @Composable
@@ -149,10 +149,11 @@ fun NeuButton(
             .size(size)
             .graphicsLayer {
                 val v = squish.value
-                // La gelée s'étale sous le doigt (plus large, moins haute), puis s'étire au rebond
-                scaleX = 1f + 0.07f * v
-                scaleY = 1f - 0.13f * v
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.85f)
+                // Le bouton rentre dans l'écran (plus petit, depuis son centre), puis rebondit un peu plus gros
+                // que sa taille et ondule (v sous 0) avant de se reposer
+                val scale = 1f - 0.11f * v
+                scaleX = scale
+                scaleY = scale
                 alpha = if (enabled) 1f else 0.55f
                 shadowElevation = if (enabled) (rest.toPx() * (1f - 0.75f * v.coerceIn(0f, 1f))) else 2.dp.toPx()
                 this.shape = shape
