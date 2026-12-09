@@ -11,7 +11,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
   details are still there by scrolling), with more room between the arrow and the cover; the spectrum wave
   refracts the window's own background instead of the page behind it (bits of the page showed through it now
   that the window isn't glass)
-- [x] MikeTune 4.4.2 (user asked): a longer, flatter arrow (on a small dark capsule, drawn above the cover's halo where it got lost), and a bigger
+- [x] MikeTune 4.4.2 (user asked): a longer, flatter arrow in a dark seamless notch hanging from the window's top edge (inward-curved joins), drawn above the cover's halo where it got lost, and a bigger
   cover: tighter spacing around it, under the progress bar and above the actions tray, and a smaller details
   peek (44 → 36 dp)
 - [x] MikeTune 4.4.2 (user: the tab dock must not hide): the tab dock stays visible with the player open, and

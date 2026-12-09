@@ -368,25 +368,23 @@ internal fun PlayerWindowContent(
                 val page = maxHeight
                 Column(Modifier.fillMaxSize().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                     Column(
-                        Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, top = 8.dp),
+                        // (4.4.2 : plus de marge en haut : l'encoche de la flèche part du bord de la fenêtre)
+                        Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // 4.4.1 : une flèche en haut au centre, juste le symbole : le lecteur se rabat vers le bas
-                        // 4.4.2 : longue et plate (64 × 16 dp), dans une zone basse pour laisser la place à la pochette
+                        // 4.4.2 : longue et plate, dans une encoche sombre qui descend du bord haut de la fenêtre et s'y
+                        // fond (raccords arrondis vers l'intérieur) : sans fond sombre, la flèche se perdait dans le halo
+                        // de la pochette
                         Box(
                             Modifier
-                                .size(width = 96.dp, height = 28.dp)
+                                .size(width = 124.dp, height = 30.dp)
                                 .zIndex(1f) // au-dessus du halo de la pochette
+                                .background(Color.Black.copy(alpha = 0.32f), NotchShape)
                                 .clickable(interactionSource = null, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.player_minimize)) { state.collapse() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            // Sur une petite capsule sombre : sans elle, la flèche se perdait dans le halo de la pochette
-                            Box(
-                                Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.32f)).padding(horizontal = 14.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(MkIcons.ChevronWide, stringResource(R.string.player_minimize), tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(width = 56.dp, height = 14.dp))
-                            }
+                            Icon(MkIcons.ChevronWide, stringResource(R.string.player_minimize), tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(width = 56.dp, height = 14.dp))
                         }
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
@@ -410,6 +408,27 @@ internal fun PlayerWindowContent(
  * flottement du rythme des images.
  */
 private const val WAVE_FRAME_NANOS = 7_000_000L
+
+/**
+ * L'encoche de la flèche du haut (4.4.2) : elle pend du bord haut de la fenêtre, ses deux raccords du haut
+ * arrondis vers l'intérieur (elle se fond dans le bord), le bas arrondi.
+ */
+private val NotchShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    val w = size.width
+    val h = size.height
+    val flare = h * 0.4f // le raccord avec le bord
+    val round = h * 0.45f // les coins du bas
+    moveTo(0f, 0f)
+    lineTo(w, 0f)
+    quadraticTo(w - flare, 0f, w - flare, flare)
+    lineTo(w - flare, h - round)
+    quadraticTo(w - flare, h, w - flare - round, h)
+    lineTo(flare + round, h)
+    quadraticTo(flare, h, flare, h - round)
+    lineTo(flare, flare)
+    quadraticTo(flare, 0f, 0f, 0f)
+    close()
+}
 
 /** Ce qui dépasse sous les commandes : le titre de la première section, pour montrer qu'on peut faire défiler. */
 private val DETAILS_PEEK = 36.dp // 4.4.2 : 44 → 36 dp, pour la pochette
