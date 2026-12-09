@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.2 / MikeTube 4.1.0 (user asked, from a screen recording): the tab dock's selection is a glass
+  capsule. Finger down, it swells into a bubble taller than the dock (it overflows), magnifies what is under it
+  like a lens (a zoomed copy of the tabs + the glass shader's magnification on Android 13+) and follows the
+  finger from tab to tab; released, it settles on the nearest tab, selects it and flattens back. A tap: it
+  swells, travels and settles. The tab under the bubble takes the theme colour. Tabs keep their accessibility
+  click (semantics). The landscape rail keeps the cream drop (`FloatingDock.kt`: `BubbleDock`)
 - [x] MikeTune 4.4.2 (user reported): leaving the search by the Home / Library tab could leave the old text in
   the search bar: the keyboard sent back the word being typed (end of composition) right after the search was
   cleared. The field now ignores input once the search is closed, and opening the search always starts empty

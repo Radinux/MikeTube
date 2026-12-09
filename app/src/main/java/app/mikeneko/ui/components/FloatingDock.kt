@@ -1,6 +1,25 @@
 package app.mikeneko.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -130,39 +149,149 @@ fun GlassDock(
         enter = slideInVertically(spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow)) { it * 2 },
         exit = slideOutVertically(tween(300)) { it * 2 },
     ) {
-        LiquidGlass(backdrop, Modifier.fillMaxWidth().height(68.dp), cornerRadius = 34.dp, bezel = 24.dp, refraction = 24.dp) {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
-                val gap = 4.dp
-                val itemWidth = (maxWidth - gap * (tabs.size - 1)) / tabs.size
-                val index = selected.coerceAtLeast(0)
-                // La position de la goutte, en onglets (0, 1, 2…) ; sa vitesse l'étire
-                val position = remember { Animatable(index.toFloat()) }
-                // Raideur 197 : 15 % plus lent que 260 (la durée d'un ressort varie comme 1/√raideur)
-                LaunchedEffect(index) { position.animateTo(index.toFloat(), spring(dampingRatio = 0.55f, stiffness = 197f)) }
+        BubbleDock(backdrop, tabs, selected, onSelect)
+    }
+}
+
+/**
+ * Le dock en rangée (4.4.2, à la demande, d'après une vidéo d'écran) : l'onglet choisi est dans une capsule de
+ * verre. Le doigt posé, elle gonfle en bulle (plus haute que le dock, elle déborde), grossit ce qu'il y a dessous
+ * comme une loupe, et suit le doigt d'un onglet à l'autre ; lâchée, elle se pose sur l'onglet le plus proche,
+ * le choisit et redevient une capsule. Un simple tap : elle gonfle, va à l'onglet et se pose. L'onglet sous la
+ * bulle prend la couleur du thème. (Avant : une goutte crème qui glissait en s'étirant ; elle reste sur le
+ * dock en colonne, en paysage.)
+ */
+@Composable
+private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, onSelect: (Int) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val count = tabs.size
+    val index = selected.coerceAtLeast(0)
+    /** Où est la bulle, en onglets (0, 1, 2…). */
+    val position = remember { Animatable(index.toFloat()) }
+    /** 0 : capsule posée dans le dock ; 1 : bulle gonflée sous le doigt. */
+    val lift = remember { Animatable(0f) }
+    var touching by remember { mutableStateOf(false) }
+    // L'onglet change d'ailleurs (retour, lien…) : la bulle y va
+    LaunchedEffect(index) { if (!touching) position.animateTo(index.toFloat(), spring(dampingRatio = 0.7f, stiffness = 260f)) }
+    /** L'onglet sous la bulle : lui prend la couleur du thème (pendant un glissé, celui qu'on survole). */
+    val hovered by remember { derivedStateOf { position.value.roundToInt().coerceIn(0, count - 1) } }
+    val shown = if (selected < 0 && !touching) -1 else hovered
+    val pad = 6.dp
+    val gap = 4.dp
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(DOCK_HEIGHT)
+            .pointerInput(count) {
+                val padPx = pad.toPx()
+                val step = (size.width - 2 * padPx + gap.toPx()) / count
+                val itemPx = step - gap.toPx()
+                fun tabAt(x: Float) = ((x - padPx) / step).toInt().coerceIn(0, count - 1)
+                fun positionAt(x: Float) = ((x - padPx - itemPx / 2f) / step).coerceIn(0f, (count - 1).toFloat())
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    touching = true
+                    val start = tabAt(down.position.x)
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    scope.launch { lift.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 420f)) }
+                    scope.launch { position.animateTo(start.toFloat(), spring(dampingRatio = 0.75f, stiffness = 320f)) }
+                    var dragging = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if (!dragging && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) dragging = true
+                        if (dragging) {
+                            change.consume()
+                            val x = change.position.x
+                            scope.launch { position.snapTo(positionAt(x)) }
+                        }
+                    }
+                    val target = if (dragging) position.value.roundToInt().coerceIn(0, count - 1) else start
+                    scope.launch { position.animateTo(target.toFloat(), spring(dampingRatio = 0.62f, stiffness = 280f)) }
+                    scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 300f)) }
+                    touching = false
+                    onSelect(target)
+                }
+            },
+    ) {
+        val itemWidth = (maxWidth - pad * 2 - gap * (count - 1)) / count
+        val itemHeight = maxHeight - pad * 2
+        val rowWidth = maxWidth - pad * 2
+        // Les onglets (dans le dock et, grossis, dans la bulle) : les mêmes, l'onglet sous la bulle en couleur
+        val row: @Composable (Modifier) -> Unit = { m ->
+            Row(m, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                tabs.forEachIndexed { i, tab ->
+                    key(tab.label) {
+                        DockItem(
+                            stringResource(tab.label),
+                            tab.icon,
+                            i == shown,
+                            Modifier.weight(1f).fillMaxHeight(),
+                            selectedColor = Pelage.RouxClair,
+                            onClick = null,
+                            onSemanticClick = { onSelect(i) },
+                        )
+                    }
+                }
+            }
+        }
+        LiquidGlass(backdrop, Modifier.fillMaxSize(), cornerRadius = 34.dp, bezel = 24.dp, refraction = 24.dp) {
+            row(Modifier.fillMaxSize().padding(pad))
+        }
+        if (shown >= 0) {
+            // La bulle : hors du verre du dock (elle déborde en gonflant), à la place de l'onglet survolé
+            LiquidGlass(
+                backdrop,
+                Modifier.layout { measurable, constraints ->
+                    val up = lift.value.coerceAtLeast(0f)
+                    val w = (itemWidth.toPx() * (1f + 0.14f * up)).roundToInt()
+                    val h = (itemHeight.toPx() * (1f + 0.36f * up)).roundToInt()
+                    val placeable = measurable.measure(Constraints.fixed(w, h))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val centerX = pad.toPx() + position.value * (itemWidth + gap).toPx() + itemWidth.toPx() / 2f
+                        placeable.place((centerX - w / 2f).roundToInt(), ((constraints.maxHeight - h) / 2f).roundToInt())
+                    }
+                },
+                cornerRadius = 30.dp,
+                bezel = 14.dp,
+                refraction = 16.dp,
+                tint = Color.White.copy(alpha = 0.1f),
+                shadowElevation = 6.dp,
+                magnification = 1.18f,
+            ) {
+                // Les onglets grossis, alignés sur ceux du dock sous la bulle (lu au dessin : rien ne se recompose)
                 Box(
                     Modifier
-                        .size(itemWidth, maxHeight)
-                        .graphicsLayer {
-                            translationX = position.value * (itemWidth + gap).toPx()
-                            val stretch = (abs(position.velocity) * 0.09f).coerceAtMost(0.32f)
-                            scaleX = 1f + stretch
-                            scaleY = 1f - stretch * 0.55f
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(Constraints.fixed(rowWidth.roundToPx(), itemHeight.roundToPx()))
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                val center = position.value * (itemWidth + gap).toPx() + itemWidth.toPx() / 2f
+                                placeable.place((constraints.maxWidth / 2f - center).roundToInt(), ((constraints.maxHeight - placeable.height) / 2f).roundToInt())
+                            }
                         }
-                        .clay(Pelage.Creme.copy(alpha = 0.92f), RoundedCornerShape(28.dp), elevation = 4.dp),
-                )
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    DockItems(tabs, selected, Modifier.weight(1f).fillMaxHeight(), onSelect)
-                }
+                        .graphicsLayer {
+                            val center = position.value * (itemWidth + gap).toPx() + itemWidth.toPx() / 2f
+                            transformOrigin = TransformOrigin(center / rowWidth.toPx(), 0.5f)
+                            val zoom = 1f + 0.2f * lift.value.coerceAtLeast(0f)
+                            scaleX = zoom
+                            scaleY = zoom
+                        },
+                ) { row(Modifier.fillMaxSize()) }
             }
         }
     }
 }
 
+/** La hauteur du dock en rangée. */
+private val DOCK_HEIGHT = 68.dp
+
 /** Les onglets, avec le modificateur de place donné par la rangée ou la colonne. */
 @Composable
 private fun DockItems(tabs: List<DockTab>, selected: Int, itemModifier: Modifier, onSelect: (Int) -> Unit) {
     tabs.forEachIndexed { i, tab ->
-        key(tab.label) { DockItem(stringResource(tab.label), tab.icon, i == selected, itemModifier) { onSelect(i) } }
+        key(tab.label) { DockItem(stringResource(tab.label), tab.icon, i == selected, itemModifier, onClick = { onSelect(i) }) }
     }
 }
 
@@ -203,12 +332,29 @@ private fun DockRail(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, vis
 }
 
 @Composable
-private fun DockItem(label: String, icon: ImageVector, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val color by animateColorAsState(if (selected) Pelage.Encre else Pelage.Texte, tween(220), label = "onglet")
+private fun DockItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    modifier: Modifier,
+    /** La couleur de l'onglet choisi : sombre sur la goutte crème (colonne), du thème sous la bulle (rangée). */
+    selectedColor: Color = Pelage.Encre,
+    /** null (le dock en rangée, 4.4.2) : c'est le dock qui suit le doigt ; [onSemanticClick] pour l'accessibilité. */
+    onClick: (() -> Unit)?,
+    onSemanticClick: () -> Unit = {},
+) {
+    val color by animateColorAsState(if (selected) selectedColor else Pelage.Texte, tween(220), label = "onglet")
     Column(
         modifier
             .clip(RoundedCornerShape(28.dp))
-            .jellyClickable(role = Role.Tab, onClick = onClick)
+            .then(
+                if (onClick != null) Modifier.jellyClickable(role = Role.Tab, onClick = onClick)
+                else Modifier.semantics(mergeDescendants = true) {
+                    role = Role.Tab
+                    this.selected = selected
+                    onClick(label = label) { onSemanticClick(); true }
+                },
+            )
             .plopOnSelect(selected),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -222,7 +368,7 @@ private fun DockItem(label: String, icon: ImageVector, selected: Boolean, modifi
                 color = color,
                 fontFamily = Rounded,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                shadow = if (selected) null else GlassTextShadow,
+                shadow = if (selected && selectedColor == Pelage.Encre) null else GlassTextShadow,
                 textAlign = TextAlign.Center,
             ),
             maxLines = 1,
