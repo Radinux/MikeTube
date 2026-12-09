@@ -221,7 +221,7 @@ internal fun PlayerWindowContent(
                 if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize())
                 Box(
                     Modifier
-                        .fillMaxWidth(0.9f)
+                        .fillMaxWidth() // 4.4.0 : plus grande (avant, 90 % de la largeur)
                         .aspectRatio(1f, matchHeightConstraintsFirst = true)
                         .graphicsLayer {
                             // Elle « tape » sur les temps forts (lu au dessin : rien ne se recompose)
@@ -249,15 +249,18 @@ internal fun PlayerWindowContent(
                         Text(now?.title ?: stringResource(R.string.radio_pick), style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(now?.channel.orEmpty(), style = TextStyle(fontFamily = Rounded, color = Color(0xFFE3DAD2), fontSize = 14.sp, shadow = GlassTextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    // 4.3.2 : « Pas pour moi » : plus proposé pendant un mois, et on passe au suivant
-                    TonalButton(MkIcons.Close, stringResource(R.string.not_for_me), size = 46.dp, enabled = now != null && !live) {
-                        current()?.let { item ->
-                            app.mikeneko.data.NotForMe.hide(item.url)
-                            toast(context.getString(R.string.not_for_me_done))
-                            if (canSkip) skip { PlayerHolder.next(context) }
+                    // 4.3.2 : « Pas pour moi » : plus proposé pendant un mois, et on passe au suivant. 4.4.0 : pas sur
+                    // un morceau aimé (cœur plein) ; elle revient si on retire le cœur
+                    if (!liked) {
+                        TonalButton(MkIcons.Close, stringResource(R.string.not_for_me), size = 46.dp, enabled = now != null && !live) {
+                            current()?.let { item ->
+                                app.mikeneko.data.NotForMe.hide(item.url)
+                                toast(context.getString(R.string.not_for_me_done))
+                                if (canSkip) skip { PlayerHolder.next(context) }
+                            }
                         }
+                        Spacer(Modifier.width(10.dp))
                     }
-                    Spacer(Modifier.width(10.dp))
                     TonalButton(
                         if (liked) MkIcons.HeartFilled else MkIcons.Heart,
                         stringResource(if (liked) R.string.favorite_remove else R.string.favorite_add),
@@ -366,7 +369,7 @@ internal fun PlayerWindowContent(
                         topRow()
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
                         titleRow()
                         controls()
                     }

@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.0 (user asked): bigger cover in the music player (full content width instead of 90 %, less
+  space above and below); the « Not for me » cross is hidden on a liked song and comes back when the heart is
+  removed
 - [x] MikeTune 4.4.0 (user reported): playlist total times were wrong because some songs had no duration
   (imports, sync, older versions). Missing durations are now found when a playlist or the favourites open: from
   the listening journal first, then from YouTube Music (`YTMusic.duration`: « next » with only the video id
