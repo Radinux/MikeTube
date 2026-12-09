@@ -214,8 +214,8 @@ private class GlassShader {
 
 /**
  * Même idée que la maquette : bord bombé façon squircle, l'image près du bord est
- * prise plus vers l'intérieur (comme une lentille), avec un décalage différent
- * par couleur pour la petite frange arc-en-ciel.
+ * prise plus vers l'intérieur (comme une lentille). 4.3.1 : plus de frange arc-en-ciel (un décalage par
+ * couleur), à la demande : elle ne se voyait pas.
  */
 private const val LIQUID_GLASS_AGSL = """
 uniform shader content;
@@ -247,9 +247,6 @@ half4 main(float2 coord) {
     float2 offset = -normal * bend * refraction;
     // Effet loupe : on lit l'image plus près du centre, elle paraît donc plus grande
     float2 base = center + p / zoom;
-    half red = content.eval(base + offset * 0.94).r;
-    half4 green = content.eval(base + offset);
-    half blue = content.eval(base + offset * 1.06).b;
-    return half4(red, green.g, blue, green.a);
+    return content.eval(base + offset);
 }
 """

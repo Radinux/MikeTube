@@ -147,10 +147,8 @@ half4 main(float2 coord) {
     float2 outward = normalize(float2(slope, -1.0));
     float bend = pow(1.0 - clamp(d / bezel, 0.0, 1.0), 2.5);
     float2 offset = -outward * bend * refraction;
-    float red = float(content.eval(coord + offset * 0.94).r);
-    float4 green = float4(content.eval(coord + offset));
-    float blue = float(content.eval(coord + offset * 1.06).b);
-    float3 glass = float3(red, green.g, blue);
+    // 4.3.1 : plus de frange arc-en-ciel (un décalage par couleur)
+    float3 glass = float3(content.eval(coord + offset).rgb);
     // De la crête vers le bas de la vague : la teinte puis le verre s'effacent
     float depth = clamp((coord.y - cy) / max(size.y - cy, 1.0), 0.0, 1.0);
     float3 col = mix(glass * 0.92, tint.rgb, 0.26 * (1.0 - depth));
