@@ -23,84 +23,78 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Les boutons du lecteur musique : neumorphiques en 3.9.0, puis « pop » en 4.3.2 (à la demande, après un essai en
- * gelée) : des boutons de dessin animé, une face de couleur franche et plate avec un petit reflet blanc net, posée
- * sur une tranche plus foncée qui fait l'épaisseur, comme une touche de clavier en bonbon. À l'appui, la face
- * descend sur sa tranche ; au lâcher, elle remonte en sautant un peu plus haut, puis se pose. Tout en aplats :
- * ni flou ni ombre douce, presque rien pour la puce graphique. [LocalNeuBase] : la couleur du fond (celle de la
- * pochette), dont les boutons sans couleur à eux prennent une teinte.
+ * Les boutons du lecteur musique : neumorphiques en 3.9.0 ; en 4.3.2, après des essais (gelée, pop), à la
+ * demande : du Material simple, un fond tonal plein avec un peu d'ombre et de lumière (une ombre douce discrète,
+ * un léger dégradé clair en haut, sombre en bas) et un joli liseré de couleur dynamique : une teinte vive tirée
+ * de la pochette ([LocalNeuAccent]), qui change avec le morceau. [LocalNeuBase] : la couleur du fond de la
+ * fenêtre, dont le fond tonal des boutons est une version plus claire.
  */
 val LocalNeuBase = compositionLocalOf { Color(0xFF221D1A) }
 
-/** La couleur des boutons sans couleur à eux : celle du fond, bien éclaircie (plus claire encore quand actif). */
-fun jellyTone(base: Color, active: Boolean = false): Color = lerp(base, Color.White, if (active) 0.42f else 0.26f)
+/** La couleur dynamique des liserés : celle de la pochette, ravivée ([vivid]). */
+val LocalNeuAccent = compositionLocalOf { Color(0xFFE07A2E) }
 
-/** L'épaisseur de la tranche sous la face. */
-private val DEPTH = 5.dp
+/** Le fond tonal des boutons sans couleur à eux : celui de la fenêtre, éclairci (plus encore quand actif). */
+fun jellyTone(base: Color, active: Boolean = false): Color = lerp(base, Color.White, if (active) 0.24f else 0.13f)
 
-/**
- * Dessine un bouton pop : la tranche (la forme, plus foncée, [depth] plus bas), puis la face de couleur [color],
- * descendue de [press] × [depth] (0 : en haut ; 1 : posée sur la tranche ; un peu sous 0 au rebond), un liseré
- * foncé et un reflet blanc net en haut à gauche. [shine] = false : sans reflet (le plateau des actions).
- */
-fun Modifier.pop(shape: Shape, color: Color, depth: Dp = DEPTH, shine: Boolean = true, press: () -> Float = { 0f }): Modifier = drawBehind {
-    val d = depth.toPx()
-    val faceSize = Size(size.width, size.height - d)
-    val outline = shape.createOutline(faceSize, layoutDirection, this)
-    val path = Path().apply { addOutline(outline) }
-    val edge = lerp(color, Color.Black, 0.42f)
-    // La tranche
-    translate(top = d) { drawPath(path, edge) }
-    // La face, qui descend à l'appui
-    translate(top = d * press().coerceIn(-0.6f, 1f)) {
-        drawPath(path, color)
-        // Une bande un peu plus claire en haut de la face (aplat, pas de dégradé doux)
-        clipPath(path) {
-            drawRect(lerp(color, Color.White, 0.14f), size = Size(faceSize.width, faceSize.height * 0.42f))
-        }
-        drawPath(path, edge.copy(alpha = 0.55f), style = Stroke(width = 1.5.dp.toPx()))
-        if (shine) {
-            val m = minOf(faceSize.width, faceSize.height)
-            // Le reflet : une petite pilule blanche penchée et un point, en haut à gauche
-            val at = Offset(minOf(m * 0.3f, faceSize.width * 0.3f), m * 0.24f)
-            rotate(-35f, at) {
-                drawRoundRect(
-                    Color.White.copy(alpha = 0.85f),
-                    topLeft = at - Offset(m * 0.11f, m * 0.035f),
-                    size = Size(m * 0.22f, m * 0.07f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(m * 0.035f),
-                )
-            }
-            drawCircle(Color.White.copy(alpha = 0.85f), radius = m * 0.035f, center = at + Offset(m * 0.15f, -m * 0.1f))
-        }
-    }
+/** Une couleur ravivée pour un liseré : bien saturée et lumineuse, même si la pochette est terne ou sombre. */
+fun vivid(color: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+    hsv[1] = hsv[1].coerceAtLeast(0.5f).coerceAtMost(0.85f)
+    hsv[2] = 0.95f
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 /**
- * Un bouton pop : rond par défaut (la face ; la tranche dépasse en dessous), de la teinte du fond ([fill] null) ou
- * d'une couleur (le bouton lecture, le minuteur en marche). [checked] : actif (aléatoire, répéter), plus clair.
+ * Le fond d'un bouton : la couleur [color] pleine, un léger dégradé de lumière (clair en haut, sombre en bas) et
+ * un liseré de la couleur [rim] (vif en haut à gauche, plus discret en bas à droite). [light] : la force du
+ * dégradé et du liseré (moins pour le plateau des actions).
+ */
+fun Modifier.tonal(shape: Shape, color: Color, rim: Color, light: Float = 1f): Modifier = drawBehind {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    drawOutline(outline, color)
+    drawOutline(
+        outline,
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.12f * light),
+            0.5f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.14f * light),
+        ),
+    )
+    drawOutline(
+        outline,
+        Brush.linearGradient(
+            listOf(rim.copy(alpha = 0.95f * light), rim.copy(alpha = 0.35f * light), rim.copy(alpha = 0.7f * light)),
+            start = Offset.Zero,
+            end = Offset(size.width, size.height),
+        ),
+        style = Stroke(width = 1.5.dp.toPx()),
+    )
+}
+
+/**
+ * Un bouton rond (par défaut) : fond tonal ([fill] null) ou d'une couleur (le bouton lecture, le minuteur en
+ * marche), liseré de la couleur de la pochette. [checked] : actif (aléatoire, répéter), un peu plus clair.
  *
- * L'appui : la face descend sur sa tranche, avec une micro-vibration ; au lâcher, elle remonte en sautant un peu
- * plus haut, puis se pose. Un appui très rapide joue tout : la face finit de descendre avant de remonter.
+ * L'appui : le bouton rentre dans l'écran (il rapetisse depuis son centre, son ombre se réduit), avec une
+ * micro-vibration ; au lâcher, il rebondit un peu plus gros que sa taille et ondule. Un appui très rapide joue
+ * tout : le bouton finit de s'enfoncer avant de rebondir.
  */
 @Composable
 fun NeuButton(
@@ -118,37 +112,46 @@ fun NeuButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val view = LocalView.current
-    // 0 : en haut ; 1 : posé sur la tranche ; sous 0 au rebond
-    val press = remember { Animatable(0f) }
+    // 0 : au repos ; 1 : enfoncé ; sous 0 au rebond
+    val squish = remember { Animatable(0f) }
     LaunchedEffect(interaction) {
         interaction.interactions.collectLatest { event ->
             when (event) {
                 is PressInteraction.Press -> {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    press.animateTo(1f, tween(60))
+                    squish.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessHigh))
                 }
                 is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    // Même un tap très court : la face finit de descendre avant de remonter
-                    if (press.value < 0.9f) press.animateTo(1f, tween(50))
-                    press.animateTo(0f, spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMedium))
+                    // Même un tap très court : on finit d'enfoncer avant de rebondir
+                    if (squish.value < 0.85f) squish.animateTo(1f, tween(70))
+                    squish.animateTo(0f, spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow))
                 }
             }
         }
     }
     val color = fill ?: jellyTone(LocalNeuBase.current, active = checked)
+    val rim = if (fill != null) lerp(fill, Color.White, 0.45f) else LocalNeuAccent.current
+    val rest = if (size >= 56.dp) 6.dp else 3.dp
     Box(
         modifier
-            .size(size, size + DEPTH)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
-            .pop(shape, color, press = { press.value })
+            .size(size)
+            .graphicsLayer {
+                val v = squish.value
+                val scale = 1f - 0.11f * v
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.55f
+                shadowElevation = if (enabled) rest.toPx() * (1f - 0.8f * v.coerceIn(0f, 1f)) else 0f
+                this.shape = shape
+                clip = false
+                ambientShadowColor = Color.Black
+                spotShadowColor = Color.Black
+            }
+            .tonal(shape, color, rim)
+            .clip(shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
-        contentAlignment = Alignment.TopCenter,
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.size(size).graphicsLayer { translationY = DEPTH.toPx() * press.value.coerceIn(-0.6f, 1f) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, label, tint = if (enabled) content else content.copy(alpha = 0.35f), modifier = Modifier.size(iconSize))
-        }
+        Icon(icon, label, tint = if (enabled) content else content.copy(alpha = 0.35f), modifier = Modifier.size(iconSize))
     }
 }

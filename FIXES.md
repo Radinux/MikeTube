@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.3.2 (user asked, after the jelly and pop tries): the music player's buttons are simple Material
+  ones: a solid tonal fill (the play button in the theme colour), a little light and shadow (a soft hardware
+  shadow, a light top / dark bottom gradient) and a rim in a dynamic colour: the cover colour made vivid
+  (`vivid`, `LocalNeuAccent`), so it changes with the song. Same sink-and-bounce press as before
+  (`Neumorphic.kt`: `tonal`, `NeuButton`). The actions tray is a lighter tonal plate with the same rim
 - [x] MikeTune 4.3.2 (user asked for something « pop » after trying jelly buttons): the music player's buttons
   are cartoon "pop" keys: a flat face in a bold colour (the play button in the theme colour, the others in a
   light tone of the cover colour) with a lighter band at the top, a crisp white shine at the top left and a
