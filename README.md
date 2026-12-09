@@ -73,6 +73,10 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   signed in, the video home and the music « For you » come from your account's recommendations.
 - Read the warning before signing in: YouTube doesn't allow unofficial apps to use an account, and it may
   suspend or close the account. A secondary account is safer. Playback itself stays anonymous.
+- MikeTune 4.3.1: lighter liquid glass with rounder edges. 4.3.2: new music player buttons (big bare symbols
+  for playback, simple tonal buttons with a rim in the cover colour for the rest, a bouncy press with a micro
+  vibration), a « Not for me » cross that hides a song from suggestions for 30 days, and voices a bit more
+  forward in Slowed + Reverb.
 
 ### 4.2
 
