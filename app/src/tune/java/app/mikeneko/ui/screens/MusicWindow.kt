@@ -64,7 +64,6 @@ import app.mikeneko.ui.components.PlayerSettingsSheet
 import app.mikeneko.ui.components.rememberCoverColor
 import app.mikeneko.ui.glass.Backdrop
 import app.mikeneko.ui.glass.LiquidGlass
-import app.mikeneko.ui.theme.Pelage
 import app.mikeneko.ui.theme.statusBarSpace
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -209,10 +208,9 @@ fun MusicDockWindow(
             bezel = 22.dp,
             refraction = 22.dp,
             tint = pillColor.copy(alpha = 0.5f),
-            // 4.4.0 : la fenêtre ouverte n'est plus en verre liquide, mais d'un fond plein de la couleur de la
-            // pochette ; le verre s'efface pendant que la fenêtre apparaît (la pilule, elle, reste en verre)
-            glass = { 1f - ((state.expand.value - 0.3f) / 0.4f).coerceIn(0f, 1f) },
-            solid = androidx.compose.ui.graphics.lerp(pillColor, Pelage.Nuit, 0.45f),
+            // 4.4.0 : la fenêtre ouverte n'est plus en verre liquide ; 4.4.2 : elle garde le verre dépoli (le flou),
+            // seule la réfraction des bords s'efface pendant que la fenêtre apparaît (la pilule reste liquide)
+            liquid = { 1f - ((state.expand.value - 0.3f) / 0.4f).coerceIn(0f, 1f) },
             onClick = if (state.open) null else ({ state.expand() }),
         ) {
             // La pilule : visible au début du geste, elle s'efface vite
