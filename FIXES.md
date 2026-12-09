@@ -4,6 +4,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.2 (user asked): 14 dp between the scrolling title and the cross / heart (it ran right up to them)
 - [x] MikeTune 4.4.2 (user: keep the frosted glass, not opaque): the open music window keeps the frosted glass
   (the blur), only the liquid edge refraction fades out as it opens; the solid fill of 4.4.0 is gone
   (`LiquidGlass(liquid)`: 0 = blur only, no refraction shader)

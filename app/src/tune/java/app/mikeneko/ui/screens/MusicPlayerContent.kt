@@ -238,7 +238,8 @@ internal fun PlayerWindowContent(
             }
             val titleRow: @Composable () -> Unit = {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    // 4.4.2 : 14 dp d'écart avec la croix / le cœur (le titre qui défile venait les toucher)
+                    Column(Modifier.weight(1f).padding(end = 14.dp)) {
                         // 4.4.1 : sur une seule ligne, qui défile quand le titre est trop long (la pochette garde la place)
                         Text(
                             now?.title ?: stringResource(R.string.radio_pick),
