@@ -93,6 +93,12 @@ fun LiquidGlass(
     magnification: Float = 1f,
     /** Verre dépoli : floute ce qui est derrière (avant la réfraction). Pour les panneaux avec du texte. */
     frost: Dp = 0.dp,
+    /**
+     * La part de verre (4.4.0, lue au dessin) : 1 = tout le verre ; 0 = plus de verre du tout, un fond plein
+     * [solid] à la place (la fenêtre musique ouverte). Entre les deux, l'un s'efface pendant que l'autre vient.
+     */
+    glass: () -> Float = { 1f },
+    solid: Color = Color.Transparent,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -135,7 +141,10 @@ fun LiquidGlass(
             Modifier
                 .matchParentSize()
                 .graphicsLayer {
+                    val part = glass().coerceIn(0f, 1f)
+                    alpha = part
                     renderEffect = when {
+                        part <= 0f -> null // plus de verre : ni réfraction ni flou à calculer
                         shader != null && Build.VERSION.SDK_INT >= 33 -> {
                             val glass = shader.effect(size.width, size.height, cornerRadius.toPx(), bezel.toPx(), refraction.toPx(), magnification)
                             // D'abord le flou (au moins le léger dépoli), puis la réfraction des bords par-dessus
@@ -148,13 +157,18 @@ fun LiquidGlass(
                     }
                 }
                 .drawBehind {
+                    if (glass() <= 0f) return@drawBehind
                     val offset = position - backdrop.origin
                     translate(-offset.x, -offset.y) { drawLayer(backdrop.layer) }
                 },
         )
+        // Le fond plein qui remplace le verre (4.4.0)
+        if (solid.alpha > 0f) {
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - glass().coerceIn(0f, 1f) }.background(solid))
+        }
         Box(Modifier.matchParentSize().background(tint))
         // Le voile du verre dépoli (4.0.0)
-        Box(Modifier.matchParentSize().background(Color.White.copy(alpha = if (Build.VERSION.SDK_INT >= 31) FROST_VEIL else FROST_VEIL_FLAT)))
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = glass().coerceIn(0f, 1f) }.background(Color.White.copy(alpha = if (Build.VERSION.SDK_INT >= 31) FROST_VEIL else FROST_VEIL_FLAT)))
         // Reflet blanc pendant l'appui
         Box(
             Modifier
@@ -165,6 +179,7 @@ fun LiquidGlass(
         Box(
             Modifier
                 .matchParentSize()
+                .graphicsLayer { alpha = 0.35f + 0.65f * glass().coerceIn(0f, 1f) }
                 .border(
                     width = 1.dp,
                     brush = Brush.linearGradient(

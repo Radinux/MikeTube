@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.0 (user asked): the open music window is no longer liquid glass: the glass fades out as the
+  window appears and a solid fill in the cover colour takes its place (no refraction or blur to compute while
+  it's open); the closed capsule stays glass (`LiquidGlass(glass, solid)`)
+- [x] MikeTune 4.4.0 (user asked): the capsule's vinyl is back on real turntable speeds instead of following the
+  song's tempo, set by the audio effect: 16 rpm in Slowed, 45 in Sped up, 78 in Nightcore, 33⅓ otherwise,
+  easing from one to the other (`vinylSpeed`)
 - [x] MikeTune 4.4.0 (user asked): a « Suggestions » section at the end of each of your playlists: 6 songs that
   could fit, each with a + on the right. Adding one puts it in the playlist and the suggestions refresh, steered
   by what you picked: the songs added from the suggestions are the heaviest seeds (the latest the most), then

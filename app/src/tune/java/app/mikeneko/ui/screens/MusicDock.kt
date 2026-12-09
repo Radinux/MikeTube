@@ -320,10 +320,8 @@ private const val VINYL_DEGREES_PER_SECOND = 200f
  * L'angle avance avec l'horloge réelle (pas l'horloge des animations, accélérée dans l'appli), seulement
  * pendant la lecture et quand la pilule se voit ; il n'est lu qu'au dessin.
  *
- * 4.0.0 : il tourne au rythme de la musique, comme sur une platine : à sa vitesse normale pour un
- * morceau à 120 BPM, plus vite pour un morceau rapide, plus lentement pour un lent ([BeatDetector.tempo],
- * de ×0,67 à ×1,33 ; 4.1.0 : exagéré, de ×0,35 à ×2,5), et avec la vitesse de lecture (un « slowed » le ralentit). Il change de vitesse en
- * douceur (~1 s), sans à-coup quand le morceau change.
+ * 4.0.0 à 4.3 : il suivait le tempo du morceau. 4.4.0 : de nouveau les vitesses d'une platine, selon l'effet
+ * audio ([vinylSpeed]) ; il passe de l'une à l'autre en douceur, comme un plateau qui accélère.
  */
 @Composable
 private fun DockVinyl(thumbnail: Any?, playing: Boolean, visible: () -> Boolean) {
@@ -385,18 +383,19 @@ private fun DockVinyl(thumbnail: Any?, playing: Boolean, visible: () -> Boolean)
     }
 }
 
-/** La vitesse du vinyle par rapport à la normale : le tempo du morceau (120 BPM = 1) × la vitesse de lecture. */
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-private fun vinylSpeed(): Float {
-    val bpm = app.mikeneko.player.BeatDetector.tempo
-    // 4.1.0 : l'écart au tempo de référence exagéré (puissance 2,5) : 90 BPM ≈ ×0,5, 150 BPM ≈ ×1,75
-    val tempo = if (bpm > 0f) Math.pow((bpm / VINYL_REFERENCE_BPM).toDouble(), VINYL_TEMPO_POWER).toFloat().coerceIn(0.35f, 2.5f) else 1f
-    return tempo * PlayerHolder.playbackSpeed()
+/**
+ * La vitesse du vinyle par rapport au 33 tours (4.4.0) : de nouveau les vitesses d’une vraie platine (sans le
+ * tempo du morceau), qui changent selon l’effet audio : 16 tours en Slowed, 45 tours en Sped up, 78 tours en
+ * Nightcore, 33 tours sinon.
+ */
+private fun vinylSpeed(): Float = when (app.mikeneko.player.AudioEffects.preset) {
+    app.mikeneko.player.AudioPreset.Slowed -> 16f / 33.333f
+    app.mikeneko.player.AudioPreset.SpedUp -> 45f / 33.333f
+    app.mikeneko.player.AudioPreset.Nightcore -> 78f / 33.333f
+    else -> 1f
 }
 
-private const val VINYL_REFERENCE_BPM = 120f
-private const val VINYL_TEMPO_POWER = 2.5
-private const val VINYL_SPEED_EASE_S = 1f
+private const val VINYL_SPEED_EASE_S = 0.6f
 
 private val VINYL_BLACK = Color(0xFF0E0C0B)
 private val VINYL_GROOVE = Color(0xFF2A2624)
