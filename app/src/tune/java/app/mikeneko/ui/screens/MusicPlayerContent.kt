@@ -343,7 +343,9 @@ internal fun PlayerWindowContent(
                 SpectrumWave(
                     state.open,
                     coverColor,
-                    page,
+                    // 4.4.2 : la fenêtre n'est plus en verre : la vague réfracte son fond à elle, plus la page derrière
+                    // (on voyait des bouts de la page à travers, autour du bouton Appareils)
+                    glass,
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(maxHeight * if (landscape) 0.46f else 0.28f),
                 )
             }
@@ -361,7 +363,9 @@ internal fun PlayerWindowContent(
                     }
                 }
             } else {
-                val page = maxHeight - DETAILS_PEEK
+                // 4.4.2 : plus de bout de « Artiste » qui dépasse en bas : l'interface descend jusqu'en bas de la
+                // fenêtre (les détails restent en faisant défiler)
+                val page = maxHeight
                 Column(Modifier.fillMaxSize().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                     Column(
                         Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, top = 8.dp),
@@ -387,7 +391,7 @@ internal fun PlayerWindowContent(
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
                         // 4.4.2 : de l'air entre la flèche et la pochette
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp, bottom = 6.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 26.dp, bottom = 6.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
                         titleRow()
                         controls()
                     }

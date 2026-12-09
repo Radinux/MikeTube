@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.2 (user asked): the player's layout reaches the bottom of the window (no « Artist » peek; the
+  details are still there by scrolling), with more room between the arrow and the cover; the spectrum wave
+  refracts the window's own background instead of the page behind it (bits of the page showed through it now
+  that the window isn't glass)
 - [x] MikeTune 4.4.2 (user asked): a longer, flatter arrow (on a small dark capsule, drawn above the cover's halo where it got lost), and a bigger
   cover: tighter spacing around it, under the progress bar and above the actions tray, and a smaller details
   peek (44 → 36 dp)
