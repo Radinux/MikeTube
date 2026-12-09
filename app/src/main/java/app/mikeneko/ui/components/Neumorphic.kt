@@ -62,20 +62,32 @@ fun Modifier.jelly(shape: Shape, color: Color, pressed: Boolean = false, subtle:
     val body = if (pressed) lerp(color, Color.Black, 0.1f) else color
     drawPath(path, body)
     clipPath(path) {
-        // Le bombé : clair en haut, sombre en bas
+        // Le bombé, bien gonflé (4.3.2) : le cœur nettement plus clair, un peu au-dessus du milieu, qui
+        // s'assombrit vers les bords ; puis clair en haut et sombre en bas (la lumière vient d'en haut)
+        val k = if (subtle) 0.45f else 1f
+        drawRect(
+            Brush.radialGradient(
+                0f to Color.White.copy(alpha = 0.24f * k),
+                0.5f to Color.Transparent,
+                1f to Color.Black.copy(alpha = 0.32f * k),
+                center = Offset(size.width / 2f, size.height * 0.4f),
+                radius = maxOf(size.width, size.height) * 0.62f,
+            ),
+        )
         drawRect(
             Brush.verticalGradient(
-                0f to Color.White.copy(alpha = if (subtle) 0.08f else 0.2f),
-                0.45f to Color.Transparent,
-                1f to Color.Black.copy(alpha = if (subtle) 0.16f else 0.3f),
+                0f to Color.White.copy(alpha = 0.2f * k),
+                0.38f to Color.Transparent,
+                0.7f to Color.Transparent,
+                1f to Color.Black.copy(alpha = 0.42f * k),
                 startY = 0f,
                 endY = size.height,
             ),
         )
-        // Les bords plus sombres (la gelée est plus épaisse vers le milieu)
-        val edge = Stroke(width = 5.dp.toPx())
-        drawPath(path, Color.Black.copy(alpha = if (subtle) 0.06f else 0.1f), style = edge)
-        drawPath(path, Color.Black.copy(alpha = if (subtle) 0.06f else 0.12f), style = Stroke(width = 2.dp.toPx()))
+        // Les bords plus sombres, sur une bonne épaisseur (la gelée est épaisse et ronde)
+        drawPath(path, Color.Black.copy(alpha = 0.12f * k), style = Stroke(width = 9.dp.toPx()))
+        drawPath(path, Color.Black.copy(alpha = 0.12f * k), style = Stroke(width = 5.dp.toPx()))
+        drawPath(path, Color.Black.copy(alpha = 0.16f * k), style = Stroke(width = 2.dp.toPx()))
         if (!subtle) {
             // Le reflet (4.3.2) : un arc qui suit le contour du bouton, un peu en retrait du bord, vif en haut à
             // droite et qui s'efface en s'en éloignant (une lueur large, puis un trait fin par-dessus)
@@ -143,7 +155,7 @@ fun NeuButton(
     }
     val down by remember { derivedStateOf { squish.value > 0.5f } }
     val color = fill ?: jellyTone(LocalNeuBase.current, active = checked)
-    val rest = if (size >= 56.dp) 9.dp else 6.dp
+    val rest = if (size >= 56.dp) 14.dp else 10.dp
     Box(
         modifier
             .size(size)
