@@ -4,6 +4,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.3.2 (user asked for something « pop » after trying jelly buttons): the music player's buttons
+  are cartoon "pop" keys: a flat face in a bold colour (the play button in the theme colour, the others in a
+  light tone of the cover colour) with a lighter band at the top, a crisp white shine at the top left and a
+  dark rim, sitting on a darker 5 dp edge that gives the thickness. Pressing moves the face down onto its edge
+  (micro vibration), releasing pops it back slightly higher before it settles; quick taps play it all. Flat
+  fills only: no blur, no soft shadow (`Neumorphic.kt`: `pop`, `NeuButton`). The actions tray is a flat pop
+  plate with a 3 dp edge and no shine
 - [x] MikeTune 4.3.2 (user asked): Slowed + Reverb with the voices a bit more forward: +3 dB presence bell
   around 2.5 kHz (Q 0.8), pre-gain −2 → −2.5 dB against clipping
 - [x] MikeTune 4.3.2 (user asked): a « Not for me » cross next to the heart in the music player: the song isn't

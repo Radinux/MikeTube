@@ -7,7 +7,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.clickable
@@ -29,6 +28,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,84 +42,65 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Les boutons du lecteur musique : neumorphiques en 3.9.0, en gelée depuis 4.3.2 (à la demande, d'après une
- * image de boutons « bonbon ») : une couleur pleine et bombée, plus claire en haut, plus sombre vers les bords et
- * en bas, un petit reflet blanc vif en haut à droite, une ombre douce dessous. Pas de flou, et l'ombre est celle
- * du rendu matériel (pas `setShadowLayer`) : léger pour la puce graphique. [LocalNeuBase] : la couleur du fond
- * (celle de la pochette), dont les boutons sans couleur à eux prennent une teinte.
+ * Les boutons du lecteur musique : neumorphiques en 3.9.0, puis « pop » en 4.3.2 (à la demande, après un essai en
+ * gelée) : des boutons de dessin animé, une face de couleur franche et plate avec un petit reflet blanc net, posée
+ * sur une tranche plus foncée qui fait l'épaisseur, comme une touche de clavier en bonbon. À l'appui, la face
+ * descend sur sa tranche ; au lâcher, elle remonte en sautant un peu plus haut, puis se pose. Tout en aplats :
+ * ni flou ni ombre douce, presque rien pour la puce graphique. [LocalNeuBase] : la couleur du fond (celle de la
+ * pochette), dont les boutons sans couleur à eux prennent une teinte.
  */
 val LocalNeuBase = compositionLocalOf { Color(0xFF221D1A) }
 
-/** La couleur des boutons de gelée sans couleur à eux : celle du fond, éclaircie. */
-fun jellyTone(base: Color, active: Boolean = false): Color = lerp(base, Color.White, if (active) 0.34f else 0.2f)
+/** La couleur des boutons sans couleur à eux : celle du fond, bien éclaircie (plus claire encore quand actif). */
+fun jellyTone(base: Color, active: Boolean = false): Color = lerp(base, Color.White, if (active) 0.42f else 0.26f)
+
+/** L'épaisseur de la tranche sous la face. */
+private val DEPTH = 5.dp
 
 /**
- * La gelée d'une forme, de la couleur [color]. [pressed] : enfoncée (un peu plus sombre, le reflet s'atténue) ;
- * [subtle] : moins de relief (le plateau des actions, sous ses boutons).
+ * Dessine un bouton pop : la tranche (la forme, plus foncée, [depth] plus bas), puis la face de couleur [color],
+ * descendue de [press] × [depth] (0 : en haut ; 1 : posée sur la tranche ; un peu sous 0 au rebond), un liseré
+ * foncé et un reflet blanc net en haut à gauche. [shine] = false : sans reflet (le plateau des actions).
  */
-fun Modifier.jelly(shape: Shape, color: Color, pressed: Boolean = false, subtle: Boolean = false): Modifier = drawBehind {
-    val outline = shape.createOutline(size, layoutDirection, this)
+fun Modifier.pop(shape: Shape, color: Color, depth: Dp = DEPTH, shine: Boolean = true, press: () -> Float = { 0f }): Modifier = drawBehind {
+    val d = depth.toPx()
+    val faceSize = Size(size.width, size.height - d)
+    val outline = shape.createOutline(faceSize, layoutDirection, this)
     val path = Path().apply { addOutline(outline) }
-    val body = if (pressed) lerp(color, Color.Black, 0.1f) else color
-    drawPath(path, body)
-    clipPath(path) {
-        // Le bombé, bien gonflé (4.3.2) : le cœur nettement plus clair, un peu au-dessus du milieu, qui
-        // s'assombrit vers les bords ; puis clair en haut et sombre en bas (la lumière vient d'en haut)
-        val k = if (subtle) 0.45f else 1f
-        drawRect(
-            Brush.radialGradient(
-                0f to Color.White.copy(alpha = 0.24f * k),
-                0.5f to Color.Transparent,
-                1f to Color.Black.copy(alpha = 0.32f * k),
-                center = Offset(size.width / 2f, size.height * 0.4f),
-                radius = maxOf(size.width, size.height) * 0.62f,
-            ),
-        )
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.2f * k),
-                0.38f to Color.Transparent,
-                0.7f to Color.Transparent,
-                1f to Color.Black.copy(alpha = 0.42f * k),
-                startY = 0f,
-                endY = size.height,
-            ),
-        )
-        // Les bords plus sombres, sur une bonne épaisseur (la gelée est épaisse et ronde)
-        drawPath(path, Color.Black.copy(alpha = 0.12f * k), style = Stroke(width = 9.dp.toPx()))
-        drawPath(path, Color.Black.copy(alpha = 0.12f * k), style = Stroke(width = 5.dp.toPx()))
-        drawPath(path, Color.Black.copy(alpha = 0.16f * k), style = Stroke(width = 2.dp.toPx()))
-        if (!subtle) {
-            // Le reflet (4.3.2) : un arc qui suit le contour du bouton, un peu en retrait du bord, vif en haut à
-            // droite et qui s'efface en s'en éloignant (une lueur large, puis un trait fin par-dessus)
-            val m = minOf(size.width, size.height)
-            val inset = m * 0.09f
-            val inner = Path().apply {
-                addOutline(shape.createOutline(Size(size.width - 2 * inset, size.height - 2 * inset), layoutDirection, this@drawBehind))
-                translate(Offset(inset, inset))
+    val edge = lerp(color, Color.Black, 0.42f)
+    // La tranche
+    translate(top = d) { drawPath(path, edge) }
+    // La face, qui descend à l'appui
+    translate(top = d * press().coerceIn(-0.6f, 1f)) {
+        drawPath(path, color)
+        // Une bande un peu plus claire en haut de la face (aplat, pas de dégradé doux)
+        clipPath(path) {
+            drawRect(lerp(color, Color.White, 0.14f), size = Size(faceSize.width, faceSize.height * 0.42f))
+        }
+        drawPath(path, edge.copy(alpha = 0.55f), style = Stroke(width = 1.5.dp.toPx()))
+        if (shine) {
+            val m = minOf(faceSize.width, faceSize.height)
+            // Le reflet : une petite pilule blanche penchée et un point, en haut à gauche
+            val at = Offset(minOf(m * 0.3f, faceSize.width * 0.3f), m * 0.24f)
+            rotate(-35f, at) {
+                drawRoundRect(
+                    Color.White.copy(alpha = 0.85f),
+                    topLeft = at - Offset(m * 0.11f, m * 0.035f),
+                    size = Size(m * 0.22f, m * 0.07f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(m * 0.035f),
+                )
             }
-            val spot = Offset(size.width - m * 0.24f, m * 0.2f)
-            fun light(alpha: Float) = Brush.radialGradient(
-                0f to Color.White.copy(alpha = alpha),
-                0.55f to Color.White.copy(alpha = alpha * 0.35f),
-                1f to Color.Transparent,
-                center = spot,
-                radius = m * 0.62f,
-            )
-            val strength = if (pressed) 0.5f else 1f
-            drawPath(inner, light(0.28f * strength), style = Stroke(width = m * 0.11f))
-            drawPath(inner, light(0.95f * strength), style = Stroke(width = m * 0.035f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawCircle(Color.White.copy(alpha = 0.85f), radius = m * 0.035f, center = at + Offset(m * 0.15f, -m * 0.1f))
         }
     }
 }
 
 /**
- * Un bouton de gelée : rond par défaut, de la teinte du fond ([fill] null) ou d'une couleur (le bouton lecture,
- * le minuteur en marche). [checked] : actif (aléatoire, répéter), un peu plus clair.
+ * Un bouton pop : rond par défaut (la face ; la tranche dépasse en dessous), de la teinte du fond ([fill] null) ou
+ * d'une couleur (le bouton lecture, le minuteur en marche). [checked] : actif (aléatoire, répéter), plus clair.
  *
- * L'appui (4.3.2) : le bouton rentre dans l'écran (il rapetisse depuis son centre, son ombre se réduit, il fonce un
- * peu), avec une micro-vibration ; au lâcher, il rebondit un peu plus gros que sa taille et ondule comme une gelée. Un appui très rapide joue tout : le
- * bouton finit de s'enfoncer avant de rebondir (avant, un tap trop court ne montrait rien).
+ * L'appui : la face descend sur sa tranche, avec une micro-vibration ; au lâcher, elle remonte en sautant un peu
+ * plus haut, puis se pose. Un appui très rapide joue tout : la face finit de descendre avant de remonter.
  */
 @Composable
 fun NeuButton(
@@ -136,48 +118,37 @@ fun NeuButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val view = LocalView.current
-    // 0 : au repos ; 1 : enfoncé ; en dessous de 0 au rebond (étiré en hauteur)
-    val squish = remember { Animatable(0f) }
+    // 0 : en haut ; 1 : posé sur la tranche ; sous 0 au rebond
+    val press = remember { Animatable(0f) }
     LaunchedEffect(interaction) {
         interaction.interactions.collectLatest { event ->
             when (event) {
                 is PressInteraction.Press -> {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    squish.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessHigh))
+                    press.animateTo(1f, tween(60))
                 }
                 is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    // Même un tap très court : on finit d'enfoncer avant de rebondir
-                    if (squish.value < 0.85f) squish.animateTo(1f, tween(70))
-                    squish.animateTo(0f, spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow))
+                    // Même un tap très court : la face finit de descendre avant de remonter
+                    if (press.value < 0.9f) press.animateTo(1f, tween(50))
+                    press.animateTo(0f, spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMedium))
                 }
             }
         }
     }
-    val down by remember { derivedStateOf { squish.value > 0.5f } }
     val color = fill ?: jellyTone(LocalNeuBase.current, active = checked)
-    val rest = if (size >= 56.dp) 14.dp else 10.dp
     Box(
         modifier
-            .size(size)
-            .graphicsLayer {
-                val v = squish.value
-                // Le bouton rentre dans l'écran (plus petit, depuis son centre), puis rebondit un peu plus gros
-                // que sa taille et ondule (v sous 0) avant de se reposer
-                val scale = 1f - 0.11f * v
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else 0.55f
-                shadowElevation = if (enabled) (rest.toPx() * (1f - 0.75f * v.coerceIn(0f, 1f))) else 2.dp.toPx()
-                this.shape = shape
-                clip = false
-                ambientShadowColor = Color.Black
-                spotShadowColor = Color.Black
-            }
-            .jelly(shape, color, pressed = down)
-            .clip(shape)
+            .size(size, size + DEPTH)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
+            .pop(shape, color, press = { press.value })
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Icon(icon, label, tint = if (enabled) content else content.copy(alpha = 0.35f), modifier = Modifier.size(iconSize))
+        Box(
+            Modifier.size(size).graphicsLayer { translationY = DEPTH.toPx() * press.value.coerceIn(-0.6f, 1f) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, label, tint = if (enabled) content else content.copy(alpha = 0.35f), modifier = Modifier.size(iconSize))
+        }
     }
 }

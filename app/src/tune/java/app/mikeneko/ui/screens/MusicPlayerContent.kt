@@ -102,7 +102,7 @@ import app.mikeneko.player.SettingsPage
 import app.mikeneko.player.SleepTimer
 import app.mikeneko.ui.components.ProgressWithSegments
 import app.mikeneko.ui.components.Tag
-import app.mikeneko.ui.components.jelly
+import app.mikeneko.ui.components.pop
 import app.mikeneko.ui.components.rememberCoverColor
 import app.mikeneko.ui.components.shareLink
 import app.mikeneko.ui.glass.Backdrop
@@ -303,10 +303,10 @@ internal fun PlayerWindowContent(
                     ) { PlayerHolder.cycleRepeat() }
                 }
                 Spacer(Modifier.height(if (landscape) 10.dp else 16.dp))
-                // 3.9.0 : un plateau creusé dans la fenêtre ; 4.3.2 : une gelée plus discrète que les boutons
+                // 3.9.0 : un plateau creusé dans la fenêtre ; 4.3.2 : un plateau pop, plus discret que les boutons (sans reflet)
                 Box(
                     Modifier.fillMaxWidth().height(54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() }
-                        .jelly(RoundedCornerShape(27.dp), app.mikeneko.ui.components.jellyTone(app.mikeneko.ui.components.LocalNeuBase.current), subtle = true),
+                        .pop(RoundedCornerShape(27.dp), androidx.compose.ui.graphics.lerp(app.mikeneko.ui.components.LocalNeuBase.current, Color.White, 0.12f), depth = 3.dp, shine = false),
                 ) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
                         ActionSlot(MkIcons.Queue, stringResource(R.string.queue)) {
@@ -592,7 +592,7 @@ private fun ModeToggle(icon: ImageVector, label: String, active: Boolean, onClic
             checked = active,
             onClick = onClick,
         )
-        if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp).clip(CircleShape).background(Pelage.RouxClair))
+        if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).size(4.dp).clip(CircleShape).background(Pelage.RouxClair))
     }
 }
 
