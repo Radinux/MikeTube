@@ -371,11 +371,18 @@ internal fun PlayerWindowContent(
                         // 4.4.2 : longue et plate (64 × 16 dp), dans une zone basse pour laisser la place à la pochette
                         Box(
                             Modifier
-                                .size(width = 96.dp, height = 26.dp)
+                                .size(width = 96.dp, height = 28.dp)
+                                .zIndex(1f) // au-dessus du halo de la pochette
                                 .clickable(interactionSource = null, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.player_minimize)) { state.collapse() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(MkIcons.ChevronWide, stringResource(R.string.player_minimize), tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(width = 64.dp, height = 16.dp))
+                            // Sur une petite capsule sombre : sans elle, la flèche se perdait dans le halo de la pochette
+                            Box(
+                                Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.32f)).padding(horizontal = 14.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(MkIcons.ChevronWide, stringResource(R.string.player_minimize), tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(width = 56.dp, height = 14.dp))
+                            }
                         }
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
