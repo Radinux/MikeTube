@@ -369,10 +369,10 @@ internal fun PlayerWindowContent(
                     ) {
                         // 4.4.1 : une flèche en haut au centre, juste le symbole : le lecteur se rabat vers le bas
                         app.mikeneko.ui.components.NeuButton(
-                            MkIcons.ChevronDown,
+                            MkIcons.ChevronWide, // 4.4.2 : plus large et plus plate
                             stringResource(R.string.player_minimize),
-                            size = 34.dp,
-                            iconSize = 28.dp,
+                            size = 44.dp,
+                            iconSize = 44.dp,
                             content = Color.White.copy(alpha = 0.8f),
                             bare = true,
                         ) { state.collapse() }

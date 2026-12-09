@@ -7,7 +7,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
 - [x] MikeTune 4.4.2 (user asked): the sound line (codec, bitrate, sample rate, and the output: Bluetooth device,
   headphones or cast device) sits between the Devices button and the moon, on two centred lines (the « Playing
   on … » capsule under it is gone, the Devices button turns orange instead); the song title is one scrolling
-  line (`basicMarquee`); a small bare arrow is back at the top centre to fold the player, with some room between it and the cover
+  line (`basicMarquee`); a wide, flat bare arrow is back at the top centre to fold the player, with some room between it and the cover
 - [x] MikeTune 4.4.1 (user: the cover was still the same size): the cover was limited by the height, not the
   width. The open music window now reaches the bottom of the screen (`WindowGeometry.windowBottom`; the tab dock
   slides away while the player is open), ~88 dp more for the cover
