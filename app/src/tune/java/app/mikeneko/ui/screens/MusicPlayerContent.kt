@@ -369,7 +369,8 @@ internal fun PlayerWindowContent(
                 Column(Modifier.fillMaxSize().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                     Column(
                         // (4.4.2 : plus de marge en haut : l'encoche de la flèche part du bord de la fenêtre)
-                        Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp),
+                        // 4.4.2 : 4 dp de marge en bas : le bas de la fenêtre rognait le plateau des actions
+                        Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, bottom = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // 4.4.1 : une flèche en haut au centre, juste le symbole : le lecteur se rabat vers le bas
