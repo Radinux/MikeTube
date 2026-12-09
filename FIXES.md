@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.2 (user didn't like the halo, asked for an ambient « smart lighting »): the light around the
+  player's cover is now a blurred, enlarged, slightly more saturated copy of the cover behind it (each side glows
+  with its own edge colour, like a TV backlight), breathing with the bass and pulsing on beats; no more additive
+  white AGSL liquid halo (shader removed). Before Android 12: a glow in the cover colour
 - [x] MikeTune 4.4.2 (user asked): 14 dp between the scrolling title and the cross / heart (it ran right up to them)
 - [x] MikeTune 4.4.2 (user: keep the frosted glass, not opaque): the open music window keeps the frosted glass
   (the blur), only the liquid edge refraction fades out as it opens; the solid fill of 4.4.0 is gone

@@ -25,10 +25,9 @@ object Flavor {
         }.start()
     }
 
-    /** Les shaders de la musique (vague, halo de la pochette) compilés en fond, au lancement. */
+    /** Le shader de la musique (la vague) compilé en fond, au lancement (4.4.2 : le halo n'en a plus). */
     fun warmUp() {
         app.mikeneko.ui.glass.liquidWaveSupported
-        app.mikeneko.ui.screens.warmUpCoverLights()
     }
 
     /** Un fichier à importer que MikeTune reconnaît en plus : des playlists d'une autre appli de musique. */

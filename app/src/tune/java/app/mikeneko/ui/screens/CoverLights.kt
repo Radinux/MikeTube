@@ -152,65 +152,14 @@ object BeatLights {
 private const val SPREAD = 1.6f
 
 /**
- * Le liquide autour de la pochette (3.9.2), en AGSL (Android 13+) : chaque point autour de la pochette
- * va chercher sa couleur dans la pochette elle-même, près de son bord (ses « UV » prolongés vers
- * l'extérieur), avec une ondulation liquide qui s'amplifie avec la basse, et tout s'estompe en
- * s'éloignant (un halo sans contour). Sous la pochette : rien (elle est dessinée par-dessus).
- * 3.10.1, à la demande : plus de dispersion chromatique (rouge, vert et bleu décalés), et un halo
- * borné, éteint bien avant le bord du calque.
- */
-private const val LIQUID_SHADER = """
-uniform shader content;
-uniform float2 center;
-uniform float halfSize;
-uniform float squareness;
-uniform float time;
-uniform float bass;
-uniform float kick;
-
-half4 main(float2 p) {
-    float2 d = p - center;
-    float r = length(d);
-    float2 dir = d / max(r, 1.0);
-    float edge = halfSize / pow(pow(abs(dir.x), squareness) + pow(abs(dir.y), squareness), 1.0 / squareness);
-    float outside = r - edge;
-    if (outside <= 0.0) return half4(0.0);
-    // Au-delà de la portée du halo (voir le fondu plus bas) : noir, sans rien calculer (3.11.5)
-    if (outside >= halfSize * 0.45) return half4(0.0);
-    float angle = atan(d.y, d.x);
-    // L'ondulation du liquide : quelques vagues qui tournent, plus fortes avec la basse et les temps forts
-    float wave = sin(angle * 5.0 + time * 1.3) * 0.55 + sin(angle * 9.0 - time * 1.9) * 0.3 + sin(angle * 2.0 + time * 0.6) * 0.45;
-    float bend = halfSize * 0.05 * (0.35 + bass + kick) * wave;
-    // On va chercher la couleur dans la pochette, plus profond quand on s'éloigne (la lumière courbée)
-    float depth = 3.0 + outside * 0.35 + bend;
-    float2 tangent = float2(-dir.y, dir.x);
-    float2 base = center + dir * (edge - max(depth, 2.0)) + tangent * bend * 0.6;
-    float3 col = content.eval(base).rgb;
-    // 3.10.0 : de la lumière, même d'une partie sombre de la pochette : la couleur éclaircie et ravivée
-    float luma = dot(col, float3(0.299, 0.587, 0.114));
-    col = mix(float3(luma), col, 1.6);
-    col = clamp(col, 0.0, 1.0);
-    col = 1.0 - (1.0 - col) * (1.0 - col);
-    col = max(col, float3(0.18));
-    // Le halo : il s'estompe en s'éloignant, un peu plus grand avec la basse et les temps forts.
-    // 3.10.1 : plus court, et éteint pour de bon à 45 % d'une demi-pochette du bord, quoi qu'il arrive
-    // 3.11.8 : le coup compte plus, et selon sa force (au carré : un petit coup reste discret)
-    float punch = kick * kick;
-    float reach = halfSize * (0.2 + 0.12 * bass + 0.16 * punch);
-    float fade = exp(-outside / reach) * (1.2 + 0.6 * bass + 1.0 * punch);
-    fade = clamp(fade, 0.0, 1.0) * (1.0 - smoothstep(halfSize * 0.25, halfSize * 0.45, outside));
-    return half4(col * fade, fade);
-}
-"""
-
-/**
- * Autour de la pochette (3.9.0 ; 3.9.2, à la demande : « de la réfraction liquide des UV de la pochette,
- * halo sans contours » ; la dispersion est partie en 3.10.1) : la pochette elle-même déborde de ses bords
- * comme à travers un liquide qui ondule avec la basse, et tout s'estompe en un halo flou, plus grand avec la basse et sur les temps forts. Android 13+ (AGSL) ;
- * avant, une lueur floue de la couleur de la pochette.
+ * Autour de la pochette : un éclairage d'ambiance (4.4.2, à la demande, comme l'éclairage derrière une télé).
+ * Derrière la pochette, la même image agrandie et très floue, un peu plus saturée : chaque côté rayonne de la
+ * couleur de son propre bord, sans le blanc du halo d'avant (3.9.0 à 4.4.1 : un liquide en AGSL, ajouté en
+ * mode « plus », qui délavait tout). Elle respire avec la basse et pulse sur les temps forts. Avant Android 12
+ * (pas de flou) : une lueur de la couleur de la pochette.
  */
 @Composable
-fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, corner: Dp = 26.dp) {
+fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") corner: Dp = 26.dp) {
     val bright = remember(cover) {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(cover.toArgb(), hsv)
@@ -219,7 +168,7 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, corner
         Color(android.graphics.Color.HSVToColor(hsv))
     }
     val color by animateColorAsState(bright, tween(600), label = "lumiere")
-    // Plus grand que la pochette, centré sur elle : le halo a la place de sortir
+    // Plus grand que la pochette, centré sur elle : la lumière a la place de sortir
     val spread = Modifier.layout { measurable, constraints ->
         val w = (constraints.maxWidth * SPREAD).roundToInt()
         val h = (constraints.maxHeight * SPREAD).roundToInt()
@@ -228,72 +177,46 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, corner
             placeable.place((constraints.maxWidth - w) / 2, (constraints.maxHeight - h) / 2)
         }
     }
-    // Le shader n'est compilé que sur le téléphone : s'il échoue (ou un réglage refusé), la lueur simple
-    // prend le relais au lieu d'un plantage
-    // Compilé une fois pour l'appli (4.0.0 ; avant, à chaque ouverture du lecteur, sur le fil de l'écran)
-    val shader = coverLightsShader
-    var broken by remember { androidx.compose.runtime.mutableStateOf(false) }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && model != null && shader != null && !broken) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && model != null) {
         Box(
             modifier.then(spread).graphicsLayer {
-                BeatLights.frame // (refait l'effet à chaque image analysée)
-                val half = size.minDimension / SPREAD / 2f
-                if (half <= 0f) return@graphicsLayer
-                try {
-                    shader.setFloatUniform("center", size.width / 2f, size.height / 2f)
-                    shader.setFloatUniform("halfSize", half)
-                    shader.setFloatUniform("squareness", 6f - 2f * (corner.toPx() / half).coerceIn(0f, 1f))
-                    shader.setFloatUniform("time", BeatLights.time)
-                    shader.setFloatUniform("bass", BeatLights.bass)
-                    shader.setFloatUniform("kick", BeatLights.kick)
-                    val liquid = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
-                    // Puis un flou : le halo n'a aucun contour
-                    val soft = android.graphics.RenderEffect.createBlurEffect(10.dp.toPx(), 10.dp.toPx(), android.graphics.Shader.TileMode.DECAL)
-                    renderEffect = android.graphics.RenderEffect.createChainEffect(soft, liquid).asComposeRenderEffect()
-                } catch (e: Exception) {
-                    broken = true
-                }
-                blendMode = BlendMode.Plus
+                BeatLights.frame // (redessiné à chaque image analysée)
+                val punch = BeatLights.kick * BeatLights.kick
+                val grow = 1f + 0.05f * BeatLights.bass + 0.07f * punch
+                scaleX = grow
+                scaleY = grow
+                alpha = (0.72f + 0.18f * BeatLights.bass + 0.1f * punch).coerceAtMost(1f)
+                renderEffect = BlurEffect(AMBIENT_BLUR.toPx(), AMBIENT_BLUR.toPx(), TileMode.Decal)
             },
         ) {
-            // La pochette, à sa place (au centre, à sa taille) : c'est elle que le liquide prolonge
             coil3.compose.AsyncImage(
                 model,
                 null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(1f / SPREAD),
+                colorFilter = AMBIENT_COLORS,
+                modifier = Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(AMBIENT_SIZE / SPREAD),
             )
         }
     } else {
-        // Avant Android 13 : une lueur floue de la couleur de la pochette, qui suit la basse
-        Canvas(
-            modifier.then(spread).graphicsLayer {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) renderEffect = BlurEffect(14.dp.toPx(), 14.dp.toPx(), TileMode.Decal)
-                blendMode = BlendMode.Plus
-            },
-        ) {
+        // Avant Android 12 : une lueur de la couleur de la pochette, qui suit la basse
+        Canvas(modifier.then(spread)) {
             BeatLights.frame
             val half = size.minDimension / SPREAD / 2f
             val p = (0.35f + 0.5f * BeatLights.bass + 0.3f * BeatLights.kick).coerceAtMost(1f)
             drawCircle(
-                Brush.radialGradient(0f to color.copy(alpha = 0.7f * p), 0.7f to color.copy(alpha = 0.35f * p), 1f to Color.Transparent, center = center, radius = half * 1.35f),
+                Brush.radialGradient(0f to color.copy(alpha = 0.55f * p), 0.7f to color.copy(alpha = 0.25f * p), 1f to Color.Transparent, center = center, radius = half * 1.35f),
                 radius = half * 1.35f,
             )
         }
     }
 }
 
+/** La copie floue de la pochette, par rapport à la pochette : elle dépasse de 11 % de chaque côté. */
+private const val AMBIENT_SIZE = 1.22f
+private val AMBIENT_BLUR = 30.dp
+/** Un peu plus saturée que la pochette : la lumière garde ses couleurs une fois floutée. */
+private val AMBIENT_COLORS = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.35f) })
+
 /** La pochette « tape » sur les temps forts : un léger gonflement, lu au dessin (voir [CoverLights]). */
 fun beatScale(): Float = BeatLights.kick.let { 1f + 0.07f * it * it } // 3.11.8 : selon la force du coup (petit coup : à peine ; gros coup : 7 %)
 
-/**
- * Le shader du halo de la pochette, compilé une fois (au lancement, [warmUpCoverLights]) ; null s'il
- * échoue ou avant Android 13 (la lueur simple prend le relais).
- */
-private val coverLightsShader: android.graphics.RuntimeShader? by lazy {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching { android.graphics.RuntimeShader(LIQUID_SHADER) }.getOrNull() else null
-}
-
-fun warmUpCoverLights() {
-    coverLightsShader
-}
