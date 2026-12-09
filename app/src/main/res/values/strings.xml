@@ -914,4 +914,6 @@
     <string name="yt_sign_out">Sign out</string>
     <string name="yt_sync_failed">Sync failed: %1$s</string>
     <string name="yt_account_note">Playback stays anonymous: the account is only used for sync and recommendations.</string>
+    <string name="not_for_me">Not for me</string>
+    <string name="not_for_me_done">Got it: it won\'t be suggested for a month</string>
 </resources>

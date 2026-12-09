@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.3.2 (user asked): a « Not for me » cross next to the heart in the music player: the song isn't
+  suggested for 30 days (For you, generated mixes, YouTube Music radios, autoplay), then comes back; the player
+  skips to the next song. `data/NotForMe.kt` (prefs `pas_pour_moi`: track key → end of the ban), filtered in
+  `Music.mix` and `MusicForYou` (whose cache key follows `NotForMe.version`)
 - [x] MikeTune 4.3.2 (user asked, from a reference picture of glossy candy buttons): the music player's
   neumorphic buttons became jelly buttons: a solid domed colour (the play button in the theme colour, the
   others in a lighter tone of the cover colour), lighter at the top, darker towards the edges and the

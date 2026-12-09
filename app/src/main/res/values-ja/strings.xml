@@ -894,4 +894,6 @@
     <string name="yt_sign_out">ログアウト</string>
     <string name="yt_sync_failed">同期できませんでした：%1$s</string>
     <string name="yt_account_note">再生は匿名のままです。アカウントは同期とおすすめにのみ使われます。</string>
+    <string name="not_for_me">好みじゃない</string>
+    <string name="not_for_me_done">了解：1か月間はおすすめしません</string>
 </resources>

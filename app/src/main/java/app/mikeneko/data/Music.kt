@@ -174,6 +174,12 @@ object Music {
      * proches, sans fin. [next] : la page suivante, pour continuer.
      */
     suspend fun mix(videoId: String, next: Page? = null): TrackPage {
+        // 4.3.2 : sans les morceaux écartés (« Pas pour moi »), pour les radios comme pour la lecture automatique
+        val page = mixPage(videoId, next)
+        return TrackPage(with(NotForMe) { page.tracks.withoutHidden { it.url } }, page.next)
+    }
+
+    private suspend fun mixPage(videoId: String, next: Page?): TrackPage {
         // MikeTune (4.2.5) : la radio de YouTube Music, en morceaux officiels (pas les clips du mix de YouTube :
         // la même chanson revenait avec une autre pochette). En cas d'échec, le mix de YouTube.
         if (app.mikeneko.Flavor.MUSIC_RADIO) {

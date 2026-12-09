@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -248,6 +249,15 @@ internal fun PlayerWindowContent(
                         Text(now?.title ?: stringResource(R.string.radio_pick), style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(now?.channel.orEmpty(), style = TextStyle(fontFamily = Rounded, color = Color(0xFFE3DAD2), fontSize = 14.sp, shadow = GlassTextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    // 4.3.2 : « Pas pour moi » : plus proposé pendant un mois, et on passe au suivant
+                    TonalButton(MkIcons.Close, stringResource(R.string.not_for_me), size = 46.dp, enabled = now != null && !live) {
+                        current()?.let { item ->
+                            app.mikeneko.data.NotForMe.hide(item.url)
+                            toast(context.getString(R.string.not_for_me_done))
+                            if (canSkip) skip { PlayerHolder.next(context) }
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
                     TonalButton(
                         if (liked) MkIcons.HeartFilled else MkIcons.Heart,
                         stringResource(if (liked) R.string.favorite_remove else R.string.favorite_add),

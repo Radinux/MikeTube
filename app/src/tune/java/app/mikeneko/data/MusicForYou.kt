@@ -44,12 +44,13 @@ object MusicForYou {
         /** Tes genres préférés (4.2.0) : quand ils arrivent ou changent, les mix par genre sont refaits. */
         val families: List<GenreFamily>,
     ) {
-        val key: String get() = favorites.joinToString("|") + "#" + families.joinToString(",") { it.id } + "#" + YouTubeAccount.signedIn
+        val key: String get() = favorites.joinToString("|") + "#" + families.joinToString(",") { it.id } + "#" + YouTubeAccount.signedIn + "#" + NotForMe.version.value
     }
 
     private fun taste(context: Context): Taste {
         val now = System.currentTimeMillis()
-        val entries = ListeningJournal.get(context).snapshot()
+        // 4.3.2 : les morceaux écartés (« Pas pour moi ») ne sont ni graines, ni redécouvertes, ni dans les mix
+        val entries = with(NotForMe) { ListeningJournal.get(context).snapshot().withoutHidden { it.url } }
         val inPlaylists = Playlists.get(context).items.value.flatMap { it.items }.mapTo(HashSet()) { trackKey(it.url) }
         val scores = entries.associate { it.key to Recommender.score(it, now, it.key in inPlaylists) }
         val tastes = Recommender.tastes(entries, scores)
@@ -151,7 +152,9 @@ object MusicForYou {
                 add(GeneratedMix("redecouvertes", AppLocale.string(R.string.mix_rediscover), AppLocale.string(R.string.mix_rediscover_text), forgotten))
             }
         }
-        MusicSuggestions(suggestions, generated)
+        with(NotForMe) {
+            MusicSuggestions(suggestions.withoutHidden { it.url }, generated.map { it.copy(tracks = it.tracks.withoutHidden { t -> t.url }) })
+        }
     }
 }
 

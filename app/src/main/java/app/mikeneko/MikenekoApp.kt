@@ -40,6 +40,7 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
         LocalSync.start(this) // les appareils liés se resynchronisent sur le même réseau (2.17.0)
         app.mikeneko.data.AutoSync.start(this) // et dès qu'on change quelque chose (2.19.2)
         app.mikeneko.data.YouTubeAccount.init(this) // le compte YouTube, s'il y en a un (4.3.0)
+        app.mikeneko.data.NotForMe.init(this) // les morceaux écartés d'un appui sur la croix (4.3.2)
         app.mikeneko.data.AccountSync.start(this)
     }
 
