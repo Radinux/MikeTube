@@ -278,6 +278,8 @@ private fun BoxScope.MusicSearchField(state: MusicState, focus: FocusRequester, 
         BasicTextField(
             value = field,
             onValueChange = {
+                // 4.4.2 : recherche fermée : ce que le clavier renvoie encore (fin de frappe) est ignoré
+                if (!state.searching) return@BasicTextField
                 field = it
                 if (it.text != state.query) {
                     state.suggesting = true // on tape : les suggestions reviennent

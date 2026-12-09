@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.2 (user reported): leaving the search by the Home / Library tab could leave the old text in
+  the search bar: the keyboard sent back the word being typed (end of composition) right after the search was
+  cleared. The field now ignores input once the search is closed, and opening the search always starts empty
 - [x] MikeTune 4.4.2 (user didn't like the halo, asked for an ambient « smart lighting »): the light around the
   player's cover is now a blurred, enlarged, slightly more saturated copy of the cover behind it (each side glows
   with its own edge colour, like a TV backlight), breathing with the bass and pulsing on beats; no more additive

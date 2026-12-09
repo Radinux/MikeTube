@@ -303,6 +303,11 @@ class MusicState(context: Context) {
     }
 
     fun openSearch() {
+        // 4.4.2 : on repart d'une recherche vide. En quittant la recherche (onglet Accueil ou Bibliothèque), le
+        // clavier pouvait renvoyer le texte en cours de frappe juste après qu'on l'avait vidé : il revenait ici
+        query = ""
+        submitted = null
+        kind = MusicKind.Songs
         searching = true
         suggesting = true // à l'ouverture : l'historique des recherches
     }
