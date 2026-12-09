@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.3.2 (user asked): the music player's neumorphic buttons became frosted glass (« boutons
+  gelés »): a translucent milky pill tinted by the cover colour, a light sheen at the top, a thin light rim,
+  no drop shadow and no blur (the player's background is a near-uniform gradient: a real blur wouldn't show
+  and would cost GPU, like the old `setShadowLayer` shadows). Pressed or active: lighter and squished.
+  The actions tray is a subtler frosted pill (`Neumorphic.kt`: `frosted`, `NeuButton`)
 - [x] MikeTune 4.3.1 / MikeTube 4.1.0 (user asked): no more rainbow fringe (per-colour offset) in the liquid
   glass shader (`LiquidGlass.kt`) nor in the spectrum wave (`LiquidWave.kt`): it couldn't be seen; one
   texture read instead of three

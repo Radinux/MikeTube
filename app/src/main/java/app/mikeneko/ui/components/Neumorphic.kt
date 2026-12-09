@@ -18,67 +18,61 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Le neumorphisme (3.9.0, boutons du lecteur musique) : des boutons de la couleur du fond, qui semblent
- * sortir de la surface (une ombre sombre en bas à droite, un reflet clair en haut à gauche, un léger
- * bombé) et s'y enfoncer quand on appuie (le bombé s'inverse, sans ombre). La couleur du fond est donnée
- * par [LocalNeuBase] (le lecteur musique : celle de sa pochette).
+ * Les boutons du lecteur musique : neumorphiques en 3.9.0 (de la couleur du fond, en relief), en verre gelé
+ * depuis 4.3.2 (à la demande) : une pastille laiteuse translucide, un reflet en haut, un liseré clair, sans
+ * ombre portée ni flou (le fond du lecteur est un dégradé presque uni : un vrai flou n'y changerait rien à
+ * l'œil, et coûterait à la puce graphique ; les ombres `setShadowLayer` aussi). [LocalNeuBase] : la couleur
+ * du fond (celle de la pochette), qui teinte un peu le verre.
  */
 val LocalNeuBase = compositionLocalOf { Color(0xFF221D1A) }
 
 /**
- * Dessine la forme en relief ([pressed] = false) ou enfoncée (true), de la couleur [fill]. Les ombres
- * passent par le canevas d'Android (`setShadowLayer`, dessiné par la puce graphique depuis Android 9 ;
- * avant, seul le bombé se voit).
+ * Le verre gelé d'une forme : laiteux ([fill] null) ou teinté d'une couleur ([fill] : le bouton lecture, le
+ * minuteur en marche). [pressed] : appuyé ou actif, le verre s'éclaircit et son reflet se voit moins.
  */
-fun Modifier.neumorphic(shape: Shape, fill: Color, pressed: Boolean, elevation: Dp = 6.dp): Modifier = drawBehind {
+fun Modifier.frosted(shape: Shape, base: Color, fill: Color? = null, pressed: Boolean = false, subtle: Boolean = false): Modifier = drawBehind {
     val outline = shape.createOutline(size, layoutDirection, this)
-    val e = elevation.toPx()
-    if (!pressed) {
-        val path = Path().apply { addOutline(outline) }.asAndroidPath()
-        drawIntoCanvas { canvas ->
-            val paint = Paint().asFrameworkPaint().apply {
-                isAntiAlias = true
-                color = fill.toArgb()
-            }
-            paint.setShadowLayer(e * 1.6f, e, e, Color.Black.copy(alpha = 0.55f).toArgb())
-            canvas.nativeCanvas.drawPath(path, paint)
-            paint.setShadowLayer(e * 1.6f, -e, -e, Color.White.copy(alpha = 0.11f).toArgb())
-            canvas.nativeCanvas.drawPath(path, paint)
-        }
+    val body = when {
+        fill != null -> fill.copy(alpha = if (pressed) 0.72f else 0.88f)
+        subtle -> lerp(base, Color.White, 0.5f).copy(alpha = 0.08f)
+        else -> lerp(base, Color.White, 0.55f).copy(alpha = if (pressed) 0.30f else 0.16f)
     }
-    val light = lerp(fill, Color.White, 0.07f)
-    val dark = lerp(fill, Color.Black, 0.22f)
-    // En relief : clair en haut à gauche ; enfoncé : sombre en haut à gauche (l'ombre est dedans)
+    drawOutline(outline, body)
+    // Le reflet : de la lumière en haut, qui s'efface vers le milieu
+    drawOutline(
+        outline,
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (pressed) 0.06f else 0.16f),
+            0.55f to Color.Transparent,
+            startY = 0f,
+            endY = size.height,
+        ),
+    )
+    // Le liseré : clair en haut à gauche, presque rien au milieu, un peu en bas à droite
     drawOutline(
         outline,
         Brush.linearGradient(
-            if (pressed) listOf(dark, light) else listOf(light, dark),
+            listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.22f)),
             start = Offset.Zero,
             end = Offset(size.width, size.height),
         ),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
     )
 }
 
 /**
- * Un bouton neumorphique : rond par défaut, de la couleur du fond ([fill] null) ou d'une autre (le
- * bouton lecture, le minuteur en marche). [checked] le garde enfoncé (aléatoire, répéter actifs).
+ * Un bouton en verre gelé : rond par défaut, laiteux ([fill] null) ou teinté (le bouton lecture, le minuteur en
+ * marche). [checked] le garde éclairci (aléatoire, répéter actifs). À l'appui, il s'écrase un peu.
  */
 @Composable
 fun NeuButton(
@@ -101,11 +95,12 @@ fun NeuButton(
         modifier
             .size(size)
             .graphicsLayer {
-                val s = if (pressed && enabled) 0.97f else 1f
+                val s = if (pressed && enabled) 0.93f else 1f
                 scaleX = s
                 scaleY = s
+                alpha = if (enabled) 1f else 0.6f
             }
-            .neumorphic(shape, fill ?: LocalNeuBase.current, pressed = down || !enabled, elevation = if (size >= 56.dp) 7.dp else 5.dp)
+            .frosted(shape, LocalNeuBase.current, fill, pressed = down)
             .clip(shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
