@@ -27,8 +27,12 @@ import kotlinx.coroutines.launch
 /** Hauteur du dock musique (la pilule du morceau en cours, au-dessus du dock). */
 val MUSIC_DOCK_HEIGHT = 64.dp
 
-/** Le dock musique se pose au-dessus du dock : 68 dp de dock + 20 dp de marge + un petit écart. */
-val MUSIC_DOCK_BOTTOM = 98.dp
+/**
+ * Le dock musique se pose au-dessus du dock : 68 dp de dock + sa marge + un petit écart. 4.4.2 : le dock descend
+ * (marge 20 → 6 dp, [TAB_DOCK_BOTTOM]) : 98 → 84 dp, la capsule et le lecteur gagnent 14 dp.
+ */
+val TAB_DOCK_BOTTOM = 6.dp
+val MUSIC_DOCK_BOTTOM = 84.dp
 
 /**
  * Le dock musique et sa fenêtre : la même vitre en verre liquide, en pilule au-dessus du dock, qu'on

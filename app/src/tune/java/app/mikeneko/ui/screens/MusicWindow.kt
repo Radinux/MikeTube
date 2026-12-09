@@ -124,9 +124,9 @@ fun MusicDockWindow(
                     windowLeft = 10.dp.toPx(),
                     windowRight = width - 10.dp.toPx(),
                     windowTop = (statusTop + 10.dp).toPx(),
-                    // 4.4.0 : ouverte, la fenêtre descend jusqu'en bas de l'écran (le dock des onglets s'efface) :
-                    // ~88 dp de plus pour la pochette
-                    windowBottom = height - (navBottom + 12.dp).toPx(),
+                    // 4.4.1 : la fenêtre descendait jusqu'en bas, le dock caché ; 4.4.2 : le dock reste, la fenêtre
+                    // s'arrête au-dessus de lui (qui est descendu)
+                    windowBottom = pillBottom,
                 )
             }
         }

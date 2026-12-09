@@ -26,7 +26,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -245,12 +244,10 @@ fun MikenekoRoot(
                     onSelect = ::selectTuneTab,
                 )
             } else {
-                // 4.4.0 : le lecteur musique ouvert descend jusqu'en bas : le dock s'efface dès qu'il s'ouvre (même
-                // tiré au doigt). derivedStateOf : pas de recomposition à chaque image de l'ouverture
-                val musicRaised by remember(music) { derivedStateOf { music.open || music.expand.value > 0.02f } }
+                // 4.4.2 : le dock reste là quand le lecteur est ouvert, et il est posé plus bas (marge 20 → 6 dp)
                 GlassDock(
-                    backdrop, TUNE_TABS, tuneTab(), dockVisible && !musicRaised,
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                    backdrop, TUNE_TABS, tuneTab(), dockVisible,
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = app.mikeneko.ui.screens.TAB_DOCK_BOTTOM),
                     onSelect = ::selectTuneTab,
                 )
             }

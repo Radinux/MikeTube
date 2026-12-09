@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.2 (user: the tab dock must not hide): the tab dock stays visible with the player open, and
+  sits lower (bottom margin 20 → 6 dp); the capsule and the open window follow it down (`TAB_DOCK_BOTTOM`,
+  `MUSIC_DOCK_BOTTOM` 98 → 84 dp). The window stops above the dock again (`windowBottom` = the capsule's bottom)
 - [x] MikeTune 4.4.2 (user asked): the sound line (codec, bitrate, sample rate, and the output: Bluetooth device,
   headphones or cast device) sits between the Devices button and the moon, on two centred lines (the « Playing
   on … » capsule under it is gone, the Devices button turns orange instead); the song title is one scrolling
