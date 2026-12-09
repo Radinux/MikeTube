@@ -9,7 +9,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
   others in a lighter tone of the cover colour), lighter at the top, darker towards the edges and the
   bottom, a bright highlight that follows the button's outline (an arc inset from the edge, strongest at the top right, fading away), a soft hardware shadow below. No blur and no
   `setShadowLayer` (lighter for the GPU). Pressed: sinks a bit and darkens. The play button stays round
-  while playing (no more rounded square). The actions tray is a flatter
+  while playing (no more rounded square). Tap feedback: the button sinks and spreads (wider, lower, smaller
+  shadow) with a micro vibration, then wobbles back like jelly; a very quick tap still plays it all (the
+  press finishes before the rebound). The actions tray is a flatter
   jelly (`Neumorphic.kt`: `jelly`, `jellyTone`, `NeuButton`)
 - [x] MikeTune 4.3.1 / MikeTube 4.1.0 (user asked): no more rainbow fringe (per-colour offset) in the liquid
   glass shader (`LiquidGlass.kt`) nor in the spectrum wave (`LiquidWave.kt`): it couldn't be seen; one

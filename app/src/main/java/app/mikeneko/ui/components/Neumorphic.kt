@@ -1,8 +1,17 @@
 package app.mikeneko.ui.components
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -15,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
@@ -94,7 +102,11 @@ fun Modifier.jelly(shape: Shape, color: Color, pressed: Boolean = false, subtle:
 
 /**
  * Un bouton de gelée : rond par défaut, de la teinte du fond ([fill] null) ou d'une couleur (le bouton lecture,
- * le minuteur en marche). [checked] : actif (aléatoire, répéter), un peu plus clair. À l'appui, il s'enfonce.
+ * le minuteur en marche). [checked] : actif (aléatoire, répéter), un peu plus clair.
+ *
+ * L'appui (4.3.2) : le bouton s'enfonce en s'étalant (plus large, moins haut, l'ombre se réduit), avec une
+ * micro-vibration ; au lâcher, il rebondit en ondulant comme une gelée. Un appui très rapide joue tout : le
+ * bouton finit de s'enfoncer avant de rebondir (avant, un tap trop court ne montrait rien).
  */
 @Composable
 fun NeuButton(
@@ -111,19 +123,43 @@ fun NeuButton(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val down = pressed && enabled
+    val view = LocalView.current
+    // 0 : au repos ; 1 : enfoncé ; en dessous de 0 au rebond (étiré en hauteur)
+    val squish = remember { Animatable(0f) }
+    LaunchedEffect(interaction) {
+        interaction.interactions.collectLatest { event ->
+            when (event) {
+                is PressInteraction.Press -> {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    squish.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessHigh))
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    // Même un tap très court : on finit d'enfoncer avant de rebondir
+                    if (squish.value < 0.85f) squish.animateTo(1f, tween(70))
+                    squish.animateTo(0f, spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow))
+                }
+            }
+        }
+    }
+    val down by remember { derivedStateOf { squish.value > 0.5f } }
     val color = fill ?: jellyTone(LocalNeuBase.current, active = checked)
+    val rest = if (size >= 56.dp) 9.dp else 6.dp
     Box(
         modifier
             .size(size)
             .graphicsLayer {
-                val s = if (down) 0.93f else 1f
-                scaleX = s
-                scaleY = s
+                val v = squish.value
+                // La gelée s'étale sous le doigt (plus large, moins haute), puis s'étire au rebond
+                scaleX = 1f + 0.07f * v
+                scaleY = 1f - 0.13f * v
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.85f)
                 alpha = if (enabled) 1f else 0.55f
+                shadowElevation = if (enabled) (rest.toPx() * (1f - 0.75f * v.coerceIn(0f, 1f))) else 2.dp.toPx()
+                this.shape = shape
+                clip = false
+                ambientShadowColor = Color.Black
+                spotShadowColor = Color.Black
             }
-            .shadow(if (down || !enabled) 2.dp else if (size >= 56.dp) 9.dp else 6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .jelly(shape, color, pressed = down)
             .clip(shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
