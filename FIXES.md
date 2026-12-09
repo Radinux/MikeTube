@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.2 (user asked): a longer, flatter arrow (64 × 16 dp, in a low 26 dp tap zone), and a bigger
+  cover: tighter spacing around it, under the progress bar and above the actions tray, and a smaller details
+  peek (44 → 36 dp)
 - [x] MikeTune 4.4.2 (user: the tab dock must not hide): the tab dock stays visible with the player open, and
   sits lower (bottom margin 20 → 6 dp); the capsule and the open window follow it down (`TAB_DOCK_BOTTOM`,
   `MUSIC_DOCK_BOTTOM` 98 → 84 dp). The window stops above the dock again (`windowBottom` = the capsule's bottom)

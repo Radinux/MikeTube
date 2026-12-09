@@ -283,7 +283,7 @@ internal fun PlayerWindowContent(
                 } else if (now != null) {
                     TrackProgress(now?.url, state.open)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(6.dp)) // 4.4.2 : 12 → 6 dp, pour la pochette
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     ModeToggle(MkIcons.Shuffle, stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on), active = shuffle) {
                         PlayerHolder.setShuffle(!shuffle)
@@ -312,7 +312,7 @@ internal fun PlayerWindowContent(
                     }
                     sleepButton()
                 }
-                Spacer(Modifier.height(if (landscape) 6.dp else 10.dp))
+                Spacer(Modifier.height(6.dp))
                 // 3.9.0 : un plateau creusé dans la fenêtre ; 4.3.2 : un plateau tonal, liseré de la couleur de la pochette
                 Box(
                     Modifier.fillMaxWidth().height(54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() }
@@ -368,18 +368,19 @@ internal fun PlayerWindowContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // 4.4.1 : une flèche en haut au centre, juste le symbole : le lecteur se rabat vers le bas
-                        app.mikeneko.ui.components.NeuButton(
-                            MkIcons.ChevronWide, // 4.4.2 : plus large et plus plate
-                            stringResource(R.string.player_minimize),
-                            size = 44.dp,
-                            iconSize = 44.dp,
-                            content = Color.White.copy(alpha = 0.8f),
-                            bare = true,
-                        ) { state.collapse() }
+                        // 4.4.2 : longue et plate (64 × 16 dp), dans une zone basse pour laisser la place à la pochette
+                        Box(
+                            Modifier
+                                .size(width = 96.dp, height = 26.dp)
+                                .clickable(interactionSource = null, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.player_minimize)) { state.collapse() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(MkIcons.ChevronWide, stringResource(R.string.player_minimize), tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(width = 64.dp, height = 16.dp))
+                        }
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
                         // 4.4.2 : de l'air entre la flèche et la pochette
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp, bottom = 8.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp, bottom = 6.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
                         titleRow()
                         controls()
                     }
@@ -400,7 +401,7 @@ internal fun PlayerWindowContent(
 private const val WAVE_FRAME_NANOS = 7_000_000L
 
 /** Ce qui dépasse sous les commandes : le titre de la première section, pour montrer qu'on peut faire défiler. */
-private val DETAILS_PEEK = 44.dp
+private val DETAILS_PEEK = 36.dp // 4.4.2 : 44 → 36 dp, pour la pochette
 
 /** Sous le lecteur : l'artiste (vers sa page) et l'album du morceau (vers l'album). */
 @Composable
