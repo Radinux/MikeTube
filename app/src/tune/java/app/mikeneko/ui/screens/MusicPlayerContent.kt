@@ -382,7 +382,8 @@ internal fun PlayerWindowContent(
                             Modifier
                                 .size(width = 124.dp, height = 30.dp)
                                 .zIndex(1f) // au-dessus du halo de la pochette
-                                .background(Color.Black.copy(alpha = 0.32f), NotchShape)
+                                // 4.4.2 : de la couleur de la pochette, un peu assombrie (la flèche blanche reste lisible)
+                                .background(lerp(coverColor, Color.Black, 0.25f).copy(alpha = 0.92f), NotchShape)
                                 .clickable(interactionSource = null, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.player_minimize)) { state.collapse() },
                             contentAlignment = Alignment.Center,
                         ) {
