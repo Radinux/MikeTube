@@ -54,7 +54,7 @@ object ForYou {
         val subs = SubscriptionStore.get(context).items.value
         val library = VideoLibrary.get(context)
         val tastes = Tastes.get(context).chosen.value.sorted().joinToString(",")
-        return "pour-toi:${history.firstOrNull()?.at ?: 0}:${history.size}:${subs.size}:${Feedback.get(context).version}:" +
+        return "pour-toi:${YouTubeAccount.signedIn}:${history.firstOrNull()?.at ?: 0}:${history.size}:${subs.size}:${Feedback.get(context).version}:" +
             "${library.liked.value.size}:${library.later.value.size}:$tastes"
     }
 
@@ -79,6 +79,13 @@ object ForYou {
         // Propre à ce téléphone ; stable pendant 10 min, sauf si on rafraîchit
         val random = Random(tastes.seed xor (if (fresh) now else now / 600_000))
         val usable = { v: VideoItem -> !v.isLive && v.url !in seen && feedback.allows(v) && !impressions.tired(v.url) }
+
+        // 4.3.0 : connecté, le fil est celui du compte YouTube (sans le déjà-vu, les « Pas intéressé » ni la
+        // fatigue) ; s'il ne vient pas, le fil local, comme sans compte
+        if (YouTubeAccount.signedIn) {
+            val home = runCatching { AccountHome.videos(fresh) }.getOrNull().orEmpty().filter(usable)
+            if (home.size >= 8) return diversify(home).take(MAX_ITEMS)
+        }
 
         val personal = rank(history, subscriptionVideos(store.items.value), profile, usable, feedback, impressions, random)
         val discover = discover(history, profile, usable, random, fresh, cold = personal.size < 12)

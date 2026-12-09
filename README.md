@@ -5,7 +5,7 @@
 # MikeTune & MikeTube 三毛猫
 
 ฅ^•ﻌ•^ฅ **Two free YouTube apps for Android, made of liquid glass** ✧･ﾟ<br>
-No ads · no Google account · with cat ears (=^･ω･^=)
+No ads · YouTube account optional · with cat ears (=^･ω･^=)
 
 [![MikeTune](https://img.shields.io/github/v/release/Radinux/MikeTune?style=for-the-badge&color=E07A2E&label=MikeTune)](https://github.com/Radinux/MikeTune/releases/latest)
 [![MikeTube](https://img.shields.io/github/v/release/Radinux/MikeTube?style=for-the-badge&color=8A8580&label=MikeTube)](https://github.com/Radinux/MikeTube/releases/latest)
@@ -64,6 +64,15 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 `0F:0B:6E:19:0A:E7:2C:34:63:A0:20:03:61:12:9D:54:F9:F4:B8:6B:CF:DC:70:8A:09:99:3B:03:A7:96:83:DC`.
 
 ## 🎌 What's new ⸜(｡˃ ᵕ ˂ )⸝♡
+
+### MikeTune 4.3 · MikeTube 4.1
+
+- **Optional YouTube account** (Settings › YouTube account), synced both ways. MikeTube: subscriptions, liked
+  videos, Watch later and playlists. MikeTune: liked songs, playlists, saved albums and artists. What you add
+  or remove in the app goes to your account, and what changes on your account comes back to the app. Once
+  signed in, the video home and the music « For you » come from your account's recommendations.
+- Read the warning before signing in: YouTube doesn't allow unofficial apps to use an account, and it may
+  suspend or close the account. A secondary account is safer. Playback itself stays anonymous.
 
 ### 4.2
 
@@ -809,11 +818,16 @@ The file is a ZIP archive with a `manifest.json` (format, version, app, date, co
 `data/Importer.kt` (detection), `data/Backup.kt` (`MikenekoBackup`: collect, merge; device-to-device sync
 still uses the XML so older versions keep syncing).
 
-## 🌑 No Google account (￢_￢)
+## 🌑 YouTube account: optional (￢_￢)
 
-There is no Google sign-in: subscriptions are imported from NewPipe (.json), FreeTube (.db), Google
-Takeout (.csv) or a Mikeneko backup (Settings › Sync › Import a file), and comments are read without an account.
-The only account Mikeneko knows is an optional GitHub one, used as an encrypted locker for sync (2.19).
+Without an account, subscriptions are imported from NewPipe (.json), FreeTube (.db), Google Takeout (.csv)
+or a Mikeneko backup (Settings › Sync › Import a file), and comments are read without an account.
+
+Since MikeTune 4.3 / MikeTube 4.1 you can also sign in to YouTube (Settings › YouTube account). You sign in on
+the official sign-in page inside the app; the app keeps only the account's cookies, encrypted with a key of
+the phone's keystore, and never puts them in backups, device sync or the GitHub locker. **YouTube doesn't
+allow unofficial apps to use an account: it may suspend or close it. Use a secondary account if you care
+about yours.** Playback stays anonymous; the account is only used for sync and recommendations.
 
 ## 🎋 Structure
 

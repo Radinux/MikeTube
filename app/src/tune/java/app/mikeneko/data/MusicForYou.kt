@@ -44,7 +44,7 @@ object MusicForYou {
         /** Tes genres préférés (4.2.0) : quand ils arrivent ou changent, les mix par genre sont refaits. */
         val families: List<GenreFamily>,
     ) {
-        val key: String get() = favorites.joinToString("|") + "#" + families.joinToString(",") { it.id }
+        val key: String get() = favorites.joinToString("|") + "#" + families.joinToString(",") { it.id } + "#" + YouTubeAccount.signedIn
     }
 
     private fun taste(context: Context): Taste {
@@ -98,8 +98,15 @@ object MusicForYou {
         // une seule fois (la même chanson revenait, avec une autre pochette)
         val songs = SongVersions(playlists.flatMap { it.items } + MusicHistory.get(context).items.value)
         val radioTracks = radios.map { (_, weight, tracks) -> weight to tracks.filterNot { songs.otherVersion(it) } }
-        val suggestions = Recommender.rank(radioTracks, known, journal, taste.tastes, MAX_TRACKS)
-            .distinctBy { SongVersions.key(it) }
+        // 4.3.0 : connecté, « Pour toi » vient de l'accueil du compte YouTube Music (sans les morceaux zappés) ;
+        // les mix restent ceux de l'appli
+        val fromAccount = if (YouTubeAccount.signedIn) {
+            runCatching { AccountHome.songs() }.getOrNull().orEmpty()
+                .filter { !it.isLive && !Recommender.disliked(journal[trackKey(it.url)]) }
+                .distinctBy { SongVersions.key(it) }
+        } else emptyList()
+        val suggestions = fromAccount.takeIf { it.size >= 8 }?.take(MAX_TRACKS)
+            ?: Recommender.rank(radioTracks, known, journal, taste.tastes, MAX_TRACKS).distinctBy { SongVersions.key(it) }
 
         val generated = buildList {
             taste.favorites.forEach { artist ->

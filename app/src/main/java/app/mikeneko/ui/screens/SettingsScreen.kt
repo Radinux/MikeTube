@@ -198,6 +198,7 @@ private fun ColumnScope.SettingsTabContent(tab: SettingsTab, list: LazyListState
             }
             SettingsTab.Sync -> {
                 item { SyncSection() }
+                item { YouTubeAccountSection() }
                 item { GitHubSection() }
                 item { BackupSection() }
             }

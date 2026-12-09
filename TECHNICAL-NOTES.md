@@ -76,7 +76,8 @@ Code comments are in French.
   the finger pulls it, a spring settles it; the window's content is built at its final size and only
   clipped by the pane, so the player isn't laid out again on every frame.
 - **Google account code**: removed in 2.1.3; `data/GoogleAccount.kt` and the Google Cloud Console
-  procedure are still in commit `11811f8`.
+  procedure are still in commit `11811f8`. Since MikeTune 4.3.0 / MikeTube 4.1.0 there is a YouTube account
+  again, by cookies instead of the API (see "YouTube account" at the end).
 
 ---
 
@@ -1706,3 +1707,48 @@ first song, played by Mikeneko itself (`SkipPlayer` intercepts `pl:` ids → `Pl
 **Drive**: play, pause, `seekTo(ms)`, next / previous (the queue's, or related videos for a video).
 Changes are pushed to the controller (`Player.Listener.onMediaMetadataChanged`,
 `onIsPlayingChanged`…): no polling needed.
+
+## YouTube account and two-way sync (MikeTune 4.3.0, MikeTube 4.1.0)
+
+**Sign-in** (`ui/screens/YouTubeAccountUi.kt`): a warning dialog first (YouTube may suspend the account),
+then a full-screen WebView on `accounts.google.com/ServiceLogin?service=youtube&continue=…` (YouTube Music
+for MikeTune, YouTube for MikeTube). The user agent loses its `; wv` and `Version/…` marks. When a page of
+`youtube.com` finishes with a `SAPISID` cookie, the cookies of `https://www.youtube.com` go to
+`YouTubeAccount.completeSignIn`, which checks them with `account/account_menu` (name, handle, avatar); the
+WebView's cookies and storage are then wiped.
+
+**Calls** (`data/YouTubeAccount.kt`): InnerTube `WEB` (www.youtube.com) or `WEB_REMIX` (music.youtube.com)
+with `Cookie`, `Authorization: SAPISIDHASH <s>_<sha1("<s> <SAPISID> <origin>")>`, `X-Goog-AuthUser: 0`,
+`X-Origin`/`Origin`. `Set-Cookie` in the answers replaces the account's cookies (only names already in the jar).
+A 401 signs out. The cookies are sealed with AES-GCM by a key of the Android keystore (`Vault`), in the prefs
+`compte_youtube`; a lost key (restored backup) means signed out. Playback never uses the account.
+
+**Reading pages** (`AccountParser`): YouTube mixes old renderers (`playlistVideoRenderer`, `videoRenderer`,
+`channelRenderer`) and, since late 2025, `lockupViewModel` (playlist pages, home) and
+`continuationItemViewModel` (whose `continuationCommand` wraps another one). The parser walks the whole tree for
+both. The next page is the **first** continuation token in page order (a second one lower down leads to other
+shelves). The account's own playlists come from `playlist/get_add_to_playlist` (the "Save to…" list), minus
+WL and LL.
+
+**Sync** (`data/AccountSync.kt`): a three-way comparison per list (`SyncMerge`): the app's keys, the account's,
+and the base (what both had after the last sync, prefs `compte_youtube_synchro`). Missing on one side and not
+in the base = added on the other side; missing on one side and in the base = removed there. No base = union,
+nothing removed. More than 5 removals that are more than half of the base are held back (an empty or misread
+page never wipes a library). A failed removal stays in the base and is tried again.
+- Full sync (reads the account): at launch if the last one is older than 15 min, after signing in, and on
+  « Sync now ». Push (no reads): 8 s after a change to a synced list, only what changed since the base.
+- MikeTube: `FEchannels` ↔ subscriptions (`subscription/subscribe|unsubscribe`), `VLLL` ↔ liked videos
+  (`like/like|removelike`), `VLWL` ↔ Watch later and playlists (`browse/edit_playlist`, `ACTION_ADD_VIDEO`,
+  `ACTION_REMOVE_VIDEO_BY_VIDEO_ID`).
+- MikeTune: `VLLM` (music) ↔ favorites, `FEmusic_liked_albums` ↔ saved albums (saving = liking the album's
+  `OLAK5uy_` playlist), `FEmusic_library_corpus_artists` ↔ artists (subscriptions), playlists.
+- Playlists: each local playlist is linked to an account playlist (`liens:m|v`, local id → playlist id),
+  created private (`playlist/create`, 50 videos per call), renamed (`ACTION_SET_PLAYLIST_NAME`) and deleted
+  (`playlist/delete`); an unlinked local playlist first takes an unlinked account playlist of the same name.
+  Items use the same three-way merge (`base:pl:<id>`); names: the side that changed since the base wins.
+  Local files (not YouTube ids) are never sent.
+- Signing out forgets every base: another account starts again with a union.
+
+**Recommendations** (`AccountHome`): signed in, MikeTube's « For you » is the account's `FEwhat_to_watch` (3
+pages, without what was watched, « Not interested » or tired videos; the local feed when it gives fewer than 8),
+and MikeTune's « For you » songs are the song rows of the account's `FEmusic_home` (the app's own mixes stay).

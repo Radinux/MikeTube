@@ -900,4 +900,18 @@
     <string name="fx_hint">Toca: para esta canción. Mantén 3 s: para todas las canciones.</string>
     <string name="fx_kept">Guardado para todas las canciones</string>
     <string name="fx_keep_action">Guardar para todas las canciones</string>
+    <string name="yt_account_section">Cuenta de YouTube</string>
+    <string name="yt_sign_in">Iniciar sesión en YouTube</string>
+    <string name="yt_sign_in_text_tube">Sincroniza tus suscripciones, Me gusta, Ver más tarde y listas con tu cuenta, y recibe sus recomendaciones</string>
+    <string name="yt_sign_in_text_tune">Sincroniza tus canciones favoritas, listas, álbumes y artistas con tu cuenta, y recibe sus recomendaciones</string>
+    <string name="yt_warning_title">Antes de iniciar sesión</string>
+    <string name="yt_warning_text">YouTube no permite que las apps no oficiales usen una cuenta. Iniciar sesión aquí va contra sus condiciones: YouTube puede suspender o cerrar tu cuenta. Es bajo tu propio riesgo; una cuenta secundaria es más segura.</string>
+    <string name="yt_warning_details">Escribes tu contraseña en la página oficial de inicio de sesión. La app solo guarda las cookies de la cuenta, cifradas en este teléfono: nunca en las copias de seguridad ni en la sincronización.</string>
+    <string name="yt_warning_accept">Lo entiendo, continuar</string>
+    <string name="yt_signing_in">Iniciando sesión…</string>
+    <string name="yt_sign_in_failed">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
+    <string name="yt_signed_in">Sesión iniciada: %1$s</string>
+    <string name="yt_sign_out">Cerrar sesión</string>
+    <string name="yt_sync_failed">Sincronización fallida: %1$s</string>
+    <string name="yt_account_note">La reproducción sigue siendo anónima: la cuenta solo se usa para sincronizar y para las recomendaciones.</string>
 </resources>

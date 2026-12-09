@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.3.0 / MikeTube 4.1.0 (user asked): optional YouTube account through a WebView sign-in, with a
+  warning first (unofficial apps may get the account suspended). Two-way sync (MikeTube: subscriptions,
+  liked videos, Watch later, video playlists; MikeTune: liked songs, playlists, saved albums, artists) and,
+  once signed in, the account's recommendations for the video home and the music « For you ». Not tested
+  against a real account by the developer side: to check on the phone (`YouTubeAccountTest`)
 - [x] MikeTune 4.2.0 (user asked): better music recommendations: a listening journal (listens to the end,
   partial listens, skips) and a local ranking of the YouTube Music radios of the best-loved tracks (shared
   suggestions first, liked artists up, skipped ones down, 2 per artist, some discovery); smarter mixes and

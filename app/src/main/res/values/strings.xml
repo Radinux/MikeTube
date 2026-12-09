@@ -900,4 +900,18 @@
     <string name="fx_hint">Tap: for this song. Hold 3 s: for every song.</string>
     <string name="fx_kept">Kept for every song</string>
     <string name="fx_keep_action">Keep for every song</string>
+    <string name="yt_account_section">YouTube account</string>
+    <string name="yt_sign_in">Sign in to YouTube</string>
+    <string name="yt_sign_in_text_tube">Sync your subscriptions, likes, Watch later and playlists with your account, and get its recommendations</string>
+    <string name="yt_sign_in_text_tune">Sync your liked songs, playlists, albums and artists with your account, and get its recommendations</string>
+    <string name="yt_warning_title">Before you sign in</string>
+    <string name="yt_warning_text">YouTube doesn\'t allow unofficial apps to use an account. Signing in here goes against its terms: YouTube may suspend or close your account. It\'s at your own risk; a secondary account is safer.</string>
+    <string name="yt_warning_details">You type your password on the official sign-in page. The app only keeps the account\'s cookies, encrypted on this phone: never in backups or sync.</string>
+    <string name="yt_warning_accept">I understand, continue</string>
+    <string name="yt_signing_in">Signing in…</string>
+    <string name="yt_sign_in_failed">Sign-in didn\'t work. Try again.</string>
+    <string name="yt_signed_in">Signed in: %1$s</string>
+    <string name="yt_sign_out">Sign out</string>
+    <string name="yt_sync_failed">Sync failed: %1$s</string>
+    <string name="yt_account_note">Playback stays anonymous: the account is only used for sync and recommendations.</string>
 </resources>

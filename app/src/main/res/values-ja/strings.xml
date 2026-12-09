@@ -880,4 +880,18 @@
     <string name="fx_hint">タップ：この曲だけ。3秒長押し：すべての曲に。</string>
     <string name="fx_kept">すべての曲に適用中</string>
     <string name="fx_keep_action">すべての曲に適用</string>
+    <string name="yt_account_section">YouTubeアカウント</string>
+    <string name="yt_sign_in">YouTubeにログイン</string>
+    <string name="yt_sign_in_text_tube">登録チャンネル、高く評価した動画、後で見る、再生リストをアカウントと同期し、おすすめも受け取ります</string>
+    <string name="yt_sign_in_text_tune">お気に入りの曲、再生リスト、アルバム、アーティストをアカウントと同期し、おすすめも受け取ります</string>
+    <string name="yt_warning_title">ログインする前に</string>
+    <string name="yt_warning_text">YouTubeは非公式アプリでのアカウント使用を認めていません。ここでのログインは利用規約に反し、アカウントが停止または削除される可能性があります。自己責任でご利用ください。サブアカウントの方が安全です。</string>
+    <string name="yt_warning_details">パスワードは公式のログインページで入力します。アプリが保存するのはアカウントのCookieだけで、この端末で暗号化され、バックアップや同期には含まれません。</string>
+    <string name="yt_warning_accept">理解して続ける</string>
+    <string name="yt_signing_in">ログイン中…</string>
+    <string name="yt_sign_in_failed">ログインできませんでした。もう一度お試しください。</string>
+    <string name="yt_signed_in">ログイン中：%1$s</string>
+    <string name="yt_sign_out">ログアウト</string>
+    <string name="yt_sync_failed">同期できませんでした：%1$s</string>
+    <string name="yt_account_note">再生は匿名のままです。アカウントは同期とおすすめにのみ使われます。</string>
 </resources>

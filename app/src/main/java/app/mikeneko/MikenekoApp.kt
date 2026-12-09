@@ -39,6 +39,8 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
         Flavor.start(this) // ce que cette appli lance en plus (MikeTune : l'analyse des morceaux)
         LocalSync.start(this) // les appareils liés se resynchronisent sur le même réseau (2.17.0)
         app.mikeneko.data.AutoSync.start(this) // et dès qu'on change quelque chose (2.19.2)
+        app.mikeneko.data.YouTubeAccount.init(this) // le compte YouTube, s'il y en a un (4.3.0)
+        app.mikeneko.data.AccountSync.start(this)
     }
 
     /**

@@ -903,4 +903,18 @@
     <string name="fx_hint">Touche : pour ce morceau. Garde le doigt 3 s : pour tous les morceaux.</string>
     <string name="fx_kept">Gardé pour tous les morceaux</string>
     <string name="fx_keep_action">Garder pour tous les morceaux</string>
+    <string name="yt_account_section">Compte YouTube</string>
+    <string name="yt_sign_in">Se connecter à YouTube</string>
+    <string name="yt_sign_in_text_tube">Synchronise tes abonnements, J\'aime, À regarder plus tard et playlists avec ton compte, et reçois ses recommandations</string>
+    <string name="yt_sign_in_text_tune">Synchronise tes titres aimés, playlists, albums et artistes avec ton compte, et reçois ses recommandations</string>
+    <string name="yt_warning_title">Avant de te connecter</string>
+    <string name="yt_warning_text">YouTube n\'autorise pas les applis non officielles à utiliser un compte. Te connecter ici va contre ses conditions d\'utilisation : YouTube peut suspendre ou fermer ton compte. C\'est à tes risques ; un compte secondaire est plus sûr.</string>
+    <string name="yt_warning_details">Tu tapes ton mot de passe sur la page de connexion officielle. L\'appli ne garde que les cookies du compte, chiffrés sur ce téléphone : jamais dans la sauvegarde ni la synchro.</string>
+    <string name="yt_warning_accept">Je comprends, continuer</string>
+    <string name="yt_signing_in">Connexion…</string>
+    <string name="yt_sign_in_failed">La connexion n\'a pas marché. Réessaie.</string>
+    <string name="yt_signed_in">Connecté : %1$s</string>
+    <string name="yt_sign_out">Se déconnecter</string>
+    <string name="yt_sync_failed">Synchro impossible : %1$s</string>
+    <string name="yt_account_note">La lecture reste anonyme : le compte ne sert qu\'à la synchro et aux recommandations.</string>
 </resources>
