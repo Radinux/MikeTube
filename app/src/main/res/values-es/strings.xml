@@ -916,4 +916,6 @@
     <string name="yt_account_note">La reproducción sigue siendo anónima: la cuenta solo se usa para sincronizar y para las recomendaciones.</string>
     <string name="not_for_me">No es para mí</string>
     <string name="not_for_me_done">Entendido: no se te propondrá durante un mes</string>
+    <string name="playlist_suggestions">Sugerencias</string>
+    <string name="playlist_suggestions_hint">Añade una con +: las siguientes siguen tus elecciones</string>
 </resources>

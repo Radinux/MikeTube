@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.0 (user asked): a « Suggestions » section at the end of each of your playlists: 6 songs that
+  could fit, each with a + on the right. Adding one puts it in the playlist and the suggestions refresh, steered
+  by what you picked: the songs added from the suggestions are the heaviest seeds (the latest the most), then
+  the 2 newest songs of the playlist and a few random ones. Candidates come from the seeds' YouTube Music radios
+  (cached, so an add only fetches one new radio) and are ranked by `Recommender.rank` (listening journal,
+  2 per artist), without « Not for me » songs (`data/PlaylistSuggestions.kt`, `MyPlaylistContent`)
 - [x] MikeTune 4.3.2 (user asked): the 5 playback buttons (shuffle, previous, play/pause, next, repeat) keep only
   their symbol, bigger (30 / 42 / 62 / 42 / 30 dp), with no background, shadow or rim (`NeuButton(bare = true)`);
   the press still sinks, bounces and vibrates. Active shuffle/repeat: theme colour with a dot below. The other

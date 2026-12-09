@@ -896,4 +896,6 @@
     <string name="yt_account_note">再生は匿名のままです。アカウントは同期とおすすめにのみ使われます。</string>
     <string name="not_for_me">好みじゃない</string>
     <string name="not_for_me_done">了解：1か月間はおすすめしません</string>
+    <string name="playlist_suggestions">おすすめ</string>
+    <string name="playlist_suggestions_hint">＋で追加すると、次のおすすめが選んだ曲に合わせて変わります</string>
 </resources>

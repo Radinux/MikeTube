@@ -919,4 +919,6 @@
     <string name="yt_account_note">La lecture reste anonyme : le compte ne sert qu\'à la synchro et aux recommandations.</string>
     <string name="not_for_me">Pas pour moi</string>
     <string name="not_for_me_done">Compris : elle ne te sera plus proposée pendant un mois</string>
+    <string name="playlist_suggestions">Suggestions</string>
+    <string name="playlist_suggestions_hint">Ajoute-en une avec + : les suivantes suivent tes choix</string>
 </resources>

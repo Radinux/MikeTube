@@ -86,6 +86,7 @@ import app.mikeneko.data.MusicLibrary
 import app.mikeneko.data.Playlists
 import app.mikeneko.data.pinnedFirst
 import app.mikeneko.data.VideoItem
+import app.mikeneko.data.PlaylistSuggestions
 import app.mikeneko.data.sameTrack
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.PlaylistDownloads
@@ -377,6 +378,15 @@ private fun MyPlaylistContent(state: MusicState, id: String) {
         ordered.withIndex().filter { (_, t) -> wanted.isEmpty() || wanted in t.title.lowercase() || wanted in t.channel.lowercase() }
     }
     BackHandler(enabled = details) { details = false }
+    // Les suggestions en bas de la playlist (4.4.0) : chaque ajout oriente les suivantes
+    val picked = remember(id) { androidx.compose.runtime.mutableStateListOf<String>() }
+    val random = remember(id) { kotlin.random.Random(System.nanoTime()) }
+    var suggestions by remember(id) { mutableStateOf<List<VideoItem>?>(null) }
+    LaunchedEffect(id, picked.toList(), playlist.items.size) {
+        val result = PlaylistSuggestions.suggest(context, playlist.items, picked.toList(), random)
+        suggestions = result
+    }
+    val shownSuggestions = suggestions?.filterNot { s -> playlist.items.any { sameTrack(it.url, s.url) } }
     val play = PageBarEffect(state, list, playlist.name, playInOrder(context, ordered))
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = BOTTOM_SPACE)) {
         item(key = "entete") {
@@ -439,6 +449,32 @@ private fun MyPlaylistContent(state: MusicState, id: String) {
                     }
                 },
             ) { if (!details) playTracks(context, ordered, index) }
+        }
+        if (!details && filter.isEmpty() && playlist.items.isNotEmpty() && shownSuggestions?.isEmpty() != true) {
+            item(key = "suggestions") {
+                Column(Modifier.padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 4.dp)) {
+                    MusicSectionTitle(stringResource(R.string.playlist_suggestions))
+                    Text(stringResource(R.string.playlist_suggestions_hint), color = Pelage.Gris, fontSize = 13.sp)
+                }
+            }
+            if (shownSuggestions == null) {
+                item(key = "suggestions_chargement") { Loading(Modifier.padding(vertical = 20.dp)) }
+            } else {
+                itemsIndexed(shownSuggestions, key = { _, it -> "suggestion:" + it.url }) { index, track ->
+                    TrackRow(
+                        track,
+                        modifier = Modifier.animateItem(),
+                        playing = sameTrack(now?.url, track.url),
+                        trailing = {
+                            FilledTonalIconButton(onClick = {
+                                if (store.add(id, track)) {
+                                    videoIdOf(track.url)?.let { vid -> picked.remove(vid); picked.add(0, vid) }
+                                }
+                            }) { Icon(MkIcons.Plus, stringResource(R.string.add_songs_add, track.title), modifier = Modifier.size(20.dp)) }
+                        },
+                    ) { playTracks(context, shownSuggestions, index) }
+                }
+            }
         }
     }
 }
