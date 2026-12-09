@@ -86,6 +86,14 @@ object YTMusic {
         return again.first.filterNot { videoIdOf(it.url) == song || videoIdOf(it.url) == videoId } to again.second
     }
 
+    /**
+     * La durée d'un morceau, en secondes (4.4.0, [TrackDurations]) : « next » sans playlist ne renvoie que lui,
+     * avec sa durée. null si YouTube Music ne la donne pas.
+     */
+    suspend fun duration(videoId: String): Long? =
+        YTMusicParser.radio(call("next", JSONObject().put("videoId", videoId).put("isAudioOnly", true)))
+            .first.firstOrNull { videoIdOf(it.url) == videoId }?.durationSec?.takeIf { it > 0 }
+
     private suspend fun radioCall(videoId: String) = call(
         "next",
         JSONObject().put("videoId", videoId).put("playlistId", "RDAMVM$videoId").put("isAudioOnly", true).put("enablePersistentPlaylistPanel", true),

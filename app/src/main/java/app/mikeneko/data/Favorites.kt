@@ -35,6 +35,14 @@ class Favorites private constructor(context: Context) {
         return fresh.size
     }
 
+    /** Les durées retrouvées (4.4.0, [TrackDurations]) : posées sur les morceaux qui n'en avaient pas. */
+    fun fillDurations(durations: Map<String, Long>) {
+        fun needs(t: VideoItem) = t.durationSec <= 0 && (durations[trackKey(t.url)] ?: 0L) > 0
+        if (_items.value.none(::needs)) return
+        _items.value = _items.value.map { t -> if (needs(t)) t.copy(durationSec = durations.getValue(trackKey(t.url))) else t }
+        save()
+    }
+
     // ---- les suppressions, pour la synchro (2.23.0, voir Deletions)
     fun key(url: String) = "f:" + Deletions.video(url)
 

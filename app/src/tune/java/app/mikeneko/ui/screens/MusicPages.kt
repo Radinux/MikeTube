@@ -316,6 +316,7 @@ private fun FavoritesContent(state: MusicState) {
     val all by remember { app.mikeneko.data.Favorites.get(context) }.items.collectAsState()
     // Les morceaux seulement : les directs (radios) en favori ont leur rubrique sur la page Musique (3.9.1)
     val items = remember(all) { all.filter { !it.isLive } }
+    LaunchedEffect(items.size) { app.mikeneko.data.TrackDurations.fill(context, items) } // 4.4.0 : les durées qui manquent
     val now by PlayerHolder.nowPlaying.collectAsState()
     val list = rememberLazyListState()
     val id = app.mikeneko.data.Favorites.PLAYLIST_ID
@@ -370,6 +371,9 @@ private fun MyPlaylistContent(state: MusicState, id: String) {
         TrackAnalyzer.request(context, playlist.items.map { it.url })
         TrackTags.fillAlbums(context, playlist.items)
     }
+    // 4.4.0 : les durées qui manquent (le temps total de la playlist était faux). Pas à chaque durée posée :
+    // seulement à l'ouverture et quand des morceaux arrivent
+    LaunchedEffect(id, playlist.items.size) { app.mikeneko.data.TrackDurations.fill(context, playlist.items) }
     // La recherche dans la playlist (loupe en haut à droite, 2.11.3) : fermée en quittant la page
     DisposableEffect(id) { onDispose { state.playlistFilter = null } }
     val filter = state.playlistFilter?.trim().orEmpty()

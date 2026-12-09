@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.0 (user reported): playlist total times were wrong because some songs had no duration
+  (imports, sync, older versions). Missing durations are now found when a playlist or the favourites open: from
+  the listening journal first, then from YouTube Music (`YTMusic.duration`: « next » with only the video id
+  returns just that song with its length; 4 at a time, saved in batches of 16 so the total updates as it goes),
+  and the player saves the duration of a song that had none when it plays (`data/TrackDurations.kt`,
+  `Playlists/Favorites.fillDurations`)
 - [x] MikeTune 4.4.0 (user asked): the open music window is no longer liquid glass: the glass fades out as the
   window appears and a solid fill in the cover colour takes its place (no refraction or blur to compute while
   it's open); the closed capsule stays glass (`LiquidGlass(glass, solid)`)

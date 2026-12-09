@@ -102,6 +102,17 @@ class Playlists private constructor(context: Context, file: String) {
     /** Remplace les morceaux (le nouvel ordre après un déplacement, 2.11.13). */
     fun setItems(id: String, items: List<VideoItem>) = change(id) { it.copy(items = items) }
 
+    /** Les durées retrouvées (4.4.0, [TrackDurations]) : posées sur les morceaux qui n'en avaient pas. */
+    fun fillDurations(durations: Map<String, Long>) {
+        fun needs(t: VideoItem) = t.durationSec <= 0 && (durations[trackKey(t.url)] ?: 0L) > 0
+        if (_items.value.none { p -> p.items.any(::needs) }) return
+        update(track = false) { list ->
+            list.map { p ->
+                if (p.items.none(::needs)) p else p.copy(items = p.items.map { t -> if (needs(t)) t.copy(durationSec = durations.getValue(trackKey(t.url))) else t })
+            }
+        }
+    }
+
     private fun change(id: String, block: (Playlist) -> Playlist) =
         update { list -> list.map { if (it.id == id) block(it) else it } }
 

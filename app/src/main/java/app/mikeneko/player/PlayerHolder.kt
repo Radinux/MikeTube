@@ -117,7 +117,15 @@ object PlayerHolder {
                 if (now == null) return@collect
                 if (playing && since == 0L) {
                     since = android.os.SystemClock.elapsedRealtime()
-                    if (durationMs <= 0L) durationMs = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+                    if (durationMs <= 0L) {
+                        durationMs = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+                        // 4.4.0 : le morceau n'avait pas de durée : on la garde dans les playlists et les favoris
+                        val known = item
+                        if (durationMs > 0L && known != null) {
+                            val seconds = durationMs / 1000
+                            launch(kotlinx.coroutines.Dispatchers.IO) { app.mikeneko.data.TrackDurations.learned(context, known.url, seconds) }
+                        }
+                    }
                 } else if (!playing) {
                     stopClock()
                 }
