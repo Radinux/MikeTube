@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.0 (user asked): the sleep timer and cast buttons moved under the playback controls, symbol only
+  (theme colour when active). Cast became a broader « Devices » button: « Listen on » lists this phone (speaker,
+  wired headphones or the connected Bluetooth device, read from `AudioManager` without Bluetooth permission),
+  « Bluetooth » (an app can't connect a Bluetooth device itself: it opens the system output switcher on
+  Android 14+, `MediaRouter2.showSystemOutputSwitcher`, else the Bluetooth settings), then the Wi-Fi cast
+  devices; tapping this phone stops casting (`player/AudioOutputs.kt`, `DevicesButton`, `CastPicker(outputs)`)
 - [x] MikeTune 4.4.0 (user asked): bigger cover in the music player (full content width instead of 90 %, less
   space above and below); the « Not for me » cross is hidden on a liked song and comes back when the heart is
   removed

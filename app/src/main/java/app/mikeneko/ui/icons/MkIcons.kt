@@ -116,6 +116,9 @@ object MkIcons {
     // La sortie du son (3.2.0) : casque Bluetooth, casque filaire / USB, haut-parleur
     val Bluetooth = stroke("bluetooth", "M7 7.5l10 9-5 4.5V3l5 4.5-10 9")
     val Headphones = stroke("casque", "M4 15v-3a8 8 0 0 1 16 0v3 M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5z M20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5z")
+    /** Les appareils (4.4.0) : un téléphone et une enceinte. */
+    val Devices = stroke("appareils", "M3 6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M7 16.5h.01 M14 8a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z M15.75 15.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0 M17.5 9.5h.01")
+    val Phone = stroke("telephone", "M7 4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z M11 18h2")
     val Speaker = stroke("haut_parleur", "M11 5L6 9H3v6h3l5 4z M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13")
     val Listen = stroke("ecouter", "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21 M8.5 21h7")
     val Music = stroke("musique", "M9 18V5l12-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z")

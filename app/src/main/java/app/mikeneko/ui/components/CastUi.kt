@@ -80,9 +80,59 @@ fun CastButton(backdrop: Backdrop, size: Dp = 44.dp, modifier: Modifier = Modifi
     if (open) CastPicker { open = false }
 }
 
-/** Choisir l'appareil (trouvé sur le Wi-Fi), ou arrêter et régler le volume de celui où l'on caste. */
+/**
+ * Le bouton « Appareils » du lecteur musique (4.4.0) : juste le symbole ; de la couleur du thème quand le son
+ * part ailleurs que sur le haut-parleur (Bluetooth, casque, cast). Il ouvre [CastPicker] avec le téléphone et
+ * le Bluetooth en plus des appareils du Wi-Fi.
+ */
 @Composable
-fun CastPicker(onDismiss: () -> Unit) {
+fun DevicesButton(modifier: Modifier = Modifier, size: Dp = 48.dp) {
+    val context = LocalContext.current
+    val session by Cast.session.collectAsState()
+    val output by app.mikeneko.player.AudioOutputs.current.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { app.mikeneko.player.AudioOutputs.watch(context) }
+    var open by remember { mutableStateOf(false) }
+    val away = session?.phase == Cast.Phase.Connected || output.kind != app.mikeneko.player.AudioOutputs.Kind.Speaker
+    NeuButton(
+        MkIcons.Devices,
+        stringResource(R.string.devices),
+        size = size,
+        iconSize = size * 0.56f,
+        content = if (away) Pelage.RouxClair else Color.White.copy(alpha = 0.85f),
+        bare = true,
+        modifier = modifier,
+    ) { open = true }
+    if (open) CastPicker(outputs = true) { open = false }
+}
+
+/** Une ligne du choix d'appareil : icône, nom, détail, coche si c'est là que le son sort. */
+@Composable
+private fun DeviceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, detail: String?, active: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (active) Pelage.RouxClair else Pelage.Texte, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(name, color = if (active) Pelage.RouxClair else Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (!detail.isNullOrBlank()) Text(detail, color = Pelage.Gris, fontSize = 12.sp)
+        }
+        if (active) Icon(MkIcons.Check, null, tint = Pelage.RouxClair, modifier = Modifier.size(20.dp))
+    }
+}
+
+/**
+ * Choisir l'appareil (trouvé sur le Wi-Fi), ou arrêter et régler le volume de celui où l'on caste.
+ * [outputs] (4.4.0, le lecteur musique) : « Écouter sur », avec en plus le téléphone (haut-parleur, casque ou
+ * l'appareil Bluetooth connecté) et le choix d'un appareil Bluetooth.
+ */
+@Composable
+fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val devices by Cast.devices.collectAsState()
     val session by Cast.session.collectAsState()
@@ -94,10 +144,37 @@ fun CastPicker(onDismiss: () -> Unit) {
     }
     AnimatedAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.cast_title), fontWeight = FontWeight.ExtraBold) },
+        title = { Text(stringResource(if (outputs) R.string.devices_title else R.string.cast_title), fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val current = session
+                if (outputs) {
+                    val output by app.mikeneko.player.AudioOutputs.current.collectAsState()
+                    val casting = current?.phase == Cast.Phase.Connected
+                    val phoneName = when (output.kind) {
+                        app.mikeneko.player.AudioOutputs.Kind.Bluetooth -> output.name.ifBlank { stringResource(R.string.devices_bluetooth) }
+                        app.mikeneko.player.AudioOutputs.Kind.Wired -> output.name.ifBlank { stringResource(R.string.devices_headphones) }
+                        app.mikeneko.player.AudioOutputs.Kind.Speaker -> stringResource(R.string.devices_this_phone)
+                    }
+                    DeviceRow(
+                        when (output.kind) {
+                            app.mikeneko.player.AudioOutputs.Kind.Bluetooth -> MkIcons.Bluetooth
+                            app.mikeneko.player.AudioOutputs.Kind.Wired -> MkIcons.Headphones
+                            app.mikeneko.player.AudioOutputs.Kind.Speaker -> MkIcons.Phone
+                        },
+                        phoneName,
+                        if (output.kind == app.mikeneko.player.AudioOutputs.Kind.Speaker) null else stringResource(R.string.devices_this_phone),
+                        active = !casting,
+                    ) {
+                        // Revenir sur le téléphone : on arrête le cast
+                        if (casting) Cast.disconnect()
+                    }
+                    DeviceRow(MkIcons.Bluetooth, stringResource(R.string.devices_bluetooth), stringResource(R.string.devices_bluetooth_pick), active = false) {
+                        if (casting) Cast.disconnect()
+                        app.mikeneko.player.AudioOutputs.openSwitcher(context)
+                    }
+                    Text(stringResource(R.string.devices_wifi), Modifier.padding(top = 10.dp, start = 6.dp), color = Pelage.Gris, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                }
                 when {
                     current != null && current.phase == Cast.Phase.Connected -> {
                         Text(stringResource(R.string.cast_playing_on, current.device.name), color = Pelage.RouxClair, fontSize = 15.sp, fontWeight = FontWeight.Bold)

@@ -918,4 +918,11 @@
     <string name="not_for_me_done">Entendido: no se te propondrá durante un mes</string>
     <string name="playlist_suggestions">Sugerencias</string>
     <string name="playlist_suggestions_hint">Añade una con +: las siguientes siguen tus elecciones</string>
+    <string name="devices">Dispositivos</string>
+    <string name="devices_title">Escuchar en</string>
+    <string name="devices_this_phone">Este teléfono</string>
+    <string name="devices_bluetooth">Bluetooth</string>
+    <string name="devices_bluetooth_pick">Elegir un dispositivo Bluetooth</string>
+    <string name="devices_headphones">Auriculares</string>
+    <string name="devices_wifi">En el Wi‑Fi</string>
 </resources>

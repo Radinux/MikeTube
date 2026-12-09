@@ -194,12 +194,15 @@ internal fun PlayerWindowContent(
         androidx.compose.runtime.CompositionLocalProvider(app.mikeneko.ui.components.LocalNeuBase provides neuBase, app.mikeneko.ui.components.LocalNeuAccent provides app.mikeneko.ui.components.vivid(coverColor)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Les morceaux de la fenêtre, rangés en colonne (portrait) ou en deux parties (paysage)
+            // 4.4.0 : le minuteur, juste le symbole, sous les commandes (de la couleur du thème quand il tourne)
             val sleepButton: @Composable () -> Unit = {
-                TonalButton(
+                app.mikeneko.ui.components.NeuButton(
                     MkIcons.Moon,
                     stringResource(if (timer == SleepTimer.Off) R.string.sleep_timer else R.string.sleep_timer_active),
-                    container = if (timer == SleepTimer.Off) null else Pelage.Roux,
-                    content = if (timer == SleepTimer.Off) Color.White else Pelage.Encre,
+                    size = 48.dp,
+                    iconSize = 27.dp,
+                    content = if (timer == SleepTimer.Off) Color.White.copy(alpha = 0.85f) else Pelage.RouxClair,
+                    bare = true,
                 ) { PlayerHolder.settingsPage.value = SettingsPage.Minuteur }
             }
             val topRow: @Composable () -> Unit = {
@@ -210,9 +213,8 @@ internal fun PlayerWindowContent(
                         Modifier.weight(1f),
                         style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, shadow = GlassTextShadow, textAlign = TextAlign.Center),
                     )
-                    // Le Chromecast (3.4.0)
-                    app.mikeneko.ui.components.CastButton(glass, modifier = Modifier.padding(end = 16.dp), material = true) // (3.9.1 : 8 → 16 dp, les reliefs se touchaient)
-                    sleepButton()
+                    // 4.4.0 : le cast et le minuteur sont passés sous les commandes ; la place, pour garder le titre centré
+                    Spacer(Modifier.size(44.dp))
                 }
             }
             val coverArt: @Composable () -> Unit = {
@@ -305,7 +307,12 @@ internal fun PlayerWindowContent(
                         active = repeat != Repeat.Off,
                     ) { PlayerHolder.cycleRepeat() }
                 }
-                Spacer(Modifier.height(if (landscape) 10.dp else 16.dp))
+                // 4.4.0 : sous les commandes, juste les symboles : les appareils (cast, Bluetooth) et le minuteur
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    app.mikeneko.ui.components.DevicesButton()
+                    sleepButton()
+                }
+                Spacer(Modifier.height(if (landscape) 6.dp else 10.dp))
                 // 3.9.0 : un plateau creusé dans la fenêtre ; 4.3.2 : un plateau tonal, liseré de la couleur de la pochette
                 Box(
                     Modifier.fillMaxWidth().height(54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() }
@@ -347,11 +354,8 @@ internal fun PlayerWindowContent(
                     // n'avait plus que quelques lettres) ; la pochette prend le reste de la hauteur
                     Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TonalButton(MkIcons.ChevronDown, stringResource(R.string.player_minimize)) { state.collapse() }
-                            app.mikeneko.ui.components.CastButton(glass, material = true)
-                            sleepButton()
-                        }
+                        // (4.4.0 : le cast et le minuteur sont sous les commandes, à droite)
+                        TonalButton(MkIcons.ChevronDown, stringResource(R.string.player_minimize)) { state.collapse() }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                         titleRow()

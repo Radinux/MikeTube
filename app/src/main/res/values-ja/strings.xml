@@ -898,4 +898,11 @@
     <string name="not_for_me_done">了解：1か月間はおすすめしません</string>
     <string name="playlist_suggestions">おすすめ</string>
     <string name="playlist_suggestions_hint">＋で追加すると、次のおすすめが選んだ曲に合わせて変わります</string>
+    <string name="devices">デバイス</string>
+    <string name="devices_title">再生先</string>
+    <string name="devices_this_phone">このスマートフォン</string>
+    <string name="devices_bluetooth">Bluetooth</string>
+    <string name="devices_bluetooth_pick">Bluetooth デバイスを選ぶ</string>
+    <string name="devices_headphones">ヘッドホン</string>
+    <string name="devices_wifi">Wi‑Fi 上</string>
 </resources>

@@ -921,4 +921,11 @@
     <string name="not_for_me_done">Compris : elle ne te sera plus proposée pendant un mois</string>
     <string name="playlist_suggestions">Suggestions</string>
     <string name="playlist_suggestions_hint">Ajoute-en une avec + : les suivantes suivent tes choix</string>
+    <string name="devices">Appareils</string>
+    <string name="devices_title">Écouter sur</string>
+    <string name="devices_this_phone">Ce téléphone</string>
+    <string name="devices_bluetooth">Bluetooth</string>
+    <string name="devices_bluetooth_pick">Choisir un appareil Bluetooth</string>
+    <string name="devices_headphones">Casque</string>
+    <string name="devices_wifi">Sur le Wi‑Fi</string>
 </resources>
