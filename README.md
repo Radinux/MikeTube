@@ -76,6 +76,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - **Playlist suggestions**: 6 songs at the end of each playlist, with a +; the next ones follow what you add.
 - Playlist total times are right (missing durations are filled in), the vinyl spins at turntable speeds set by
   the audio effect, and voices are a bit more forward in Slowed + Reverb.
+- MikeTune 4.4.3 · MikeTube 4.1.1: account sync fixes (deleted playlists no longer come back; MikeTune imports
+  only the account's music playlists) and buttons that press in with a light vibration and a jelly rebound.
 
 ### MikeTune 4.3 · MikeTube 4.1
 
