@@ -55,6 +55,9 @@ object AccountSync {
     private const val MAX_PAGES = 40
     private const val CHUNK = 50
 
+/** Combien d'identifiants de playlists supprimées on retient (les plus récents). */
+private const val MAX_ERASED = 500
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private var started = false
@@ -159,6 +162,9 @@ object AccountSync {
         val prefix = if (music) "m" else "v"
         val links = prefs.getString("liens:$prefix", null)?.let(::stringMap) ?: LinkedHashMap()
         val synced = prefs.getString("listes:$prefix", null)?.let(::keySet) ?: emptySet()
+        // Les playlists supprimées d'ici (4.4.3) : jamais réimportées. Le compte les liste parfois encore un moment
+        // après leur suppression (ou la suppression n'a pas pris) ; avant, elles revenaient à la synchro suivante.
+        val erased = prefs.getString("effacees:$prefix", null)?.let(::keySet)?.let { LinkedHashSet(it) } ?: LinkedHashSet()
         if (!full && prefs.getString("listes:$prefix", null) == null) return
         val remote = if (full) Remote.ownPlaylists() else null
         // Garde-fou : plus de la moitié des playlists liées absentes du compte d'un coup (une page mal lue), on
@@ -229,11 +235,17 @@ object AccountSync {
             if (runCatching { Remote.deletePlaylist(rid) }.isSuccess) {
                 links.remove(localId)
                 now -= rid
+                erased += rid
                 edit.remove("base:pl:$rid").remove("nom:$rid")
             }
         }
         remote?.forEach { (rid, name) ->
             if (rid in links.values) return@forEach
+            if (rid in erased) {
+                // Supprimée d'ici mais toujours sur le compte : on la supprime encore, sans la réimporter
+                runCatching { Remote.deletePlaylist(rid) }
+                return@forEach
+            }
             if (rid in synced) return@forEach // déjà vue, puis supprimée ici : déjà retirée plus haut
             val items = runCatching { Remote.playlistItems(rid, music) }.getOrNull() ?: return@forEach
             val created = store.create(name)
@@ -244,6 +256,7 @@ object AccountSync {
         }
         edit.putString("liens:$prefix", JSONObject(links as Map<*, *>).toString())
             .putString("listes:$prefix", JSONArray(now.toList()).toString())
+            .putString("effacees:$prefix", JSONArray(erased.toList().takeLast(MAX_ERASED)).toString())
             .apply()
     }
 

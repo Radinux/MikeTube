@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.3 / MikeTube 4.1.1: playlists deleted in the app came back with the YouTube account sync.
+  After deleting a playlist on the account, the sync forgot it; the account still lists a deleted playlist for a
+  while (or the deletion didn't take), so the next full sync imported it again. Deleted playlist ids are now
+  remembered (`effacees:` in the sync prefs, last 500): never imported again, and deleted again on the account
+  while it still lists them (`AccountSync.playlists`)
 - [x] MikeTune 4.4.2 / MikeTube 4.1.0 (user asked, from a screen recording): the tab dock's selection is a glass
   capsule. Finger down, it swells into a bubble taller than the dock (it overflows), magnifies what is under it
   like a lens (a zoomed copy of the tabs + the glass shader's magnification on Android 13+) and follows the
