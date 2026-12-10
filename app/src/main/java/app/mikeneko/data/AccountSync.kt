@@ -165,6 +165,9 @@ private const val MAX_ERASED = 500
         // Les playlists supprimées d'ici (4.4.3) : jamais réimportées. Le compte les liste parfois encore un moment
         // après leur suppression (ou la suppression n'a pas pris) ; avant, elles revenaient à la synchro suivante.
         val erased = prefs.getString("effacees:$prefix", null)?.let(::keySet)?.let { LinkedHashSet(it) } ?: LinkedHashSet()
+        // Les playlists du compte que MikeTune laisse de côté (4.4.3) : celles de vidéos, et celles retirées d'ici
+        // sans les supprimer du compte. Jamais importées (le compte ne distingue pas musique et vidéos).
+        val ignored = prefs.getString("ignorees:$prefix", null)?.let(::keySet)?.let { LinkedHashSet(it) } ?: LinkedHashSet()
         if (!full && prefs.getString("listes:$prefix", null) == null) return
         val remote = if (full) Remote.ownPlaylists() else null
         // Garde-fou : plus de la moitié des playlists liées absentes du compte d'un coup (une page mal lue), on
@@ -231,6 +234,18 @@ private const val MAX_ERASED = 500
         // Les playlists du compte qui ne sont liées à rien ici
         val gone = links.filterKeys { store.get(it) == null }
         gone.forEach { (localId, rid) ->
+            // Dans MikeTune, une playlist de vidéos (importée avant 4.4.3) est seulement retirée d'ici : elle reste
+            // sur le compte (et dans MikeTube)
+            if (music) {
+                val items = runCatching { Remote.playlistItems(rid, music = true) }.getOrNull() ?: return@forEach
+                if (items.isNotEmpty() && !musical(items)) {
+                    links.remove(localId)
+                    now -= rid
+                    ignored += rid
+                    edit.remove("base:pl:$rid").remove("nom:$rid")
+                    return@forEach
+                }
+            }
             // Supprimée ici : supprimée sur le compte
             if (runCatching { Remote.deletePlaylist(rid) }.isSuccess) {
                 links.remove(localId)
@@ -247,7 +262,13 @@ private const val MAX_ERASED = 500
                 return@forEach
             }
             if (rid in synced) return@forEach // déjà vue, puis supprimée ici : déjà retirée plus haut
+            if (rid in ignored) return@forEach
             val items = runCatching { Remote.playlistItems(rid, music) }.getOrNull() ?: return@forEach
+            if (music && !musical(items)) {
+                // Des vidéos, ou vide (elle sera regardée à nouveau à la prochaine synchro) : pas dans MikeTune
+                if (items.isNotEmpty()) ignored += rid
+                return@forEach
+            }
             val created = store.create(name)
             store.setItems(created.id, items)
             links[created.id] = rid
@@ -257,10 +278,21 @@ private const val MAX_ERASED = 500
         edit.putString("liens:$prefix", JSONObject(links as Map<*, *>).toString())
             .putString("listes:$prefix", JSONArray(now.toList()).toString())
             .putString("effacees:$prefix", JSONArray(erased.toList().takeLast(MAX_ERASED)).toString())
+            .putString("ignorees:$prefix", JSONArray(ignored.toList().takeLast(MAX_ERASED)).toString())
             .apply()
     }
 
     private fun videoIds(items: List<VideoItem>) = items.mapNotNull { youTubeId(it.url) }
+
+    /**
+     * Une playlist de musique (4.4.3) : au moins un quart de morceaux officiels (ceux d'un album, clips officiels).
+     * Les remix, versions slowed et autres mises en ligne de particuliers sont des vidéos comme les autres pour
+     * YouTube : le quart laisse leur place à une playlist qui en est pleine, tant qu'elle a aussi des morceaux.
+     */
+    internal fun musical(items: List<VideoItem>): Boolean =
+        items.isNotEmpty() && items.count { it.musicType in MUSIC_TYPES } * 4 >= items.size
+
+    private val MUSIC_TYPES = setOf("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC")
 
     /** L'identifiant YouTube d'un morceau (pas les fichiers du téléphone). */
     private fun youTubeId(url: String): String? = videoIdOf(url)?.takeIf { it.length == 11 }

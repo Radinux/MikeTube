@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.3: the account sync imported every playlist of the account into MikeTune, video playlists
+  included (the account doesn't tell music from video playlists). An account playlist is now imported only if at
+  least a quarter of its items are official music (album tracks, official music videos: `musicVideoType` ATV / OMV
+  / OFFICIAL_SOURCE_MUSIC); the others are remembered (`ignorees:` in the sync prefs) and never fetched again.
+  Deleting in MikeTune a video playlist imported before only removes it from MikeTune: it stays on the account
+  and in MikeTube (`AccountSync.playlists`, `musical`)
 - [x] MikeTune 4.4.3 / MikeTube 4.1.1: playlists deleted in the app came back with the YouTube account sync.
   After deleting a playlist on the account, the sync forgot it; the account still lists a deleted playlist for a
   while (or the deletion didn't take), so the next full sync imported it again. Deleted playlist ids are now
