@@ -1,5 +1,7 @@
 package app.mikeneko.ui.glass
 
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
@@ -107,17 +109,22 @@ fun LiquidGlass(
     // une quinzaine d'un coup à l'ouverture du lecteur (et de la page derrière à sa fermeture) : gels
     val shader = if (Build.VERSION.SDK_INT >= 33) sharedGlassShader else null
 
-    // Appui : le verre s'écrase un peu puis rebondit, comme une bulle de gelée
+    // Appui (4.4.3, comme les boutons du lecteur de musique) : le verre s'enfonce d'un bloc avec une micro-vibration,
+    // puis rebondit en gelée. Avant : il s'écrasait vers le bas comme une goutte.
     val interaction = remember { MutableInteractionSource() }
+    val view = LocalView.current
     val squish = remember { Animatable(1f) }
     LaunchedEffect(interaction) {
         interaction.interactions.collectLatest { event ->
             when (event) {
-                is PressInteraction.Press -> squish.animateTo(PRESSED_SCALE, spring(stiffness = Spring.StiffnessHigh))
+                is PressInteraction.Press -> {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    squish.animateTo(PRESSED_SCALE, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessHigh))
+                }
                 is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    // Même un tap très court doit se voir : on finit d'écraser avant de rebondir
-                    if (squish.value > PRESSED_SCALE + 0.03f) squish.animateTo(PRESSED_SCALE, tween(70))
-                    squish.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMediumLow))
+                    // Même un tap très court doit se voir : on finit d'enfoncer avant de rebondir
+                    if (squish.value > PRESSED_SCALE + 0.02f) squish.animateTo(PRESSED_SCALE, tween(70))
+                    squish.animateTo(1f, spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow))
                 }
             }
         }
@@ -126,10 +133,8 @@ fun LiquidGlass(
     Box(
         modifier
             .graphicsLayer {
-                // Comme une goutte : écrasée sous le doigt (plus large, moins haute), étirée au rebond
-                val s = (1f - squish.value) / (1f - PRESSED_SCALE)
-                scaleX = 1f + 0.04f * s
-                scaleY = 1f - 0.15f * s
+                scaleX = squish.value
+                scaleY = squish.value
             }
             .onGloballyPositioned { position = it.positionInRoot() }
             .shadow(shadowElevation, shape, ambientColor = Color.Black, spotColor = Color.Black)
@@ -192,7 +197,7 @@ private const val FROST_VEIL = 0.05f
 private const val FROST_VEIL_FLAT = 0.12f
 
 /** Taille du verre enfoncé (1 = pas d'écrasement). */
-private const val PRESSED_SCALE = 0.86f
+private const val PRESSED_SCALE = 0.89f
 
 /**
  * Le shader du verre, compilé une fois pour toute l'appli ([warmUpGlassShaders] au démarrage, en

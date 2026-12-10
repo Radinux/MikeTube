@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube 4.1.1 / MikeTune 4.4.3 (user asked): the glass buttons (player controls, captions, top bar…) and
+  the jelly cards press like the music player's buttons: pushed in as a whole with a light vibration, then a
+  jelly rebound, fully visible even on a very quick tap. Before: squashed downwards like a drop
+  (`LiquidGlass` press, `jellyClickable`)
 - [x] MikeTune 4.4.3: the account sync imported every playlist of the account into MikeTune, video playlists
   included (the account doesn't tell music from video playlists). An account playlist is now imported only if at
   least a quarter of its items are official music (album tracks, official music videos: `musicVideoType` ATV / OMV

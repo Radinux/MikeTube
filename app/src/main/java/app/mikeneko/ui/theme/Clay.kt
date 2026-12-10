@@ -1,5 +1,7 @@
 package app.mikeneko.ui.theme
 
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.geometry.CornerRadius
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.drawscope.scale
@@ -88,24 +90,29 @@ fun Modifier.jellyClickable(
     onClick: () -> Unit,
 ): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
-    val squash = remember { Animatable(0f) } // 0 au repos, 1 écrasé ; en dessous de 0 : étiré (rebond)
+    val view = LocalView.current
+    val squash = remember { Animatable(0f) } // 0 au repos, 1 enfoncé ; en dessous de 0 : le rebond
     LaunchedEffect(interaction) {
         interaction.interactions.collectLatest { event ->
             when (event) {
-                is PressInteraction.Press -> squash.animateTo(1f, spring(stiffness = Spring.StiffnessHigh))
+                is PressInteraction.Press -> {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    squash.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessHigh))
+                }
                 is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    if (squash.value < 0.7f) squash.animateTo(1f, tween(70))
-                    squash.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 420f))
+                    // Même un tap très court : on finit d'enfoncer avant de rebondir
+                    if (squash.value < 0.85f) squash.animateTo(1f, tween(70))
+                    squash.animateTo(0f, spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow))
                 }
             }
         }
     }
     this
         .graphicsLayer {
-            val s = squash.value * strength
-            scaleX = 1f + 0.05f * s
-            scaleY = 1f - 0.1f * s
-            transformOrigin = TransformOrigin(0.5f, 0.85f) // s'écrase vers le « sol », comme une goutte
+            // 4.4.3 : enfoncé d'un bloc, comme les boutons du lecteur de musique (avant : écrasé vers le bas)
+            val scale = 1f - 0.07f * squash.value * strength
+            scaleX = scale
+            scaleY = scale
         }
         .combinedClickable(
             interactionSource = interaction,
