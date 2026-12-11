@@ -81,6 +81,9 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 - MikeTune 4.4.4: songs that only exist as videos (nightcore, remixes) are found again, official tracks first;
   lyrics of official tracks use their real artist and title; artists are no longer synced with the account
   (following an artist on YouTube is a channel subscription, they showed up in MikeTube's subscriptions).
+- MikeTune 4.4.7: official music videos show up in song search, right under their song; artist pages use the
+  artist's own channel picture instead of an album cover; Genius translations line up the same on every version
+  of a song.
 
 ### MikeTune 4.3 · MikeTube 4.1
 
