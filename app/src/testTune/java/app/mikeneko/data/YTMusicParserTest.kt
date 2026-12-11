@@ -83,6 +83,32 @@ class YTMusicParserTest {
         assertEquals(3723L, YTMusicParser.seconds("1:02:03"))
     }
 
+    /** La recherche sans filtre (4.4.4) : chaque résultat dans son `itemSectionRenderer`, la carte du haut laissée. */
+    @Test fun unfilteredSearchReadsEachSectionAndDropsTheTypeLabel() {
+        fun section(row: JSONObject) = JSONObject().put("itemSectionRenderer", JSONObject().put("contents", org.json.JSONArray(listOf(JSONObject().put("musicResponsiveListItemRenderer", row)))))
+        val video = songRow("aaaaaaaaaaa", "Song (Nightcore)", "MUSIC_VIDEO_TYPE_UGC", run("Video"), run(" • "), run("Uploader", "UCup"), run(" • "), run("1.3M views"))
+        val song = songRow("bbbbbbbbbbb", "Song", YTMusic.ATV, run("Song"), run(" • "), run("Artist", "UCart"))
+        val sections = org.json.JSONArray(
+            listOf(
+                JSONObject().put("itemSectionRenderer", JSONObject().put("contents", org.json.JSONArray(listOf(JSONObject().put("messageRenderer", JSONObject()))))),
+                JSONObject().put("musicCardShelfRenderer", JSONObject().put("contents", org.json.JSONArray(listOf(JSONObject().put("musicResponsiveListItemRenderer", video))))),
+                section(video),
+                section(song),
+            ),
+        )
+        val root = JSONObject().put(
+            "contents",
+            JSONObject().put(
+                "tabbedSearchResultsRenderer",
+                JSONObject().put("tabs", org.json.JSONArray(listOf(JSONObject().put("tabRenderer", JSONObject().put("content", JSONObject().put("sectionListRenderer", JSONObject().put("contents", sections))))))),
+            ),
+        )
+        val tracks = YTMusicParser.searchItems(root).mapNotNull { YTMusicParser.song(it, typeLabel = true) }
+        assertEquals(listOf("Uploader", "Artist"), tracks.map { it.channel })
+        assertEquals(listOf("UCup", "UCart"), tracks.map { it.artistId })
+        assertEquals(listOf("Song", "Song (Nightcore)"), YTMusicParser.officialFirst(tracks).map { it.title })
+    }
+
     @Test fun rowWithoutVideoIsSkipped() = assertNull(YTMusicParser.song(JSONObject().put("flexColumns", org.json.JSONArray())))
 
     // ---- la validation stricte de l'import

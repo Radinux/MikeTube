@@ -234,12 +234,14 @@ internal fun stripFeat(text: String) = GUEST.replace(FEAT.replace(text, ""), "")
 
 /**
  * Devine l'artiste et le titre. « Artiste - Topic » (YouTube Music) : la chaîne est l'artiste et le
- * titre est propre. Sinon, « Artiste - Titre (Official Video) » est découpé au tiret.
+ * titre est propre. Sinon, « Artiste - Titre (Official Video) » est découpé au tiret. [official] (4.4.4) : un
+ * morceau officiel de YouTube Music (ATV), dont l'artiste et le titre sont déjà les bons : pas de découpe (avant,
+ * « Titre - Remastered 2011 » devenait l'artiste « Titre »).
  */
-fun guessSong(title: String, channel: String): SongGuess {
+fun guessSong(title: String, channel: String, official: Boolean = false): SongGuess {
     val cleanTitle = NOISE.replace(title, "").replace("|", " ").trim()
     val artistFromChannel = cleanArtist(channel).removeSuffix("VEVO").removeSuffix(" Official").trim()
-    if (channel.endsWith("Topic")) return SongGuess(artistFromChannel, cleanTitle)
+    if (official || channel.endsWith("Topic")) return SongGuess(artistFromChannel, cleanTitle)
     val parts = DASH.split(cleanTitle, limit = 2)
     return if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
         SongGuess(stripFeat(parts[0]), parts[1].trim().trim('"', '«', '»', ' '))

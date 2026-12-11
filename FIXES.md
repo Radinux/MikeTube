@@ -4,6 +4,14 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.4: song search falls back to YouTube Music's unfiltered search when the Songs tab finds
+  nothing (nightcore, remixes, fan uploads that only exist as videos), official tracks (ATV) first. The unfiltered
+  response puts each result in its own `itemSectionRenderer` (checked on a live response) and starts the second
+  column with the result type (« Song • », « Video • »), dropped (`YTMusic.songs`, `YTMusicParser.searchItems`,
+  `song(typeLabel)`, `officialFirst`). Radios already took the official version of each entry (`counterpart`)
+  and replaced a non-official seed by its official track.
+- [x] MikeTune 4.4.4: lyrics of an official track (ATV) use its artist and title as they are. Before, a title like
+  « Song - Remastered 2011 » was split at the dash and « Song » was sent as the artist (`guessSong(official)`)
 - [x] MikeTube 4.1.1 / MikeTune 4.4.3 (user asked): the glass buttons (player controls, captions, top bar…) and
   the jelly cards press like the music player's buttons: pushed in as a whole with a light vibration, then a
   jelly rebound, fully visible even on a very quick tap. Before: squashed downwards like a drop

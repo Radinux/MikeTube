@@ -113,8 +113,18 @@ object YTMusic {
             ?: candidates.firstOrNull { item.durationSec > 0 && it.durationSec > 0 && kotlin.math.abs(it.durationSec - item.durationSec) <= 2 }
     }
 
-    suspend fun songs(query: String): List<VideoItem> =
-        search(query, Filter.Songs).mapNotNull { YTMusicParser.song(it) }.distinctBy { it.url }.also(::learnCovers)
+    /**
+     * Les morceaux : l'onglet Morceaux (les morceaux officiels, [ATV]). Rien (4.4.4 : un nightcore, un remix, une
+     * mise en ligne de fan, qui n'existent qu'en clip ou en vidéo) : la recherche sans filtre, ses morceaux
+     * officiels d'abord.
+     */
+    suspend fun songs(query: String): List<VideoItem> {
+        val songs = search(query, Filter.Songs).mapNotNull { YTMusicParser.song(it) }.distinctBy { it.url }
+        val found = songs.ifEmpty {
+            YTMusicParser.officialFirst(search(query, null).mapNotNull { YTMusicParser.song(it, typeLabel = true) }.distinctBy { it.url })
+        }
+        return found.also(::learnCovers)
+    }
 
     suspend fun videos(query: String): List<VideoItem> = search(query, Filter.Videos).mapNotNull { YTMusicParser.song(it) }.distinctBy { it.url }
 
@@ -175,8 +185,9 @@ object YTMusic {
         page.copy(songs = YTMusicParser.bestSongs(songs, browseId, page.mainAlbumIds, page.albums.mapNotNull { it.albumId }.toSet()))
     }
 
-    private suspend fun search(query: String, filter: Filter): List<JSONObject> =
-        YTMusicParser.searchItems(call("search", JSONObject().put("query", query).put("params", filter.params)))
+    /** [filter] null : tous les résultats (morceaux, clips, albums… mêlés). */
+    private suspend fun search(query: String, filter: Filter?): List<JSONObject> =
+        YTMusicParser.searchItems(call("search", JSONObject().put("query", query).apply { if (filter != null) put("params", filter.params) }))
 
     /** [android] : le client de l'appli Android de YouTube Music (seul à recevoir les paroles synchronisées). */
     internal suspend fun call(endpoint: String, body: JSONObject, android: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
@@ -222,12 +233,17 @@ internal object YTMusicParser {
     private val SIZE = Regex("=w\\d+-h\\d+")
     private const val SEPARATOR = " • "
 
+    /** Les morceaux officiels ([YTMusic.ATV]) d'abord, les clips et vidéos ensuite, chacun dans son ordre. */
+    fun officialFirst(tracks: List<VideoItem>): List<VideoItem> = tracks.sortedBy { if (it.musicType == YTMusic.ATV) 0 else 1 }
+
     /** Toutes les lignes de résultat d'une recherche (les étagères de l'onglet affiché). */
     fun searchItems(root: JSONObject): List<JSONObject> {
         val sections = root.path("contents", "tabbedSearchResultsRenderer")?.optJSONArray("tabs")?.optJSONObject(0)
             ?.path("tabRenderer", "content", "sectionListRenderer")?.optJSONArray("contents") ?: return emptyList()
+        // Sans filtre (4.4.4), chaque résultat est seul dans son `itemSectionRenderer` (la carte du meilleur
+        // résultat, `musicCardShelfRenderer`, est laissée : ses lignes n'ont pas un format sûr)
         return sections.objects().flatMap { section ->
-            section.path("musicShelfRenderer")?.optJSONArray("contents")?.objects()
+            (section.path("musicShelfRenderer") ?: section.path("itemSectionRenderer"))?.optJSONArray("contents")?.objects()
                 ?.mapNotNull { it.optJSONObject("musicResponsiveListItemRenderer") }.orEmpty()
         }
     }
@@ -243,9 +259,14 @@ internal object YTMusicParser {
         fallbackAlbum: String? = null,
         fallbackAlbumId: String? = null,
         fallbackCover: String? = null,
+        /** La recherche sans filtre : la deuxième colonne commence par le type (« Morceau • », « Vidéo • »), retiré. */
+        typeLabel: Boolean = false,
     ): VideoItem? {
-        val columns = item.optJSONArray("flexColumns")?.objects()?.map { it.path("musicResponsiveListItemFlexColumnRenderer", "text")?.optJSONArray("runs")?.objects().orEmpty() }
+        val raw = item.optJSONArray("flexColumns")?.objects()?.map { it.path("musicResponsiveListItemFlexColumnRenderer", "text")?.optJSONArray("runs")?.objects().orEmpty() }
             ?: return null
+        val columns = if (!typeLabel) raw else raw.mapIndexed { i, runs ->
+            if (i == 1 && runs.size > 2 && runs[1].optString("text") == SEPARATOR && runs[0].browseId() == null) runs.drop(2) else runs
+        }
         val titleRun = columns.firstOrNull()?.firstOrNull() ?: return null
         val watch = titleRun.path("navigationEndpoint", "watchEndpoint")
         val videoId = watch?.optString("videoId")?.ifEmpty { null }

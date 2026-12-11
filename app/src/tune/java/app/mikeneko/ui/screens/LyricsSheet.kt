@@ -124,7 +124,7 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
         value = null
         if (translateOn && lyricLines.isNotEmpty()) {
             // L'artiste et le titre : pour retrouver la chanson sur Genius (paroles asiatiques, 4.2.3)
-            val song = now?.let { guessSong(it.title, it.channel) }
+            val song = now?.let { n -> guessSong(n.title, n.channel, official = queue.any { it.url == n.url && it.musicType == app.mikeneko.data.YTMusic.ATV }) }
             value = app.mikeneko.data.LyricsTranslator.translate(lyricLines, target, song?.artist.orEmpty(), song?.track.orEmpty())
         }
     }
@@ -153,7 +153,7 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
             }
             d / 1000
         }
-        val guess = guessSong(track.title, track.channel)
+        val guess = guessSong(track.title, track.channel, official = queue.any { it.url == track.url && it.musicType == app.mikeneko.data.YTMusic.ATV })
         val local = app.mikeneko.data.LocalMusic.isLocal(track.url)
         val videoId = if (local) null else app.mikeneko.data.videoIdOf(track.url)
         // Un fichier téléchargé (4.1.0) : les paroles écrites dedans d'abord, sans réseau
