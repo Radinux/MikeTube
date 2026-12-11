@@ -21,3 +21,23 @@ class OfficialFirstTest {
         assertEquals(listOf(1, 3, 0, 2), YTMusicParser.officialFirst(list).map { it.title.drop(1).toInt() })
     }
 }
+
+/** La recherche : chaque clip officiel sous son morceau (4.4.5). */
+class WithClipsTest {
+    private fun item(id: String, title: String, artist: String, sec: Long, type: String) =
+        VideoItem(url = "https://www.youtube.com/watch?v=$id", title = title, channel = artist, thumbnail = null, durationSec = sec, musicType = type)
+
+    @Test fun clipGoesUnderItsSongByDurationEvenWithAnotherTitle() {
+        val song = item("MVNij6w8dJ4", "ループザルーム (avec Hatsune Miku)", "rusino", 135, YTMusic.ATV)
+        val other = item("_JeLNAjjBHw", "Confessions of a Rotten Girl", "SAWTOWNE", 207, YTMusic.ATV)
+        val clip = item("icBDYkfxpMs", "Looping the Rooms (feat. Hatsune Miku)", "rusino", 135, YTMusic.OMV)
+        val cover = item("ZbfTzlfIISg", "Looping the Rooms ENG Cover", "shuu sakurai", 135, "MUSIC_VIDEO_TYPE_UGC")
+        assertEquals(listOf("MVNij6w8dJ4", "icBDYkfxpMs", "_JeLNAjjBHw"), YTMusicParser.withClips(listOf(song, other), listOf(cover, clip)).map { videoIdOf(it.url) })
+    }
+
+    @Test fun clipsWithoutSongComeLast() {
+        val song = item("aaaaaaaaaaa", "A", "X", 100, YTMusic.ATV)
+        val alone = item("bbbbbbbbbbb", "B", "Y", 200, YTMusic.OMV)
+        assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb"), YTMusicParser.withClips(listOf(song), listOf(alone)).map { videoIdOf(it.url) })
+    }
+}

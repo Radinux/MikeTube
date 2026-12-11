@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.5: the official music video of a song could never be found: the Songs search only returns
+  album tracks (ATV), and the video (OMV) can have another sound, cover and title (e.g. a Japanese album title
+  and an English video title). The Songs search now also asks YouTube Music's Videos tab (in parallel) and puts
+  each official music video right under its song (same artist, and same title or duration within 2 s); official
+  videos without a song come last (5 at most). They are labelled « Music video » in track rows
+  (`Music.search`, `YTMusicParser.withClips`, `TrackRow`)
 - [x] MikeTune 4.4.4: artists saved in MikeTune showed up in MikeTube's subscriptions. Following an artist on
   YouTube is a channel subscription: the artist sync subscribed the account to each MikeTune artist, and
   MikeTube's subscription sync brought them in (and MikeTube's channels could come back as MikeTune artists).

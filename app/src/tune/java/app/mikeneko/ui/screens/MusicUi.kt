@@ -461,7 +461,12 @@ fun TrackRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOf(track.channel, formatDuration(track.durationSec)).filter { it.isNotBlank() }.joinToString(" · "),
+                // Le clip officiel (4.4.5) : dit, pour le distinguer du morceau de l'album juste au-dessus
+                listOfNotNull(
+                    stringResource(R.string.music_clip).takeIf { track.musicType == app.mikeneko.data.YTMusic.OMV },
+                    track.channel,
+                    formatDuration(track.durationSec),
+                ).filter { it.isNotBlank() }.joinToString(" · "),
                 color = Pelage.Gris,
                 fontSize = 12.sp,
                 maxLines = 1,

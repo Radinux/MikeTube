@@ -34,6 +34,9 @@ object YTMusic {
     /** Le morceau officiel (celui de l'album, image carrée de la pochette). */
     const val ATV = "MUSIC_VIDEO_TYPE_ATV"
 
+    /** Le clip officiel (sur la chaîne de l'artiste ; parfois un autre son, une autre pochette, un autre titre). */
+    const val OMV = "MUSIC_VIDEO_TYPE_OMV"
+
     /** Les filtres de la recherche (les « params » de YouTube Music, un par onglet). */
     enum class Filter(val params: String) {
         Songs("EgWKAQIIAWoMEA4QChADEAQQCRAF"),
@@ -232,6 +235,31 @@ internal object YTMusicParser {
     private val DURATION = Regex("^\\d{1,2}(:\\d{2}){1,2}$")
     private val SIZE = Regex("=w\\d+-h\\d+")
     private const val SEPARATOR = " • "
+
+    /**
+     * La recherche de morceaux avec les clips officiels (4.4.5) : chaque clip juste sous son morceau (même artiste,
+     * même titre ou même durée à 2 s près), les clips sans morceau à la fin. Avant, seuls les morceaux de l'onglet
+     * Morceaux sortaient : le clip d'une chanson (son son, sa pochette) ne se trouvait jamais.
+     */
+    fun withClips(songs: List<VideoItem>, clips: List<VideoItem>, maxAlone: Int = 5): List<VideoItem> {
+        val left = clips.filter { it.musicType == YTMusic.OMV && songs.none { s -> s.url == it.url } }.distinctBy { it.url }.toMutableList()
+        fun twin(song: VideoItem): VideoItem? {
+            val artist = folded(song.channel)
+            if (artist.isEmpty()) return null
+            val key = titleKey(song.title)
+            return left.firstOrNull { clip ->
+                val by = folded(clip.channel)
+                by.isNotEmpty() && (by.contains(artist) || artist.contains(by)) &&
+                    (titleKey(clip.title) == key || song.durationSec > 0 && clip.durationSec > 0 && kotlin.math.abs(song.durationSec - clip.durationSec) <= 2)
+            }
+        }
+        val out = ArrayList<VideoItem>(songs.size + left.size)
+        for (song in songs) {
+            out += song
+            twin(song)?.let { out += it; left -= it }
+        }
+        return out + left.take(maxAlone)
+    }
 
     /** Les morceaux officiels ([YTMusic.ATV]) d'abord, les clips et vidéos ensuite, chacun dans son ordre. */
     fun officialFirst(tracks: List<VideoItem>): List<VideoItem> = tracks.sortedBy { if (it.musicType == YTMusic.ATV) 0 else 1 }

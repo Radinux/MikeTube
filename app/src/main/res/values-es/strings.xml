@@ -903,6 +903,7 @@
     <string name="yt_account_section">Cuenta de YouTube</string>
     <string name="yt_sign_in">Iniciar sesión en YouTube</string>
     <string name="yt_sign_in_text_tube">Sincroniza tus suscripciones, Me gusta, Ver más tarde y listas con tu cuenta, y recibe sus recomendaciones</string>
+    <string name="music_clip">Videoclip</string>
     <string name="yt_sign_in_text_tune">Sincroniza tus canciones favoritas, listas y álbumes con tu cuenta, y recibe sus recomendaciones</string>
     <string name="yt_warning_title">Antes de iniciar sesión</string>
     <string name="yt_warning_text">YouTube no permite que las apps no oficiales usen una cuenta. Iniciar sesión aquí va contra sus condiciones: YouTube puede suspender o cerrar tu cuenta. Es bajo tu propio riesgo; una cuenta secundaria es más segura.</string>

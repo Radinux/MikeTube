@@ -883,6 +883,7 @@
     <string name="yt_account_section">YouTubeアカウント</string>
     <string name="yt_sign_in">YouTubeにログイン</string>
     <string name="yt_sign_in_text_tube">登録チャンネル、高く評価した動画、後で見る、再生リストをアカウントと同期し、おすすめも受け取ります</string>
+    <string name="music_clip">MV</string>
     <string name="yt_sign_in_text_tune">お気に入りの曲、再生リスト、アルバムをアカウントと同期し、おすすめも受け取ります</string>
     <string name="yt_warning_title">ログインする前に</string>
     <string name="yt_warning_text">YouTubeは非公式アプリでのアカウント使用を認めていません。ここでのログインは利用規約に反し、アカウントが停止または削除される可能性があります。自己責任でご利用ください。サブアカウントの方が安全です。</string>

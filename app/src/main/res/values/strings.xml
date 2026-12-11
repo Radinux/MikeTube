@@ -903,6 +903,7 @@
     <string name="yt_account_section">YouTube account</string>
     <string name="yt_sign_in">Sign in to YouTube</string>
     <string name="yt_sign_in_text_tube">Sync your subscriptions, likes, Watch later and playlists with your account, and get its recommendations</string>
+    <string name="music_clip">Music video</string>
     <string name="yt_sign_in_text_tune">Sync your liked songs, playlists and albums with your account, and get its recommendations</string>
     <string name="yt_warning_title">Before you sign in</string>
     <string name="yt_warning_text">YouTube doesn\'t allow unofficial apps to use an account. Signing in here goes against its terms: YouTube may suspend or close your account. It\'s at your own risk; a secondary account is safer.</string>

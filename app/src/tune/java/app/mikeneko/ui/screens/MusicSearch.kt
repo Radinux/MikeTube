@@ -49,9 +49,9 @@ internal fun MusicSearchContent(state: MusicState) {
     val now by PlayerHolder.nowPlaying.collectAsState()
 
     // (produceState garde sa valeur quand les clés changent : on repart à chaque fois du cache)
-    val songs by produceState(initialValue = query?.let { Music.cachedSongs(it) }, query, kind) {
-        value = query?.let { Music.cachedSongs(it) }
-        if (query != null && kind == MusicKind.Songs && value == null) value = runCatching { Music.songs(query) }.getOrDefault(emptyList())
+    val songs by produceState(initialValue = query?.let { Music.cachedSearch(it) }, query, kind) {
+        value = query?.let { Music.cachedSearch(it) }
+        if (query != null && kind == MusicKind.Songs && value == null) value = runCatching { Music.search(query) }.getOrDefault(emptyList())
     }
     val collections by produceState(initialValue = query?.let { Music.cachedCollections(it, kind) }, query, kind) {
         value = query?.let { Music.cachedCollections(it, kind) }

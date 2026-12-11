@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.core.text.HtmlCompat
 import app.mikeneko.R
 import app.mikeneko.data.YouTubeRepository.localized
+import kotlinx.coroutines.async
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
@@ -81,6 +82,18 @@ object Music {
     }
 
     fun cachedSongs(query: String): List<VideoItem>? = songs.peek(query)
+    fun cachedSearch(query: String): List<VideoItem>? = searches.peek(query)
+
+    private val searches = TimedCache<List<VideoItem>>(10 * 60_000L)
+
+    /** La recherche de l'onglet Morceaux (4.4.5) : les morceaux et, sous chacun, son clip officiel. */
+    suspend fun search(query: String): List<VideoItem> = searches.get(query) {
+        kotlinx.coroutines.coroutineScope {
+            val clips = async { runCatching { YTMusic.videos(query) }.getOrDefault(emptyList()) }
+            val found = songs(query)
+            YTMusicParser.withClips(found, clips.await())
+        }
+    }
     fun cachedCollections(query: String, kind: MusicKind): List<MusicCollection>? = collections.peek("${kind.name}:$query")
     fun cachedArtists(query: String): List<ChannelItem>? = artists.peek(query)
 
