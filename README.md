@@ -82,7 +82,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 ### MikeTune 4.3 · MikeTube 4.1
 
 - **Optional YouTube account** (Settings › YouTube account), synced both ways. MikeTube: subscriptions, liked
-  videos, Watch later and playlists. MikeTune: liked songs, playlists, saved albums and artists. What you add
+  videos, Watch later and playlists. MikeTune: liked songs, playlists and saved albums (artists stay in the app: following an
+  artist on YouTube is a channel subscription, it would mix them with the video subscriptions). What you add
   or remove in the app goes to your account, and what changes on your account comes back to the app. Once
   signed in, the video home and the music « For you » come from your account's recommendations.
 - Read the warning before signing in: YouTube doesn't allow unofficial apps to use an account, and it may

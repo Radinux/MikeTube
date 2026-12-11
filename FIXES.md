@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.4: artists saved in MikeTune showed up in MikeTube's subscriptions. Following an artist on
+  YouTube is a channel subscription: the artist sync subscribed the account to each MikeTune artist, and
+  MikeTube's subscription sync brought them in (and MikeTube's channels could come back as MikeTune artists).
+  MikeTune no longer syncs artists with the account (`AccountSync.run`); they stay in the app (and its GitHub
+  sync). Subscriptions already made are left alone (the app can't tell them from ones made on YouTube):
+  unsubscribing in MikeTube removes them from the account and no longer touches MikeTune's artists.
 - [x] MikeTune 4.4.4: song search falls back to YouTube Music's unfiltered search when the Songs tab finds
   nothing (nightcore, remixes, fan uploads that only exist as videos), official tracks (ATV) first. The unfiltered
   response puts each result in its own `itemSectionRenderer` (checked on a live response) and starts the second

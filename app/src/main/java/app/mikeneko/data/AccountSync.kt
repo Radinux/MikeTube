@@ -83,7 +83,7 @@ private const val MAX_ERASED = 500
     }
 
     private fun watched(context: Context): List<StateFlow<*>> =
-        if (BuildConfig.MUSIC) listOf(Favorites.get(context).items, Playlists.get(context).items, MusicLibrary.get(context).albums, MusicLibrary.get(context).artists)
+        if (BuildConfig.MUSIC) listOf(Favorites.get(context).items, Playlists.get(context).items, MusicLibrary.get(context).albums)
         else listOf(SubscriptionStore.get(context).items, VideoLibrary.get(context).liked, VideoLibrary.get(context).later, Playlists.videos(context).items)
 
     /** Synchro complète maintenant (sans attendre). */
@@ -117,7 +117,9 @@ private const val MAX_ERASED = 500
             sync(context, full, Lists.likedSongs(favorites))
             val library = MusicLibrary.get(context)
             sync(context, full, Lists.albums(library))
-            sync(context, full, Lists.artists(library))
+            // Plus les artistes (4.4.4) : sur YouTube, suivre un artiste, c'est s'abonner à sa chaîne. Les artistes
+            // de MikeTune devenaient des abonnements, qui arrivaient dans ceux de MikeTube (et les chaînes suivies
+            // dans MikeTube pouvaient arriver comme artistes). Les artistes restent ceux de MikeTune.
             playlists(context, full, Playlists.get(context), music = true)
         } else {
             sync(context, full, Lists.subscriptions(SubscriptionStore.get(context)))
@@ -361,16 +363,6 @@ private const val MAX_ERASED = 500
             addRemote = { _, album -> Remote.saveAlbum(album, true) },
             removeRemote = { key -> library.albums.value.firstOrNull { it.albumId == key }.let { Remote.saveAlbum(it ?: MusicCollection(url = "", title = "", artist = "", thumbnail = null, albumId = key), false) } },
         )
-
-        fun artists(library: MusicLibrary) = SyncList(
-            id = "artistes",
-            local = { library.artists.value.filter { it.channelId?.startsWith("UC") == true }.associateBy { it.channelId!! } },
-            remote = { Remote.artists().associateBy { it.channelId!! } },
-            addLocal = { library.addAll(emptyList(), it) },
-            removeLocal = { keys -> library.remove(library.artists.value.filter { it.channelId in keys }.mapTo(HashSet()) { library.artistKey(it) }) },
-            addRemote = { key, _ -> Remote.subscribe(key, true) },
-            removeRemote = { key -> Remote.subscribe(key, false) },
-        )
     }
 
     /** Ce qu'on lit et écrit sur le compte. */
@@ -390,11 +382,6 @@ private const val MAX_ERASED = 500
                 AccountParser.find(root, "musicTwoRowItemRenderer").mapNotNull { MusicAccountParser.album(it) } +
                     AccountParser.find(root, "musicResponsiveListItemRenderer").mapNotNull { YTMusicParser.album(it) }
             }.filter { it.albumId != null }.distinctBy { it.albumId }
-
-        suspend fun artists(): List<ChannelItem> =
-            pages(music = true, JSONObject().put("browseId", "FEmusic_library_corpus_artists")) { root ->
-                AccountParser.find(root, "musicResponsiveListItemRenderer").mapNotNull { YTMusicParser.artist(it) }
-            }.distinctBy { it.channelId }
 
         suspend fun ownPlaylists(): Map<String, String> =
             AccountParser.ownPlaylists(YouTubeAccount.call("playlist/get_add_to_playlist", JSONObject().put("videoIds", JSONArray().put(ANY_VIDEO))))

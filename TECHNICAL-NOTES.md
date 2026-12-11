@@ -1741,7 +1741,8 @@ page never wipes a library). A failed removal stays in the base and is tried aga
   (`like/like|removelike`), `VLWL` ↔ Watch later and playlists (`browse/edit_playlist`, `ACTION_ADD_VIDEO`,
   `ACTION_REMOVE_VIDEO_BY_VIDEO_ID`).
 - MikeTune: `VLLM` (music) ↔ favorites, `FEmusic_liked_albums` ↔ saved albums (saving = liking the album's
-  `OLAK5uy_` playlist), `FEmusic_library_corpus_artists` ↔ artists (subscriptions), playlists.
+  `OLAK5uy_` playlist), playlists. Artists are no longer synced (4.4.4): `FEmusic_library_corpus_artists` is the channel
+  subscriptions, so MikeTune artists became MikeTube subscriptions and back.
 - Playlists: each local playlist is linked to an account playlist (`liens:m|v`, local id → playlist id),
   created private (`playlist/create`, 50 videos per call), renamed (`ACTION_SET_PLAYLIST_NAME`) and deleted
   (`playlist/delete`); an unlinked local playlist first takes an unlinked account playlist of the same name.
