@@ -78,6 +78,9 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   the audio effect, and voices are a bit more forward in Slowed + Reverb.
 - MikeTune 4.4.3 · MikeTube 4.1.1: account sync fixes (deleted playlists no longer come back; MikeTune imports
   only the account's music playlists) and buttons that press in with a light vibration and a jelly rebound.
+- MikeTune 4.4.4: songs that only exist as videos (nightcore, remixes) are found again, official tracks first;
+  lyrics of official tracks use their real artist and title; artists are no longer synced with the account
+  (following an artist on YouTube is a channel subscription, they showed up in MikeTube's subscriptions).
 
 ### MikeTune 4.3 · MikeTube 4.1
 
