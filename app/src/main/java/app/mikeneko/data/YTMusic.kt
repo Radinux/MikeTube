@@ -29,6 +29,7 @@ object YTMusic {
     private const val BASE = "https://music.youtube.com/youtubei/v1/"
     private const val CLIENT_VERSION = "1.20241127.01.00"
     private const val ANDROID_VERSION = "7.27.52"
+    private const val WEB_VERSION = "2.20241126.01.00"
     private val JSON = "application/json".toMediaType()
 
     /** Le morceau officiel (celui de l'album, image carrée de la pochette). */
@@ -185,7 +186,34 @@ object YTMusic {
         }
         val songs = page.songs + all + fromAlbums
         learnCovers(songs)
-        page.copy(songs = YTMusicParser.bestSongs(songs, browseId, page.mainAlbumIds, page.albums.mapNotNull { it.albumId }.toSet()))
+        page.copy(
+            songs = YTMusicParser.bestSongs(songs, browseId, page.mainAlbumIds, page.albums.mapNotNull { it.albumId }.toSet()),
+            avatar = runCatching { channelAvatar(browseId) }.getOrNull() ?: page.avatar,
+        )
+    }
+
+    /**
+     * La photo de profil de la chaîne YouTube d'un artiste (4.4.5). L'image de YouTube Music est souvent la pochette
+     * d'un album (artiste dont la page est la chaîne « - Topic » : rusino, « FOUND FOOTAGE ») ; la chaîne, elle,
+     * a la photo choisie par l'artiste (pour une chaîne « - Topic », celle de sa vraie chaîne).
+     */
+    private suspend fun channelAvatar(channelId: String): String? = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("browseId", channelId).put(
+            "context",
+            JSONObject().put("client", JSONObject().put("clientName", "WEB").put("clientVersion", WEB_VERSION).put("hl", AppLocale.language()).put("gl", AppLocale.region())),
+        )
+        val request = Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false")
+            .post(body.toString().toRequestBody(JSON))
+            .header("Origin", "https://www.youtube.com")
+            .header("User-Agent", NewPipeDownloader.USER_AGENT)
+            .header("X-YouTube-Client-Name", "1")
+            .header("X-YouTube-Client-Version", WEB_VERSION)
+            .build()
+        NewPipeDownloader.client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            YTMusicParser.channelAvatar(JSONObject(response.body!!.string()))
+        }
     }
 
     /** [filter] null : tous les résultats (morceaux, clips, albums… mêlés). */
@@ -260,6 +288,11 @@ internal object YTMusicParser {
         }
         return out + left.take(maxAlone)
     }
+
+    /** La photo de profil d'une chaîne (`browse` du client WEB, `channelMetadataRenderer`), en 544 px. */
+    fun channelAvatar(root: JSONObject): String? =
+        root.path("metadata", "channelMetadataRenderer", "avatar")?.optJSONArray("thumbnails")?.objects()?.lastOrNull()
+            ?.optString("url")?.ifEmpty { null }?.replace(Regex("=s\\d+"), "=s544")
 
     /** Les morceaux officiels ([YTMusic.ATV]) d'abord, les clips et vidéos ensuite, chacun dans son ordre. */
     fun officialFirst(tracks: List<VideoItem>): List<VideoItem> = tracks.sortedBy { if (it.musicType == YTMusic.ATV) 0 else 1 }

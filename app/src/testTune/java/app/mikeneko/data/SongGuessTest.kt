@@ -41,3 +41,17 @@ class WithClipsTest {
         assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb"), YTMusicParser.withClips(listOf(song), listOf(alone)).map { videoIdOf(it.url) })
     }
 }
+
+/** La photo d'un artiste : celle de sa chaîne YouTube (4.4.5). */
+class ChannelAvatarTest {
+    @Test fun channelMetadataAvatarIn544() {
+        val root = org.json.JSONObject().put(
+            "metadata",
+            org.json.JSONObject().put(
+                "channelMetadataRenderer",
+                org.json.JSONObject().put("avatar", org.json.JSONObject().put("thumbnails", org.json.JSONArray().put(org.json.JSONObject().put("url", "https://yt3.googleusercontent.com/abc=s900-c-k-c0x00ffffff-no-rj")))),
+            ),
+        )
+        assertEquals("https://yt3.googleusercontent.com/abc=s544-c-k-c0x00ffffff-no-rj", YTMusicParser.channelAvatar(root))
+    }
+}

@@ -236,7 +236,12 @@ private fun ArtistContent(state: MusicState, artist: ChannelItem) {
         pageDone = true
     }
     val name = cleanArtist(artist.name)
-    val avatar = artist.avatar ?: page?.avatar
+    // La photo de la page d'abord (4.4.5 : celle de sa chaîne) ; un artiste gardé la retient
+    val avatar = page?.avatar ?: artist.avatar
+    LaunchedEffect(id, page?.avatar) {
+        val fresh = page?.avatar
+        if (id != null && fresh != null && fresh != artist.avatar) app.mikeneko.data.MusicLibrary.get(context).updateAvatar(id, fresh)
+    }
     val songs by produceState(initialValue = page?.songs?.ifEmpty { null } ?: Music.cachedSongs(name)?.let { byArtist(it, name) }, name, page, pageDone) {
         page?.songs?.ifEmpty { null }?.let { value = it; return@produceState }
         if (!pageDone) return@produceState // la page est en route

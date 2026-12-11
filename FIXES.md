@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.5: an artist's picture could be an album cover. YouTube Music's artist page for some artists
+  is their auto-generated « - Topic » channel, whose header image is an album cover (rusino: the « FOUND FOOTAGE »
+  single). The artist page now uses the profile picture of the artist's YouTube channel (WEB `browse`,
+  `channelMetadataRenderer.avatar`: for a Topic channel, the picture of the artist's own channel), YouTube Music's
+  image only as a fallback; a saved artist keeps the new picture (`YTMusic.channelAvatar`,
+  `MusicLibrary.updateAvatar`)
 - [x] MikeTune 4.4.5: the official music video of a song could never be found: the Songs search only returns
   album tracks (ATV), and the video (OMV) can have another sound, cover and title (e.g. a Japanese album title
   and an English video title). The Songs search now also asks YouTube Music's Videos tab (in parallel) and puts

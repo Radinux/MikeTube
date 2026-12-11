@@ -38,6 +38,13 @@ class MusicLibrary private constructor(context: Context) {
         return added
     }
 
+    /** La photo d'un artiste gardé, mise à jour (4.4.5 : la photo de sa chaîne, plus la pochette de YouTube Music). */
+    fun updateAvatar(channelId: String, avatar: String) {
+        if (_artists.value.none { it.channelId == channelId && it.avatar != avatar }) return
+        _artists.value = _artists.value.map { if (it.channelId == channelId) it.copy(avatar = avatar) else it }
+        save()
+    }
+
     /** Retire d'un coup les albums et artistes de clés [keys] ([albumKey], [artistKey] ; sélection, 3.1.1). */
     fun remove(keys: Set<String>) {
         val albums = _albums.value.filterNot { albumKey(it) in keys }
