@@ -195,7 +195,7 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                                     lyricLines.forEachIndexed { i, line ->
                                         Text(line, color = Pelage.Texte, fontSize = 17.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
                                         roman?.getOrNull(i)?.let { Romanized(it, Pelage.Texte.copy(alpha = 0.6f), 13.sp) }
-                                        translated?.getOrNull(i)?.let { Translated(it, Pelage.RouxClair.copy(alpha = 0.75f), 13.sp) }
+                                        translated?.getOrNull(i)?.takeIf { it.isNotBlank() }?.let { Translated(it, Pelage.RouxClair.copy(alpha = 0.75f), 13.sp) }
                                     }
                                 }
                                 else -> EmptyCat(stringResource(R.string.lyrics_instrumental), stringResource(R.string.lyrics_instrumental_text), Modifier.align(Alignment.Center))
@@ -345,7 +345,7 @@ private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List
                         fontWeight = FontWeight.ExtraBold,
                     )
                     roman?.getOrNull(index)?.let { Romanized(it, color.copy(alpha = color.alpha * 0.75f), if (active) 15.sp else 14.sp) }
-                    translated?.getOrNull(index)?.let { Translated(it, color.copy(alpha = color.alpha * 0.6f), if (active) 15.sp else 14.sp) }
+                    translated?.getOrNull(index)?.takeIf { it.isNotBlank() }?.let { Translated(it, color.copy(alpha = color.alpha * 0.6f), if (active) 15.sp else 14.sp) }
                 }
             }
         }

@@ -4,6 +4,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.5: Genius translations were wrong when our lyrics split a Genius line into several lines
+  (YouTube Music's lyrics write « くりかえす » or « ふらくたる » alone four times where Genius has one line): each
+  piece looked enough like the whole line to take its whole translation (« 'Round and 'round » under every
+  « くりかえす »), so two versions of the same song (album track, official video) showed different translations.
+  Now consecutive lines that make up a Genius line get its translation once (under the first, nothing under the
+  others), a line only takes the translation of a Genius line of similar length, and a section split into more
+  lines than its translation puts one translated line at the start of each repetition (`GeniusLyrics.align`)
 - [x] MikeTune 4.4.5: an artist's picture could be an album cover. YouTube Music's artist page for some artists
   is their auto-generated « - Topic » channel, whose header image is an album cover (rusino: the « FOUND FOOTAGE »
   single). The artist page now uses the profile picture of the artist's YouTube channel (WEB `browse`,

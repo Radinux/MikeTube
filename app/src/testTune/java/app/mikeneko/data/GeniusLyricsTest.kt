@@ -64,4 +64,21 @@ class GeniusLyricsTest {
         val out = GeniusLyrics.align(ours, GeniusLyrics.pair(a, b), GeniusLyrics.blocks(a, b))
         assertEquals(listOf("Spinning round", "Round and round", "Dizzy", "Fracturing", null, "Spinning round", "Round and round", "Dizzy", "Fracturing"), out)
     }
+
+    @Test
+    fun aSectionSplitInMoreLinesGetsOneTranslationPerRepetition() {
+        // Les paroles de YouTube Music : le même refrain en 10 lignes, « くりかえす » et « ふらくたる » seuls quatre fois
+        val a = listOf(GeniusLyrics.Section("[Chorus]", listOf("くるくるくるくる", "くりかえす、くりかえす", "くりかえす、くりかえす", "ふらふらふらふら", "ふらくたる、ふらくたる", "ふらくたる、ふらくたる")))
+        val b = listOf(GeniusLyrics.Section("[Chorus]", listOf("Spinning round", "Round and round", "Dizzy", "Fracturing")), GeniusLyrics.Section("[Outro]", listOf("x")))
+        val ours = listOf("出口はまだなの?", "くるくるくるくる", "くりかえす", "くりかえす", "くりかえす", "くりかえす", "ふらふらふらふら", "ふらくたる", "ふらくたる", "ふらくたる", "ふらくたる", "♪")
+        val out = GeniusLyrics.align(ours, GeniusLyrics.pair(a, b), GeniusLyrics.blocks(a, b))
+        assertEquals(listOf(null, "Spinning round", "Round and round", "", "", "", "Dizzy", "Fracturing", "", "", "", null), out)
+    }
+
+    @Test
+    fun aGeniusLineSplitInOursIsTranslatedOnceNotUnderEachPiece() {
+        val pairs = listOf("ふらくたる、ふらくたる、ふらくたる、ふらくたる" to "Dazed and fracturing", "空回るソウト" to "Spinning in vain")
+        val out = GeniusLyrics.align(listOf("ふらくたる", "ふらくたる", "ふらくたる", "ふらくたる", "空回るソウト"), pairs)
+        assertEquals(listOf("Dazed and fracturing", "", "", "", "Spinning in vain"), out)
+    }
 }
