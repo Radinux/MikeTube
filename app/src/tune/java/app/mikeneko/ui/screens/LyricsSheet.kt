@@ -137,6 +137,9 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.mikeneko.data.Romanizer.romanize(lyricLines) }
         }
     }
+    // Les lignes que Genius écrit en une seule (« くりかえす » seul quatre fois chez YouTube Music) : réunies en une
+    // ligne, avec sa traduction, comme dans les paroles qui l'écrivent ainsi (4.4.6)
+    val shown = remember(found, lyricLines, translated, roman) { app.mikeneko.data.LyricsJoin.join(found, lyricLines, translated, roman) }
     val track = now
     LaunchedEffect(track?.url, visible) {
         if (!visible || track == null) return@LaunchedEffect
@@ -188,14 +191,14 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
                                 Modifier.align(Alignment.Center),
                             )
                             is LyricsState.Found -> when {
-                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(s.lyrics, roman, translated, offset, adjusting, ::shift)
+                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(shown.lyrics ?: s.lyrics, shown.roman, shown.translated, offset, adjusting, ::shift)
                                 !s.lyrics.plain.isNullOrBlank() -> Column(
                                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
                                 ) {
-                                    lyricLines.forEachIndexed { i, line ->
+                                    shown.lines.forEachIndexed { i, line ->
                                         Text(line, color = Pelage.Texte, fontSize = 17.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
-                                        roman?.getOrNull(i)?.let { Romanized(it, Pelage.Texte.copy(alpha = 0.6f), 13.sp) }
-                                        translated?.getOrNull(i)?.takeIf { it.isNotBlank() }?.let { Translated(it, Pelage.RouxClair.copy(alpha = 0.75f), 13.sp) }
+                                        shown.roman?.getOrNull(i)?.let { Romanized(it, Pelage.Texte.copy(alpha = 0.6f), 13.sp) }
+                                        shown.translated?.getOrNull(i)?.takeIf { it.isNotBlank() }?.let { Translated(it, Pelage.RouxClair.copy(alpha = 0.75f), 13.sp) }
                                     }
                                 }
                                 else -> EmptyCat(stringResource(R.string.lyrics_instrumental), stringResource(R.string.lyrics_instrumental_text), Modifier.align(Alignment.Center))

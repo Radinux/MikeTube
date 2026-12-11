@@ -55,3 +55,24 @@ class ChannelAvatarTest {
         assertEquals("https://yt3.googleusercontent.com/abc=s544-c-k-c0x00ffffff-no-rj", YTMusicParser.channelAvatar(root))
     }
 }
+
+/** Les lignes coupées réunies à l'affichage (4.4.6). */
+class LyricsJoinTest {
+    @Test fun splitLinesAreJoinedUnderTheirTranslation() {
+        val lines = listOf("くるくるくるくる", "くりかえす", "くりかえす", "くりかえす", "くりかえす", "♪")
+        val translated = listOf("Spinning", "Round and round", "", "", "", null)
+        val roman = listOf("kurukuru", "kurikaesu", "kurikaesu", "kurikaesu", "kurikaesu", null)
+        val synced = lines.mapIndexed { i, t -> LyricLine(i * 1000L, t) }
+        val shown = LyricsJoin.join(Lyrics(synced, null, false), lines, translated, roman)
+        assertEquals(listOf("くるくるくるくる", "くりかえす、くりかえす、くりかえす、くりかえす", "♪"), shown.lines)
+        assertEquals(listOf(0L, 1000L, 5000L), shown.lyrics!!.synced.map { it.timeMs })
+        assertEquals(listOf("Spinning", "Round and round", null), shown.translated)
+        assertEquals("kurikaesu, kurikaesu, kurikaesu, kurikaesu", shown.roman!![1])
+    }
+
+    @Test fun nothingToJoinKeepsEverything() {
+        val lines = listOf("a", "b")
+        val shown = LyricsJoin.join(null, lines, listOf("x", null), null)
+        assertEquals(lines, shown.lines)
+    }
+}

@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.7: with the translation on, lines that Genius writes as one (YouTube Music's « くりかえす »
+  alone four times) are shown joined on one line (« くりかえす、くりかえす、… », at the first one's time) with its
+  translation and romanization, as in lyrics that write it that way. Before (4.4.6), the translation sat under
+  the first piece and the others stayed bare, so the album track and the official video still read differently
+  (`LyricsJoin`)
 - [x] MikeTune 4.4.5: Genius translations were wrong when our lyrics split a Genius line into several lines
   (YouTube Music's lyrics write « くりかえす » or « ふらくたる » alone four times where Genius has one line): each
   piece looked enough like the whole line to take its whole translation (« 'Round and 'round » under every
