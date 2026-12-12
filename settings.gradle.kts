@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Mikeneko"
 include(":app")
+// La version Linux de MikeTune (prototype) : Compose Desktop, mêmes fichiers YouTube que l'appli
+include(":desktop")

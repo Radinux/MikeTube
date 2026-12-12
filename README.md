@@ -63,6 +63,18 @@ lives in both repositories, [Radinux/MikeTune](https://github.com/Radinux/MikeTu
 Official APKs are signed with the key whose SHA-256 fingerprint is
 `0F:0B:6E:19:0A:E7:2C:34:63:A0:20:03:61:12:9D:54:F9:F4:B8:6B:CF:DC:70:8A:09:99:3B:03:A7:96:83:DC`.
 
+### MikeTune for Linux (prototype)
+
+A desktop version of MikeTune lives in `desktop/` (Compose Desktop). It searches YouTube Music, plays a song
+followed by its mix, keeps Favorites and playlists, imports a `.mikeneko` backup from the phone, and answers the
+keyboard's media keys and the desktop's media widget (MPRIS). Sound goes through GStreamer (`gstreamer`,
+`gst-plugins-good`, `gst-libav`).
+
+```sh
+./gradlew :desktop:run              # try it
+./gradlew :desktop:installLinux     # install it in ~/.local/share, with a menu entry
+```
+
 ## 🎌 What's new ⸜(｡˃ ᵕ ˂ )⸝♡
 
 ### MikeTune 4.4

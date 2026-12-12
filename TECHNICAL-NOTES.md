@@ -1763,3 +1763,30 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   files in `cacheDir/pochettes_voiture`, 400 max). Apps not installed from a store only show up in the car once
   the car app's developer settings allow unknown sources.
 
+## MikeTune for Linux (`desktop/`, prototype)
+
+- **One codebase, no copies.** `desktop/build.gradle.kts` compiles a list of files from `app/src/main/java` as they
+  are (`shared`: YTMusic, YouTubeRepository, Models, MusicIds, NewPipeDownloader, YouTubeFrench, Cache, MkIcons).
+  A file only goes in that list if it has no Android import. `MusicIds.kt` was split out of `Music.kt` for that
+  (video ids, `sameTrack`, `folded`, `cleanArtist`, `MusicCollection`), same package, so the app saw no change.
+- **What Android provides is replaced by a desktop file with the same name and API**, in
+  `desktop/src/main/kotlin/app/mikeneko/desktop/platform/`: `AppLocale` (system language; texts read from the app's
+  `strings.xml`) and `AlbumArt` (no-op). The Kotlin package is the Android one; only the folder differs. The
+  `sourceSets` include filter applies to every source dir, so desktop code must stay under `app/mikeneko/desktop/`.
+- **`R` is generated** (`desktopR` task): one number per string and plurals name of `values/strings.xml`; the four
+  `strings.xml` files and the M+ Rounded fonts are copied into the resources. New strings in the app are available
+  on the desktop without doing anything.
+- **Sound:** GStreamer `playbin` through gst1-java-core (JNA), audio only, the NewPipe user agent set on the HTTP
+  source (`SOURCE_SETUP`). Same stream choice as the app (`Streams.best`: original track, no DRC, Opus first).
+- **Queue and mix:** `Playback` (StateFlows). A song started alone is followed by `YTMusic.radio`, extended when
+  three songs remain.
+- **Library:** `~/.local/share/MikeTune/library.json` (Favorites, playlists). Import reads `data.json` of a
+  `.mikeneko` backup (favorites, musicPlaylists; playlists merged by name).
+- **MPRIS** (dbus-java, native unix socket): bus name `org.mpris.MediaPlayer2.miketune`, `Properties` implemented by
+  hand, `PropertiesChanged` sent on track / state changes. `Quit` exits through the Swing thread: calling
+  `exitProcess` from the D-Bus thread hangs. The window close also calls `exitProcess` (D-Bus and GStreamer threads
+  keep the JVM alive).
+- **Checks without a window:** `--check [query]` (search, stream, silent GStreamer playback, mix) and
+  `--snapshot file.png [query]` (the UI rendered off screen with a demo library in a temp folder).
+- **Not there yet:** account sign-in and sync, lyrics, album / artist pages, equalizer, gapless (`ABOUT_TO_FINISH`
+  is the GStreamer hook for it), packaging beyond `createDistributable` / `installLinux`.

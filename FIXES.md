@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux, prototype (user asked): `desktop/` module, Compose Desktop. Reuses the app's YouTube /
+  YouTube Music files, texts (4 languages), fonts and icons as they are; GStreamer for sound, MPRIS for media
+  keys, Favorites and playlists in `~/.local/share/MikeTune`, `.mikeneko` import. `MusicIds.kt` split out of
+  `Music.kt` (no Android in it). See TECHNICAL-NOTES « MikeTune for Linux »
 - [x] MikeTune 4.4.9 (user report: songs added on the account landed at the bottom of a 207-track playlist,
   so adding them again only said « already in »): songs and likes the account sync brings in now go to the top,
   like an add made in the app (playlist additions reversed, the account lists them oldest first; liked songs
