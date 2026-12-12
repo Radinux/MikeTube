@@ -223,7 +223,8 @@ private const val MAX_ERASED = 500
                 id = "pl:$id",
                 local = { store.get(playlist.id)?.items.orEmpty().filter { youTubeId(it.url) != null }.associateBy { youTubeId(it.url)!! } },
                 remote = { Remote.playlistItems(id, music).associateBy { videoIdOf(it.url)!! } },
-                addLocal = { items -> store.get(playlist.id)?.let { p -> store.setItems(p.id, p.items + items) } },
+                // 4.4.9 : en tête, comme un ajout fait ici (le compte les range du plus ancien au plus récent)
+                addLocal = { items -> store.get(playlist.id)?.let { p -> store.setItems(p.id, items.reversed() + p.items) } },
                 removeLocal = { keys -> keys.forEach { k -> store.get(playlist.id)?.items?.firstOrNull { youTubeId(it.url) == k }?.let { store.removeTrack(playlist.id, it.url) } } },
                 addRemote = { key, _ -> Remote.addToPlaylist(id, listOf(key)) },
                 removeRemote = { key -> Remote.removeFromPlaylist(id, key) },
@@ -347,7 +348,7 @@ private const val MAX_ERASED = 500
             id = "favoris",
             local = { favorites.items.value.filter { youTubeId(it.url) != null }.associateBy { youTubeId(it.url)!! } },
             remote = { Remote.playlistItems("LM", music = true).associateBy { videoIdOf(it.url)!! } },
-            addLocal = { favorites.addAll(it) },
+            addLocal = { favorites.addAll(it, atTop = true) }, // 4.4.9 : en tête, comme un cœur mis ici (« J'aime » : le plus récent d'abord)
             removeLocal = { keys -> favorites.items.value.filter { youTubeId(it.url) in keys }.forEach { favorites.toggle(it) } },
             addRemote = { key, _ -> Remote.like(key, true, music = true) },
             removeRemote = { key -> Remote.like(key, false, music = true) },

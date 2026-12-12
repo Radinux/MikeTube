@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.9 (user report: songs added on the account landed at the bottom of a 207-track playlist,
+  so adding them again only said « already in »): songs and likes the account sync brings in now go to the top,
+  like an add made in the app (playlist additions reversed, the account lists them oldest first; liked songs
+  kept in the account's newest-first order)
 - [x] MikeTune 4.4.9 (user asked): voice commands in the car (and on the phone): « play … on MikeTune ». A
   playlist of that name, else a library song (whole title, and the artist if said), else YouTube Music's first
   song and its mix; nothing precise: what was playing resumes, else Favorites shuffled. The car screen also gets
