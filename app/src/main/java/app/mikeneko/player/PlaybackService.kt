@@ -21,6 +21,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import app.mikeneko.MainActivity
+import kotlinx.coroutines.launch
 import app.mikeneko.data.Downloads
 
 /**
@@ -117,7 +118,18 @@ private class SkipPlayer(player: Player) : ForwardingPlayer(player) {
     // Un morceau ou une playlist choisis depuis la bibliothèque (une montre…) : c'est Mikeneko qui lance
     // la lecture (sa file, ses sources), pas ExoPlayer avec des éléments sans adresse
     private fun library(items: List<MediaItem>): Boolean {
-        val id = items.firstOrNull()?.mediaId ?: return false
+        val first = items.firstOrNull() ?: return false
+        // La voix (4.4.9, « mets … sur MikeTune ») : un élément sans identifiant, avec ce qui a été dit
+        val query = first.requestMetadata.searchQuery
+        if (first.mediaId.isEmpty() && query != null) {
+            PlayerHolder.playFromSearch(query)
+            return true
+        }
+        if (VoiceSearch.isSearchId(first.mediaId)) {
+            PlayerHolder.playFoundInSearch(first.mediaId)
+            return true
+        }
+        val id = first.mediaId
         if (!MediaLibraryTree.isLibraryId(id)) return false
         PlayerHolder.playFromLibrary(id)
         return true
@@ -161,6 +173,7 @@ private class LibraryCallback(private val context: android.content.Context) : Me
         if (!MediaLibraryTree.isCar(browser.packageName)) return Futures.immediateFuture(LibraryResult.ofItem(MediaLibraryTree.root(context), params))
         // La voiture (4.4.8) : ses onglets, les playlists en grille et les morceaux en liste
         val extras = android.os.Bundle().apply {
+            putBoolean("android.media.browse.SEARCH_SUPPORTED", true) // 4.4.9 : la recherche (clavier, voix)
             putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 2)
             putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1)
         }
@@ -191,6 +204,42 @@ private class LibraryCallback(private val context: android.content.Context) : Me
         val item = MediaLibraryTree.item(context, mediaId)
             ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
         return Futures.immediateFuture(LibraryResult.ofItem(item, null))
+    }
+
+    // La recherche de la voiture (4.4.9) : les résultats sont cherchés, puis annoncés à la voiture qui les demande
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    private val searches = java.util.concurrent.ConcurrentHashMap<String, List<MediaItem>>()
+
+    override fun onSearch(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<Void>> {
+        scope.launch {
+            val results = runCatching { VoiceSearch.results(context, query) }.getOrDefault(emptyList())
+            searches[query] = results
+            session.notifySearchResultChanged(browser, query, results.size, params)
+        }
+        return Futures.immediateFuture(LibraryResult.ofVoid())
+    }
+
+    override fun onGetSearchResult(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        page: Int,
+        pageSize: Int,
+        params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        val future = com.google.common.util.concurrent.SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+        scope.launch {
+            val all = searches[query] ?: runCatching { VoiceSearch.results(context, query) }.getOrDefault(emptyList()).also { searches[query] = it }
+            val from = (page * pageSize).coerceIn(0, all.size)
+            val to = (from + pageSize).coerceIn(from, all.size)
+            future.set(LibraryResult.ofItemList(ImmutableList.copyOf(all.subList(from, to)), params))
+        }
+        return future
     }
 
     // Les éléments choisis n'ont pas d'adresse : on les garde tels quels, SkipPlayer s'en occupe

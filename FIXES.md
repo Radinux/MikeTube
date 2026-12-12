@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.9 (user asked): voice commands in the car (and on the phone): « play … on MikeTune ». A
+  playlist of that name, else a library song (whole title, and the artist if said), else YouTube Music's first
+  song and its mix; nothing precise: what was playing resumes, else Favorites shuffled. The car screen also gets
+  search (`SEARCH_SUPPORTED`; `onSearch` / `onGetSearchResult`: matching playlists, library songs, then YouTube
+  Music songs, `recherche:<id>` items played with their mix). Voice arrives as a media item with only a
+  `searchQuery` (session) or as `MEDIA_PLAY_FROM_SEARCH` (activity, declared by MikeTune only) (`VoiceSearch`)
 - [x] MikeTune 4.4.8 (user asked): car mode. MikeTune declares itself as a media app for the car screen
   (`automotive_app_desc.xml` + `com.google.android.gms.car.application` in the tune manifest; MikeTube, video,
   doesn't). The car gets its own library root with two tabs, Favorites and a Playlists folder (playlists in a

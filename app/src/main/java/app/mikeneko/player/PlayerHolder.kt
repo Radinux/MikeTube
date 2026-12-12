@@ -869,6 +869,18 @@ object PlayerHolder {
     }
 
     /** Un morceau ou une playlist choisis dans la bibliothèque de la session (une montre…, 3.10.0). */
+    /** « Mets … sur MikeTune » (4.4.9 : la voix, dans la voiture ou au téléphone ; voir [VoiceSearch]). */
+    fun playFromSearch(query: String) {
+        val context = appContext ?: return
+        launchPlayback { VoiceSearch.play(context, query) }
+    }
+
+    /** Un résultat de la recherche de la voiture. */
+    fun playFoundInSearch(mediaId: String) {
+        val context = appContext ?: return
+        launchPlayback { VoiceSearch.playFound(context, mediaId) }
+    }
+
     fun playFromLibrary(mediaId: String) {
         val context = appContext ?: return
         val (items, start) = MediaLibraryTree.toPlay(context, mediaId) ?: return

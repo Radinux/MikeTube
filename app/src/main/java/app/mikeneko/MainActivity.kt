@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
         app.mikeneko.ui.DisplayRate.attach(this) // 120 Hz (4.1.0), ou le rythme de la vidéo en cours (2.26.1)
         if (savedInstanceState == null) {
             links.value = linkFrom(intent)
+            voiceFrom(intent)
             if (links.value != null) app.mikeneko.ui.BootScreen.ready() // un lien : la vidéo, pas l'accueil
             if (intent?.getBooleanExtra(Notifier.EXTRA_UPDATE, false) == true) AppUpdates.check(this) // notification de mise à jour
             // Nouvelle ouverture : aucun menu resté ouvert de la fois d'avant
@@ -130,6 +131,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        voiceFrom(intent)
         linkFrom(intent)?.let { links.value = it }
         if (intent.getBooleanExtra(Notifier.EXTRA_UPDATE, false)) AppUpdates.check(this)
     }
@@ -364,6 +366,12 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         orientationListener.disable()
         super.onPause()
+    }
+
+    /** « Mets … sur MikeTune » demandé à la voix au téléphone (4.4.9 ; déclaré seulement par MikeTune). */
+    private fun voiceFrom(intent: Intent?) {
+        if (intent?.action != android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        PlayerHolder.playFromSearch(intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty())
     }
 
     private fun linkFrom(intent: Intent?): String? = when (intent?.action) {
