@@ -86,6 +86,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
   of a song.
 - MikeTune 4.4.8: car mode. MikeTune shows up on the car screen as a music app, with your Favorites and
   playlists (and their covers).
+- MikeTune 4.4.9: voice commands and search in the car; songs and likes from the YouTube account arrive at the
+  top of the list instead of the bottom.
 
 ### MikeTune 4.3 · MikeTube 4.1
 
