@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MikeTune sur l'écran de la voiture (4.4.8) : une appli de musique, parcourue par la bibliothèque de PlaybackService -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

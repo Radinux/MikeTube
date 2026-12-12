@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <!-- 4.4.8 : MikeTune sur l'écran de la voiture (l'appli de musique ; MikeTube, des vidéos, n'y va pas) -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- Les pochettes pour la voiture, qui ne lit que des adresses content:// (images de YouTube seulement) -->
+        <provider
+            android:name=".player.ArtworkProvider"
+            android:authorities="${applicationId}.pochettes"
+            android:exported="true" />
         <activity android:name=".MainActivity" android:exported="true">
             <!-- MikeTune : les liens de YouTube Music s'ouvrent directement dedans -->
             <intent-filter>

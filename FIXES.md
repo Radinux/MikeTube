@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.4.8 (user asked): car mode. MikeTune declares itself as a media app for the car screen
+  (`automotive_app_desc.xml` + `com.google.android.gms.car.application` in the tune manifest; MikeTube, video,
+  doesn't). The car gets its own library root with two tabs, Favorites and a Playlists folder (playlists in a
+  grid, tracks in a list); a watch keeps the old root. The car only reads `content://` artwork: `ArtworkProvider`
+  serves the covers (YouTube image hosts only, cached, 400 files max) (`MediaLibraryTree`, `PlaybackService`)
 - [x] MikeTune 4.4.7: with the translation on, lines that Genius writes as one (YouTube Music's « くりかえす »
   alone four times) are shown joined on one line (« くりかえす、くりかえす、… », at the first one's time) with its
   translation and romanization, as in lyrics that write it that way. Before (4.4.6), the translation sat under

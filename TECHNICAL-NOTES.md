@@ -1753,3 +1753,13 @@ page never wipes a library). A failed removal stays in the base and is tried aga
 **Recommendations** (`AccountHome`): signed in, MikeTube's « For you » is the account's `FEwhat_to_watch` (3
 pages, without what was watched, « Not interested » or tired videos; the local feed when it gives fewer than 8),
 and MikeTune's « For you » songs are the song rows of the account's `FEmusic_home` (the app's own mixes stay).
+
+- 4.4.8: car mode (MikeTune only). `res/xml/automotive_app_desc.xml` (`<uses name="media"/>`) declared by the
+  `com.google.android.gms.car.application` meta-data in `src/tune/AndroidManifest.xml`. `PlaybackService` was
+  already a `MediaLibraryService`; when the browser is a car app (`MediaLibraryTree.isCar`, by package name) the
+  root is `voiture` with two children (car tabs: 4 max): the Favorites playlist and `voiture:playlists`, plus
+  content-style extras (browsable grid, playable list). Car artwork goes through `ArtworkProvider`
+  (`content://<applicationId>.pochettes/?u=<https url>`, exported, only googleusercontent / ytimg / ggpht hosts,
+  files in `cacheDir/pochettes_voiture`, 400 max). Apps not installed from a store only show up in the car once
+  the car app's developer settings allow unknown sources.
+

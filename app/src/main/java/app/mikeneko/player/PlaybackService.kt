@@ -157,7 +157,16 @@ private class LibraryCallback(private val context: android.content.Context) : Me
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
         params: LibraryParams?,
-    ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(MediaLibraryTree.root(context), params))
+    ): ListenableFuture<LibraryResult<MediaItem>> {
+        if (!MediaLibraryTree.isCar(browser.packageName)) return Futures.immediateFuture(LibraryResult.ofItem(MediaLibraryTree.root(context), params))
+        // La voiture (4.4.8) : ses onglets, les playlists en grille et les morceaux en liste
+        val extras = android.os.Bundle().apply {
+            putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 2)
+            putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1)
+        }
+        val carParams = LibraryParams.Builder().setExtras(extras).build()
+        return Futures.immediateFuture(LibraryResult.ofItem(MediaLibraryTree.carRoot(context), carParams))
+    }
 
     override fun onGetChildren(
         session: MediaLibrarySession,
@@ -167,7 +176,7 @@ private class LibraryCallback(private val context: android.content.Context) : Me
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-        val all = MediaLibraryTree.children(context, parentId)
+        val all = MediaLibraryTree.children(context, parentId, car = MediaLibraryTree.isCar(browser.packageName))
             ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
         val from = (page * pageSize).coerceIn(0, all.size)
         val to = (from + pageSize).coerceIn(from, all.size)
