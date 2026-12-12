@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -350,13 +351,40 @@ internal fun PlayerWindowContent(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(maxHeight * if (landscape) 0.46f else 0.28f),
                 )
             }
+            // La flèche qui rabat le lecteur, dans son encoche sombre qui descend du bord haut de la fenêtre
+            val minimizeNotch: @Composable (Modifier) -> Unit = { modifier ->
+                // 4.4.1 : une flèche en haut au centre, juste le symbole : le lecteur se rabat vers le bas
+                // 4.4.2 : longue et plate, dans une encoche sombre qui descend du bord haut de la fenêtre et s'y
+                // fond (raccords arrondis vers l'intérieur) : sans fond sombre, la flèche se perdait dans le halo
+                // de la pochette
+                Box(
+                    modifier
+                        .size(width = 124.dp, height = 30.dp)
+                        .zIndex(1f) // au-dessus du halo de la pochette
+                        // 4.4.2 : de la couleur de la pochette, un peu assombrie (la flèche blanche reste lisible)
+                        .background(lerp(coverColor, Color.Black, 0.25f).copy(alpha = 0.92f), NotchShape)
+                        .clickable(interactionSource = null, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.player_minimize)) { state.collapse() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(MkIcons.ChevronWide, stringResource(R.string.player_minimize), tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(width = 56.dp, height = 14.dp))
+                }
+            }
             if (landscape) {
                 // Paysage : la pochette à gauche, le reste à droite (qui défile : artiste, album)
                 Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     // 3.8.0 : réduire, Cast et minuteur sous la pochette (avant, sur la ligne du titre, qui
                     // n'avait plus que quelques lettres) ; la pochette prend le reste de la hauteur
                     // 4.4.0 : plus de bouton réduire sous la pochette (cast et minuteur : sous les commandes, à droite)
-                    Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                    if (app.mikeneko.Platform.DESKTOP) {
+                        // Sur ordinateur, pas de glissé vers le bas pour rabattre : la flèche du portrait, au-dessus de
+                        // la pochette (collée au bord haut de la fenêtre)
+                        Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f)) {
+                            minimizeNotch(Modifier.align(Alignment.TopCenter).offset(y = (-14).dp))
+                            Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = Alignment.Center) { coverArt() }
+                        }
+                    } else {
+                        Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                    }
                     Column(Modifier.weight(1f).fillMaxHeight().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                         titleRow()
                         controls()
@@ -374,21 +402,7 @@ internal fun PlayerWindowContent(
                         Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        // 4.4.1 : une flèche en haut au centre, juste le symbole : le lecteur se rabat vers le bas
-                        // 4.4.2 : longue et plate, dans une encoche sombre qui descend du bord haut de la fenêtre et s'y
-                        // fond (raccords arrondis vers l'intérieur) : sans fond sombre, la flèche se perdait dans le halo
-                        // de la pochette
-                        Box(
-                            Modifier
-                                .size(width = 124.dp, height = 30.dp)
-                                .zIndex(1f) // au-dessus du halo de la pochette
-                                // 4.4.2 : de la couleur de la pochette, un peu assombrie (la flèche blanche reste lisible)
-                                .background(lerp(coverColor, Color.Black, 0.25f).copy(alpha = 0.92f), NotchShape)
-                                .clickable(interactionSource = null, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.player_minimize)) { state.collapse() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(MkIcons.ChevronWide, stringResource(R.string.player_minimize), tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(width = 56.dp, height = 14.dp))
-                        }
+                        minimizeNotch(Modifier)
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
                         // 4.4.2 : de l'air entre la flèche et la pochette

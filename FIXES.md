@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user report: the import message never went away; no arrow to close the player):
+  desktop messages now disappear after 2.5 s (4.5 s when long) on a visible bubble; the player in landscape gets
+  the portrait's arrow notch on Linux only (`Platform.DESKTOP`, false on Android: the phone is unchanged)
 - [x] MikeTune for Linux shows the app's real interface (user asked: the prototype had its own UI while the app
   already has a landscape mode). The app's screens are compiled as they are; Android APIs and phone-only files
   get desktop twins with the same names (Android app unchanged). Interface scale follows GNOME's (Xft.dpi) and

@@ -1784,6 +1784,9 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `CoverColor` and `PlaylistArt` (Coil gives Skia bitmaps on desktop), `ImageCropper` (centre crop),
   `AudioOutput`, `YouTubeAccountSection`, `DisplayRate`, `AnimationSpeed`. A change to a twinned file in the app
   must be mirrored in its twin when it changes the API.
+- **`Platform.DESKTOP`** (`app/mikeneko/Platform.kt`, `false`; its desktop twin says `true`) is for the few
+  places where a mouse needs something a finger doesn't: the landscape player shows the portrait's arrow notch
+  (no swipe down to collapse with a mouse).
 - **`R` and `BuildConfig` are generated** (`desktopR`): one id per string, plurals, array, drawable and font of the
   app's `res`, `app_name` = MikeTune; texts (all languages), drawables and fonts copied to the resources.
   `BuildConfig.VERSION_NAME` comes from `app/version-tune.properties`.

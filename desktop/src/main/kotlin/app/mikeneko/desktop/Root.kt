@@ -48,6 +48,8 @@ import java.io.File
 import javax.swing.SwingUtilities
 import javax.swing.WindowConstants
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import okio.Path.Companion.toOkioPath
 
@@ -122,21 +124,25 @@ private fun AppScreen(extraScale: Float = 1f) {
 /** Les Toast d'Android : une bulle en bas, 2,5 s. */
 @Composable
 private fun Toasts(modifier: Modifier) {
-    val message by Desktop.toasts.collectAsState()
     var shown by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(message) {
-        val text = message ?: return@LaunchedEffect
-        shown = text
-        Desktop.toasts.value = null
-        delay(2_500)
-        if (shown == text) shown = null
+    // Un seul collecteur pour toute la vie de la fenêtre : un nouveau message remplace l'ancien et relance ses
+    // secondes (avant, vider le message annulait aussi son effacement : il restait affiché pour toujours)
+    LaunchedEffect(Unit) {
+        Desktop.toasts.filterNotNull().collectLatest { text ->
+            Desktop.toasts.value = null
+            shown = text
+            delay(if (text.length > 60) 4_500 else 2_500)
+            shown = null
+        }
     }
     shown?.let {
         Text(
             it,
             color = Pelage.Texte,
             fontSize = 14.sp,
-            modifier = modifier.padding(bottom = 96.dp).background(Pelage.Nuit.copy(alpha = 0.92f), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = modifier.padding(bottom = 96.dp, start = 24.dp, end = 24.dp)
+                .background(Pelage.Contour.copy(alpha = 0.96f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 18.dp, vertical = 10.dp),
         )
     }
 }

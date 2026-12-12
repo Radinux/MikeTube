@@ -20,7 +20,7 @@ java {
 // chemin dans desktop/src/twins (même package, même API, fait pour Linux). Les classes d'Android que ces fichiers
 // utilisent (Context, SharedPreferences, Toast, stringResource…) ont leur version dans desktop/src/android.
 val appDirs = listOf("main", "tune").map { rootProject.file("app/src/$it/java") }
-val sharedRoots = listOf("app/mikeneko/data/**", "app/mikeneko/settings/**", "app/mikeneko/ui/**", "app/mikeneko/update/**", "app/mikeneko/Flavor.kt",
+val sharedRoots = listOf("app/mikeneko/data/**", "app/mikeneko/settings/**", "app/mikeneko/ui/**", "app/mikeneko/update/**", "app/mikeneko/Flavor.kt", "app/mikeneko/Platform.kt",
     "app/mikeneko/player/PlayerTypes.kt")
 val twinsDir = file("src/twins/kotlin")
 val sharedDir = layout.buildDirectory.dir("generated/shared/kotlin")
