@@ -1,7 +1,8 @@
 package app.mikeneko.desktop
 
-import app.mikeneko.data.VideoItem
-import app.mikeneko.data.videoIdOf
+import android.content.DesktopContext
+import app.mikeneko.player.NowPlaying
+import app.mikeneko.player.PlayerHolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,9 +53,9 @@ object Mpris {
         c.requestBusName("org.mpris.MediaPlayer2.miketune")
         connection = c
         scope.launch {
-            combine(Playback.index, Playback.queue, Playback.playing, Playback.durationMs) { i, q, playing, duration -> Triple(q.getOrNull(i), playing, duration) }
+            combine(PlayerHolder.nowPlaying, PlayerHolder.isPlaying, PlayerHolder.queue, PlayerHolder.loading) { now, playing, _, _ -> now to playing }
                 .distinctUntilChanged()
-                .collect { (item, playing, duration) -> changed(mapOf("Metadata" to metadata(item, duration), "PlaybackStatus" to status(item, playing)) + abilities()) }
+                .collect { (now, playing) -> changed(mapOf("Metadata" to metadata(now), "PlaybackStatus" to status(now, playing)) + abilities()) }
         }
     }.onFailure { System.err.println("MikeTune : MPRIS indisponible (${it.message})") }
 
@@ -65,18 +66,19 @@ object Mpris {
         runCatching { c.sendMessage(Properties.PropertiesChanged(PATH, PLAYER, values, emptyList())) }
     }
 
-    private fun status(item: VideoItem?, playing: Boolean) = Variant(if (item == null) "Stopped" else if (playing) "Playing" else "Paused")
+    private fun status(item: NowPlaying?, playing: Boolean) = Variant(if (item == null) "Stopped" else if (playing) "Playing" else "Paused")
 
     private fun abilities(): Map<String, Variant<*>> {
-        val q = Playback.queue.value
-        val i = Playback.index.value
+        val q = PlayerHolder.queue.value
+        val i = PlayerHolder.queueIndex.value
         return mapOf("CanGoNext" to Variant(i + 1 < q.size), "CanGoPrevious" to Variant(i >= 0))
     }
 
-    private fun metadata(item: VideoItem?, durationMs: Long): Variant<*> {
+    private fun metadata(item: NowPlaying?): Variant<*> {
+        val durationMs = PlayerHolder.progress().second
         val m = LinkedHashMap<String, Variant<*>>()
         if (item != null) {
-            val id = (videoIdOf(item.url) ?: "piste").replace(Regex("[^A-Za-z0-9_]"), "_")
+            val id = item.videoId.replace(Regex("[^A-Za-z0-9_]"), "_")
             m["mpris:trackid"] = Variant(DBusPath("/app/miketune/track/$id"))
             m["xesam:title"] = Variant(item.title)
             m["xesam:artist"] = Variant(listOf(item.channel), "as")
@@ -100,15 +102,15 @@ object Mpris {
     )
 
     private fun playerProperties(): Map<String, Variant<*>> {
-        val item = Playback.current
+        val item = PlayerHolder.nowPlaying.value
         return mapOf(
-            "PlaybackStatus" to status(item, Playback.playing.value),
+            "PlaybackStatus" to status(item, PlayerHolder.isPlaying.value),
             "LoopStatus" to Variant("None"),
             "Rate" to Variant(1.0),
             "Shuffle" to Variant(false),
-            "Metadata" to metadata(item, Playback.durationMs.value),
-            "Volume" to Variant(Playback.volume.value.toDouble()),
-            "Position" to Variant(Playback.positionMs.value * 1000),
+            "Metadata" to metadata(item),
+            "Volume" to Variant(AudioEngine.volume),
+            "Position" to Variant(PlayerHolder.progress().first * 1000),
             "MinimumRate" to Variant(1.0),
             "MaximumRate" to Variant(1.0),
             "CanPlay" to Variant(item != null),
@@ -122,14 +124,14 @@ object Mpris {
         override fun getObjectPath() = PATH
         override fun Raise() = onRaise()
         override fun Quit() = onQuit()
-        override fun Next() = Playback.next()
-        override fun Previous() = Playback.previous()
-        override fun Pause() = Playback.pause()
-        override fun PlayPause() = Playback.toggle()
-        override fun Stop() = Playback.pause()
-        override fun Play() = Playback.play()
-        override fun Seek(offset: Long) = Playback.seek(Playback.positionMs.value + offset / 1000)
-        override fun SetPosition(trackId: DBusPath, position: Long) = Playback.seek(position / 1000)
+        override fun Next() { PlayerHolder.launchPlayback { PlayerHolder.next(DesktopContext) } }
+        override fun Previous() { PlayerHolder.launchPlayback { PlayerHolder.previous(DesktopContext) } }
+        override fun Pause() = PlayerHolder.pause()
+        override fun PlayPause() = PlayerHolder.togglePlay()
+        override fun Stop() = PlayerHolder.pause()
+        override fun Play() = PlayerHolder.resume()
+        override fun Seek(offset: Long) = PlayerHolder.seekBy(offset / 1000)
+        override fun SetPosition(trackId: DBusPath, position: Long) = PlayerHolder.seekTo(position / 1000)
         override fun OpenUri(uri: String) = Unit
 
         @Suppress("UNCHECKED_CAST")
@@ -142,7 +144,7 @@ object Mpris {
         }
 
         override fun <A : Any?> Set(iface: String, name: String, value: A) {
-            if (iface == PLAYER && name == "Volume") ((value as? Variant<*>)?.value ?: value).let { (it as? Double)?.let { v -> Playback.setVolume(v.toFloat()) } }
+            if (iface == PLAYER && name == "Volume") ((value as? Variant<*>)?.value ?: value).let { (it as? Double)?.let { v -> AudioEngine.volume = v } }
         }
     }
 }

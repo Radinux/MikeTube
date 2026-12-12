@@ -65,10 +65,11 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 
 ### MikeTune for Linux (prototype)
 
-A desktop version of MikeTune lives in `desktop/` (Compose Desktop). It searches YouTube Music, plays a song
-followed by its mix, keeps Favorites and playlists, imports a `.mikeneko` backup from the phone, and answers the
-keyboard's media keys and the desktop's media widget (MPRIS). Sound goes through GStreamer (`gstreamer`,
-`gst-plugins-good`, `gst-libav`).
+A desktop version of MikeTune lives in `desktop/`. It shows the app's own screens (the landscape layout, compiled
+from the same source files as the phone) in a desktop window, plays through GStreamer (`gstreamer`,
+`gst-plugins-good`, `gst-libav`) and answers the keyboard's media keys and the desktop's media widget (MPRIS).
+Escape goes back; Ctrl + / Ctrl − / Ctrl 0 zoom the interface. Phone-only features (downloads, local sync,
+account sign-in, song recognition) are not there yet.
 
 ```sh
 ./gradlew :desktop:run              # try it

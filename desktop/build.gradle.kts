@@ -1,8 +1,8 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// MikeTune pour Linux (prototype) : Compose Desktop. Les fichiers YouTube / YouTube Music de l'appli Android
-// sont compilés tels quels (liste ci-dessous) ; ce qui dépend d'Android (AppLocale, R) a sa version ici.
+// MikeTune pour Linux : Compose Desktop. L'interface et les données de l'appli Android sont compilées telles quelles
+// (voir sharedSources) ; ce qui ne peut pas tourner sur Linux a son jumeau ici.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
@@ -15,64 +15,102 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
-// Les textes de l'appli Android (4 langues) : copiés dans l'appli, et un R desktop qui donne un numéro à chaque nom
-val stringFiles = listOf("main", "tune").flatMap { set ->
-    listOf("values", "values-fr", "values-es", "values-ja").map { dir -> Triple(set, dir, rootProject.file("app/src/$set/res/$dir/strings.xml")) }
+// ---- Les fichiers de l'appli, compilés tels quels ----
+// Tout data/, settings/, ui/, update/ (et leur part MikeTune), sauf ce qui a un « jumeau » ici : un fichier de même
+// chemin dans desktop/src/twins (même package, même API, fait pour Linux). Les classes d'Android que ces fichiers
+// utilisent (Context, SharedPreferences, Toast, stringResource…) ont leur version dans desktop/src/android.
+val appDirs = listOf("main", "tune").map { rootProject.file("app/src/$it/java") }
+val sharedRoots = listOf("app/mikeneko/data/**", "app/mikeneko/settings/**", "app/mikeneko/ui/**", "app/mikeneko/update/**", "app/mikeneko/Flavor.kt",
+    "app/mikeneko/player/PlayerTypes.kt")
+val twinsDir = file("src/twins/kotlin")
+val sharedDir = layout.buildDirectory.dir("generated/shared/kotlin")
+
+val sharedSources by tasks.registering(Sync::class) {
+    // Un fichier qui a son jumeau n'est pas copié
+    val twins = twinsDir.walkTopDown().filter { it.isFile }.map { it.relativeTo(twinsDir).invariantSeparatorsPath }.toSet()
+    inputs.dir(twinsDir)
+    appDirs.forEach { dir -> from(dir) { include(sharedRoots); exclude { it.relativePath.pathString in twins } } }
+    into(sharedDir)
 }
+
+// ---- Les ressources de l'appli : textes (4 langues), tableaux, images, polices ; et un R desktop ----
+val resDirs = listOf("main", "tune").map { rootProject.file("app/src/$it/res") }
 val generatedR = layout.buildDirectory.dir("generated/desktopR/kotlin")
-val generatedStrings = layout.buildDirectory.dir("generated/desktopR/resources")
+val generatedRes = layout.buildDirectory.dir("generated/desktopR/resources")
 
 val desktopR by tasks.registering {
-    inputs.files(stringFiles.map { it.third }.filter { it.exists() })
-    inputs.dir(rootProject.file("app/src/main/res/font"))
-    outputs.dirs(generatedR, generatedStrings)
+    inputs.files(resDirs.map { fileTree(it) })
+    inputs.file(rootProject.file("app/version-tune.properties"))
+    outputs.dirs(generatedR, generatedRes)
     doLast {
-        val names = sortedMapOf<String, String>() // nom → "string" / "plurals"
-        stringFiles.filter { it.second == "values" && it.third.exists() }.forEach { (_, _, file) ->
-            Regex("<(string|plurals) name=\"([A-Za-z0-9_]+)\"").findAll(file.readText()).forEach { names[it.groupValues[2]] = it.groupValues[1] }
+        val names = sortedMapOf<String, java.util.SortedSet<String>>() // genre → noms
+        fun add(kind: String, name: String) = names.getOrPut(kind) { sortedSetOf() }.add(name)
+        val out = generatedRes.get().asFile.apply { deleteRecursively(); mkdirs() }
+        resDirs.forEach { res ->
+            val set = res.parentFile.name // main / tune
+            res.listFiles().orEmpty().filter { it.isDirectory }.forEach { dir ->
+                when {
+                    dir.name.startsWith("values") -> dir.listFiles { f -> f.extension == "xml" }.orEmpty().forEach { xml ->
+                        val text = xml.readText()
+                        if (dir.name == "values") Regex("<(string|plurals|string-array) name=\"([A-Za-z0-9_]+)\"").findAll(text).forEach {
+                            add(it.groupValues[1].replace("string-array", "array"), it.groupValues[2])
+                        }
+                        if ("<string" in text || "<plurals" in text) xml.copyTo(out.resolve("strings/$set-${dir.name}-${xml.name}"), overwrite = true)
+                    }
+                    dir.name.startsWith("drawable") || dir.name.startsWith("mipmap") -> dir.listFiles().orEmpty().forEach { f ->
+                        add("drawable", f.nameWithoutExtension)
+                        // La plus grande densité l'emporte (xxxhdpi après xxhdpi : ordre alphabétique)
+                        out.resolve("drawable").mkdirs()
+                        out.resolve("drawable").listFiles { o -> o.nameWithoutExtension == f.nameWithoutExtension }.orEmpty().forEach { it.delete() }
+                        f.copyTo(out.resolve("drawable/${f.name}"), overwrite = true)
+                    }
+                    dir.name == "font" -> dir.listFiles().orEmpty().forEach { f ->
+                        add("font", f.nameWithoutExtension)
+                        f.copyTo(out.resolve("font/${f.name}"), overwrite = true)
+                    }
+                }
+            }
         }
-        val ids = names.keys.withIndex().associate { (i, name) -> name to i }
+        out.resolve("strings").mkdirs()
+        // Le nom de l'appli vient de build.gradle (resValue) sur Android
+        add("string", "app_name")
+        out.resolve("strings/tune-values-app.xml").writeText("<resources>\n    <string name=\"app_name\">MikeTune</string>\n</resources>\n")
+        out.resolve("strings/index.txt").writeText(out.resolve("strings").list().orEmpty().filter { it.endsWith(".xml") }.sorted().joinToString("\n"))
+        // Un numéro par nom, unique pour tous les genres : R.names[id] le retrouve
+        val all = names.flatMap { (kind, set) -> set.map { kind to it } }
         val code = buildString {
             appendLine("package app.mikeneko")
-            appendLine("// Généré par desktop/build.gradle.kts (desktopR) : les noms des textes de l'appli Android")
+            appendLine("// Généré par desktop/build.gradle.kts (desktopR) : les ressources de l'appli Android")
             appendLine("object R {")
-            for (kind in listOf("string", "plurals")) {
+            names.forEach { (kind, set) ->
                 appendLine("    object $kind {")
-                names.filterValues { it == kind }.keys.forEach { appendLine("        const val `$it` = ${ids.getValue(it)}") }
+                set.forEach { name -> appendLine("        const val `$name` = ${all.indexOf(kind to name)}") }
                 appendLine("    }")
             }
-            appendLine("    val names: Array<String> = arrayOf(" + names.keys.joinToString(", ") { "\"$it\"" } + ")")
+            appendLine("    object id { const val content = -1 }")
+            appendLine("    val names: Array<String> = arrayOf(" + all.joinToString(", ") { "\"${it.second}\"" } + ")")
+            appendLine("    val kinds: Array<String> = arrayOf(" + all.joinToString(", ") { "\"${it.first}\"" } + ")")
             appendLine("}")
         }
         generatedR.get().asFile.resolve("app/mikeneko").apply { mkdirs() }.resolve("R.kt").writeText(code)
-        val out = generatedStrings.get().asFile.resolve("strings").apply { mkdirs() }
-        stringFiles.filter { it.third.exists() }.forEach { (set, dir, file) -> file.copyTo(out.resolve("$set-$dir.xml"), overwrite = true) }
-        // La police de l'appli (M+ Rounded)
-        val fonts = generatedStrings.get().asFile.resolve("fonts").apply { mkdirs() }
-        rootProject.file("app/src/main/res/font").listFiles { f -> f.extension == "ttf" }?.forEach { it.copyTo(fonts.resolve(it.name), overwrite = true) }
+        // BuildConfig : la version de MikeTune (celle de l'appli), et c'est l'appli musique
+        val version = rootProject.file("app/version-tune.properties").readLines()
+            .mapNotNull { line -> line.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0].trim() to it[1].trim() } }.toMap()
+        val name = "${version["major"]}.${version["minor"]}.${version["patch"]}"
+        generatedR.get().asFile.resolve("app/mikeneko/BuildConfig.kt").writeText(
+            "package app.mikeneko\n\nobject BuildConfig {\n    const val VERSION_NAME = \"$name\"\n    const val MUSIC = true\n    const val VIDEO = false\n    const val DEBUG = false\n    const val APPLICATION_ID = \"app.mikeneko\"\n}\n",
+        )
     }
 }
 
-/** Les fichiers de l'appli Android repris tels quels : rien d'Android dedans. */
-val shared = listOf(
-    "app/mikeneko/data/Cache.kt",
-    "app/mikeneko/data/Models.kt",
-    "app/mikeneko/data/MusicIds.kt",
-    "app/mikeneko/data/NewPipeDownloader.kt",
-    "app/mikeneko/data/YouTubeFrench.kt",
-    "app/mikeneko/data/YouTubeRepository.kt",
-    "app/mikeneko/data/YTMusic.kt",
-    "app/mikeneko/ui/icons/MkIcons.kt",
-)
-
 sourceSets.main {
-    kotlin.srcDir("../app/src/main/java")
-    kotlin.include(shared)
-    kotlin.include("app/mikeneko/desktop/**", "app/mikeneko/R.kt") // ici : desktop/src (AppLocale et le reste)
+    kotlin.srcDir(sharedDir)
+    kotlin.srcDir(twinsDir)
+    kotlin.srcDir("src/android/kotlin")
     kotlin.srcDir(generatedR)
-    resources.srcDir(generatedStrings)
+    resources.srcDir(generatedRes)
 }
-tasks.named("compileKotlin") { dependsOn(desktopR) }
+tasks.named("compileKotlin") { dependsOn(desktopR, sharedSources) }
 tasks.named("processResources") { dependsOn(desktopR) }
 
 dependencies {
@@ -88,6 +126,12 @@ dependencies {
     implementation(libs.gstreamer.java)
     implementation(libs.dbus.java.core)
     implementation(libs.dbus.java.unixsocket)
+    // Ce que l'appli Android utilise aussi : Genius (jsoup), lectures japonaises (kuromoji), romanisation (ICU,
+    // android.icu sur Android), sauvegardes XML (XmlPullParser, fourni par Android)
+    implementation("org.jsoup:jsoup:1.23.2")
+    implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
+    implementation("com.ibm.icu:icu4j:79.1")
+    implementation("net.sf.kxml:kxml2:2.3.0")
     testImplementation(libs.junit)
 }
 
@@ -139,4 +183,9 @@ tasks.register("installLinux") {
         )
         println("MikeTune installé : ${target.absolutePath}")
     }
+}
+
+// Les tests écrivent leurs réglages dans un dossier jetable, pas dans ~/.local/share/MikeTune
+tasks.test {
+    systemProperty("miketune.data", temporaryDir.resolve("donnees").absolutePath)
 }

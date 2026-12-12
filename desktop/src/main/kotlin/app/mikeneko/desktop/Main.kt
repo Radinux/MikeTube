@@ -10,6 +10,7 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 
 fun main(args: Array<String>) {
+    if ("--snapshot" !in args) Scale.apply()
     // Langue seule (« fr ») pour YouTube, le pays à part : comme AppLocale.applyContentLocalization sur Android
     NewPipe.init(NewPipeDownloader.instance, Localization(AppLocale.language()), ContentCountry(AppLocale.region()))
     if ("--snapshot" in args) {
@@ -19,7 +20,6 @@ fun main(args: Array<String>) {
     }
     if ("--check" in args) return check(args.dropWhile { it != "--check" }.drop(1).joinToString(" ").ifBlank { "rusino looping the rooms" })
     val sound = AudioEngine.init()
-    Playback.start()
     runApp(sound)
 }
 

@@ -10,10 +10,15 @@ import org.schabi.newpipe.extractor.stream.AudioTrackType
 
 /** L'adresse du son d'un morceau : même choix que l'appli Android (MediaSources.bestAudio). */
 object Streams {
-    suspend fun audioUrl(item: VideoItem): String {
+    class Audio(val url: String, val codec: String, val kbps: Int?)
+
+    suspend fun audio(item: VideoItem): Audio {
         val info = YouTubeRepository.stream(item.url)
-        return best(info.audioStreams)?.content ?: error(AppLocale.string(R.string.music_play_failed))
+        val best = best(info.audioStreams) ?: error(AppLocale.string(R.string.music_play_failed))
+        return Audio(best.content, best.codec ?: best.format?.name ?: "?", best.averageBitrate.takeIf { it > 0 })
     }
+
+    suspend fun audioUrl(item: VideoItem): String = audio(item).url
 
     /** La piste d'origine (pas un doublage), sans le son « DRC » s'il y a mieux ; l'Opus d'abord, au plus haut débit. */
     internal fun best(streams: List<AudioStream>): AudioStream? {

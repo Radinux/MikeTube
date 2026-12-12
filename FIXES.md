@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux shows the app's real interface (user asked: the prototype had its own UI while the app
+  already has a landscape mode). The app's screens are compiled as they are; Android APIs and phone-only files
+  get desktop twins with the same names (Android app unchanged). Interface scale follows GNOME's (Xft.dpi) and
+  can be zoomed with Ctrl + / − / 0 (user report: too small). See TECHNICAL-NOTES « MikeTune for Linux »
 - [x] MikeTune for Linux, prototype (user asked): `desktop/` module, Compose Desktop. Reuses the app's YouTube /
   YouTube Music files, texts (4 languages), fonts and icons as they are; GStreamer for sound, MPRIS for media
   keys, Favorites and playlists in `~/.local/share/MikeTune`, `.mikeneko` import. `MusicIds.kt` split out of

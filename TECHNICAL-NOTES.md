@@ -1765,28 +1765,42 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 
 ## MikeTune for Linux (`desktop/`, prototype)
 
-- **One codebase, no copies.** `desktop/build.gradle.kts` compiles a list of files from `app/src/main/java` as they
-  are (`shared`: YTMusic, YouTubeRepository, Models, MusicIds, NewPipeDownloader, YouTubeFrench, Cache, MkIcons).
-  A file only goes in that list if it has no Android import. `MusicIds.kt` was split out of `Music.kt` for that
-  (video ids, `sameTrack`, `folded`, `cleanArtist`, `MusicCollection`), same package, so the app saw no change.
-- **What Android provides is replaced by a desktop file with the same name and API**, in
-  `desktop/src/main/kotlin/app/mikeneko/desktop/platform/`: `AppLocale` (system language; texts read from the app's
-  `strings.xml`) and `AlbumArt` (no-op). The Kotlin package is the Android one; only the folder differs. The
-  `sourceSets` include filter applies to every source dir, so desktop code must stay under `app/mikeneko/desktop/`.
-- **`R` is generated** (`desktopR` task): one number per string and plurals name of `values/strings.xml`; the four
-  `strings.xml` files and the M+ Rounded fonts are copied into the resources. New strings in the app are available
-  on the desktop without doing anything.
+- **The app's own screens, not a copy.** `desktop/build.gradle.kts` (`sharedSources`, a Sync task) copies
+  `app/mikeneko/{data,settings,ui,update}/**`, `Flavor.kt` and `player/PlayerTypes.kt` from `app/src/main` and
+  `app/src/tune` into `build/generated/shared`, and compiles them as they are. `MikenekoRoot` (tune) is the window
+  content; the window is landscape, so the app's landscape layout shows.
+- **Android APIs get a desktop twin with the same name** in `desktop/src/android/kotlin`, in their original
+  packages: `Context` (one `DesktopContext`), `SharedPreferences` (JSON files in `~/.local/share/MikeTune/prefs`,
+  written on a background thread, flushed at exit), `Intent` (view → browser, share → clipboard), `Resources` /
+  `Configuration` (window size in dp, landscape when wider than tall), `Toast`, `Uri`, `Bitmap` / `BitmapFactory`
+  (Skia), `RuntimeShader` / `RenderEffect` (AGSL is SkSL: the liquid glass shaders run as is through Skia's
+  `RuntimeEffect`), `android.graphics.Color` (HSV), `Xml` (kXML, like Android), `LruCache`, `ConnectivityManager`
+  (always online), `Formatter`, `HtmlCompat`, `stringResource` / `painterResource`, `BackHandler` (Escape),
+  activity result launchers (the desktop file picker), `android.icu` (ICU4J).
+- **App files that cannot work on a computer get a twin file** at the same path in `desktop/src/twins/kotlin`;
+  the Sync task leaves the original out. Each twin keeps the original's API: `PlayerHolder` (same flows and
+  functions, over GStreamer `AudioEngine`), `AppLocale`, `LocalSync`, `Downloads`, `AppUpdates`, `Notifier`,
+  `LocalMusic`, `FoundSongs`, `OfflineCache`, `PlaylistDownloads`, `Cast`, audio effects / spectrum (no-op),
+  `CoverColor` and `PlaylistArt` (Coil gives Skia bitmaps on desktop), `ImageCropper` (centre crop),
+  `AudioOutput`, `YouTubeAccountSection`, `DisplayRate`, `AnimationSpeed`. A change to a twinned file in the app
+  must be mirrored in its twin when it changes the API.
+- **`R` and `BuildConfig` are generated** (`desktopR`): one id per string, plurals, array, drawable and font of the
+  app's `res`, `app_name` = MikeTune; texts (all languages), drawables and fonts copied to the resources.
+  `BuildConfig.VERSION_NAME` comes from `app/version-tune.properties`.
+- **Animation speed:** the app's durations are written for a 2× clock (`AnimationSpeed.kt`). The window is a
+  `ComposeWindow` created with the same `MotionDurationScale` (½) in its coroutine context.
+- **Scale:** under GNOME Wayland, X11 apps are asked to draw at `Xft.dpi / 96` (×2 for a 125 % screen) but Java
+  only reads `GDK_SCALE`. `Scale` reads `xrdb`, gives the integer part to Java (`sun.java2d.uiScale`) and the rest
+  to Compose's density, then applies the user's zoom (Ctrl + / − / 0, 125 % by default, kept in prefs).
+  `MIKETUNE_SCALE` forces a value.
 - **Sound:** GStreamer `playbin` through gst1-java-core (JNA), audio only, the NewPipe user agent set on the HTTP
   source (`SOURCE_SETUP`). Same stream choice as the app (`Streams.best`: original track, no DRC, Opus first).
-- **Queue and mix:** `Playback` (StateFlows). A song started alone is followed by `YTMusic.radio`, extended when
-  three songs remain.
-- **Library:** `~/.local/share/MikeTune/library.json` (Favorites, playlists). Import reads `data.json` of a
-  `.mikeneko` backup (favorites, musicPlaylists; playlists merged by name).
 - **MPRIS** (dbus-java, native unix socket): bus name `org.mpris.MediaPlayer2.miketune`, `Properties` implemented by
-  hand, `PropertiesChanged` sent on track / state changes. `Quit` exits through the Swing thread: calling
-  `exitProcess` from the D-Bus thread hangs. The window close also calls `exitProcess` (D-Bus and GStreamer threads
-  keep the JVM alive).
+  hand, `PropertiesChanged` sent on track / state changes, fed by `PlayerHolder`. `Quit` exits through the Swing
+  thread: calling `exitProcess` from the D-Bus thread hangs.
 - **Checks without a window:** `--check [query]` (search, stream, silent GStreamer playback, mix) and
-  `--snapshot file.png [query]` (the UI rendered off screen with a demo library in a temp folder).
-- **Not there yet:** account sign-in and sync, lyrics, album / artist pages, equalizer, gapless (`ABOUT_TO_FINISH`
-  is the GStreamer hook for it), packaging beyond `createDistributable` / `installLinux`.
+  `--snapshot file.png` (the real UI rendered off screen at 1280 × 800, empty data in a temp folder).
+  `desktop/src/test`: the twins (texts, prefs, HSV, bitmaps, XML).
+- **Not there yet:** the player page and other screens still need checking one by one; downloads, offline
+  cache, local sync, account sign-in, song recognition, equalizer, gapless.
+
