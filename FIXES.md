@@ -5,7 +5,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 ## Done
 
 - [x] MikeTune for Linux (user report: scrolling is jerky): wheel and touchpad scrolling now glide, with inertia
-  after a fast gesture (`SmoothScroll`)
+  after a fast gesture (`SmoothScroll`). Follow-up (user report: maybe worse than before): the replay ran on its
+  own 8 ms timer, out of step with the window's frames (one piece on some frames, two on others); it now runs on
+  Compose's frame clock, one piece per frame
 - [x] Wide layout for tablets in landscape and for the computer (MikeTune): at least 840 × 500 dp, the dock and
   the pill give way to a glass sidebar (tabs, favourites, playlists) and a player bar along the bottom (track,
   controls, progress, lyrics, queue, volume). The open player fills the screen: cover and controls on the left,

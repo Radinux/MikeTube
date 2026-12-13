@@ -202,6 +202,7 @@ fun runApp(sound: Boolean) {
                     window.setSize(maxOf(window.width, min.width), maxOf(window.height, min.height))
                 }
             }
+            SmoothScroll.Driver()
             ImageLoaderSetup()
             AppScreen(Scale.extra)
         }

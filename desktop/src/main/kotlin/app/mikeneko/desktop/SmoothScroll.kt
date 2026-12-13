@@ -6,7 +6,12 @@ import java.awt.EventQueue
 import java.awt.Toolkit
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
-import javax.swing.Timer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.isActive
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sign
@@ -15,8 +20,9 @@ import kotlin.math.sign
  * Le défilement à la molette et au pavé tactile, avec de l'inertie. Sous XWayland, Java ne reçoit que des crans
  * entiers (même du pavé tactile) et rien quand le doigt se lève : Compose avançait cran par cran, saccadé.
  *
- * Les crans sont retenus avant Compose (une file d'événements à nous), puis rejoués en petits morceaux à chaque
- * image : chaque cran glisse en ~0,1 s, et un défilement rapide continue sur sa lancée quand les crans s'arrêtent
+ * Les crans sont retenus avant Compose (une file d'événements à nous), puis rejoués en petits morceaux, un par
+ * image de la fenêtre ([Driver], sur l'horloge d'images de Compose : avec une minuterie à part, certaines images
+ * recevaient un morceau et d'autres deux, des à-coups) : chaque cran glisse en ~0,1 s, et un défilement rapide continue sur sa lancée quand les crans s'arrêtent
  * (vitesse qui retombe doucement). Un clic arrête le glissé. L'animation de molette de Compose est coupée (elle
  * referait la sienne par-dessus).
  */
@@ -49,10 +55,22 @@ object SmoothScroll {
     private var velocity = 0.0
     private var lastInput = 0L
     private var flung = true
-    private var lastTick = 0L
+    private var lastFrame = 0L
     private val recent = ArrayDeque<Pair<Long, Double>>()
     private var rate = 0.0
-    private val timer = Timer(8) { tick() }.apply { isCoalesce = true }
+    /** Un glissé en cours : [Driver] avance à chaque image (et seulement à ce moment-là, pas d'images pour rien). */
+    private val running = mutableStateOf(false)
+
+    /** À poser dans la fenêtre : rejoue le glissé, un morceau par image. */
+    @Composable
+    fun Driver() {
+        val active by running
+        LaunchedEffect(active) {
+            if (!active) return@LaunchedEffect
+            lastFrame = 0L
+            while (isActive && running.value) withFrameNanos(::frame)
+        }
+    }
 
     /** À appeler au tout début (avant que Compose lise ses réglages de défilement). */
     fun install() {
@@ -87,17 +105,13 @@ object SmoothScroll {
         pending += amount
         lastInput = now
         flung = false
-        if (!timer.isRunning) {
-            lastTick = System.nanoTime()
-            timer.start()
-        }
+        running.value = true
     }
 
-    private fun tick() {
+    private fun frame(frameNanos: Long) {
         val event = model ?: return stop()
-        val nowNs = System.nanoTime()
-        val dt = ((nowNs - lastTick) / 1e9).coerceIn(0.0, 0.05)
-        lastTick = nowNs
+        val dt = if (lastFrame == 0L) 1 / 60.0 else ((frameNanos - lastFrame) / 1e9).coerceIn(0.0, 0.05)
+        lastFrame = frameNanos
         // Le geste est fini : la lancée part, à la vitesse des derniers crans
         if (!flung && System.currentTimeMillis() - lastInput > END_MS) {
             flung = true
@@ -120,6 +134,6 @@ object SmoothScroll {
         velocity = 0.0
         flung = true
         recent.clear()
-        timer.stop()
+        running.value = false
     }
 }

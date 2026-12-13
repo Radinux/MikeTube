@@ -1816,7 +1816,7 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   the window enlarged, when zooming in); zoom is capped where that minimum would not fit the screen.
 - **Scrolling with inertia** (`SmoothScroll`): under XWayland Java only gets whole wheel notches (touchpad
   included) and no "finger lifted" event, so lists jumped notch by notch. An `EventQueue` pushed at start holds
-  unit wheel events back and replays them as small `MouseWheelEvent`s every 8 ms (Compose reads
+  unit wheel events back and replays them as small `MouseWheelEvent`s once per frame, on Compose's frame clock (Compose reads
   `preciseWheelRotation`): each notch glides over ~0.09 s, and once notches stop (70 ms) a fast gesture keeps
   going at its measured speed, decaying over ~0.42 s. A click, a reversal or another component stops it.
   Compose's own wheel animation is switched off (`compose.scrolling.smooth.enabled=false`).
