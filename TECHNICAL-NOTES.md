@@ -1833,6 +1833,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Checks without a window:** `--check [query]` (search, stream, silent GStreamer playback, mix) and
   `--snapshot file.png` (the real UI rendered off screen at 1280 × 800, empty data in a temp folder).
   `desktop/src/test`: the twins (texts, prefs, HSV, bitmaps, XML).
+- **Rendering:** Skiko 0.156 draws Linux windows with OpenGL (or software) only. Its Skia bindings already carry an
+  experimental Graphite API with a Vulkan backend (`org.jetbrains.skia.VulkanMemoryAllocator`), but no window
+  renderer uses it yet (`GraphicsApi.VULKAN` has no Linux AWT renderer). To do when Skiko offers it, together
+  with native Wayland (see above).
 - **Not there yet:** the player page and other screens still need checking one by one; downloads, offline
   cache, local sync, account sign-in, song recognition, equalizer, gapless.
 
