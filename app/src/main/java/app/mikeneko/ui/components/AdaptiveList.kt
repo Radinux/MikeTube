@@ -21,7 +21,13 @@ import androidx.compose.ui.unit.dp
 fun columnsFor(minWidth: Dp): Int {
     val config = LocalConfiguration.current
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val width = config.screenWidthDp.dp - 40.dp - if (landscape) DOCK_RAIL_SPACE else 0.dp
+    // Grand écran : la barre latérale à gauche, à la place du dock en colonne
+    val side = when {
+        app.mikeneko.ui.LocalWideLayout.current -> app.mikeneko.ui.SIDEBAR_SPACE
+        landscape -> DOCK_RAIL_SPACE
+        else -> 0.dp
+    }
+    val width = config.screenWidthDp.dp - 40.dp - side
     return (width / minWidth).toInt().coerceAtLeast(1)
 }
 

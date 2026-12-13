@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] Wide layout for tablets in landscape and for the computer (MikeTune): at least 840 × 500 dp, the dock and
+  the pill give way to a glass sidebar (tabs, favourites, playlists) and a player bar along the bottom (track,
+  controls, progress, lyrics, queue, volume). The open player fills the screen: cover and controls on the left,
+  lyrics / queue / about always visible on the right. Phones, in portrait and landscape, are unchanged
 - [x] MikeTune for Linux (user report: still too small at max zoom): `installLinux` copied the app without its
   file permissions, so the runtime's `jspawnhelper` could not run and Java could start no program (`xrdb`, for
   the screen scale): the installed app stayed at ×1. Executable bits are now restored after the copy.

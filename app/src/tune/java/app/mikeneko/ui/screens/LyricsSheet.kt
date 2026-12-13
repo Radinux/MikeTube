@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -82,10 +83,27 @@ private sealed interface LyricsState {
  */
 @Composable
 fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: () -> Unit) {
+    BackHandler(enabled = visible, onBack = onClose)
+    // Le panneau sort de la capsule des boutons et s'y referme ; on le tire vers le bas pour le fermer
+    // (2.4.0, 2.15.2, 2.15.3 : tout ça vit maintenant dans MorphSheet, partagé avec la file et les menus)
+    LyricsPanel(visible, onClose) { content ->
+        MorphSheet(backdrop, visible, anchor, onClose, closeLabel = stringResource(R.string.lyrics_close), material = app.mikeneko.ui.components.musicSheetColor(), content = content)
+    }
+}
+
+/**
+ * Les paroles et leurs boutons, posés dans [frame] : le panneau du lecteur (téléphone), ou directement dans le
+ * lecteur du grand écran ([onClose] null : ni titre ni croix, les onglets du lecteur les remplacent).
+ */
+@Composable
+internal fun LyricsPanel(
+    visible: Boolean,
+    onClose: (() -> Unit)?,
+    frame: @Composable (content: @Composable ColumnScope.(handle: Modifier) -> Unit) -> Unit,
+) {
     val now by PlayerHolder.nowPlaying.collectAsState()
     val queue by PlayerHolder.queue.collectAsState()
     val queueIndex by PlayerHolder.queueIndex.collectAsState()
-    BackHandler(enabled = visible, onBack = onClose)
     // Paroles ouvertes : l'écran reste allumé (on les lit sans toucher le téléphone)
     val view = LocalView.current
     DisposableEffect(visible) {
@@ -167,10 +185,8 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
         state = if (found == null || found.isEmpty) LyricsState.NotFound else LyricsState.Found(found)
     }
 
-    // Le panneau sort de la capsule des boutons et s'y referme ; on le tire vers le bas pour le fermer
-    // (2.4.0, 2.15.2, 2.15.3 : tout ça vit maintenant dans MorphSheet, partagé avec la file et les menus)
-    MorphSheet(backdrop, visible, anchor, onClose, closeLabel = stringResource(R.string.lyrics_close), material = app.mikeneko.ui.components.musicSheetColor()) { handle ->
-                    Row(
+    frame { handle ->
+                    if (onClose != null) Row(
                         Modifier.fillMaxWidth().then(handle).padding(start = 22.dp, end = 8.dp, top = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

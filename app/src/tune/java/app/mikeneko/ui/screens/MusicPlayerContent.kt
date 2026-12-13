@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -375,16 +374,7 @@ internal fun PlayerWindowContent(
                     // 3.8.0 : réduire, Cast et minuteur sous la pochette (avant, sur la ligne du titre, qui
                     // n'avait plus que quelques lettres) ; la pochette prend le reste de la hauteur
                     // 4.4.0 : plus de bouton réduire sous la pochette (cast et minuteur : sous les commandes, à droite)
-                    if (app.mikeneko.Platform.DESKTOP) {
-                        // Sur ordinateur, pas de glissé vers le bas pour rabattre : la flèche du portrait, au-dessus de
-                        // la pochette (collée au bord haut de la fenêtre)
-                        Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f)) {
-                            minimizeNotch(Modifier.align(Alignment.TopCenter).offset(y = (-14).dp))
-                            Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = Alignment.Center) { coverArt() }
-                        }
-                    } else {
-                        Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
-                    }
+                    Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
                     Column(Modifier.weight(1f).fillMaxHeight().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                         titleRow()
                         controls()
@@ -452,7 +442,7 @@ private val DETAILS_PEEK = 36.dp // 4.4.2 : 44 → 36 dp, pour la pochette
 
 /** Sous le lecteur : l'artiste (vers sa page) et l'album du morceau (vers l'album). */
 @Composable
-private fun MusicDetails(now: NowPlaying?, wanted: Boolean, onOpenArtist: (ChannelItem) -> Unit, onOpenAlbum: (MusicCollection) -> Unit) {
+internal fun MusicDetails(now: NowPlaying?, wanted: Boolean, onOpenArtist: (ChannelItem) -> Unit, onOpenAlbum: (MusicCollection) -> Unit) {
     if (now == null || LocalMusic.isLocal(now.url)) {
         Spacer(Modifier.height(DETAILS_PEEK))
         return
@@ -528,7 +518,7 @@ private fun DetailsCard(image: Any?, round: Boolean, title: String, subtitle: St
  * (le nom du casque Bluetooth, casque filaire, haut-parleur).
  */
 @Composable
-private fun SoundInfo(key: String?) {
+internal fun SoundInfo(key: String?) {
     val details by PlayerHolder.audioDetails.collectAsState()
     val castSession by app.mikeneko.cast.Cast.session.collectAsState()
     val local = app.mikeneko.ui.components.rememberAudioOutput(key)
@@ -557,7 +547,7 @@ private fun SoundInfo(key: String?) {
 
 /** La barre de progression du morceau, qu'on peut faire glisser, avec le temps écoulé et la durée. */
 @Composable
-private fun TrackProgress(key: String?, active: Boolean) {
+internal fun TrackProgress(key: String?, active: Boolean) {
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var buffered by remember { mutableLongStateOf(0L) }
@@ -608,7 +598,7 @@ private fun TrackProgress(key: String?, active: Boolean) {
 
 /** Un bouton rond en relief ; [container] : une autre couleur que le fond (le minuteur en marche). */
 @Composable
-private fun TonalButton(
+internal fun TonalButton(
     icon: ImageVector,
     label: String,
     size: androidx.compose.ui.unit.Dp = 44.dp,
@@ -623,12 +613,12 @@ private fun TonalButton(
  * enfoncement, son rebond et sa micro-vibration.
  */
 @Composable
-private fun TransportButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) =
+internal fun TransportButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) =
     app.mikeneko.ui.components.NeuButton(icon, label, size = 62.dp, iconSize = 42.dp, enabled = enabled, bare = true, onClick = onClick)
 
 /** Lecture / pause : le plus grand des symboles. */
 @Composable
-private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
+internal fun PlayButton(playing: Boolean, onClick: () -> Unit) {
     app.mikeneko.ui.components.NeuButton(
         if (playing) MkIcons.Pause else MkIcons.Play,
         stringResource(if (playing) R.string.pause else R.string.play),
@@ -641,7 +631,7 @@ private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
 
 /** Aléatoire / répéter : juste le symbole (4.3.2) ; actif, de la couleur du thème avec un point dessous. */
 @Composable
-private fun ModeToggle(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+internal fun ModeToggle(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     Box(Modifier.semantics { stateDescription = if (active) "✓" else "" }, contentAlignment = Alignment.Center) {
         app.mikeneko.ui.components.NeuButton(
             icon,
@@ -658,7 +648,7 @@ private fun ModeToggle(icon: ImageVector, label: String, active: Boolean, onClic
 }
 
 @Composable
-private fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
         androidx.compose.material3.IconButton(
             onClick = onClick,
@@ -677,7 +667,7 @@ private fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boole
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun SpectrumWave(
+internal fun SpectrumWave(
     active: Boolean,
     cover: Color,
     backdrop: Backdrop,

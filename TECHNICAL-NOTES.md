@@ -1763,12 +1763,28 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   files in `cacheDir/pochettes_voiture`, 400 max). Apps not installed from a store only show up in the car once
   the car app's developer settings allow unknown sources.
 
+## Wide layout: tablets in landscape and the computer (MikeTune)
+
+- `wideLayout(config)` (`app/mikeneko/ui/WideLayout.kt`): at least 840 dp wide **and** 500 dp tall. A phone in
+  landscape (about 400 dp tall) keeps its dock rail and pill; a tablet held upright keeps the portrait layout.
+  The root provides `LocalWideLayout` (MikeTube never sets it), read by `columnsFor` to leave the sidebar's width.
+- `MikenekoRoot` (tune), when wide: content inset by `SIDEBAR_SPACE` on the left; `WideSidebar` (glass: the dock's
+  four tabs, then favourites and your playlists, which open alone on the Music page); `WidePlayerBar` along the
+  bottom on every screen (track → opens the player, controls + seekable progress, lyrics, queue, volume through
+  `AppVolume`: media volume on Android, the GStreamer volume on Linux); `WidePlayer` instead of `MusicDockWindow`.
+- `WidePlayer` uses the same `MusicPlayerState` (`expand` rises and fades it in; back / Escape / the chevron
+  collapse it). Left: cover with its lights, title, progress, transport, devices / sound / timer, actions plateau
+  (its bounds are `lyricsAnchor`, so the effects sheet grows out of it as on the phone). Right: tabs
+  (`MusicPlayerState.widePanel`) over the lyrics, the queue or the artist / album cards, always visible.
+- Lyrics and queue bodies are `LyricsPanel` / `QueuePanel`, which take a `frame`: the phone wraps them in its
+  `MorphSheet` (unchanged), the wide player puts them straight in a column, without title or close button.
+
 ## MikeTune for Linux (`desktop/`, prototype)
 
 - **The app's own screens, not a copy.** `desktop/build.gradle.kts` (`sharedSources`, a Sync task) copies
   `app/mikeneko/{data,settings,ui,update}/**`, `Flavor.kt` and `player/PlayerTypes.kt` from `app/src/main` and
   `app/src/tune` into `build/generated/shared`, and compiles them as they are. `MikenekoRoot` (tune) is the window
-  content; the window is landscape, so the app's landscape layout shows.
+  content; the window is always at least 860 × 540 dp, so the wide layout shows (see below).
 - **Android APIs get a desktop twin with the same name** in `desktop/src/android/kotlin`, in their original
   packages: `Context` (one `DesktopContext`), `SharedPreferences` (JSON files in `~/.local/share/MikeTune/prefs`,
   written on a background thread, flushed at exit), `Intent` (view → browser, share → clipboard), `Resources` /
@@ -1785,8 +1801,8 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `AudioOutput`, `YouTubeAccountSection`, `DisplayRate`, `AnimationSpeed`. A change to a twinned file in the app
   must be mirrored in its twin when it changes the API.
 - **`Platform.DESKTOP`** (`app/mikeneko/Platform.kt`, `false`; its desktop twin says `true`) is for the few
-  places where a mouse needs something a finger doesn't: the landscape player shows the portrait's arrow notch
-  (no swipe down to collapse with a mouse).
+  places where a mouse needs something a finger doesn't (none at the moment: the wide player has its own
+  collapse button).
 - **`R` and `BuildConfig` are generated** (`desktopR`): one id per string, plurals, array, drawable and font of the
   app's `res`, `app_name` = MikeTune; texts (all languages), drawables and fonts copied to the resources.
   `BuildConfig.VERSION_NAME` comes from `app/version-tune.properties`.

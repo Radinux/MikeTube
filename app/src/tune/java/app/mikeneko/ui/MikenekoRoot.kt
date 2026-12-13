@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,6 +54,9 @@ import app.mikeneko.ui.screens.AccountContent
 import app.mikeneko.ui.screens.DownloadsContent
 import app.mikeneko.ui.screens.MusicContent
 import app.mikeneko.ui.screens.MusicDockWindow
+import app.mikeneko.ui.screens.WidePlayer
+import app.mikeneko.ui.screens.WidePlayerBar
+import app.mikeneko.ui.screens.WideSidebar
 import app.mikeneko.ui.screens.MusicOverlay
 import app.mikeneko.ui.screens.MusicPage
 import app.mikeneko.ui.screens.MusicPlayerSheets
@@ -170,16 +175,27 @@ fun MikenekoRoot(
 
     // Paysage : le dock devient une colonne à droite, le contenu s'arrête avant elle
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Grand écran (tablette en paysage, ordinateur) : la barre latérale à gauche, toujours là, et la barre de lecture
+    val wide = wideLayout(LocalConfiguration.current)
     val showDock = route != Route.Reglages
     val layoutDirection = LocalLayoutDirection.current
     val safeSides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
-    val contentInset = if (landscape && showDock) {
-        Modifier.padding(start = safeSides.calculateStartPadding(layoutDirection), end = safeSides.calculateEndPadding(layoutDirection) + DOCK_RAIL_SPACE)
-    } else {
-        Modifier
+    val contentInset = when {
+        wide -> Modifier.padding(start = safeSides.calculateStartPadding(layoutDirection) + SIDEBAR_SPACE, end = safeSides.calculateEndPadding(layoutDirection))
+        landscape && showDock -> Modifier.padding(start = safeSides.calculateStartPadding(layoutDirection), end = safeSides.calculateEndPadding(layoutDirection) + DOCK_RAIL_SPACE)
+        else -> Modifier
     }
     val enterLayer = rememberEnterLayer(route)
 
+    /** Grand écran : une playlist (ou les favoris) touchée dans la barre latérale s'ouvre seule dans la Musique. */
+    fun openFromSidebar(page: MusicPage) {
+        if (musicPages.searching) musicPages.closeSearch()
+        musicPages.pages.clear()
+        musicPages.open(page)
+        go(Route.Musique)
+    }
+
+    CompositionLocalProvider(LocalWideLayout provides wide) {
     Box(Modifier.fillMaxSize().background(Pelage.Nuit)) {
         // Le fond est DANS la source : le verre recouvre alors vraiment ce qui est derrière
         Box(Modifier.fillMaxSize().backdropSource(backdrop).background(Pelage.Nuit)) {
@@ -218,19 +234,38 @@ fun MikenekoRoot(
         }
 
         // Le dock musique et sa fenêtre : sur la Musique et le Compte (la pilule au-dessus du dock)
-        val showMusic = route == Route.Musique || route == Route.Compte
-        if (showMusic) {
+        // Grand écran : la barre de lecture partout, et le lecteur ouvert en plein écran (plus bas)
+        val showMusic = wide || route == Route.Musique || route == Route.Compte
+        val onOpenArtist: (app.mikeneko.data.ChannelItem) -> Unit = { musicPages.pages.add(MusicPage.Artist(it)); music.collapse(); go(Route.Musique) }
+        val onOpenAlbum: (app.mikeneko.data.MusicCollection) -> Unit = { musicPages.pages.add(MusicPage.Album(it)); music.collapse(); go(Route.Musique) }
+        if (showMusic && !wide) {
             MusicDockWindow(
                 music,
                 backdrop,
                 onDownload = ::openDownloads,
                 // Depuis le lecteur : la page de l'artiste / de l'album s'ouvre dans Musique, la fenêtre se rabat
-                onOpenArtist = { musicPages.pages.add(MusicPage.Artist(it)); music.collapse(); go(Route.Musique) },
-                onOpenAlbum = { musicPages.pages.add(MusicPage.Album(it)); music.collapse(); go(Route.Musique) },
+                onOpenArtist = onOpenArtist,
+                onOpenAlbum = onOpenAlbum,
             )
         }
 
-        if (showDock) {
+        if (wide) {
+            val statusTop = with(LocalDensity.current) { WindowInsets.statusBarSpace.getTop(this).toDp() }
+            WideSidebar(
+                backdrop, TUNE_TABS, tuneTab(),
+                page = if (route == Route.Musique && !musicPages.searching) musicPages.pages.singleOrNull() else null,
+                onSelect = ::selectTuneTab,
+                onOpen = ::openFromSidebar,
+                modifier = Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+                    .padding(start = 12.dp, top = statusTop + 12.dp, bottom = PLAYER_BAR_HEIGHT + 24.dp),
+            )
+            WidePlayerBar(
+                music, backdrop,
+                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            )
+            WidePlayer(music, onDownload = ::openDownloads, onOpenArtist = onOpenArtist, onOpenAlbum = onOpenAlbum)
+        } else if (showDock) {
             if (landscape) {
                 // Centré sur l'écran ; barre d'état affichée : centré entre elle et le bas de l'écran
                 val statusShown = !AppSettings.hideStatusBar.collectAsState().value
@@ -272,6 +307,7 @@ fun MikenekoRoot(
             SettingsStart.tab.value = SettingsTab.Sync
             go(Route.Reglages)
         })
+    }
     }
 }
 

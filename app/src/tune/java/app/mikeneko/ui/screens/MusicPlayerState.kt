@@ -49,6 +49,8 @@ class MusicPlayerState(private val scope: CoroutineScope) {
     var queueOpen by mutableStateOf(false)
     var lyricsOpen by mutableStateOf(false)
     var effectsOpen by mutableStateOf(false)
+    /** Grand écran : ce que montre la droite du lecteur ouvert (paroles, file, à propos). */
+    var widePanel by mutableStateOf(WidePanel.Lyrics)
     /** Où est la barre de boutons du lecteur (dans la fenêtre) : les paroles en sortent et y rentrent (2.15.2). */
     var lyricsAnchor by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
 

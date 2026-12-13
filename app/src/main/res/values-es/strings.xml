@@ -525,6 +525,9 @@
     <string name="music_artists">Artistas</string>
     <string name="music_about_artist">Artista</string>
     <string name="music_about_album">Álbum</string>
+    <string name="music_about">Acerca de</string>
+    <string name="player_open">Abrir el reproductor</string>
+    <string name="volume">Volumen</string>
     <string name="music_playlists">Listas</string>
     <string name="play_all">Reproducir todo</string>
     <string name="shuffle">Aleatorio</string>

@@ -513,6 +513,9 @@
     <string name="music_artists">アーティスト</string>
     <string name="music_about_artist">アーティスト</string>
     <string name="music_about_album">アルバム</string>
+    <string name="music_about">詳細</string>
+    <string name="player_open">プレーヤーを開く</string>
+    <string name="volume">音量</string>
     <string name="music_playlists">再生リスト</string>
     <string name="play_all">すべて再生</string>
     <string name="shuffle">シャッフル</string>

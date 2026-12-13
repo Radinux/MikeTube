@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,6 +60,32 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun QueueSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: () -> Unit) {
+    BackHandler(enabled = visible, onBack = onClose)
+    // Comme les paroles (2.21.1) : la file sort de la capsule des boutons du lecteur et s'y referme
+    QueuePanel(visible, onClose) { canPull, content ->
+        MorphSheet(
+            backdrop, visible, anchor, onClose,
+            closeLabel = stringResource(R.string.queue_close),
+            heightFraction = 0.7f,
+            material = app.mikeneko.ui.components.musicSheetColor(),
+            tint = Color(0xC71A1613),
+            frost = 28.dp,
+            canPull = canPull, // pas pendant qu'on déplace un morceau
+            content = content,
+        )
+    }
+}
+
+/**
+ * La file d'attente, posée dans [frame] : le panneau du lecteur (téléphone), ou directement dans le lecteur du
+ * grand écran ([onClose] null : pas de croix ; le titre et le Mix auto restent).
+ */
+@Composable
+internal fun QueuePanel(
+    visible: Boolean,
+    onClose: (() -> Unit)?,
+    frame: @Composable (canPull: () -> Boolean, content: @Composable ColumnScope.(handle: Modifier) -> Unit) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val queue by PlayerHolder.queue.collectAsState()
@@ -66,19 +93,9 @@ internal fun QueueSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onC
     val mix by PlayerHolder.autoMix.collectAsState()
     val list = rememberLazyListState()
     val reorder = remember { ReorderState(list, firstIndex = 0, count = { PlayerHolder.queue.value.size }) { from, to -> PlayerHolder.moveInQueue(from, to) } }
-    BackHandler(enabled = visible, onBack = onClose)
     LaunchedEffect(visible) { if (visible && current > 0) list.scrollToItem((current - 1).coerceAtLeast(0)) }
 
-    // Comme les paroles (2.21.1) : la file sort de la capsule des boutons du lecteur et s'y referme
-    MorphSheet(
-        backdrop, visible, anchor, onClose,
-        closeLabel = stringResource(R.string.queue_close),
-        heightFraction = 0.7f,
-        material = app.mikeneko.ui.components.musicSheetColor(),
-        tint = Color(0xC71A1613),
-        frost = 28.dp,
-        canPull = { reorder.dragging == null }, // pas pendant qu'on déplace un morceau
-    ) { handle ->
+    frame({ reorder.dragging == null }) { handle ->
         Row(Modifier.fillMaxWidth().then(handle).padding(start = 22.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.queue), Modifier.weight(1f).semantics { heading() }, color = Pelage.Texte, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             // Mix auto : une petite pastille qui s'allume
@@ -97,8 +114,10 @@ internal fun QueueSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onC
                 Icon(MkIcons.Mix, null, tint = if (mix) Pelage.Encre else Color.White, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.mix_auto), color = if (mix) Pelage.Encre else Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(MkIcons.Close, stringResource(R.string.queue_close), tint = Color.White, modifier = Modifier.size(22.dp))
+            if (onClose != null) {
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
+                    Icon(MkIcons.Close, stringResource(R.string.queue_close), tint = Color.White, modifier = Modifier.size(22.dp))
+                }
             }
         }
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(vertical = 6.dp)) {
