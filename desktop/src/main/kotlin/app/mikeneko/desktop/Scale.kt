@@ -30,7 +30,9 @@ object Scale {
     private val steps = listOf(0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.4f, 1.6f, 1.8f, 2f)
     private const val DEFAULT_ZOOM = 1.25f
     val zoom: kotlinx.coroutines.flow.MutableStateFlow<Float> by lazy {
-        kotlinx.coroutines.flow.MutableStateFlow(prefs.getFloat("zoom", DEFAULT_ZOOM).coerceAtMost(maxOf(zoomLimit, steps.first())))
+        val saved = prefs.getFloat("zoom", DEFAULT_ZOOM)
+        // Trop fort pour cet écran : le plus grand cran qui tient
+        kotlinx.coroutines.flow.MutableStateFlow(if (saved <= zoomLimit) saved else steps.lastOrNull { it <= zoomLimit } ?: steps.first())
     }
 
     /**
@@ -70,5 +72,6 @@ object Scale {
         val text = process.inputStream.bufferedReader().readText()
         process.waitFor()
         Regex("""(?m)^Xft\.dpi:\s*([0-9.]+)""").find(text)?.groupValues?.get(1)?.toFloatOrNull()
-    }.getOrNull()?.takeIf { it in 48f..384f }
+    }.onFailure { if (System.getenv("MIKETUNE_DEBUG") != null) System.err.println("MikeTune : xrdb illisible ($it)") }
+        .getOrNull()?.takeIf { it in 48f..384f }
 }

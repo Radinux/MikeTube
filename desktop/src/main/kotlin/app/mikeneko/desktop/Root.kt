@@ -101,6 +101,12 @@ private fun AppScreen(extraScale: Float = 1f) {
         val density = Density(base.density * extraScale * zoom, base.fontScale)
         val configuration = Configuration((constraints.maxWidth / density.density).toInt(), (constraints.maxHeight / density.density).toInt(), density.density)
         Configuration.current = configuration
+        // MIKETUNE_DEBUG=1 : l'échelle réellement appliquée (pour régler un écran)
+        if (System.getenv("MIKETUNE_DEBUG") != null) {
+            LaunchedEffect(density.density, configuration.screenWidthDp) {
+                System.err.println("MikeTune : Java ×${base.density}, Compose ×$extraScale, zoom ×$zoom → densité ${density.density}, ${configuration.screenWidthDp} × ${configuration.screenHeightDp} dp (Scale.total=${Scale.total}, uiScale=${System.getProperty("sun.java2d.uiScale")})")
+            }
+        }
         CompositionLocalProvider(LocalConfiguration provides configuration, LocalDensity provides density) {
             MikenekoTheme {
                 // Changer de langue redessine tout (Activity.recreate sur Android)

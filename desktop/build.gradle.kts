@@ -162,8 +162,11 @@ tasks.register("installLinux") {
         val data = File(System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.local/share")
         val target = File(data, "MikeTune/app")
         target.deleteRecursively()
-        layout.buildDirectory.dir("compose/binaries/main/app/MikeTune").get().asFile.copyRecursively(target)
-        File(target, "bin/MikeTune").setExecutable(true)
+        val source = layout.buildDirectory.dir("compose/binaries/main/app/MikeTune").get().asFile
+        source.copyRecursively(target)
+        // copyRecursively perd les droits : sans eux, plus de bin/MikeTune, ni de jspawnhelper (Java ne pouvait plus
+        // lancer aucun programme, dont xrdb pour l'échelle de l'écran)
+        source.walkTopDown().filter { it.isFile && it.canExecute() }.forEach { File(target, it.relativeTo(source).path).setExecutable(true) }
         val icon = File(data, "icons/hicolor/512x512/apps/miketune.png")
         icon.parentFile.mkdirs()
         file("src/main/resources/miketune.png").copyTo(icon, overwrite = true)

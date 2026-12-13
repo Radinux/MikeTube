@@ -1795,7 +1795,8 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Scale:** under GNOME Wayland, X11 apps are asked to draw at `Xft.dpi / 96` (×2 for a 125 % screen) but Java
   only reads `GDK_SCALE`. `Scale` reads `xrdb`, gives the integer part to Java (`sun.java2d.uiScale`) and the rest
   to Compose's density, then applies the user's zoom (Ctrl + / − / 0, 125 % by default, kept in prefs).
-  `MIKETUNE_SCALE` forces a value. The window's minimum size is 860 × 540 dp at the current zoom (updated, and
+  `MIKETUNE_SCALE` forces a value; `MIKETUNE_DEBUG=1` prints the scale actually applied. `installLinux` must
+  keep executable bits (`jspawnhelper`: without it, no `ProcessBuilder`, so no `xrdb`). The window's minimum size is 860 × 540 dp at the current zoom (updated, and
   the window enlarged, when zooming in); zoom is capped where that minimum would not fit the screen.
 - **Sound:** GStreamer `playbin` through gst1-java-core (JNA), audio only, the NewPipe user agent set on the HTTP
   source (`SOURCE_SETUP`). Same stream choice as the app (`Streams.best`: original track, no DRC, Opus first).

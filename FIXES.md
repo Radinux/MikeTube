@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user report: still too small at max zoom): `installLinux` copied the app without its
+  file permissions, so the runtime's `jspawnhelper` could not run and Java could start no program (`xrdb`, for
+  the screen scale): the installed app stayed at ×1. Executable bits are now restored after the copy.
+  `MIKETUNE_DEBUG=1` prints the scale actually applied
 - [x] MikeTune for Linux (user report: a small window breaks the layout): the window can't go below 860 × 540 dp
   at the current zoom (it grows when zooming in), and zoom stops where that minimum would no longer fit the screen
 - [x] MikeTune for Linux (user report: the import message never went away; no arrow to close the player):
