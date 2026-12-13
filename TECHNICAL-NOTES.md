@@ -1818,7 +1818,8 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   included) and no "finger lifted" event, so lists jumped notch by notch. An `EventQueue` pushed at start holds
   unit wheel events back and replays them as small `MouseWheelEvent`s once per frame, on Compose's frame clock (Compose reads
   `preciseWheelRotation`): each notch glides over ~0.09 s, and once notches stop (70 ms) a fast gesture keeps
-  going at its measured speed, decaying over ~0.42 s. A click, a reversal or another component stops it.
+  going at its measured speed, decaying over ~0.42 s. A click stops it; so does a notch the other way while it glides (a brake: notches that way are ignored for
+  180 ms, then scroll normally).
   Compose's own wheel animation is switched off (`compose.scrolling.smooth.enabled=false`).
 - **Sound:** GStreamer `playbin` through gst1-java-core (JNA), audio only, the NewPipe user agent set on the HTTP
   source (`SOURCE_SETUP`). Same stream choice as the app (`Streams.best`: original track, no DRC, Opus first).

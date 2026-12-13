@@ -23,7 +23,7 @@ import kotlin.math.sign
  * Les crans sont retenus avant Compose (une file d'événements à nous), puis rejoués en petits morceaux, un par
  * image de la fenêtre ([Driver], sur l'horloge d'images de Compose : avec une minuterie à part, certaines images
  * recevaient un morceau et d'autres deux, des à-coups) : chaque cran glisse en ~0,1 s, et un défilement rapide continue sur sa lancée quand les crans s'arrêtent
- * (vitesse qui retombe doucement). Un clic arrête le glissé. L'animation de molette de Compose est coupée (elle
+ * (vitesse qui retombe doucement). Un clic, ou un cran dans l'autre sens, arrête le glissé. L'animation de molette de Compose est coupée (elle
  * referait la sienne par-dessus).
  */
 object SmoothScroll {
@@ -42,6 +42,9 @@ object SmoothScroll {
     /** Sous cette vitesse (crans/s), pas de lancée : un cran isolé de molette reste un cran. */
     private const val FLING_MIN_RATE = 7.0
 
+    /** Après un freinage, les crans dans le nouveau sens sont ignorés ce temps-là (ms). */
+    private const val BRAKE_MS = 180L
+
     /** Un morceau de cran rejoué : il passe la file sans être retenu. */
     private class Glided(source: Component, model: MouseWheelEvent, amount: Double) : MouseWheelEvent(
         source, MOUSE_WHEEL, System.currentTimeMillis(), model.modifiersEx, model.x, model.y, model.xOnScreen, model.yOnScreen,
@@ -56,6 +59,8 @@ object SmoothScroll {
     private var lastInput = 0L
     private var flung = true
     private var lastFrame = 0L
+    private var brakeUntil = 0L
+    private var brakeSign = 0.0
     private val recent = ArrayDeque<Pair<Long, Double>>()
     private var rate = 0.0
     /** Un glissé en cours : [Driver] avance à chaque image (et seulement à ce moment-là, pas d'images pour rien). */
@@ -93,12 +98,21 @@ object SmoothScroll {
         val amount = event.preciseWheelRotation
         if (amount == 0.0) return
         val previous = model
-        // Autre sens, autre axe (Maj = horizontal) ou autre endroit de la fenêtre : on repart de zéro
-        val going = pending + velocity
-        val reversed = going != 0.0 && sign(amount) != sign(going)
-        if (previous == null || previous.component !== event.component || previous.isShiftDown != event.isShiftDown || reversed) stop()
-        model = event
         val now = System.currentTimeMillis()
+        // Dans l'autre sens pendant que ça glisse : ça freine, ça s'arrête net (comme un doigt posé sur une liste
+        // lancée), sans repartir à l'envers. Les crans de ce geste-là sont mangés un court moment ; continuer dans le
+        // nouveau sens fait ensuite défiler normalement
+        val going = pending + velocity
+        if (running.value && going != 0.0 && sign(amount) != sign(going)) {
+            stop()
+            brakeSign = sign(amount)
+            brakeUntil = now + BRAKE_MS
+            return
+        }
+        if (now < brakeUntil && sign(amount) == brakeSign) return
+        // Autre axe (Maj = horizontal) ou autre endroit de la fenêtre : on repart de zéro
+        if (previous == null || previous.component !== event.component || previous.isShiftDown != event.isShiftDown) stop()
+        model = event
         recent.addLast(now to amount)
         while (recent.isNotEmpty() && now - recent.first().first > RATE_WINDOW_MS) recent.removeFirst()
         rate = recent.sumOf { it.second } / (RATE_WINDOW_MS / 1000.0)
