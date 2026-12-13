@@ -11,6 +11,7 @@ import org.schabi.newpipe.extractor.localization.Localization
 
 fun main(args: Array<String>) {
     if ("--snapshot" !in args) Scale.apply()
+    if ("--snapshot" !in args && "--check" !in args) SmoothScroll.install()
     // Langue seule (« fr ») pour YouTube, le pays à part : comme AppLocale.applyContentLocalization sur Android
     NewPipe.init(NewPipeDownloader.instance, Localization(AppLocale.language()), ContentCountry(AppLocale.region()))
     if ("--snapshot" in args) {
