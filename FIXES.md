@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request, to tile it narrower): the window can shrink to 320 dp wide; taller than
+  wide, it shows the phone's portrait layout
 - [x] MikeTune for Linux (user report: the rounded window could no longer be resized, nor snapped by GNOME):
   moving and resizing now go through the window manager (`_NET_WM_MOVERESIZE`), like other frameless windows
 - [x] MikeTune for Linux (user request): rounded window corners, with the app's own title bar (move, double
