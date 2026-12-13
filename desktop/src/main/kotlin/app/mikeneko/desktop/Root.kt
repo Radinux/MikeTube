@@ -176,6 +176,8 @@ fun runApp(sound: Boolean) {
         // Coins arrondis : sans la décoration du système (WindowFrame dessine la barre de titre), sur fond transparent
         window.isUndecorated = true
         window.isTransparent = true
+        // Les bords : le gestionnaire de fenêtres les prend (WindowFrame) ; le redimensionnement de Compose ne marchait pas
+        if (WindowManager.available) window.undecoratedResizerThickness = 0.dp
         if (System.getenv("MIKETUNE_DEBUG") == "1") {
             val device = window.graphicsConfiguration.device
             println("[MikeTune] Transparence par pixel : " + device.isWindowTranslucencySupported(java.awt.GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT))
@@ -212,6 +214,7 @@ fun runApp(sound: Boolean) {
             WindowFrame(window, onClose = ::quit) { AppScreen(Scale.extra) }
         }
         window.isVisible = true
+        if (System.getenv("MIKETUNE_DEBUG") == "1") println("[MikeTune] Gestionnaire de fenêtres : " + WindowManager.probe(window))
         Mpris.start(
             onRaise = { SwingUtilities.invokeLater { window.extendedState = window.extendedState and java.awt.Frame.ICONIFIED.inv(); window.toFront() } },
             onQuit = { SwingUtilities.invokeLater(::quit) },

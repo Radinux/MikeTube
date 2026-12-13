@@ -45,7 +45,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mikeneko.ui.components.Mascot
 import app.mikeneko.ui.theme.Pelage
+import java.awt.Cursor
 import java.awt.Frame
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import java.awt.MouseInfo
 import java.awt.event.WindowStateListener
 import kotlin.math.abs
@@ -59,8 +63,8 @@ private const val CORNER_DP = 14
 /**
  * Le cadre de la fenêtre, dessiné par l'appli (la fenêtre n'a plus la décoration du système, qui ne sait pas arrondir
  * les coins sous X11) : coins arrondis sur fond transparent, une barre de titre aux couleurs de MikeTune (on la tire
- * pour déplacer la fenêtre, double clic pour l'agrandir), réduire / agrandir / fermer. Les bords se redimensionnent
- * par ComposeWindow (son « resizer » des fenêtres sans décoration).
+ * pour déplacer la fenêtre, double clic pour l'agrandir), réduire / agrandir / fermer. Déplacer et redimensionner
+ * (par les bords) passent par le gestionnaire de fenêtres ([WindowManager]) : ses aimants de GNOME marchent.
  */
 @Composable
 fun WindowFrame(window: java.awt.Frame, onClose: () -> Unit, content: @Composable () -> Unit) {
@@ -90,7 +94,31 @@ fun WindowFrame(window: java.awt.Frame, onClose: () -> Unit, content: @Composabl
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
+        if (!maximized && WindowManager.available) ResizeEdges(window)
     }
+}
+
+/** Les bords et les coins qu'on tire pour redimensionner : par-dessus tout, le gestionnaire de fenêtres prend la main. */
+@Composable
+private fun BoxScope.ResizeEdges(window: java.awt.Frame) {
+    val edge = 6.dp
+    val corner = 16.dp
+    fun Modifier.resizes(side: WindowManager.Edge, cursor: Int) = this
+        .pointerHoverIcon(PointerIcon(Cursor(cursor)))
+        .pointerInput(side) {
+            awaitEachGesture {
+                awaitFirstDown().consume()
+                WindowManager.start(window, side)
+            }
+        }
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(edge).resizes(WindowManager.Edge.Top, Cursor.N_RESIZE_CURSOR))
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(edge).resizes(WindowManager.Edge.Bottom, Cursor.S_RESIZE_CURSOR))
+    Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(edge).resizes(WindowManager.Edge.Left, Cursor.W_RESIZE_CURSOR))
+    Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(edge).resizes(WindowManager.Edge.Right, Cursor.E_RESIZE_CURSOR))
+    Box(Modifier.align(Alignment.TopStart).size(corner).resizes(WindowManager.Edge.TopLeft, Cursor.NW_RESIZE_CURSOR))
+    Box(Modifier.align(Alignment.TopEnd).size(corner).resizes(WindowManager.Edge.TopRight, Cursor.NE_RESIZE_CURSOR))
+    Box(Modifier.align(Alignment.BottomStart).size(corner).resizes(WindowManager.Edge.BottomLeft, Cursor.SW_RESIZE_CURSOR))
+    Box(Modifier.align(Alignment.BottomEnd).size(corner).resizes(WindowManager.Edge.BottomRight, Cursor.SE_RESIZE_CURSOR))
 }
 
 @Composable
@@ -132,8 +160,9 @@ private fun TitleBar(window: java.awt.Frame, maximized: Boolean, toggleMaximized
 }
 
 /**
- * Tirer la barre déplace la fenêtre (positions prises à l'écran : la fenêtre bouge sous la souris pendant le geste) ;
- * deux clics rapprochés l'agrandissent ou la rétablissent. Agrandie, on ne la déplace pas.
+ * Tirer la barre déplace la fenêtre : le gestionnaire de fenêtres s'en charge (ses aimants marchent, et tirer une
+ * fenêtre agrandie la rétablit) ; sinon (hors X11), on la déplace nous-mêmes, positions prises à l'écran. Deux clics
+ * rapprochés l'agrandissent ou la rétablissent.
  */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.moveWindow(window: java.awt.Frame, toggleMaximized: () -> Unit) {
     var lastClick = 0L
@@ -149,7 +178,13 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.moveWind
             val now = MouseInfo.getPointerInfo()?.location ?: continue
             val dx = now.x - start.x
             val dy = now.y - start.y
-            if (!moved && (abs(dx) > 3 || abs(dy) > 3)) moved = true
+            if (!moved && (abs(dx) > 3 || abs(dy) > 3)) {
+                moved = true
+                if (WindowManager.start(window, WindowManager.Edge.Move)) {
+                    change.consume()
+                    break
+                }
+            }
             if (moved && window.extendedState and Frame.MAXIMIZED_BOTH == 0) {
                 window.setLocation(origin.x + dx, origin.y + dy)
                 change.consume()

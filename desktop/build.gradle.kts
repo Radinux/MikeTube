@@ -139,6 +139,8 @@ compose.desktop {
     application {
         mainClass = "app.mikeneko.desktop.MainKt"
         jvmArgs += listOf("--enable-native-access=ALL-UNNAMED") // JNA (GStreamer) sans avertissement
+        // WindowManager : la connexion X de Java et sa fenêtre X, pour _NET_WM_MOVERESIZE
+        jvmArgs += listOf("--add-opens=java.desktop/java.awt=ALL-UNNAMED", "--add-opens=java.desktop/sun.awt=ALL-UNNAMED", "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
             // (suggestRuntimeModules) + java.xml pour les textes, jdk.crypto.ec pour le HTTPS
             modules("java.instrument", "java.net.http", "jdk.dynalink", "jdk.security.auth", "jdk.unsupported", "java.xml", "jdk.crypto.ec", "java.naming")

@@ -1806,8 +1806,14 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   shows the portrait's arrow notch (no swipe down to collapse with a mouse).
 - **Window frame** (`WindowFrame`): the window is undecorated and transparent (`ComposeWindow.isTransparent`), so
   its corners can be rounded (14 dp, square when maximised). The app draws a 34 dp title bar: drag to move
-  (`setLocation` from screen pointer positions), double click to maximise, minimise / maximise / close buttons.
-  Edges resize through ComposeWindow's own resizer for undecorated windows.
+  double click to maximise, minimise / maximise / close buttons. Moving (title bar) and resizing (6 dp edges,
+  16 dp corners) are handed to the window manager with `_NET_WM_MOVERESIZE`, like GTK / Chromium frameless
+  windows, so GNOME's snapping works (ComposeWindow's own resizer did nothing under XWayland; its thickness is
+  set to 0). `WindowManager` sends it on Java's own X connection (`XToolkit.getDisplay()`, under `awtLock`),
+  after `XUngrabPointer` (Java holds the implicit grab from the press), to the peer's X window; it then posts
+  a synthetic button release, since the real one goes to the window manager. Needs the `--add-opens` of
+  `java.awt`, `sun.awt`, `sun.awt.X11` (build.gradle.kts). JNA `boolean` is passed as -1, which X rejects:
+  Xlib flags are `Int`. Outside X11, the title bar moves the window with `setLocation`.
 - **`R` and `BuildConfig` are generated** (`desktopR`): one id per string, plurals, array, drawable and font of the
   app's `res`, `app_name` = MikeTune; texts (all languages), drawables and fonts copied to the resources.
   `BuildConfig.VERSION_NAME` comes from `app/version-tune.properties`.
