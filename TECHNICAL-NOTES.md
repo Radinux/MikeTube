@@ -1814,13 +1814,6 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `MIKETUNE_SCALE` forces a value; `MIKETUNE_DEBUG=1` prints the scale actually applied. `installLinux` must
   keep executable bits (`jspawnhelper`: without it, no `ProcessBuilder`, so no `xrdb`). The window's minimum size is 860 × 540 dp at the current zoom (updated, and
   the window enlarged, when zooming in); zoom is capped where that minimum would not fit the screen.
-- **Scrolling with inertia** (`SmoothScroll`): under XWayland Java only gets whole wheel notches (touchpad
-  included) and no "finger lifted" event, so lists jumped notch by notch. An `EventQueue` pushed at start holds
-  unit wheel events back and replays them as small `MouseWheelEvent`s once per frame, on Compose's frame clock (Compose reads
-  `preciseWheelRotation`): each notch glides over ~0.09 s, and once notches stop (70 ms) a fast gesture keeps
-  going at its measured speed, decaying over ~0.42 s. A click stops it; so does a notch the other way while it glides (a brake: notches that way are ignored for
-  180 ms, then scroll normally).
-  Compose's own wheel animation is switched off (`compose.scrolling.smooth.enabled=false`).
 - **Sound:** GStreamer `playbin` through gst1-java-core (JNA), audio only, the NewPipe user agent set on the HTTP
   source (`SOURCE_SETUP`). Same stream choice as the app (`Streams.best`: original track, no DRC, Opus first).
 - **MPRIS** (dbus-java, native unix socket): bus name `org.mpris.MediaPlayer2.miketune`, `Properties` implemented by
