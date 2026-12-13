@@ -29,13 +29,28 @@ object Scale {
     private val prefs by lazy { android.content.DesktopPreferences.get("bureau") }
     private val steps = listOf(0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.4f, 1.6f, 1.8f, 2f)
     private const val DEFAULT_ZOOM = 1.25f
-    val zoom: kotlinx.coroutines.flow.MutableStateFlow<Float> by lazy { kotlinx.coroutines.flow.MutableStateFlow(prefs.getFloat("zoom", DEFAULT_ZOOM)) }
+    val zoom: kotlinx.coroutines.flow.MutableStateFlow<Float> by lazy {
+        kotlinx.coroutines.flow.MutableStateFlow(prefs.getFloat("zoom", DEFAULT_ZOOM).coerceAtMost(maxOf(zoomLimit, steps.first())))
+    }
+
+    /**
+     * La plus petite surface où l'interface paysage tient sans se casser (rail, dock, rangées de pochettes), en dp.
+     * La fenêtre ne descend pas en dessous ; le zoom s'arrête là où cette surface ne tiendrait plus à l'écran.
+     */
+    const val MIN_WIDTH_DP = 860
+    const val MIN_HEIGHT_DP = 540
+
+    /** Le zoom le plus fort qui laisse la place minimale dans [screenWidth] × [screenHeight] (unités de Java). */
+    fun maxZoom(screenWidth: Int, screenHeight: Int): Float =
+        minOf(screenWidth / (MIN_WIDTH_DP * extra), screenHeight / (MIN_HEIGHT_DP * extra))
+
+    @Volatile var zoomLimit = 2f
 
     /** +1 : un cran plus grand, -1 : plus petit, 0 : le zoom de départ. Le nouveau zoom s'affiche un instant. */
     fun zoomBy(direction: Int): Boolean {
         val now = zoom.value
         val next = when {
-            direction > 0 -> steps.firstOrNull { it > now + 0.001f } ?: steps.last()
+            direction > 0 -> steps.firstOrNull { it > now + 0.001f && it <= zoomLimit } ?: now
             direction < 0 -> steps.lastOrNull { it < now - 0.001f } ?: steps.first()
             else -> DEFAULT_ZOOM
         }

@@ -164,6 +164,7 @@ fun runApp(sound: Boolean) {
         window.iconImage = javax.imageio.ImageIO.read(Pelage::class.java.getResourceAsStream("/miketune.png"))
         // 1280 × 800, sans dépasser l'écran
         val screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+        Scale.zoomLimit = Scale.maxZoom(screen.width, screen.height - 40) // moins la barre de titre
         window.setSize(minOf((1280 * Scale.extra).toInt(), screen.width * 9 / 10), minOf((800 * Scale.extra).toInt(), screen.height * 9 / 10))
         window.setLocationRelativeTo(null)
         window.defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
@@ -182,6 +183,19 @@ fun runApp(sound: Boolean) {
                 }
             },
         ) {
+            // Pas plus petite que l'interface ne le supporte (à ce zoom) ; agrandie si le zoom vient de monter
+            val zoom by Scale.zoom.collectAsState()
+            LaunchedEffect(zoom) {
+                val insets = window.insets
+                val min = java.awt.Dimension(
+                    (Scale.MIN_WIDTH_DP * Scale.extra * zoom).toInt() + insets.left + insets.right,
+                    (Scale.MIN_HEIGHT_DP * Scale.extra * zoom).toInt() + insets.top + insets.bottom,
+                )
+                window.minimumSize = min
+                if (window.width < min.width || window.height < min.height) {
+                    window.setSize(maxOf(window.width, min.width), maxOf(window.height, min.height))
+                }
+            }
             ImageLoaderSetup()
             AppScreen(Scale.extra)
         }

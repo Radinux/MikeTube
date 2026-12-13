@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user report: a small window breaks the layout): the window can't go below 860 × 540 dp
+  at the current zoom (it grows when zooming in), and zoom stops where that minimum would no longer fit the screen
 - [x] MikeTune for Linux (user report: the import message never went away; no arrow to close the player):
   desktop messages now disappear after 2.5 s (4.5 s when long) on a visible bubble; the player in landscape gets
   the portrait's arrow notch on Linux only (`Platform.DESKTOP`, false on Android: the phone is unchanged)
