@@ -1784,7 +1784,8 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **The app's own screens, not a copy.** `desktop/build.gradle.kts` (`sharedSources`, a Sync task) copies
   `app/mikeneko/{data,settings,ui,update}/**`, `Flavor.kt` and `player/PlayerTypes.kt` from `app/src/main` and
   `app/src/tune` into `build/generated/shared`, and compiles them as they are. `MikenekoRoot` (tune) is the window
-  content; the window is always at least 860 × 540 dp, so the wide layout shows (see below).
+  content; a window of at least 840 × 500 dp shows the wide layout (see above), a smaller one the phone's
+  landscape layout.
 - **Android APIs get a desktop twin with the same name** in `desktop/src/android/kotlin`, in their original
   packages: `Context` (one `DesktopContext`), `SharedPreferences` (JSON files in `~/.local/share/MikeTune/prefs`,
   written on a background thread, flushed at exit), `Intent` (view → browser, share → clipboard), `Resources` /
@@ -1801,8 +1802,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `AudioOutput`, `YouTubeAccountSection`, `DisplayRate`, `AnimationSpeed`. A change to a twinned file in the app
   must be mirrored in its twin when it changes the API.
 - **`Platform.DESKTOP`** (`app/mikeneko/Platform.kt`, `false`; its desktop twin says `true`) is for the few
-  places where a mouse needs something a finger doesn't (none at the moment: the wide player has its own
-  collapse button).
+  places where a mouse needs something a finger doesn't: in a low window (phone landscape layout) the player
+  shows the portrait's arrow notch (no swipe down to collapse with a mouse).
+- **Window frame** (`WindowFrame`): the window is undecorated and transparent (`ComposeWindow.isTransparent`), so
+  its corners can be rounded (14 dp, square when maximised). The app draws a 34 dp title bar: drag to move
+  (`setLocation` from screen pointer positions), double click to maximise, minimise / maximise / close buttons.
+  Edges resize through ComposeWindow's own resizer for undecorated windows.
 - **`R` and `BuildConfig` are generated** (`desktopR`): one id per string, plurals, array, drawable and font of the
   app's `res`, `app_name` = MikeTune; texts (all languages), drawables and fonts copied to the resources.
   `BuildConfig.VERSION_NAME` comes from `app/version-tune.properties`.
@@ -1812,7 +1817,7 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   only reads `GDK_SCALE`. `Scale` reads `xrdb`, gives the integer part to Java (`sun.java2d.uiScale`) and the rest
   to Compose's density, then applies the user's zoom (Ctrl + / − / 0, 125 % by default, kept in prefs).
   `MIKETUNE_SCALE` forces a value; `MIKETUNE_DEBUG=1` prints the scale actually applied. `installLinux` must
-  keep executable bits (`jspawnhelper`: without it, no `ProcessBuilder`, so no `xrdb`). The window's minimum size is 860 × 540 dp at the current zoom (updated, and
+  keep executable bits (`jspawnhelper`: without it, no `ProcessBuilder`, so no `xrdb`). The window's minimum size is 830 × 200 dp at the current zoom (below 840 × 500 dp the phone's landscape layout shows, with the player's arrow notch: `Platform.DESKTOP`) (updated, and
   the window enlarged, when zooming in); zoom is capped where that minimum would not fit the screen.
 - **Sound:** GStreamer `playbin` through gst1-java-core (JNA), audio only, the NewPipe user agent set on the HTTP
   source (`SOURCE_SETUP`). Same stream choice as the app (`Streams.best`: original track, no DRC, Opus first).

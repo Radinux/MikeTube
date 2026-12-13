@@ -39,8 +39,8 @@ object Scale {
      * La plus petite surface où l'interface paysage tient sans se casser (rail, dock, rangées de pochettes), en dp.
      * La fenêtre ne descend pas en dessous ; le zoom s'arrête là où cette surface ne tiendrait plus à l'écran.
      */
-    const val MIN_WIDTH_DP = 860
-    const val MIN_HEIGHT_DP = 540
+    const val MIN_WIDTH_DP = 830
+    const val MIN_HEIGHT_DP = 200
 
     /** Le zoom le plus fort qui laisse la place minimale dans [screenWidth] × [screenHeight] (unités de Java). */
     fun maxZoom(screenWidth: Int, screenHeight: Int): Float =

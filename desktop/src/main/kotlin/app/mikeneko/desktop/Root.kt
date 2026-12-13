@@ -170,9 +170,16 @@ fun runApp(sound: Boolean) {
         window.iconImage = javax.imageio.ImageIO.read(Pelage::class.java.getResourceAsStream("/miketune.png"))
         // 1280 × 800, sans dépasser l'écran
         val screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
-        Scale.zoomLimit = Scale.maxZoom(screen.width, screen.height - 40) // moins la barre de titre
+        Scale.zoomLimit = Scale.maxZoom(screen.width, screen.height - (TITLE_BAR_DP * Scale.extra).toInt()) // moins la barre de titre
         window.setSize(minOf((1280 * Scale.extra).toInt(), screen.width * 9 / 10), minOf((800 * Scale.extra).toInt(), screen.height * 9 / 10))
         window.setLocationRelativeTo(null)
+        // Coins arrondis : sans la décoration du système (WindowFrame dessine la barre de titre), sur fond transparent
+        window.isUndecorated = true
+        window.isTransparent = true
+        if (System.getenv("MIKETUNE_DEBUG") == "1") {
+            val device = window.graphicsConfiguration.device
+            println("[MikeTune] Transparence par pixel : " + device.isWindowTranslucencySupported(java.awt.GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT))
+        }
         window.defaultCloseOperation = WindowConstants.DO_NOTHING_ON_CLOSE
         window.addWindowListener(object : WindowAdapter() {
             override fun windowClosing(e: WindowEvent) = quit()
@@ -192,10 +199,9 @@ fun runApp(sound: Boolean) {
             // Pas plus petite que l'interface ne le supporte (à ce zoom) ; agrandie si le zoom vient de monter
             val zoom by Scale.zoom.collectAsState()
             LaunchedEffect(zoom) {
-                val insets = window.insets
                 val min = java.awt.Dimension(
-                    (Scale.MIN_WIDTH_DP * Scale.extra * zoom).toInt() + insets.left + insets.right,
-                    (Scale.MIN_HEIGHT_DP * Scale.extra * zoom).toInt() + insets.top + insets.bottom,
+                    (Scale.MIN_WIDTH_DP * Scale.extra * zoom).toInt(),
+                    ((Scale.MIN_HEIGHT_DP * zoom + TITLE_BAR_DP) * Scale.extra).toInt(),
                 )
                 window.minimumSize = min
                 if (window.width < min.width || window.height < min.height) {
@@ -203,7 +209,7 @@ fun runApp(sound: Boolean) {
                 }
             }
             ImageLoaderSetup()
-            AppScreen(Scale.extra)
+            WindowFrame(window, onClose = ::quit) { AppScreen(Scale.extra) }
         }
         window.isVisible = true
         Mpris.start(

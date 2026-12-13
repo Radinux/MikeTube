@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request): rounded window corners, with the app's own title bar (move, double
+  click to maximise, minimise / maximise / close); the window can shrink to 830 × 200 dp (the phone's landscape
+  layout shows below 840 × 500)
 - [x] Wide layout for tablets in landscape and for the computer (MikeTune): at least 840 × 500 dp, the dock and
   the pill give way to a glass sidebar (tabs, favourites, playlists) and a player bar along the bottom (track,
   controls, progress, lyrics, queue, volume). The open player fills the screen: cover and controls on the left,

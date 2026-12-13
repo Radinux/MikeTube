@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -374,7 +375,16 @@ internal fun PlayerWindowContent(
                     // 3.8.0 : réduire, Cast et minuteur sous la pochette (avant, sur la ligne du titre, qui
                     // n'avait plus que quelques lettres) ; la pochette prend le reste de la hauteur
                     // 4.4.0 : plus de bouton réduire sous la pochette (cast et minuteur : sous les commandes, à droite)
-                    Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                    if (app.mikeneko.Platform.DESKTOP) {
+                        // Sur ordinateur (fenêtre basse : la mise en page du téléphone en paysage), pas de glissé vers le
+                        // bas pour rabattre : la flèche du portrait, au-dessus de la pochette (collée au bord haut)
+                        Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f)) {
+                            minimizeNotch(Modifier.align(Alignment.TopCenter).offset(y = (-14).dp))
+                            Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = Alignment.Center) { coverArt() }
+                        }
+                    } else {
+                        Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                    }
                     Column(Modifier.weight(1f).fillMaxHeight().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                         titleRow()
                         controls()
