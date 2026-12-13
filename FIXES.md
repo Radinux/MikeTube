@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request, Vulkan rendering without Compose Desktop's window): `--vulkan` and the menu
+  entry "MikeTune (Vulkan)" open an SDL3 window (native Wayland) where Skia draws the same interface with Vulkan;
+  touchpad scrolling by the pixel with inertia, compositor moves and resizes, fractional scaling; the usual
+  window stays the default
 - [x] MikeTune for Linux (user request, to tile it narrower): the window can shrink to 320 dp wide; taller than
   wide, it shows the phone's portrait layout
 - [x] MikeTune for Linux (user report: the rounded window could no longer be resized, nor snapped by GNOME):

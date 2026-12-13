@@ -10,6 +10,9 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 
 fun main(args: Array<String>) {
+    // `--vulkan` (ou MIKETUNE_VULKAN=1) : la fenêtre SDL en Vulkan ; à choisir avant tout usage de Dispatchers.Main
+    val vulkan = "--vulkan" in args || System.getenv("MIKETUNE_VULKAN") == "1"
+    app.mikeneko.desktop.vulkan.UiLoop.active = vulkan
     if ("--snapshot" !in args) Scale.apply()
     // Langue seule (« fr ») pour YouTube, le pays à part : comme AppLocale.applyContentLocalization sur Android
     NewPipe.init(NewPipeDownloader.instance, Localization(AppLocale.language()), ContentCountry(AppLocale.region()))
@@ -20,7 +23,7 @@ fun main(args: Array<String>) {
     }
     if ("--check" in args) return check(args.dropWhile { it != "--check" }.drop(1).joinToString(" ").ifBlank { "rusino looping the rooms" })
     val sound = AudioEngine.init()
-    runApp(sound)
+    if (vulkan) app.mikeneko.desktop.vulkan.runVulkanApp() else runApp(sound)
 }
 
 /** `--check [recherche]` : la chaîne entière sans fenêtre ni son (recherche, flux, GStreamer), pour vérifier une installation. */

@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -51,14 +51,53 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import java.awt.MouseInfo
-import java.awt.event.WindowStateListener
 import kotlin.math.abs
 
 /** Hauteur de la barre de titre (dp, sans le zoom de l'utilisateur). */
 const val TITLE_BAR_DP = 34
 
+/** Largeur d'un bouton de la barre (réduire, agrandir, fermer), en dp. */
+const val FRAME_BUTTON_DP = 46
+
+/** Bords à tirer pour redimensionner et coins (dp). */
+const val EDGE_DP = 6
+const val EDGE_CORNER_DP = 16
+
 /** Coins de la fenêtre (dp) ; carrés quand elle est agrandie. */
 private const val CORNER_DP = 14
+
+/**
+ * Ce que le cadre demande à la fenêtre qui le porte : celle de Compose Desktop ([AwtFrameHost], sous X11) ou la
+ * fenêtre SDL du mode Vulkan (Wayland natif).
+ */
+interface FrameHost {
+    /** Agrandie : lu pendant la composition (un état de Compose). */
+    val maximized: Boolean
+    /** L'échelle de la barre en plus de la densité reçue (celle de l'écran que Java n'applique pas : [Scale.extra]). */
+    val barScale: Float
+    fun minimize()
+    fun toggleMaximized()
+    /** Le geste qui déplace la fenêtre depuis la barre ; null : la fenêtre a sa propre zone de déplacement (SDL). */
+    val drag: (suspend PointerInputScope.(toggleMaximized: () -> Unit) -> Unit)?
+    /** Les bords à tirer, dessinés par l'appli (sinon le système s'en charge). */
+    val drawsEdges: Boolean
+    fun startResize(edge: WindowManager.Edge) {}
+}
+
+/** La fenêtre de Compose Desktop : l'état agrandi suit Java, les gestes passent par le gestionnaire X ([WindowManager]). */
+class AwtFrameHost(private val window: java.awt.Frame) : FrameHost {
+    private var state by mutableStateOf(window.extendedState and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH)
+    init {
+        window.addWindowStateListener { state = window.extendedState and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH }
+    }
+    override val maximized get() = state
+    override val barScale get() = Scale.extra
+    override fun minimize() { window.extendedState = window.extendedState or Frame.ICONIFIED }
+    override fun toggleMaximized() { window.extendedState = if (state) Frame.NORMAL else Frame.MAXIMIZED_BOTH }
+    override val drag: suspend PointerInputScope.(() -> Unit) -> Unit = { toggle -> moveWindow(window, toggle) }
+    override val drawsEdges get() = WindowManager.available
+    override fun startResize(edge: WindowManager.Edge) { WindowManager.start(window, edge) }
+}
 
 /**
  * Le cadre de la fenêtre, dessiné par l'appli (la fenêtre n'a plus la décoration du système, qui ne sait pas arrondir
@@ -67,18 +106,9 @@ private const val CORNER_DP = 14
  * (par les bords) passent par le gestionnaire de fenêtres ([WindowManager]) : ses aimants de GNOME marchent.
  */
 @Composable
-fun WindowFrame(window: java.awt.Frame, onClose: () -> Unit, content: @Composable () -> Unit) {
-    var maximized by remember { mutableStateOf(window.extendedState and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH) }
-    DisposableEffect(window) {
-        val listener = WindowStateListener { maximized = window.extendedState and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH }
-        window.addWindowStateListener(listener)
-        onDispose { window.removeWindowStateListener(listener) }
-    }
-    fun toggleMaximized() {
-        window.extendedState = if (maximized) Frame.NORMAL else Frame.MAXIMIZED_BOTH
-    }
-
-    val shape = RoundedCornerShape(if (maximized) 0.dp else (CORNER_DP * Scale.extra).dp)
+fun WindowFrame(host: FrameHost, onClose: () -> Unit, content: @Composable () -> Unit) {
+    val maximized = host.maximized
+    val shape = RoundedCornerShape(if (maximized) 0.dp else (CORNER_DP * host.barScale).dp)
     Box(
         Modifier
             .fillMaxSize()
@@ -89,26 +119,26 @@ fun WindowFrame(window: java.awt.Frame, onClose: () -> Unit, content: @Composabl
         Column(Modifier.fillMaxSize()) {
             // La barre suit l'échelle de l'écran (pas le zoom de l'utilisateur)
             val base = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(base.density * Scale.extra, base.fontScale)) {
-                TitleBar(window, maximized, ::toggleMaximized, onClose)
+            CompositionLocalProvider(LocalDensity provides Density(base.density * host.barScale, base.fontScale)) {
+                TitleBar(host, onClose)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
-        if (!maximized && WindowManager.available) ResizeEdges(window)
+        if (!maximized && host.drawsEdges) ResizeEdges(host)
     }
 }
 
 /** Les bords et les coins qu'on tire pour redimensionner : par-dessus tout, le gestionnaire de fenêtres prend la main. */
 @Composable
-private fun BoxScope.ResizeEdges(window: java.awt.Frame) {
-    val edge = 6.dp
-    val corner = 16.dp
+private fun BoxScope.ResizeEdges(host: FrameHost) {
+    val edge = EDGE_DP.dp
+    val corner = EDGE_CORNER_DP.dp
     fun Modifier.resizes(side: WindowManager.Edge, cursor: Int) = this
         .pointerHoverIcon(PointerIcon(Cursor(cursor)))
         .pointerInput(side) {
             awaitEachGesture {
                 awaitFirstDown().consume()
-                WindowManager.start(window, side)
+                host.startResize(side)
             }
         }
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(edge).resizes(WindowManager.Edge.Top, Cursor.N_RESIZE_CURSOR))
@@ -122,13 +152,14 @@ private fun BoxScope.ResizeEdges(window: java.awt.Frame) {
 }
 
 @Composable
-private fun TitleBar(window: java.awt.Frame, maximized: Boolean, toggleMaximized: () -> Unit, onClose: () -> Unit) {
+private fun TitleBar(host: FrameHost, onClose: () -> Unit) {
+    val maximized = host.maximized
     Row(Modifier.fillMaxWidth().height(TITLE_BAR_DP.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .pointerInput(window) { moveWindow(window, toggleMaximized) }
+                .then(host.drag?.let { drag -> Modifier.pointerInput(host) { drag(host::toggleMaximized) } } ?: Modifier)
                 .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -136,11 +167,11 @@ private fun TitleBar(window: java.awt.Frame, maximized: Boolean, toggleMaximized
             Mascot(size = 18.dp)
             Text("MikeTune", color = Pelage.Gris, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
-        FrameButton("Réduire", danger = false, onClick = { window.extendedState = window.extendedState or Frame.ICONIFIED }) { color ->
+        FrameButton("Réduire", danger = false, onClick = host::minimize) { color ->
             val y = size.height / 2
             drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.4.dp.toPx())
         }
-        FrameButton(if (maximized) "Restaurer" else "Agrandir", danger = false, onClick = toggleMaximized) { color ->
+        FrameButton(if (maximized) "Restaurer" else "Agrandir", danger = false, onClick = host::toggleMaximized) { color ->
             val stroke = Stroke(1.4.dp.toPx())
             if (maximized) {
                 val s = size.width * 0.78f
@@ -164,7 +195,7 @@ private fun TitleBar(window: java.awt.Frame, maximized: Boolean, toggleMaximized
  * fenêtre agrandie la rétablit) ; sinon (hors X11), on la déplace nous-mêmes, positions prises à l'écran. Deux clics
  * rapprochés l'agrandissent ou la rétablissent.
  */
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.moveWindow(window: java.awt.Frame, toggleMaximized: () -> Unit) {
+private suspend fun PointerInputScope.moveWindow(window: java.awt.Frame, toggleMaximized: () -> Unit) {
     var lastClick = 0L
     awaitEachGesture {
         awaitFirstDown()
@@ -220,7 +251,7 @@ private fun FrameButton(
     val tint = if (hovered && danger) Color.White else Pelage.Texte.copy(alpha = 0.85f)
     Box(
         Modifier
-            .width(46.dp)
+            .width(FRAME_BUTTON_DP.dp)
             .fillMaxHeight()
             .background(background)
             .hoverable(interaction)

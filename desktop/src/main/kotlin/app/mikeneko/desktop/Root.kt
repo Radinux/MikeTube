@@ -59,7 +59,7 @@ import okio.Path.Companion.toOkioPath
  */
 
 /** Ce que MikenekoApp.onCreate lance sur Android, dans le même ordre (sans ce qui n'existe que sur le téléphone). */
-private fun startApp() {
+internal fun startApp() {
     val context = DesktopContext
     AppSettings.init(context)
     app.mikeneko.data.Deletions.init(context)
@@ -73,7 +73,7 @@ private fun startApp() {
 
 /** Les miniatures : comme MikenekoApp.newImageLoader (mosaïques, pochettes à clé stable, cache disque de 64 Mo). */
 @Composable
-private fun ImageLoaderSetup() {
+internal fun ImageLoaderSetup() {
     setSingletonImageLoaderFactory { context ->
         ImageLoader.Builder(context)
             .components {
@@ -90,7 +90,7 @@ private fun ImageLoaderSetup() {
 
 /** L'écran de l'appli à la taille de la fenêtre : LocalConfiguration suit, donc le mode paysage aussi. */
 @Composable
-private fun AppScreen(extraScale: Float = 1f) {
+internal fun AppScreen(extraScale: Float = 1f) {
     val links = remember { MutableStateFlow<String?>(null) }
     val generation by Desktop.generation.collectAsState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -157,7 +157,7 @@ private fun Toasts(modifier: Modifier) {
  * Les durées d'animation de l'appli sont écrites pour une horloge deux fois plus rapide (AnimationSpeed.kt) : la
  * fenêtre reçoit la même échelle que le recomposeur d'Android, sinon tout glisserait deux fois trop lentement.
  */
-private object AppMotion : MotionDurationScale {
+internal object AppMotion : MotionDurationScale {
     override val scaleFactor = 1f / app.mikeneko.ui.ANIMATION_SPEED
 }
 
@@ -211,7 +211,8 @@ fun runApp(sound: Boolean) {
                 }
             }
             ImageLoaderSetup()
-            WindowFrame(window, onClose = ::quit) { AppScreen(Scale.extra) }
+            val host = remember { AwtFrameHost(window) }
+            WindowFrame(host, onClose = ::quit) { AppScreen(Scale.extra) }
         }
         window.isVisible = true
         if (System.getenv("MIKETUNE_DEBUG") == "1") println("[MikeTune] Gestionnaire de fenêtres : " + WindowManager.probe(window))

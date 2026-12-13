@@ -132,6 +132,13 @@ dependencies {
     implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
     implementation("com.ibm.icu:icu4j:79.1")
     implementation("net.sf.kxml:kxml2:2.3.0")
+    // `--vulkan` : la fenêtre SDL3 (Wayland natif) dessinée par Skia en Vulkan, sans la fenêtre de Compose Desktop
+    val lwjgl = "3.4.3"
+    for (module in listOf("lwjgl", "lwjgl-sdl")) {
+        implementation("org.lwjgl:$module:$lwjgl")
+        runtimeOnly("org.lwjgl:$module:$lwjgl:natives-linux")
+    }
+    implementation("org.lwjgl:lwjgl-vulkan:$lwjgl")
     testImplementation(libs.junit)
 }
 
@@ -183,6 +190,19 @@ tasks.register("installLinux") {
             Icon=miketune
             Categories=Audio;Music;Player;AudioVideo;
             StartupWMClass=app-mikeneko-desktop-MainKt
+            Terminal=false
+            """.trimIndent() + "\n",
+        )
+        // Le mode Vulkan (fenêtre SDL, Wayland natif) à côté, le temps de l'essayer
+        File(data, "applications/miketune-vulkan.desktop").writeText(
+            """
+            [Desktop Entry]
+            Type=Application
+            Name=MikeTune (Vulkan)
+            Comment=Music from YouTube Music, drawn with Vulkan
+            Exec=${File(target, "bin/MikeTune").absolutePath} --vulkan
+            Icon=miketune
+            Categories=Audio;Music;Player;AudioVideo;
             Terminal=false
             """.trimIndent() + "\n",
         )

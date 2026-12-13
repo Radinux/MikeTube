@@ -1833,10 +1833,35 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Checks without a window:** `--check [query]` (search, stream, silent GStreamer playback, mix) and
   `--snapshot file.png` (the real UI rendered off screen at 1280 × 800, empty data in a temp folder).
   `desktop/src/test`: the twins (texts, prefs, HSV, bitmaps, XML).
-- **Rendering:** Skiko 0.156 draws Linux windows with OpenGL (or software) only. Its Skia bindings already carry an
-  experimental Graphite API with a Vulkan backend (`org.jetbrains.skia.VulkanMemoryAllocator`), but no window
-  renderer uses it yet (`GraphicsApi.VULKAN` has no Linux AWT renderer). To do when Skiko offers it, together
-  with native Wayland (see above).
+- **Vulkan mode (`--vulkan`, menu entry "MikeTune (Vulkan)"):** the same interface without Compose Desktop's
+  window (`desktop/.../vulkan/`). Skiko 0.156 draws Linux windows with OpenGL only, but its Skia is built with the
+  Vulkan backend (`DirectContext.makeVulkan`, `BackendRenderTarget.makeVulkan`), so the app draws itself:
+  - **Window:** SDL3 through LWJGL 3.4 (`lwjgl-sdl`, `lwjgl-vulkan`), native Wayland when available (X11
+    otherwise), borderless and transparent; `SDL_HINT_APP_ID` = `miketune` ties it to `miketune.desktop`.
+  - **Rendering (`VulkanRenderer`):** instance, device and swapchain (FIFO, premultiplied alpha for the rounded
+    corners) made with LWJGL, handed to Skia. Each frame wraps the acquired image as UNDEFINED (the whole
+    interface is redrawn), Skia draws and submits, then our own barrier moves the image to PRESENT_SRC on the
+    same queue (Skiko does not expose Skia's "flush for present") and the present waits on its semaphore. The
+    acquire waits on a fence, which paces the loop to the display.
+  - **Compose (`VulkanApp`):** a `CanvasLayersComposeScene` driven by a `FrameRecomposer`, both internal Compose
+    APIs (`@InternalComposeUiApi`), plus `registerSkikoComposeImplementation()`, which Compose's own window does
+    by itself. Everything runs on the thread of the SDL loop (`UiLoop`), which also becomes `Dispatchers.Main`
+    (`MainFactory`, a `MainDispatcherFactory` that outranks the Swing one only in this mode). The loop sleeps in
+    `SDL_WaitEvent` when nothing animates; other threads wake it with an SDL user event.
+  - **Input:** keys become AWT `KeyEvent`s (what Compose Desktop reads in `KeyEvent.key`), text input becomes
+    KEY_TYPED events; mouse and wheel become pointer events. SDL reports touchpad scrolling as continuous wheel
+    values (1 = 10 px), the mouse wheel as multiples of 1/120: a run of continuous values is sent to Compose as a
+    pan gesture (PanStart / PanMove / PanEnd), which scrolls by the pixel and flings when the fingers lift. SDL
+    does not pass Wayland's `axis_stop`, so the gesture ends after 50 ms without motion.
+  - **Window frame:** `WindowFrame` takes a `FrameHost` (`AwtFrameHost` for Compose Desktop, the SDL one here).
+    Under SDL the title bar and edges are hit-test areas (`SDL_SetWindowHitTest`): the compositor moves and
+    resizes the window itself (GNOME snapping included). Double-click on the title bar does nothing there (SDL
+    hands the press to the compositor).
+  - **Hidden window:** when GNOME suspends it (minimized, other workspace), SDL sends OCCLUDED: nothing is
+    presented (Vulkan would wait for the display forever) and the interface keeps running at 10 frames per
+    second until EXPOSED.
+  - **Checks:** `MIKETUNE_DEBUG=1` prints the GPU, video driver, scale and frame rate;
+    `MIKETUNE_VULKAN_SNAPSHOT=file.png` reads one frame back from the GPU after 8 s.
 - **Not there yet:** the player page and other screens still need checking one by one; downloads, offline
   cache, local sync, account sign-in, song recognition, equalizer, gapless.
 

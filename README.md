@@ -68,7 +68,8 @@ Official APKs are signed with the key whose SHA-256 fingerprint is
 A desktop version of MikeTune lives in `desktop/`. It shows the app's own screens (the wide layout shared with
 tablets: sidebar, player bar and a full-screen player, compiled from the same source files as the phone) in a desktop window, plays through GStreamer (`gstreamer`,
 `gst-plugins-good`, `gst-libav`) and answers the keyboard's media keys and the desktop's media widget (MPRIS).
-Escape goes back; Ctrl + / Ctrl − / Ctrl 0 zoom the interface. Phone-only features (downloads, local sync,
+Escape goes back; Ctrl + / Ctrl − / Ctrl 0 zoom the interface. `--vulkan` (menu entry "MikeTune (Vulkan)",
+experimental) opens a native Wayland window drawn with Vulkan instead. Phone-only features (downloads, local sync,
 account sign-in, song recognition) are not there yet.
 
 ```sh
