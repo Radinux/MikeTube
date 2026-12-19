@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,8 +93,10 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     val browse = remember { FocusRequester() }
     val tabFocus = remember { TvTab.entries.associateWith { FocusRequester() } }
     val content = remember { FocusRequester() }
-    /** La page d'une chaîne ouverte par-dessus l'écran (depuis les abonnements). */
-    var channel by remember { mutableStateOf<TvChannelRef?>(null) }
+    /** Les pages ouvertes par-dessus l'écran (recherche, chaîne…), la dernière devant ; Retour la ferme. */
+    val pages = remember { mutableStateListOf<TvPage>() }
+    var pageCount by remember { mutableStateOf(0L) }
+    fun push(page: (Long) -> TvPage) = pages.add(page(pageCount++))
     val link by links.collectAsState()
 
     // Pas d'accueil à attendre ici : le logo de démarrage s'efface tout de suite
@@ -152,9 +155,9 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         return
     }
 
-    // Retour depuis la page d'une chaîne : l'écran d'où on l'a ouverte, sur la même chaîne
-    BackHandler(enabled = !playerOpen && channel != null && !railFocused) {
-        channel = null
+    // Retour depuis une page : celle d'en dessous (ou l'écran), sur ce qu'on y avait choisi
+    BackHandler(enabled = !playerOpen && pages.isNotEmpty() && !railFocused) {
+        pages.removeAt(pages.lastIndex)
         scope.launch {
             kotlinx.coroutines.delay(16)
             runCatching { content.requestFocus() }
@@ -162,7 +165,7 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     }
 
     // Retour : depuis un écran, d'abord la barre latérale ; depuis la barre, l'accueil ; puis on quitte
-    BackHandler(enabled = !playerOpen && (channel == null || railFocused) && (!railFocused || tab != TvTab.Home)) {
+    BackHandler(enabled = !playerOpen && (pages.isEmpty() || railFocused) && (!railFocused || tab != TvTab.Home)) {
         if (!railFocused) {
             runCatching { tabFocus.getValue(tab).requestFocus() }
         } else {
@@ -210,7 +213,7 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                     focusFor = tabFocus,
                     onFocusInside = { railFocused = it },
                     onSelect = {
-                        if (it != tab) channel = null
+                        if (it != tab) pages.clear()
                         tab = it
                     },
                 )
@@ -227,28 +230,44 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .graphicsLayer { alpha = if (channel != null) 0f else 1f }
-                            .focusProperties { onEnter = { if (channel != null) cancelFocusChange() } }
+                            .graphicsLayer { alpha = if (pages.isNotEmpty()) 0f else 1f }
+                            .focusProperties { onEnter = { if (pages.isNotEmpty()) cancelFocusChange() } }
                             .focusRestorer()
                             .focusGroup(),
                     ) {
                         key(tab) {
                             when (tab) {
-                                TvTab.Home -> TvHome(::open)
-                                TvTab.Subscriptions -> TvSubscriptions(::open, onOpenChannel = { channel = it })
+                                TvTab.Home -> TvHome(::open, onSearch = { query -> push { TvPage.Search(query, it) } })
+                                TvTab.Subscriptions -> TvSubscriptions(::open, onOpenChannel = { ref -> push { TvPage.Channel(ref, it) } })
                                 TvTab.Library -> TvLibrary(::open)
                                 TvTab.Account -> TvAccount()
                                 TvTab.Settings -> SettingsContent(onBack = { tab = TvTab.Home })
                             }
                         }
                     }
-                    channel?.let { ref ->
-                        key(ref.url) {
+                    // Les pages restent en place sous celle de devant (invisibles, sans focus) : en revenant, le
+                    // focus retrouve ce qu'on y avait choisi
+                    pages.forEachIndexed { index, page ->
+                        key(page.id) {
+                            val top = index == pages.lastIndex
                             val first = remember { FocusRequester() }
-                            Box(Modifier.fillMaxSize().background(Pelage.Nuit).focusRequester(first).focusRestorer().focusGroup()) {
-                                TvChannel(ref, ::open)
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = if (top) 1f else 0f }
+                                    .background(Pelage.Nuit)
+                                    .focusRequester(first)
+                                    .focusProperties { onEnter = { if (!top) cancelFocusChange() } }
+                                    .focusRestorer()
+                                    .focusGroup(),
+                            ) {
+                                when (page) {
+                                    is TvPage.Search -> TvSearchPage(page.query, ::open, onOpenChannel = { ref -> push { TvPage.Channel(ref, it) } })
+                                    is TvPage.Channel -> TvChannel(page.ref, ::open)
+                                }
                             }
-                            LaunchedEffect(Unit) {
+                            // La page de recherche sans texte met elle-même le focus dans son champ (clavier ouvert)
+                            if (!(page is TvPage.Search && page.query == null)) LaunchedEffect(Unit) {
                                 kotlinx.coroutines.delay(16)
                                 runCatching { first.requestFocus() }
                             }
@@ -263,6 +282,13 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         }
     }
     }
+}
+
+/** Une page ouverte par-dessus l'écran ([id] : unique, pour garder chacune à sa place). */
+sealed interface TvPage {
+    val id: Long
+    data class Search(val query: String?, override val id: Long) : TvPage
+    data class Channel(val ref: TvChannelRef, override val id: Long) : TvPage
 }
 
 /**

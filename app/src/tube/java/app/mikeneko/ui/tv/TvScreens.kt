@@ -1,6 +1,5 @@
 package app.mikeneko.ui.tv
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
@@ -77,7 +76,7 @@ private fun List<VideoItem>.forTv(feedback: Feedback): List<VideoItem> = filter 
 
 /** L'accueil : la recherche et le micro en haut à gauche, puis « Pour toi » et les rubriques de l'accueil du téléphone, une rangée chacune. */
 @Composable
-fun TvHome(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
+fun TvHome(onOpen: (VideoItem, List<VideoItem>) -> Unit, onSearch: (query: String?) -> Unit) {
     val context = LocalContext.current
     val feedback = remember { Feedback.get(context) }
     val hidden by feedback.hidden.collectAsState()
@@ -99,17 +98,10 @@ fun TvHome(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
             TvShelf(AppLocale.string(category.label), videos.take(MAX_ROW))
         }
     }
-    val search = rememberTvSearch()
-    // Retour sur des résultats : l'accueil revient (le champ garde le focus)
-    BackHandler(enabled = search.submitted != null) { search.clear() }
     Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
-        TvSearchBar(search)
-        if (search.submitted != null) {
-            TvSearchResults(search, onOpen)
-        } else {
-            // Moins haute sous la recherche : une rangée entière reste visible
-            TvShelves(shelves, loading = pending, empty = stringResource(R.string.tv_load_failed), onOpen = onOpen, heroHeight = 130.dp)
-        }
+        TvSearchEntry(onSearch)
+        // Moins haute sous la recherche : une rangée entière reste visible
+        TvShelves(shelves, loading = pending, empty = stringResource(R.string.tv_load_failed), onOpen = onOpen, heroHeight = 130.dp)
     }
 }
 

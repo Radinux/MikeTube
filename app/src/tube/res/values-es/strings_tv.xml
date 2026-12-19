@@ -26,4 +26,7 @@
     <string name="tv_all_channels">Todos los canales</string>
     <string name="tv_open_channel">Página del canal</string>
     <string name="tv_not_signed_in">Sin sesión en YouTube</string>
+    <string name="tv_recent_searches">Búsquedas recientes</string>
+    <string name="tv_creators">Creadores</string>
+    <string name="tv_videos">Vídeos</string>
 </resources>

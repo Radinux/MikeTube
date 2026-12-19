@@ -26,4 +26,7 @@
     <string name="tv_all_channels">すべてのチャンネル</string>
     <string name="tv_open_channel">チャンネルページ</string>
     <string name="tv_not_signed_in">YouTube に未ログイン</string>
+    <string name="tv_recent_searches">最近の検索</string>
+    <string name="tv_creators">クリエイター</string>
+    <string name="tv_videos">動画</string>
 </resources>

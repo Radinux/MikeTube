@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user request): search has its own page again. The bar and mic at the top left of Home
+  only open it (OK: keyboard ready; mic: straight to the results). The page shows recent searches, YouTube
+  suggestions while typing, then creators (OK opens the channel page) and videos, loading more while
+  scrolling. Back closes the channel page, then the search page
 - [x] MikeTube on TV (user report): the keyboard popped up as soon as the focus passed over the Home search
   bar. The bar is now only selected on focus; OK makes the field editable and opens the keyboard
 - [x] MikeTube on TV (user requests): search field and mic moved to the top left of Home (the Search tab is
