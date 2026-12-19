@@ -27,3 +27,10 @@
 # (getResourceAsStream relatif) ; renommées ou déplacées, il ne le trouve plus
 -keep class com.atilika.kuromoji.** { *; }
 -dontwarn com.atilika.kuromoji.**
+
+# Lecteur de codes de Google Play (4.2.0, « Connecter une TV ») : ML Kit retrouve ses composants par réflexion
+# (registrars lus dans le manifeste, constructeurs sans argument). Le mode complet de R8 les vidait :
+# SharedPrefManager absent → plantage dans GmsBarcodeScanning.getClient.
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_code_scanner.** { *; }
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); *; }
