@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user report): the keyboard popped up as soon as the focus passed over the Home search
+  bar. The bar is now only selected on focus; OK makes the field editable and opens the keyboard
 - [x] MikeTube on TV (user requests): search field and mic moved to the top left of Home (the Search tab is
   gone; Back closes the results). The Account tab keeps only the essentials: the profile, the QR sign-in or,
   signed in, the last sync with "Sync now" and "Sign out". Settings drop what a TV can't use (custom colors

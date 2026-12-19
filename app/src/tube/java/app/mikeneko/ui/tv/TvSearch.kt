@@ -45,6 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -161,53 +164,78 @@ fun TvSearchBar(state: TvSearchState, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Passer sur la barre ne fait que la sélectionner ; OK (un clic) la rend éditable et ouvre le clavier.
+            // Le champ lui-même ne prend le focus qu'à ce moment-là (sinon le clavier sautait au moindre passage)
+            var editing by remember { mutableStateOf(false) }
+            var barFocused by remember { mutableStateOf(false) }
             var fieldFocused by remember { mutableStateOf(false) }
+            val bar = remember { FocusRequester() }
+            val input = remember { FocusRequester() }
+            val lit = barFocused || fieldFocused
             val pill = RoundedCornerShape(24.dp)
-            BasicTextField(
-                value = state.field,
-                onValueChange = { state.field = it },
-                singleLine = true,
-                textStyle = TextStyle(color = Pelage.Creme, fontSize = 16.sp),
-                cursorBrush = SolidColor(Pelage.Roux),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submit(state.field.text) }),
-                modifier = Modifier
+            LaunchedEffect(editing) {
+                if (!editing) return@LaunchedEffect
+                runCatching { input.requestFocus() }
+                keyboard?.show()
+            }
+            fun stopEditing() {
+                keyboard?.hide()
+                runCatching { bar.requestFocus() }
+                editing = false
+            }
+            Row(
+                Modifier
                     .width(380.dp)
                     .height(46.dp)
-                    .onFocusChanged { fieldFocused = it.isFocused }
-                    // Les flèches quittent le champ (sinon elles ne font que bouger le curseur) ; OK ouvre le clavier
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        val field = state.field
-                        when (event.key) {
-                            Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
-                            Key.DirectionUp -> true
-                            Key.DirectionLeft -> field.selection.start == 0 && focusManager.moveFocus(FocusDirection.Left)
-                            Key.DirectionRight -> field.selection.end == field.text.length && focusManager.moveFocus(FocusDirection.Right)
-                            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                                keyboard?.show()
-                                true
+                    .focusRequester(bar)
+                    .onFocusChanged { barFocused = it.isFocused }
+                    .clickable(remember { MutableInteractionSource() }, indication = null) { editing = true }
+                    .background(Pelage.Coussin, pill)
+                    .border(if (lit) 3.dp else 1.dp, if (lit) Pelage.Creme else Pelage.Bord, pill)
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(MkIcons.Search, null, tint = Pelage.Gris, modifier = Modifier.size(20.dp))
+                Box(Modifier.weight(1f).padding(start = 10.dp)) {
+                    if (state.field.text.isEmpty()) Text(stringResource(R.string.search_hint), color = Pelage.Gris, fontSize = 16.sp)
+                    BasicTextField(
+                        value = state.field,
+                        onValueChange = { state.field = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Pelage.Creme, fontSize = 16.sp),
+                        cursorBrush = SolidColor(Pelage.Roux),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            stopEditing()
+                            state.submit(state.field.text)
+                        }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(input)
+                            .focusProperties { canFocus = editing }
+                            .onFocusChanged {
+                                if (fieldFocused && !it.isFocused) editing = false
+                                fieldFocused = it.isFocused
                             }
-                            else -> false
-                        }
-                    },
-                decorationBox = { inner ->
-                    Row(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Pelage.Coussin, pill)
-                            .border(if (fieldFocused) 3.dp else 1.dp, if (fieldFocused) Pelage.Creme else Pelage.Bord, pill)
-                            .padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(MkIcons.Search, null, tint = Pelage.Gris, modifier = Modifier.size(20.dp))
-                        Box(Modifier.weight(1f).padding(start = 10.dp)) {
-                            if (state.field.text.isEmpty()) Text(stringResource(R.string.search_hint), color = Pelage.Gris, fontSize = 16.sp)
-                            inner()
-                        }
-                    }
-                },
-            )
+                            // Les flèches quittent le champ (sinon elles ne font que bouger le curseur)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                val field = state.field
+                                when (event.key) {
+                                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                    Key.DirectionUp -> true
+                                    Key.DirectionLeft -> field.selection.start == 0 && focusManager.moveFocus(FocusDirection.Left)
+                                    Key.DirectionRight -> field.selection.end == field.text.length && focusManager.moveFocus(FocusDirection.Right)
+                                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                                        keyboard?.show()
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            },
+                    )
+                }
+            }
             TvRoundButton(MkIcons.Listen, stringResource(R.string.tv_voice_search), size = 46.dp, onClick = ::listen)
         }
 
