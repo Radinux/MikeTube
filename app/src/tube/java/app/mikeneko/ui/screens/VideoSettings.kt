@@ -1,5 +1,8 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.focusShape
+import app.mikeneko.ui.components.RowFocusInset
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import app.mikeneko.ui.components.AnimatedAlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -166,7 +170,7 @@ private fun HistorySection(context: Context) {
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
-                .clickable(role = Role.Button) { tastesOpen = !tastesOpen }
+                .focusShape(RoundedCornerShape(18.dp), RowFocusInset).clickable(role = Role.Button) { tastesOpen = !tastesOpen }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -212,7 +216,7 @@ private fun HistorySection(context: Context) {
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
-                .clickable(enabled = blocked.isNotEmpty(), role = Role.Button) { blockedOpen = !blockedOpen }
+                .focusShape(RoundedCornerShape(18.dp), RowFocusInset).clickable(enabled = blocked.isNotEmpty(), role = Role.Button) { blockedOpen = !blockedOpen }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -237,7 +241,7 @@ private fun HistorySection(context: Context) {
                         Text(channel.name, Modifier.weight(1f), color = Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             stringResource(R.string.unblock),
-                            Modifier.clip(CircleShape).clickable(role = Role.Button) { feedback.unblock(channel.key) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                            Modifier.clip(CircleShape).focusShape(CircleShape).clickable(role = Role.Button) { feedback.unblock(channel.key) }.padding(horizontal = 12.dp, vertical = 10.dp),
                             color = Pelage.RouxClair,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,

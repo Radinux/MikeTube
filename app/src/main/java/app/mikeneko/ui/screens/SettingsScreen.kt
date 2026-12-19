@@ -1,5 +1,8 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.focusShape
+import app.mikeneko.ui.components.RowFocusInset
+
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -64,6 +67,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -132,15 +139,19 @@ fun SettingsContent(onBack: () -> Unit) {
     // mangeaient la moitié de la hauteur)
     if (LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+            // Revenir aux onglets (télécommande) : sur celui qu'on a quitté, pas sur le plus proche
+            val chipFocus = remember { SettingsTab.entries.associateWith { androidx.compose.ui.focus.FocusRequester() } }
             Column(
-                Modifier.width(210.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+                Modifier.width(210.dp).fillMaxHeight()
+                    .focusRestorer(chipFocus.getValue(tab)).focusGroup()
+                    .verticalScroll(rememberScrollState())
                     .statusBarSpacePadding().padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Sur TV, la touche Retour de la télécommande suffit
                     if (!LocalTv.current) Box(
-                        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.back), onClick = onBack),
+                        Modifier.size(44.dp).clip(CircleShape).focusShape(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.back), onClick = onBack),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(MkIcons.ChevronLeft, stringResource(R.string.back), tint = Pelage.Texte, modifier = Modifier.size(26.dp))
@@ -154,7 +165,9 @@ fun SettingsContent(onBack: () -> Unit) {
                         maxLines = 1,
                     )
                 }
-                SettingsTab.shown.forEach { SettingsTabChip(stringResource(it.label), tab == it, Modifier.fillMaxWidth()) { tab = it } }
+                SettingsTab.shown.forEach {
+                    SettingsTabChip(stringResource(it.label), tab == it, Modifier.fillMaxWidth().focusRequester(chipFocus.getValue(it))) { tab = it }
+                }
             }
             Column(Modifier.weight(1f).fillMaxHeight().statusBarSpacePadding().padding(top = 8.dp)) {
                 SettingsTabContent(tab, list, context)
@@ -166,7 +179,7 @@ fun SettingsContent(onBack: () -> Unit) {
         // Le titre et les onglets (2.20.0 : la page entière était trop longue) restent en haut
         Row(Modifier.padding(horizontal = 20.dp).statusBarSpacePadding().padding(top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.back), onClick = onBack),
+                Modifier.size(44.dp).clip(CircleShape).focusShape(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.back), onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(MkIcons.ChevronLeft, stringResource(R.string.back), tint = Pelage.Texte, modifier = Modifier.size(26.dp))
@@ -253,7 +266,7 @@ private fun SettingsTabChip(text: String, selected: Boolean, modifier: Modifier 
             .border(1.5.dp, if (selected) Pelage.Roux else Pelage.Bord, RoundedCornerShape(18.dp))
             // Télécommande ou clavier (MikeTube sur TV, 4.2.0) : l'onglet s'affiche dès qu'il a le focus
             .onFocusChanged { if (it.isFocused && !selected) onClick() }
-            .clickable(role = Role.Tab, onClick = onClick)
+            .focusShape(RoundedCornerShape(18.dp)).clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         color = if (selected) Pelage.Encre else Pelage.Texte,
         fontSize = 14.sp,
@@ -519,7 +532,7 @@ private fun AppearanceSection() {
                             .clip(CircleShape)
                             .background(fill)
                             .border(if (selected) 3.dp else 0.dp, Pelage.Texte, CircleShape)
-                            .combinedClickable(role = Role.RadioButton, onClickLabel = label, onLongClick = onLongClick, onClick = onClick)
+                            .focusShape(CircleShape).combinedClickable(role = Role.RadioButton, onClickLabel = label, onLongClick = onLongClick, onClick = onClick)
                             .semantics { contentDescription = label; this.selected = selected },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -548,7 +561,7 @@ private fun AppearanceSection() {
                         .clip(CircleShape)
                         .background(Pelage.Bord)
                         .border(1.5.dp, Pelage.Gris.copy(alpha = 0.6f), CircleShape)
-                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.accent_add)) {
+                        .focusShape(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.accent_add)) {
                             editing = null
                             picking = true
                         },
@@ -623,7 +636,9 @@ private fun AboutSection(context: Context) {
     // 4.0.0 : refaite pour les deux applis : une carte avec le chat, le nom et la version, ce que fait
     // l'appli, puis les mises à jour, le tuto, l'appli sœur, le code source et les remerciements
     Section(stringResource(R.string.settings_section_about)) {
-        Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Sur TV, l'en-tête prend le focus (sans rien faire) : la flèche du haut peut y remonter
+        val header = if (LocalTv.current) Modifier.focusable() else Modifier
+        Column(Modifier.fillMaxWidth().then(header).padding(top = 22.dp, bottom = 18.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             app.mikeneko.ui.components.Mascot(size = 84.dp)
             Text(stringResource(R.string.app_name), Modifier.padding(top = 8.dp), color = Pelage.Texte, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Text(stringResource(R.string.settings_version, version), color = Secondary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -658,7 +673,7 @@ private fun AboutSection(context: Context) {
                 Text(
                     name,
                     Modifier.clip(RoundedCornerShape(50)).background(Pelage.Nuit).border(1.dp, Pelage.Bord, RoundedCornerShape(50))
-                        .clickable(role = Role.Button) { runCatching { uri.openUri(url) } }.padding(horizontal = 12.dp, vertical = 7.dp),
+                        .focusShape(RoundedCornerShape(50)).clickable(role = Role.Button) { runCatching { uri.openUri(url) } }.padding(horizontal = 12.dp, vertical = 7.dp),
                     color = Pelage.RouxClair,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -672,7 +687,7 @@ private fun AboutSection(context: Context) {
 @Composable
 private fun AboutRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).focusShape(RoundedCornerShape(18.dp), RowFocusInset).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = Pelage.RouxClair, modifier = Modifier.size(22.dp))
@@ -730,6 +745,20 @@ private fun UpdateRow(context: Context) {
         is AppUpdates.State.Failed -> Triple(stringResource(R.string.update_failed, s.message), stringResource(R.string.update_check), { updates.check(context) })
         AppUpdates.State.Idle -> Triple(stringResource(R.string.update_idle), stringResource(R.string.update_check), { updates.check(context) })
     }
+    // Une vérification demandée : son résultat dit tout haut (« À jour » ne changeait rien à l'écran)
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(state, asked) {
+        if (!asked) return@LaunchedEffect
+        when (val s = state) {
+            is AppUpdates.State.UpToDate -> context.getString(R.string.update_up_to_date)
+            is AppUpdates.State.Failed -> context.getString(R.string.update_failed, s.message)
+            is AppUpdates.State.Downloading -> context.getString(R.string.update_downloading, s.release.version, 0)
+            else -> null
+        }?.let {
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
+            asked = false
+        }
+    }
     val (label, action, onAction) = row
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.update_title), color = Pelage.Texte, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
@@ -738,7 +767,7 @@ private fun UpdateRow(context: Context) {
         if (!allowed && state !is AppUpdates.State.Ready) {
             Text(
                 stringResource(R.string.update_allow_hint),
-                Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { allowInstalls() }.padding(vertical = 4.dp),
+                Modifier.clip(RoundedCornerShape(6.dp)).focusShape(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { allowInstalls() }.padding(vertical = 4.dp),
                 color = Pelage.RouxClair,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -750,7 +779,10 @@ private fun UpdateRow(context: Context) {
             if (action != null && onAction != null) {
                 Text(
                     action,
-                    Modifier.clip(CircleShape).background(Pelage.Creme).clickable(role = Role.Button) { onAction() }.padding(horizontal = 14.dp, vertical = 9.dp),
+                    Modifier.clip(CircleShape).background(Pelage.Creme).focusShape(CircleShape).clickable(role = Role.Button) {
+                        asked = true
+                        onAction()
+                    }.padding(horizontal = 14.dp, vertical = 9.dp),
                     color = Pelage.Encre,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -762,7 +794,7 @@ private fun UpdateRow(context: Context) {
             if (page != null) {
                 Text(
                     stringResource(R.string.update_notes),
-                    Modifier.clip(CircleShape).border(1.5.dp, Pelage.RouxClair, CircleShape).clickable(role = Role.Button) { runCatching { uri.openUri(page) } }.padding(horizontal = 14.dp, vertical = 9.dp),
+                    Modifier.clip(CircleShape).border(1.5.dp, Pelage.RouxClair, CircleShape).focusShape(CircleShape).clickable(role = Role.Button) { runCatching { uri.openUri(page) } }.padding(horizontal = 14.dp, vertical = 9.dp),
                     color = Pelage.RouxClair,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -832,7 +864,7 @@ internal fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, chec
         Modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .clickable(role = Role.Switch) { onChange(!checked) }
+            .focusShape(RoundedCornerShape(18.dp), RowFocusInset).clickable(role = Role.Switch) { onChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -862,7 +894,7 @@ internal fun CheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Checkbox) { onChange(!checked) }
+            .focusShape(RoundedCornerShape(18.dp), RowFocusInset).clickable(role = Role.Checkbox) { onChange(!checked) }
             .padding(start = 48.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -881,7 +913,7 @@ internal fun ActionRow(icon: ImageVector, title: String, subtitle: String?, colo
         Modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .focusShape(RoundedCornerShape(18.dp), RowFocusInset).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -910,7 +942,7 @@ internal fun <T> ChoiceRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
-                .clickable(role = Role.DropdownList) { open = !open }
+                .focusShape(RoundedCornerShape(18.dp), RowFocusInset).clickable(role = Role.DropdownList) { open = !open }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -931,7 +963,7 @@ internal fun <T> ChoiceRow(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 46.dp)
-                            .clickable(role = Role.RadioButton) {
+                            .focusShape(RoundedCornerShape(18.dp), RowFocusInset).clickable(role = Role.RadioButton) {
                                 open = false
                                 onSelect(value)
                             }

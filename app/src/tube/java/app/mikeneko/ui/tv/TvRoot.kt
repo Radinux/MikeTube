@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
 
 /** Les rubriques de la barre latérale de la TV. */
 enum class TvTab(val icon: ImageVector, @StringRes val label: Int) {
+    Search(MkIcons.Search, R.string.tab_search),
     Home(MkIcons.Home, R.string.tab_home),
     Subscriptions(MkIcons.Subscriptions, R.string.tv_subscriptions),
     Library(MkIcons.Library, R.string.library_title),
@@ -97,6 +98,8 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     val pages = remember { mutableStateListOf<TvPage>() }
     var pageCount by remember { mutableStateOf(0L) }
     fun push(page: (Long) -> TvPage) = pages.add(page(pageCount++))
+    /** L'onglet Recherche, tel que l'accueil l'ouvre (sa barre : le clavier ; son micro : ce qui a été dit). */
+    var searchStart by remember { mutableStateOf(TvSearchStart(null, edit = false, id = 0)) }
     val link by links.collectAsState()
 
     // Pas d'accueil à attendre ici : le logo de démarrage s'efface tout de suite
@@ -190,7 +193,8 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                     hadFocus = false
                     scope.launch {
                         kotlinx.coroutines.delay(32)
-                        if (!playerOpen) runCatching { content.requestFocus() }
+                        // Toujours perdu (personne d'autre ne l'a repris entre-temps, comme le champ de recherche)
+                        if (!playerOpen && !hadFocus) runCatching { content.requestFocus() }
                     }
                 }
             }
@@ -237,7 +241,13 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                     ) {
                         key(tab) {
                             when (tab) {
-                                TvTab.Home -> TvHome(::open, onSearch = { query -> push { TvPage.Search(query, it) } })
+                                TvTab.Search -> key(searchStart.id) {
+                                    TvSearchPage(searchStart.query, searchStart.edit, ::open, onOpenChannel = { ref -> push { TvPage.Channel(ref, it) } })
+                                }
+                                TvTab.Home -> TvHome(::open, onSearch = { query ->
+                                    searchStart = TvSearchStart(query, edit = query == null, id = searchStart.id + 1)
+                                    tab = TvTab.Search
+                                })
                                 TvTab.Subscriptions -> TvSubscriptions(::open, onOpenChannel = { ref -> push { TvPage.Channel(ref, it) } })
                                 TvTab.Library -> TvLibrary(::open)
                                 TvTab.Account -> TvAccount()
@@ -262,14 +272,13 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                                     .focusGroup(),
                             ) {
                                 when (page) {
-                                    is TvPage.Search -> TvSearchPage(page.query, ::open, onOpenChannel = { ref -> push { TvPage.Channel(ref, it) } })
                                     is TvPage.Channel -> TvChannel(page.ref, ::open)
                                 }
                             }
                             // La page de recherche sans texte met elle-même le focus dans son champ (clavier ouvert)
                             // Le focus doit quitter l'écran d'en dessous (sinon les flèches y bougeraient, invisibles, et la
                             // page semblerait figée) : on réessaie tant que la page n'a rien d'encore prêt à le prendre
-                            if (!(page is TvPage.Search && page.query == null)) LaunchedEffect(Unit) {
+                            LaunchedEffect(Unit) {
                                 repeat(30) {
                                     kotlinx.coroutines.delay(16)
                                     if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
@@ -288,10 +297,12 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     }
 }
 
+/** Comment s'ouvre l'onglet Recherche : une recherche déjà dite, ou le clavier tout de suite ([edit]). */
+data class TvSearchStart(val query: String?, val edit: Boolean, val id: Int)
+
 /** Une page ouverte par-dessus l'écran ([id] : unique, pour garder chacune à sa place). */
 sealed interface TvPage {
     val id: Long
-    data class Search(val query: String?, override val id: Long) : TvPage
     data class Channel(val ref: TvChannelRef, override val id: Long) : TvPage
 }
 

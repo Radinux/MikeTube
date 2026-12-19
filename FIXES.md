@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user requests): the Search tab is back in the side rail (the Home bar and mic open it).
+  The focus outline now follows each item's real shape: items declare it with `Modifier.focusShape` (circle,
+  pill, chip corners; full-width settings rows get an outline inset inside their rounded card) instead of
+  one radius for everything. Settings: coming back to the tabs lands on the last visited one; in About the
+  header can take the focus so the page scrolls back to the top, and "Check" now says the result in a
+  message (an up-to-date check used to change nothing on screen)
 - [x] MikeTube on TV (user report): the channel page looked frozen. While it loaded it had nothing to focus,
   so the focus stayed on the hidden screen below and the arrows moved there. The page now has a
   Subscribe / Unsubscribe button from the first frame, and opening a page retries moving the focus onto it

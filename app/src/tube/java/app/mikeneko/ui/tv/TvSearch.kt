@@ -143,12 +143,12 @@ fun TvSearchEntry(onSearch: (query: String?) -> Unit, modifier: Modifier = Modif
 }
 
 /**
- * La page de recherche (ouverte depuis l'accueil, Retour y ramène) : le champ et le micro ; sans recherche, les
+ * L'onglet Recherche (aussi ouvert par la barre et le micro de l'accueil) : le champ et le micro ; sans recherche, les
  * anciennes recherches (et les suggestions pendant la frappe) ; une recherche lancée, les créateurs puis les
- * vidéos, la suite se chargeant en descendant. [initial] null : le clavier s'ouvre tout de suite.
+ * vidéos, la suite se chargeant en descendant. [edit] : le clavier s'ouvre tout de suite.
  */
 @Composable
-fun TvSearchPage(initial: String?, onOpen: (VideoItem, List<VideoItem>) -> Unit, onOpenChannel: (TvChannelRef) -> Unit) {
+fun TvSearchPage(initial: String?, edit: Boolean, onOpen: (VideoItem, List<VideoItem>) -> Unit, onOpenChannel: (TvChannelRef) -> Unit) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -163,7 +163,7 @@ fun TvSearchPage(initial: String?, onOpen: (VideoItem, List<VideoItem>) -> Unit,
     var failed by remember { mutableStateOf(false) }
 
     // Le champ ne prend le focus qu'en l'éditant (OK) : passer dessus n'ouvre pas le clavier
-    var editing by remember { mutableStateOf(initial == null) }
+    var editing by remember { mutableStateOf(edit) }
     var barFocused by remember { mutableStateOf(false) }
     var fieldFocused by remember { mutableStateOf(false) }
     val bar = remember { FocusRequester() }
@@ -180,7 +180,7 @@ fun TvSearchPage(initial: String?, onOpen: (VideoItem, List<VideoItem>) -> Unit,
         query = q
     }
 
-    LaunchedEffect(Unit) { if (initial != null) history.add(initial) else runCatching { bar.requestFocus() } }
+    LaunchedEffect(Unit) { if (initial != null) history.add(initial) }
     LaunchedEffect(editing) {
         if (!editing) return@LaunchedEffect
         delay(16)
