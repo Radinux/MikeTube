@@ -84,12 +84,12 @@ android {
 
     // yt-dlp (MikeTube) embarque python et ffmpeg en natif (~50 Mo par processeur) : un APK par processeur
     // plutôt qu'un seul qui les contient tous. arm64 = les téléphones (64 bits, depuis 2019),
-    // x86_64 = l'émulateur. Pas de 32 bits (armeabi-v7a) : +45 Mo pour de très vieux téléphones.
+    // x86_64 = l'émulateur, armeabi-v7a = les TV (4.2.0 : le Google TV Streamer n'a que du 32 bits).
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "x86_64")
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = false
         }
     }

@@ -132,14 +132,22 @@ object AppUpdates {
         }
     }
 
-    /** Une release de cette appli (son tag, son APK), ou null. */
-    internal fun releaseFrom(json: JSONObject, channel: Channel = MINE): Release? {
+    /** Les appareils 32 bits seulement (les TV, 4.2.0) : leur APK s'appelle « MikeTube-4.2.0-armeabi-v7a.apk ». */
+    private val ONLY_32_BIT: Boolean by lazy { runCatching { android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty() }.getOrDefault(false) }
+    internal const val ARM32 = "armeabi-v7a"
+
+    /**
+     * Une release de cette appli (son tag, son APK), ou null. L'APK 32 bits (« -armeabi-v7a ») n'est pris que
+     * par les appareils 32 bits, qui n'ont pas de mise à jour si la release n'en a pas.
+     */
+    internal fun releaseFrom(json: JSONObject, channel: Channel = MINE, only32: Boolean = ONLY_32_BIT): Release? {
         if (json.optBoolean("draft") || json.optBoolean("prerelease")) return null
         val tag = json.optString("tag_name")
         val prefix = channel.tags.firstOrNull { tag.startsWith(it) && tag.getOrNull(it.length)?.isDigit() == true } ?: return null
         val assets = json.optJSONArray("assets")
         val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-            .firstOrNull { a -> a.optString("name").let { n -> n.endsWith(".apk") && channel.apks.any { n.startsWith(it) } } } ?: return null
+            .filter { a -> a.optString("name").let { n -> n.endsWith(".apk") && channel.apks.any { n.startsWith(it) } } }
+            .firstOrNull { it.optString("name").contains(ARM32) == only32 } ?: return null
         return Release(
             version = tag.removePrefix(prefix),
             notes = json.optString("body"),

@@ -1800,8 +1800,11 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   arrows act directly; with them shown, keys go to the buttons and restart the 5 s auto-hide. A key-up whose
   key-down didn't pass through the player is swallowed: otherwise the OK that opened the video, released after
   focus moved to the play button, would count as a click (Compose `clickable` fires on key-up).
-- To check on a real device: the ABI (`getprop ro.product.cpu.abilist`; the splits are 64-bit only, add
-  `armeabi-v7a` if the TV runs a 32-bit userspace), and the text field / IME behaviour of the TV keyboard.
+- The Google TV Streamer (Android 14, 1920 × 1080 at 320 dpi = 960 × 540 dp) only lists `armeabi-v7a,armeabi`:
+  the splits now include `armeabi-v7a`. Releases attach it as `MikeTube-<ver>-armeabi-v7a.apk`, uploaded **after**
+  `MikeTube-<ver>.apk` (older apps take the first `MikeTube…apk` asset). `AppUpdates.releaseFrom` takes the
+  `armeabi-v7a` asset only when `Build.SUPPORTED_64_BIT_ABIS` is empty, and offers nothing to such a device if the
+  release has none.
 
 ## MikeTune for Linux (`desktop/`, prototype)
 

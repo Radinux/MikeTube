@@ -9,7 +9,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
   a side rail (Search, Home, Subscriptions, Library, Account, Settings) that opens with labels when focused, rows
   of videos under a large preview of the focused one, search with the TV keyboard, voice search and
   suggestions, and a full-screen player (OK play / pause, left / right 10 s, media keys, progress bar,
-  previous / next video, captions, quality, Up next). Shorts are left out for now
+  previous / next video, captions, quality, Up next). Shorts are left out for now. The Google TV Streamer runs a
+  32-bit userspace, so there is now an `armeabi-v7a` APK too; the updater takes the `-armeabi-v7a` asset on
+  32-bit-only devices and the other one everywhere else
 - [x] MikeTune for Linux (user request, Vulkan rendering without Compose Desktop's window): `--vulkan` and the menu
   entry "MikeTune (Vulkan)" open an SDL3 window (native Wayland) where Skia draws the same interface with Vulkan;
   touchpad scrolling by the pixel with inertia, compositor moves and resizes, fractional scaling; the usual
