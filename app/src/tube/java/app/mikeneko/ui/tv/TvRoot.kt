@@ -9,6 +9,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -28,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -148,6 +150,8 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         }
     }
 
+    // Le focus bien visible sur tous les boutons ordinaires (Compte, Réglages…)
+    CompositionLocalProvider(LocalIndication provides TvIndication) {
     Box(Modifier.fillMaxSize().background(Pelage.Nuit)) {
         Box(
             Modifier
@@ -192,6 +196,7 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
             TvPlayer(onExit = ::closePlayer, onOpen = { play(it.url) })
         }
     }
+    }
 }
 
 /**
@@ -212,7 +217,8 @@ private fun Rail(
             .fillMaxHeight()
             .width(width)
             .background(
-                if (open) Brush.horizontalGradient(0f to Pelage.Nuit, 0.75f to Pelage.Nuit.copy(alpha = 0.96f), 1f to Color.Transparent)
+                // Ouverte, elle passe devant l'écran : opaque, fondue seulement sur son bord droit
+                if (open) Brush.horizontalGradient(0f to Pelage.Nuit, 0.86f to Pelage.Nuit, 1f to Color.Transparent)
                 else Brush.horizontalGradient(0f to Pelage.Nuit, 1f to Pelage.Nuit),
             )
             .padding(start = 14.dp, end = 10.dp, top = Tv.SAFE_V, bottom = Tv.SAFE_V)
@@ -270,4 +276,4 @@ private fun RailItem(tab: TvTab, selected: Boolean, open: Boolean, focus: FocusR
 }
 
 private val RAIL_COLLAPSED = 76.dp
-private val RAIL_OPEN = 230.dp
+private val RAIL_OPEN = 270.dp

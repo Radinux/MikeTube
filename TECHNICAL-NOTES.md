@@ -1790,6 +1790,9 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   player is open), so closing the player and requesting focus on the browse group lets the nested
   `focusRestorer`s land back on the card that was opened. At start, focus goes to the current rail item
   (a plain enter would pick the topmost rail item, Search, and switch tabs).
+- `TvRoot` provides `LocalIndication = TvIndication` (fill + cream outline on focus): every `clickable` that uses
+  the default indication (Account, Settings rows and chips) shows focus without changing its code. Material
+  buttons that hard-code `ripple()` (dialog `TextButton`s) still only get the faint veil.
 - Rail: a tab is shown as soon as its item gets focus; Back from content goes to the rail, from the rail to Home,
   then leaves. Account and Settings reuse `AccountContent` / `SettingsContent` as they are.
 - Data: `TvHome` reuses the phone home categories (`CATEGORIES`, `cachedCategory`, `loadCategory`, now

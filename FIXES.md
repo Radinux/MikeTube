@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user report: Account and Settings could only be scrolled): their rows were focused by the
+  remote but Material's focus veil is invisible from the couch; on TV every ordinary button now gets a light
+  fill and a cream outline when focused (`TvIndication`). The open side rail is opaque so content doesn't show
+  through it. Settings tabs open as soon as the remote focuses them, like the rail (user request)
 - [x] MikeTube on TV (user request, Android TV / Google TV, MikeTube 4.2.0): the same APK shows up in the TV
   launcher (banner, leanback, no touchscreen or microphone required) and switches to a remote-control interface:
   a side rail (Search, Home, Subscriptions, Library, Account, Settings) that opens with labels when focused, rows

@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -239,6 +240,8 @@ private fun SettingsTabChip(text: String, selected: Boolean, modifier: Modifier 
             .clip(RoundedCornerShape(18.dp))
             .background(if (selected) Pelage.Roux else Pelage.Coussin)
             .border(1.5.dp, if (selected) Pelage.Roux else Pelage.Bord, RoundedCornerShape(18.dp))
+            // Télécommande ou clavier (MikeTube sur TV, 4.2.0) : l'onglet s'affiche dès qu'il a le focus
+            .onFocusChanged { if (it.isFocused && !selected) onClick() }
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         color = if (selected) Pelage.Encre else Pelage.Texte,
