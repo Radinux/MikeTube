@@ -55,6 +55,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.core.text.HtmlCompat
+import app.mikeneko.data.Comments
+import app.mikeneko.data.Feedback
+import app.mikeneko.data.Subscription
+import app.mikeneko.data.SubscriptionStore
+import app.mikeneko.data.VideoLibrary
+import app.mikeneko.data.channelIdFrom
+import app.mikeneko.data.formatAgo
+import app.mikeneko.data.formatCount
+import app.mikeneko.data.formatViews
+import app.mikeneko.data.sameTrack
+import app.mikeneko.player.NowPlaying
+import coil3.compose.AsyncImage
+import java.time.Instant
+import androidx.compose.foundation.layout.size
 import app.mikeneko.R
 import app.mikeneko.data.VideoItem
 import app.mikeneko.data.formatClock
@@ -67,14 +97,20 @@ import app.mikeneko.ui.theme.Pelage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Les panneaux qui s'ouvrent à droite du lecteur. */
+private enum class Panel { Description, Comments, Settings }
+
 /**
  * Le lecteur de la TV, en plein écran. Commandes cachées : OK = lecture / pause, ← → = reculer /
- * avancer de 10 s, ↑ ↓ = afficher les commandes. Commandes affichées : la barre de progression
- * (← → s'y déplacent), les boutons, et « À suivre » en dessous. Retour : cacher les commandes,
- * puis quitter le lecteur.
+ * avancer de 10 s, ↑ ↓ = afficher les commandes. Commandes affichées (4.2.0, refait) : le titre en haut à
+ * gauche ; en bas le temps et la barre (↑ depuis la barre cache tout), puis la chaîne, la description et
+ * l'abonnement à gauche, lecture / pause au centre, j'aime, je n'aime pas, commentaires, à regarder plus tard,
+ * sous-titres et réglages à droite ; « À suivre » dépasse dessous et monte quand on y descend.
+ * Retour : le panneau ouvert, puis les commandes, puis le lecteur.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit) {
+fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (TvChannelRef) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val now by PlayerHolder.nowPlaying.collectAsState()
@@ -84,24 +120,39 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit) {
     val playlist by PlayerHolder.videoPlaylist.collectAsState()
     val progress = rememberPlaybackProgress()
     var controls by remember { mutableStateOf(true) }
+    var panel by remember { mutableStateOf<Panel?>(null) }
     /** La barre seule, un instant, après ← → commandes cachées. */
     var peek by remember { mutableIntStateOf(0) }
     var poke by remember { mutableIntStateOf(0) } // chaque touche relance le minuteur qui cache les commandes
     val root = remember { FocusRequester() }
     val playButton = remember { FocusRequester() }
+    val panelFocus = remember { FocusRequester() }
     val pressed = remember { mutableSetOf<Key>() } // appuis vus ici et laissés aux boutons
 
     // Les commandes se cachent seules pendant la lecture, après quelques secondes sans toucher à rien
-    LaunchedEffect(controls, wantsToPlay, poke) {
-        if (controls && wantsToPlay) {
+    LaunchedEffect(controls, wantsToPlay, poke, panel) {
+        if (controls && wantsToPlay && panel == null) {
             delay(HIDE_AFTER_MS)
             controls = false
         }
     }
     LaunchedEffect(controls) {
         // Le focus suit : sur lecture / pause quand elles s'affichent, sur le lecteur sinon
+        if (!controls) panel = null
         delay(16)
         runCatching { if (controls) playButton.requestFocus() else root.requestFocus() }
+    }
+    LaunchedEffect(panel) {
+        if (panel == null) {
+            delay(32)
+            if (controls) runCatching { playButton.requestFocus() }
+            return@LaunchedEffect
+        }
+        // Le panneau peut n'avoir encore rien à sélectionner (commentaires en chargement) : on réessaie
+        repeat(60) {
+            delay(50)
+            if (runCatching { panelFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
     }
     var peeking by remember { mutableStateOf(false) }
     LaunchedEffect(peek) {
@@ -111,7 +162,13 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit) {
         peeking = false
     }
 
-    BackHandler { if (controls) controls = false else onExit() }
+    BackHandler {
+        when {
+            panel != null -> panel = null
+            controls -> controls = false
+            else -> onExit()
+        }
+    }
 
     fun switchVideo(load: suspend (Context) -> Unit) {
         scope.launch {
@@ -203,7 +260,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)))
-                    .padding(horizontal = Tv.SAFE_H, vertical = Tv.SAFE_V),
+                    .padding(horizontal = SIDE, vertical = Tv.SAFE_V),
             ) {
                 TimeLine(progress.position, progress.duration)
                 Spacer(Modifier.height(8.dp))
@@ -213,60 +270,62 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit) {
 
         AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
-                // Le titre en haut
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.75f), 1f to Color.Transparent))
-                        .padding(start = Tv.SAFE_H, end = Tv.SAFE_H, top = Tv.SAFE_V, bottom = 40.dp),
-                ) {
+                // Assombri en haut (le titre) et en bas (les commandes), la vidéo reste visible au milieu
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.7f),
+                            0.32f to Color.Transparent,
+                            0.5f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.88f),
+                        ),
+                    ),
+                )
+                // Le titre en haut à gauche, la chaîne, les vues et la date dessous
+                Column(Modifier.align(Alignment.TopStart).fillMaxWidth(0.6f).padding(start = SIDE, top = Tv.SAFE_V + 14.dp)) {
                     Text(
                         current?.title.orEmpty(),
                         color = Pelage.Creme,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
+                        fontSize = 26.sp,
+                        lineHeight = 31.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(current?.channel.orEmpty(), color = Pelage.RouxClair, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    val meta = listOfNotNull(
+                        current?.channel?.ifBlank { null },
+                        current?.views?.takeIf { it > 0 }?.let(::formatViews),
+                        current?.uploadedAt?.let { formatAgo(Instant.ofEpochMilli(it)) },
+                    ).joinToString(" • ")
+                    if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = 8.dp), color = Pelage.Texte, fontSize = 15.sp, maxLines = 1)
                 }
 
-                // En bas : la barre, les boutons, « À suivre » ; le focus ne sort pas du lecteur
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.9f)))
-                        .padding(top = 60.dp, bottom = Tv.SAFE_V),
-                ) {
-                    Column(Modifier.padding(horizontal = Tv.SAFE_H)) {
+                // En bas : le temps, la barre, les boutons ; « À suivre » dépasse, et monte quand on y descend
+                var rowFocused by remember { mutableStateOf(false) }
+                val lift by animateDpAsState(if (rowFocused || upNext.isEmpty()) 0.dp else UP_NEXT_HIDDEN, label = "suite")
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().offset(y = lift).padding(bottom = Tv.SAFE_V)) {
+                    Column(Modifier.padding(horizontal = SIDE)) {
                         TimeLine(progress.position, progress.duration)
                         Spacer(Modifier.height(8.dp))
-                        SeekBar(progress.position, progress.duration, progress.buffered)
-                        Spacer(Modifier.height(16.dp))
-                        Buttons(
+                        SeekBar(progress.position, progress.duration, progress.buffered, onUp = { controls = false })
+                        Spacer(Modifier.height(18.dp))
+                        ControlsRow(
+                            video = current,
                             playing = wantsToPlay,
                             playButton = playButton,
-                            hasNext = upNext.isNotEmpty(),
-                            onPrevious = { switchVideo { PlayerHolder.previousVideo(it) } },
-                            onNext = { switchVideo { PlayerHolder.nextVideo(it) } },
+                            panel = panel,
+                            onPanel = { panel = if (panel == it) null else it },
+                            onOpenChannel = onOpenChannel,
                         )
                     }
                     if (upNext.isNotEmpty()) {
-                        Text(
-                            stringResource(R.string.up_next),
-                            color = Pelage.Texte,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = Tv.SAFE_H, top = 18.dp),
-                        )
                         LazyRow(
-                            Modifier.fillMaxWidth().focusRestorer(),
-                            contentPadding = PaddingValues(horizontal = Tv.SAFE_H, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            Modifier.fillMaxWidth().padding(top = 22.dp).onFocusChanged { rowFocused = it.hasFocus }.focusRestorer(),
+                            contentPadding = PaddingValues(horizontal = SIDE),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
                             items(upNext.take(20), key = { it.url }) { video ->
-                                TvVideoCard(video, Modifier.width(180.dp)) {
+                                TvVideoCard(video, Modifier.width(250.dp)) {
                                     controls = false
                                     onOpen(video)
                                 }
@@ -276,6 +335,338 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit) {
                 }
             }
         }
+
+        // Le panneau à droite (description, commentaires, réglages) ; le focus y reste tant qu'il est ouvert
+        AnimatedVisibility(
+            panel != null && controls,
+            Modifier.align(Alignment.CenterEnd),
+            enter = fadeIn() + slideInHorizontally { it / 3 },
+            exit = fadeOut() + slideOutHorizontally { it / 3 },
+        ) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(440.dp)
+                    .background(Pelage.Nuit.copy(alpha = 0.97f))
+                    .focusRequester(panelFocus)
+                    .focusProperties { exit = { FocusRequester.Cancel } }
+                    .focusRestorer()
+                    .focusGroup(),
+            ) {
+                val video = current
+                when (panel) {
+                    Panel.Description -> if (video != null) DescriptionPanel(video)
+                    Panel.Comments -> if (video != null) CommentsPanel(video.url)
+                    Panel.Settings -> SettingsPanel()
+                    null -> Unit
+                }
+            }
+        }
+    }
+}
+
+/**
+ * La rangée de boutons : la chaîne (sa page), Description et l'abonnement à gauche ; lecture / pause au centre ;
+ * j'aime, je n'aime pas, commentaires, à regarder plus tard, puis sous-titres et réglages à droite.
+ */
+@Composable
+private fun ControlsRow(
+    video: NowPlaying?,
+    playing: Boolean,
+    playButton: FocusRequester,
+    panel: Panel?,
+    onPanel: (Panel) -> Unit,
+    onOpenChannel: (TvChannelRef) -> Unit,
+) {
+    val context = LocalContext.current
+    val library = remember { VideoLibrary.get(context) }
+    val liked by library.liked.collectAsState()
+    val later by library.later.collectAsState()
+    val subscriptions = remember { SubscriptionStore.get(context) }
+    val subs by subscriptions.items.collectAsState()
+    val tracks by PlayerHolder.captionTracks.collectAsState()
+    val caption by PlayerHolder.caption.collectAsState()
+    val feedback = remember { Feedback.get(context) }
+    val hidden by feedback.hidden.collectAsState()
+    val channelId = video?.channelUrl?.let(::channelIdFrom)
+    val asVideo = video?.let { VideoItem(it.url, it.title, it.channel, it.thumbnail, channelId = channelId) }
+    val isLiked = video != null && liked.any { sameTrack(it.url, video.url) }
+    val isLater = video != null && later.any { sameTrack(it.url, video.url) }
+    val disliked = video != null && hidden.any { sameTrack(it.url, video.url) }
+    val subscribed = channelId != null && subs.any { it.channelId == channelId }
+
+    Box(Modifier.fillMaxWidth().height(64.dp).focusRestorer(playButton).focusGroup()) {
+        Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // La chaîne : sa photo ; OK ouvre sa page
+            ChannelButton(video?.channelAvatar, video?.channel.orEmpty()) {
+                val url = video?.channelUrl ?: return@ChannelButton
+                onOpenChannel(TvChannelRef(url, video.channel, video.channelAvatar, channelId))
+            }
+            TvPill(stringResource(R.string.tv_description), MkIcons.Info) { onPanel(Panel.Description) }
+            // L'abonnement : la cloche, pleine quand on suit la chaîne
+            TvRoundButton(
+                if (subscribed) MkIcons.BellFilled else MkIcons.Bell,
+                stringResource(if (subscribed) R.string.unsubscribe else R.string.subscribe),
+                size = 46.dp,
+                tint = if (subscribed) Pelage.Roux else null,
+            ) {
+                val id = channelId ?: return@TvRoundButton
+                if (subscribed) {
+                    subscriptions.remove(id)
+                } else {
+                    subscriptions.addAll(listOf(Subscription(video.channel, "https://www.youtube.com/channel/$id", id, video.channelAvatar)))
+                }
+                Toast.makeText(context, context.getString(if (subscribed) R.string.tv_unsubscribed else R.string.tv_subscribed, video.channel), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        TvRoundButton(
+            if (playing) MkIcons.Pause else MkIcons.Play,
+            stringResource(if (playing) R.string.tv_pause else R.string.tv_play),
+            size = 62.dp,
+            modifier = Modifier.align(Alignment.Center).focusRequester(playButton),
+        ) { PlayerHolder.togglePlay() }
+
+        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ButtonGroup {
+                GroupIcon(if (isLiked) MkIcons.ThumbUpFilled else MkIcons.ThumbUp, stringResource(R.string.like), active = isLiked) {
+                    asVideo?.let { library.toggleLiked(it) }
+                }
+                // Je n'aime pas : on en propose moins (comme « Pas intéressé »)
+                GroupIcon(MkIcons.ThumbUp, stringResource(R.string.dislike_ryd), active = disliked, flipped = true) {
+                    val v = asVideo ?: return@GroupIcon
+                    if (disliked) feedback.undoNotInterested(v.url) else {
+                        feedback.notInterested(v)
+                        Toast.makeText(context, R.string.not_interested_text, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                GroupIcon(MkIcons.Bubble, stringResource(R.string.comments), active = panel == Panel.Comments) { onPanel(Panel.Comments) }
+                GroupIcon(if (isLater) MkIcons.BookmarkFilled else MkIcons.Bookmark, stringResource(R.string.library_later_short), active = isLater) {
+                    val v = asVideo ?: return@GroupIcon
+                    val added = library.toggleLater(v)
+                    Toast.makeText(context, context.getString(if (added) R.string.library_later_added else R.string.library_later_removed), Toast.LENGTH_SHORT).show()
+                }
+            }
+            ButtonGroup {
+                if (tracks.isNotEmpty()) {
+                    GroupIcon(MkIcons.Captions, stringResource(if (caption != null) R.string.captions_hide else R.string.captions_show), active = caption != null) {
+                        PlayerHolder.toggleCaptions()
+                    }
+                }
+                GroupIcon(MkIcons.Settings, stringResource(R.string.settings), active = panel == Panel.Settings) { onPanel(Panel.Settings) }
+            }
+        }
+    }
+}
+
+/** Des boutons-icônes réunis dans une même pilule. */
+@Composable
+private fun ButtonGroup(content: @Composable () -> Unit) {
+    Row(
+        Modifier.background(Pelage.Coussin.copy(alpha = 0.85f), CircleShape).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+/** Un bouton d'un groupe : transparent, crème avec le focus ; [active] (aimé, enregistré…) en roux. */
+@Composable
+private fun GroupIcon(icon: ImageVector, label: String, active: Boolean, flipped: Boolean = false, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .size(44.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .tvFocus(focused, CircleShape, scale = 1.1f)
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .background(if (focused) Pelage.Creme else Color.Transparent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            label,
+            tint = when {
+                focused -> Pelage.Encre
+                active -> Pelage.Roux
+                else -> Pelage.Texte
+            },
+            modifier = Modifier.size(22.dp).then(if (flipped) Modifier.rotate(180f) else Modifier),
+        )
+    }
+}
+
+/** La photo de la chaîne, ronde ; OK ouvre sa page. */
+@Composable
+private fun ChannelButton(avatar: String?, name: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .size(50.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .tvFocus(focused, CircleShape, scale = 1.1f)
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .border(if (focused) 3.dp else 0.dp, Pelage.Creme, CircleShape)
+            .clip(CircleShape)
+            .background(Pelage.Coussin),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(name.take(1).uppercase(), color = Pelage.Texte, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        if (avatar != null) AsyncImage(avatar, name, Modifier.fillMaxSize().padding(if (focused) 3.dp else 0.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+    }
+}
+
+/** Un panneau : son titre, puis une liste qu'on parcourt à la télécommande (chaque ligne prend le focus). */
+@Composable
+private fun PanelList(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
+        Text(title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = Pelage.Creme, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        LazyColumn(
+            Modifier.fillMaxSize().focusRestorer(),
+            contentPadding = PaddingValues(start = 14.dp, end = 24.dp, top = 6.dp, bottom = Tv.SAFE_V),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            content = content,
+        )
+    }
+}
+
+/** Un bloc de texte qu'on peut sélectionner (pour faire défiler), légèrement éclairé avec le focus. */
+@Composable
+private fun FocusText(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .background(if (focused) Pelage.Coussin else Color.Transparent, RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) { content() }
+}
+
+private fun plain(text: String, html: Boolean): String =
+    if (html) HtmlCompat.fromHtml(text, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim() else text.trim()
+
+@Composable
+private fun DescriptionPanel(video: NowPlaying) {
+    val paragraphs = remember(video.url) {
+        plain(video.description, video.descriptionHtml).split(Regex("\n\\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }
+    }
+    PanelList(stringResource(R.string.tv_description)) {
+        item(key = "titre") {
+            FocusText {
+                Column {
+                    Text(video.title, color = Pelage.Texte, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    val meta = listOfNotNull(
+                        video.views.takeIf { it > 0 }?.let(::formatViews),
+                        video.likes.takeIf { it > 0 }?.let { "👍 " + formatCount(it) },
+                        video.uploadedAt?.let { formatAgo(Instant.ofEpochMilli(it)) },
+                    ).joinToString(" • ")
+                    if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = 4.dp), color = Pelage.Gris, fontSize = 13.sp)
+                }
+            }
+        }
+        items(paragraphs.size) { i ->
+            FocusText { Text(paragraphs[i], color = Pelage.Texte, fontSize = 14.sp, lineHeight = 20.sp) }
+        }
+    }
+}
+
+@Composable
+private fun CommentsPanel(url: String) {
+    LaunchedEffect(url) { Comments.load(url) }
+    val state by Comments.state.collectAsState()
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 4 } }
+    LaunchedEffect(nearEnd, state.items.size) { if (nearEnd && state.next != null && !state.loadingMore) Comments.loadMore() }
+    Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
+        val count = state.count.takeIf { it >= 0 }?.let { " · " + formatCount(it.toLong()) }.orEmpty()
+        Text(stringResource(R.string.comments) + count, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = Pelage.Creme, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        when {
+            state.disabled -> FocusText(Modifier.padding(horizontal = 14.dp)) { Text(stringResource(R.string.comments_disabled_video), color = Pelage.Gris, fontSize = 14.sp) }
+            state.items.isEmpty() && (state.loading || state.url != url) -> Loading(Modifier.fillMaxWidth().padding(top = 30.dp))
+            state.items.isEmpty() -> FocusText(Modifier.padding(horizontal = 14.dp)) {
+                Text(stringResource(if (state.error != null) R.string.comments_error else R.string.comments_empty), color = Pelage.Gris, fontSize = 14.sp)
+            }
+            else -> LazyColumn(
+                Modifier.fillMaxSize().focusRestorer(),
+                state = list,
+                contentPadding = PaddingValues(start = 14.dp, end = 24.dp, top = 6.dp, bottom = Tv.SAFE_V),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(state.items, key = { it.id }) { comment ->
+                    FocusText {
+                        Row {
+                            Box(Modifier.size(32.dp).clip(CircleShape).background(Pelage.Bord), contentAlignment = Alignment.Center) {
+                                Text(comment.author.removePrefix("@").take(1).uppercase(), color = Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                comment.avatar?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                            }
+                            Column(Modifier.padding(start = 10.dp)) {
+                                Text(
+                                    listOfNotNull(comment.author, comment.ago).joinToString(" · "),
+                                    color = if (comment.byCreator) Pelage.RouxClair else Pelage.Gris,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                                Text(plain(comment.text, comment.html), color = Pelage.Texte, fontSize = 14.sp, lineHeight = 19.sp)
+                                if (comment.likes > 0) Text("👍 " + formatCount(comment.likes.toLong()), Modifier.padding(top = 2.dp), color = Pelage.Gris, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                if (state.loadingMore) item(key = "suite") { Loading(Modifier.fillMaxWidth().padding(8.dp)) }
+            }
+        }
+    }
+}
+
+/** Les réglages de la vidéo : la qualité, la vitesse. */
+@Composable
+private fun SettingsPanel() {
+    val context = LocalContext.current
+    val qualities by PlayerHolder.qualities.collectAsState()
+    val quality by PlayerHolder.quality.collectAsState()
+    val playingHeight by PlayerHolder.playingQuality.collectAsState()
+    val speed by PlayerHolder.speed.collectAsState()
+    PanelList(stringResource(R.string.settings)) {
+        item(key = "qualite") { PanelHeader(stringResource(R.string.quality)) }
+        val choices = listOf<Int?>(null) + qualities.sortedDescending()
+        items(choices.size) { i ->
+            val q = choices[i]
+            val label = q?.let { "${it}p" }
+                ?: if (playingHeight > 0) context.getString(R.string.quality_auto_with, playingHeight) else context.getString(R.string.quality_auto)
+            ChoiceLine(label, selected = q == quality) { PlayerHolder.setQuality(q) }
+        }
+        item(key = "vitesse") { PanelHeader(stringResource(R.string.tv_speed)) }
+        items(SPEEDS.size) { i ->
+            val v = SPEEDS[i]
+            ChoiceLine(if (v == 1f) stringResource(R.string.tv_speed_normal) else "${v}×".replace(".0×", "×"), selected = v == speed) { PlayerHolder.setSpeed(v) }
+        }
+    }
+}
+
+@Composable
+private fun PanelHeader(text: String) {
+    Text(text.uppercase(), Modifier.padding(start = 10.dp, top = 14.dp, bottom = 4.dp), color = Pelage.Gris, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+}
+
+/** Un choix d'une liste : coché quand c'est lui. */
+@Composable
+private fun ChoiceLine(text: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .background(if (focused) Pelage.Creme else Color.Transparent, shape)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f), color = if (focused) Pelage.Encre else if (selected) Pelage.RouxClair else Pelage.Texte, fontSize = 15.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        if (selected) Icon(MkIcons.Check, null, tint = if (focused) Pelage.Encre else Pelage.Roux, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -283,15 +674,18 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit) {
 @Composable
 private fun TimeLine(position: Long, duration: Long) {
     Row(Modifier.fillMaxWidth()) {
-        Text(formatClock(position), color = Pelage.Creme, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(formatClock(position), color = Pelage.Creme, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
-        if (duration > 0) Text(formatClock(duration), color = Pelage.Gris, fontSize = 13.sp)
+        if (duration > 0) Text(formatClock(duration), color = Pelage.Texte, fontSize = 14.sp)
     }
 }
 
-/** La barre de progression ; avec le focus, ← → avancent ou reculent de 10 s (maintenir = défiler). */
+/**
+ * La barre de progression ; avec le focus, ← → avancent ou reculent de 10 s (maintenir = défiler) et ↑ cache
+ * les commandes (rien au-dessus d'elle à part la vidéo).
+ */
 @Composable
-private fun SeekBar(position: Long, duration: Long, buffered: Long) {
+private fun SeekBar(position: Long, duration: Long, buffered: Long, onUp: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier
@@ -303,6 +697,7 @@ private fun SeekBar(position: Long, duration: Long, buffered: Long) {
                 when (event.key) {
                     Key.DirectionLeft -> PlayerHolder.seekBy(-SEEK_MS)
                     Key.DirectionRight -> PlayerHolder.seekBy(SEEK_MS)
+                    Key.DirectionUp -> onUp()
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> PlayerHolder.togglePlay()
                     else -> return@onKeyEvent false
                 }
@@ -331,77 +726,11 @@ private fun ProgressTrack(position: Long, duration: Long, buffered: Long, focuse
     }
 }
 
-/** Vidéo précédente, reculer, lecture / pause, avancer, vidéo suivante, sous-titres, qualité. */
-@Composable
-private fun Buttons(
-    playing: Boolean,
-    playButton: FocusRequester,
-    hasNext: Boolean,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-) {
-    val context = LocalContext.current
-    val history by PlayerHolder.videoHistory.collectAsState()
-    val tracks by PlayerHolder.captionTracks.collectAsState()
-    val caption by PlayerHolder.caption.collectAsState()
-    val qualities by PlayerHolder.qualities.collectAsState()
-    val quality by PlayerHolder.quality.collectAsState()
-    val playingHeight by PlayerHolder.playingQuality.collectAsState()
-    Row(
-        Modifier.fillMaxWidth().focusRestorer(playButton),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (history.isNotEmpty()) TvRoundButton(MkIcons.Previous, stringResource(R.string.tv_previous_video), size = 46.dp, onClick = onPrevious)
-        TvRoundButton(MkIcons.Rewind, stringResource(R.string.tv_rewind), size = 46.dp) { PlayerHolder.seekBy(-SEEK_MS) }
-        TvRoundButton(
-            if (playing) MkIcons.Pause else MkIcons.Play,
-            stringResource(if (playing) R.string.tv_pause else R.string.tv_play),
-            size = 60.dp,
-            modifier = Modifier.focusRequester(playButton),
-        ) { PlayerHolder.togglePlay() }
-        TvRoundButton(MkIcons.Forward, stringResource(R.string.tv_forward), size = 46.dp) { PlayerHolder.seekBy(SEEK_MS) }
-        if (hasNext) TvRoundButton(MkIcons.Next, stringResource(R.string.tv_next_video), size = 46.dp, onClick = onNext)
-        Spacer(Modifier.weight(1f))
-        if (tracks.isNotEmpty()) {
-            TvRoundButton(
-                MkIcons.Captions,
-                stringResource(if (caption != null) R.string.captions_hide else R.string.captions_show),
-                size = 46.dp,
-            ) { PlayerHolder.toggleCaptions() }
-        }
-        if (qualities.isNotEmpty()) {
-            // Chaque appui passe à la qualité suivante : Auto, puis de la meilleure à la plus basse
-            val choices = listOf<Int?>(null) + qualities.sortedDescending()
-            val label = quality?.let { "${it}p" }
-                ?: if (playingHeight > 0) context.getString(R.string.quality_auto_with, playingHeight) else context.getString(R.string.quality_auto)
-            TvTextButton(label) {
-                val next = choices[(choices.indexOf(quality) + 1) % choices.size]
-                PlayerHolder.setQuality(next)
-            }
-        }
-    }
-}
-
-/** Un bouton-pilule avec du texte (la qualité). */
-@Composable
-private fun TvTextButton(text: String, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(23.dp)
-    Box(
-        Modifier
-            .height(46.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .tvFocus(focused, shape, scale = 1.08f)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .background(if (focused) Pelage.Creme else Pelage.Coussin.copy(alpha = 0.85f), shape)
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = if (focused) Pelage.Encre else Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
+/** Les marges du lecteur sur les côtés (un peu plus que la zone sûre). */
+private val SIDE = Tv.SAFE_H + 12.dp
+/** « À suivre » commandes affichées : seul le haut des vignettes dépasse en bas de l'écran. */
+private val UP_NEXT_HIDDEN = 150.dp
+private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 private const val SEEK_MS = 10_000L
 private const val HIDE_AFTER_MS = 5_000L
 private const val PEEK_MS = 1_800L

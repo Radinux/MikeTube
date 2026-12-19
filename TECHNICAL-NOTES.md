@@ -1823,6 +1823,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `findNearestAncestor`. Undeclared items get 12 dp corners. Settings rows use 18 dp corners inset 4 dp, so
   the outline follows the 22 dp card corners instead of being clipped.
 - Lost focus (focused item removed) is caught by `onFocusChanged` on the root and sent back to the content.
+- Player (`TvPlayer.kt`): `ControlsRow` is a `Box` with three aligned groups (focus moves geometrically);
+  the bottom block is offset by `UP_NEXT_HIDDEN` until the up-next row has focus. Panels (`Panel`) sit on the
+  right with `focusProperties { exit = Cancel }` so focus stays inside; Back closes the panel first. The
+  channel button closes the player and pushes a `TvPage.Channel`.
 - Layout: `Row { Rail; content }`; the rail animates its width (76 ↔ 240 dp) and the content (`weight(1f)`)
   narrows with it instead of being covered.
 - Subscriptions (`TvSubscriptions.kt`): channel `LazyColumn` (focus selects, like the rail) + header + video grid

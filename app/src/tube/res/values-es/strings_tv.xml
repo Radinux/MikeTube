@@ -29,4 +29,9 @@
     <string name="tv_recent_searches">Búsquedas recientes</string>
     <string name="tv_creators">Creadores</string>
     <string name="tv_videos">Vídeos</string>
+    <string name="tv_description">Descripción</string>
+    <string name="tv_subscribed">Te suscribiste a %1$s</string>
+    <string name="tv_unsubscribed">Cancelaste la suscripción a %1$s</string>
+    <string name="tv_speed">Velocidad</string>
+    <string name="tv_speed_normal">Normal</string>
 </resources>

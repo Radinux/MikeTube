@@ -30,4 +30,9 @@
     <string name="tv_recent_searches">Recent searches</string>
     <string name="tv_creators">Creators</string>
     <string name="tv_videos">Videos</string>
+    <string name="tv_description">Description</string>
+    <string name="tv_subscribed">Subscribed to %1$s</string>
+    <string name="tv_unsubscribed">Unsubscribed from %1$s</string>
+    <string name="tv_speed">Speed</string>
+    <string name="tv_speed_normal">Normal</string>
 </resources>

@@ -291,7 +291,15 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         }
 
         if (playerOpen) {
-            TvPlayer(onExit = ::closePlayer, onOpen = { play(it.url) })
+            TvPlayer(
+                onExit = ::closePlayer,
+                onOpen = { play(it.url) },
+                // La page de la chaîne : le lecteur se ferme, la page s'ouvre par-dessus l'écran
+                onOpenChannel = { ref ->
+                    closePlayer()
+                    push { TvPage.Channel(ref, it) }
+                },
+            )
         }
     }
     }

@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user request): new player layout. Title, channel, views and date at the top left; at
+  the bottom the time and progress bar, then the channel picture (opens its page), Description and the bell
+  (subscribe) on the left, play/pause in the middle, like, dislike (shows fewer like it), comments and watch
+  later grouped on the right with captions and settings. Up next peeks at the bottom and slides up when
+  focused. Description, comments and settings (quality, speed) open in a panel on the right. Up from the
+  progress bar now hides the controls
 - [x] MikeTube on TV (user requests): the Search tab is back in the side rail (the Home bar and mic open it).
   The focus outline now follows each item's real shape: items declare it with `Modifier.focusShape` (circle,
   pill, chip corners; full-width settings rows get an outline inset inside their rounded card) instead of

@@ -29,4 +29,9 @@
     <string name="tv_recent_searches">最近の検索</string>
     <string name="tv_creators">クリエイター</string>
     <string name="tv_videos">動画</string>
+    <string name="tv_description">説明</string>
+    <string name="tv_subscribed">%1$s を登録しました</string>
+    <string name="tv_unsubscribed">%1$s の登録を解除しました</string>
+    <string name="tv_speed">再生速度</string>
+    <string name="tv_speed_normal">標準</string>
 </resources>

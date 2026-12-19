@@ -449,6 +449,7 @@ fun TvRoundButton(
     label: String,
     size: androidx.compose.ui.unit.Dp = 52.dp,
     modifier: Modifier = Modifier,
+    tint: androidx.compose.ui.graphics.Color? = null,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -461,6 +462,6 @@ fun TvRoundButton(
             .background(if (focused) Pelage.Creme else Pelage.Coussin.copy(alpha = 0.85f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, tint = if (focused) Pelage.Encre else Pelage.Texte, modifier = Modifier.size(size * 0.46f))
+        Icon(icon, label, tint = if (focused) Pelage.Encre else tint ?: Pelage.Texte, modifier = Modifier.size(size * 0.46f))
     }
 }
