@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube (user request): a cast button next to the search loupe sends videos to MikeTube on a linked TV, over
+  the app's own local protocol. It shows up when a linked TV announces itself on the network; once a TV is
+  picked (orange button), every video opened on the phone plays on the TV, and a video already playing moves
+  there at the same position
 - [x] MikeTube on TV (user request): sign in with a QR code. The TV's Account tab shows a QR code (address, port
   and PIN of a local sync pairing in "account" mode); on the phone, Settings › Sync › Connect a TV scans it with
   the Google Play code scanner (no camera permission), opens the usual YouTube sign-in, and sends the new

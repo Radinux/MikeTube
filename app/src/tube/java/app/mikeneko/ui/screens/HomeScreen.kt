@@ -110,6 +110,7 @@ import app.mikeneko.ui.components.VideoCard
 import app.mikeneko.ui.components.VideoMenu
 import app.mikeneko.ui.components.adaptiveItems
 import app.mikeneko.ui.components.columnsFor
+import app.mikeneko.ui.components.TvCastButton
 import app.mikeneko.ui.glass.Backdrop
 import app.mikeneko.ui.glass.LiquidGlass
 import app.mikeneko.ui.icons.MkIcons
@@ -547,6 +548,10 @@ fun HomeOverlay(state: HomeState, backdrop: Backdrop) {
                             Text(stringResource(R.string.app_name), style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow))
                         }
                     }
+                }
+                // 4.2.0 : le rond cast (une TV liée sur le réseau), juste à gauche de la loupe
+                FadeUnderSearch(morph, Modifier.align(Alignment.CenterEnd).padding(end = SEARCH_CIRCLE + 10.dp)) {
+                    TvCastButton(backdrop)
                 }
                 SearchMorph(
                     backdrop,

@@ -74,8 +74,11 @@ object LocalSync {
     private const val MIN_GAP_MS = 5 * 60_000L
     private const val PERIOD_MS = 15 * 60_000L
 
-    /** Un Mikeneko trouvé sur le réseau. [waitingPin] : il affiche un PIN en ce moment. */
-    data class Peer(val id: String, val name: String, val host: String, val port: Int, val waitingPin: Boolean)
+    /** Un Mikeneko trouvé sur le réseau. [waitingPin] : il affiche un PIN en ce moment. [tv] : MikeTube sur une TV (4.2.0). */
+    data class Peer(val id: String, val name: String, val host: String, val port: Int, val waitingPin: Boolean, val tv: Boolean = false)
+
+    /** Une vidéo envoyée par un appareil lié (4.2.0) : la TV la lance, à [positionMs]. */
+    data class CastRequest(val url: String, val positionMs: Long, val from: String)
 
     /**
      * Un appareil lié. [lastSync] : la dernière synchro réussie (ms), 0 si jamais. [host] / [port] : où on
@@ -119,6 +122,12 @@ object LocalSync {
     @Volatile private var pin: String? = null
     /** Le PIN est affiché par une TV pour se connecter à YouTube (4.2.0) : elle accepte le compte que le téléphone envoie. */
     @Volatile private var accountWanted = false
+    /** Cet appareil est une TV (MikeTube, ui/tv) : il le dit dans son annonce, les téléphones liés peuvent lui envoyer des vidéos. */
+    @Volatile private var isTv = false
+
+    private val _castRequests = kotlinx.coroutines.flow.MutableSharedFlow<CastRequest>(extraBufferCapacity = 4)
+    /** Les vidéos envoyées ici par un téléphone lié (la TV les lance). */
+    val castRequests: kotlinx.coroutines.flow.SharedFlow<CastRequest> = _castRequests
     private var wrongTries = 0
     /** Ce qui garde la porte ouverte : des appareils liés, l'écran de synchro. */
     private var screenOpen = false
@@ -268,6 +277,32 @@ object LocalSync {
         pin = code
         _state.value = State.Waiting(code, deviceName(), localAddress(app)?.let { a -> server?.localPort?.let { "$a:$it" } })
         announce(app) // « j'attends un PIN » dans l'annonce
+    }
+
+    // ------------------------------------------------------------------ envoyer une vidéo à la TV (4.2.0)
+
+    /** La TV se déclare (TvRoot) : son annonce le dit, et elle reçoit les vidéos des téléphones liés. */
+    fun announceAsTv(context: Context) {
+        if (isTv) return
+        isTv = true
+        if (server != null) announce(context.applicationContext)
+    }
+
+    /** Les TV liées présentes sur le réseau en ce moment. */
+    fun linkedTvs(peers: List<Peer>, links: List<Link>): List<Peer> =
+        peers.filter { peer -> peer.tv && links.any { it.id == peer.id } }.distinctBy { it.id }
+
+    /**
+     * Envoie [url] à la TV liée [tv], qui la lance à [positionMs]. Un échange court sur la porte de la synchro,
+     * chiffré par le secret du lien (pas de sauvegardes). Renvoie vrai si la TV l'a reçue.
+     */
+    suspend fun castTo(context: Context, tv: Peer, url: String, positionMs: Long = 0L): Boolean {
+        val app = context.applicationContext
+        val link = _links.value.firstOrNull { it.id == tv.id } ?: return false
+        val command = JSONObject().put("url", url).put("pos", positionMs).toString()
+        val outcome = runCatching { connect(app, tv.host, tv.port) { exchange(app, it, asHost = false, mode = Mode.Play(link, command), via = tv.host to tv.port) } }
+            .getOrElse { Outcome.Error }
+        return outcome == Outcome.Played
     }
 
     // ------------------------------------------------------------------ connecter une TV (4.2.0)
@@ -441,6 +476,7 @@ object LocalSync {
             setAttribute("id", id)
             setAttribute("nom", deviceName())
             setAttribute("pin", if (pin != null) "1" else "0")
+            if (isTv) setAttribute("tv", "1")
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) = Unit
@@ -487,7 +523,11 @@ object LocalSync {
                     val attributes = info.attributes
                     val id = attributes["id"]?.let { String(it) }
                     if (host != null && id != null && id != me) {
-                        val peer = Peer(id, attributes["nom"]?.let { String(it) } ?: info.serviceName, host, info.port, attributes["pin"]?.let { String(it) } == "1")
+                        val peer = Peer(
+                            id, attributes["nom"]?.let { String(it) } ?: info.serviceName, host, info.port,
+                            waitingPin = attributes["pin"]?.let { String(it) } == "1",
+                            tv = attributes["tv"]?.let { String(it) } == "1",
+                        )
                         val known = synchronized(byService) { byService.put(info.serviceName, peer) }
                         if (known == null) seenNow.add(id)
                         publish()
@@ -541,11 +581,15 @@ object LocalSync {
         data class Linked(val link: Link) : Mode
         /** On coupe la synchro : on le dit à l'autre, sans rien échanger. */
         data class Goodbye(val link: Link) : Mode
+        /** Une vidéo pour la TV liée (4.2.0) : [command] = {"url", "pos"}, sans sauvegardes. */
+        data class Play(val link: Link, val command: String) : Mode
     }
 
     private sealed interface Outcome {
         data class Synced(val added: MikenekoBackup.Added, val peer: String, val byPin: Boolean) : Outcome
         data object WrongPin : Outcome
+        /** La TV a reçu la vidéo. */
+        data object Played : Outcome
         /** L'autre ne nous connaît plus (il a coupé la synchro). */
         data object Unknown : Outcome
         data object Error : Outcome
@@ -626,7 +670,7 @@ object LocalSync {
                     secretInput = "pin|" + (pin ?: run { channel.send("non".toByteArray()); return Outcome.Error })
                     byPin = true
                 }
-                "lien" -> {
+                "lien", "lecture" -> {
                     val link = _links.value.firstOrNull { it.id == peer.id }
                         ?: run { channel.send("inconnu".toByteArray()); return Outcome.Error }
                     secretInput = "lien|" + link.secret
@@ -635,13 +679,18 @@ object LocalSync {
                 else -> return Outcome.Error
             }
         } else {
-            val kind = if (mode is Mode.Pin) "pin" else "lien"
+            val kind = when (mode) {
+                is Mode.Pin -> "pin"
+                is Mode.Play -> "lecture"
+                else -> "lien"
+            }
             channel.send(hello(kind, me, mine))
             peer = parse(channel.receive()) ?: return Outcome.Error
             secretInput = when (mode) {
                 is Mode.Pin -> "pin|" + mode.code
                 is Mode.Linked -> "lien|" + mode.link.secret
                 is Mode.Goodbye -> "lien|" + mode.link.secret
+                is Mode.Play -> "lien|" + mode.link.secret
                 null -> return Outcome.Error
             }
             byPin = mode is Mode.Pin
@@ -668,6 +717,22 @@ object LocalSync {
             val answer = channel.receive()
             if (String(answer) == "inconnu") return Outcome.Unknown
             if (crypto.open(answer)?.let(::String) != "ok") return if (byPin) Outcome.WrongPin else Outcome.Error
+        }
+
+        // Une vidéo pour la TV : la commande, un accusé de réception, et c'est tout
+        if (mode is Mode.Play) {
+            channel.send(crypto.seal(mode.command.toByteArray()))
+            return if (crypto.open(channel.receive())?.let(::String) == "ok") Outcome.Played else Outcome.Error
+        }
+        if (asHost && peer.mode == "lecture") {
+            val command = crypto.open(channel.receive())?.let { JSONObject(String(it)) } ?: return Outcome.Error
+            val url = command.optString("url").takeIf { isTv && it.startsWith("https://") } ?: run {
+                channel.send(crypto.seal("non".toByteArray()))
+                return Outcome.Error
+            }
+            _castRequests.tryEmit(CastRequest(url, command.optLong("pos").coerceAtLeast(0L), peer.name))
+            channel.send(crypto.seal("ok".toByteArray()))
+            return Outcome.Played
         }
 
         if (mode is Mode.Goodbye) {

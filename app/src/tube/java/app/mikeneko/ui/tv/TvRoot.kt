@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mikeneko.R
+import app.mikeneko.data.LocalSync
 import app.mikeneko.data.VideoItem
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.VideoSurface
@@ -96,10 +97,10 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     // Pas d'accueil à attendre ici : le logo de démarrage s'efface tout de suite
     LaunchedEffect(Unit) { app.mikeneko.ui.BootScreen.ready() }
 
-    fun play(url: String) {
+    fun play(url: String, startAtMs: Long = 0L) {
         playerOpen = true
         scope.launch {
-            runCatching { PlayerHolder.play(context, url, audioOnly = false) }
+            runCatching { PlayerHolder.play(context, url, audioOnly = false, startAtMs = startAtMs) }
                 .onFailure { Toast.makeText(context, context.getString(R.string.error_play_video, it.message.orEmpty()), Toast.LENGTH_SHORT).show() }
         }
     }
@@ -114,6 +115,16 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     fun closePlayer() {
         PlayerHolder.stop()
         playerOpen = false
+    }
+
+    // Les téléphones liés voient cette TV et peuvent lui envoyer une vidéo (bouton cast de MikeTube)
+    LaunchedEffect(Unit) {
+        LocalSync.announceAsTv(context)
+        LocalSync.castRequests.collect { request ->
+            PlayerHolder.videoPlaylist.value = emptyList()
+            PlayerHolder.videoPlaylistTitle.value = null
+            play(request.url, request.positionMs)
+        }
     }
 
     LaunchedEffect(link) {

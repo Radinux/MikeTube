@@ -19,4 +19,8 @@
     <string name="tv_sign_in_pin">Código %1$s</string>
     <string name="tv_sign_in_no_network">Sin red. Conecta la TV a la misma red que tu teléfono.</string>
     <string name="tv_sign_in_retry">Nuevo código</string>
+    <string name="tv_cast">Reproducir en</string>
+    <string name="tv_cast_this_phone">Este teléfono</string>
+    <string name="tv_cast_sent">Reproduciendo en %1$s</string>
+    <string name="tv_cast_failed">No se pudo contactar con %1$s. ¿Está MikeTube abierto?</string>
 </resources>

@@ -1800,6 +1800,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `YouTubeAccount.completeSignIn` + `AccountSync.syncNow`. The phone never stores those cookies: a fresh
   session per device, because two devices sharing one cookie jar end up invalidating each other when Google
   rotates `__Secure-*PSIDTS`. Desktop: `LocalSync` and `YouTubeAccountUi` have twins, so nothing changes there.
+- Cast to the TV: `TvRoot` calls `LocalSync.announceAsTv` (mDNS attribute `tv=1`, read into `Peer.tv`) and
+  collects `LocalSync.castRequests`. The phone (`ui/components/TvCast.kt`, tube) shows `TvCastButton` next to the
+  home loupe when `LocalSync.linkedTvs(peers, links)` isn't empty; `TvCast.target` set → `MikenekoRoot.openVideo`
+  hands the url to `LocalSync.castTo`. Wire: hello mode `lecture`, the usual ECDH + link-secret proof, then one
+  sealed `{"url","pos"}` and a sealed `ok` (no backups, `lastSync` untouched). The TV only accepts it when it
+  announced itself as a TV and the url is https. The TV app must be running (its door only opens with the app).
 - `TvRoot` provides `LocalIndication = TvIndication` (fill + cream outline on focus): every `clickable` that uses
   the default indication (Account, Settings rows and chips) shows focus without changing its code. Material
   buttons that hard-code `ripple()` (dialog `TextButton`s) still only get the faint veil.

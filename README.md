@@ -88,6 +88,8 @@ account sign-in, song recognition) are not there yet.
 - **Sign in on TV with a QR code**: the TV's Account tab shows a code; on your phone, Settings › Sync › Connect a
   TV scans it and you sign in there, with the phone's keyboard. The TV gets its own session (and its library
   syncs with the phone's from then on).
+- **Send videos to the TV**: once the TV is linked, a cast button appears next to the search loupe on the phone.
+  Pick the TV and every video you open plays there (the one already playing continues on the TV).
 
 ### MikeTune 4.4
 
