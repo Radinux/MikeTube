@@ -110,7 +110,7 @@ private enum class Panel { Description, Comments, Settings }
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (TvChannelRef) -> Unit) {
+fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (TvChannelRef) -> Unit, covered: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val now by PlayerHolder.nowPlaying.collectAsState()
@@ -136,16 +136,27 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
             controls = false
         }
     }
+    // Une page par-dessus (la chaîne) : les commandes se cachent et le focus reste à la page ; en revenant, elles
+    // réapparaissent
+    LaunchedEffect(covered) {
+        if (covered) {
+            panel = null
+            controls = false
+        } else {
+            controls = true
+        }
+    }
     LaunchedEffect(controls) {
         // Le focus suit : sur lecture / pause quand elles s'affichent, sur le lecteur sinon
         if (!controls) panel = null
+        if (covered) return@LaunchedEffect
         delay(16)
         runCatching { if (controls) playButton.requestFocus() else root.requestFocus() }
     }
     LaunchedEffect(panel) {
         if (panel == null) {
             delay(32)
-            if (controls) runCatching { playButton.requestFocus() }
+            if (controls && !covered) runCatching { playButton.requestFocus() }
             return@LaunchedEffect
         }
         // Le panneau peut n'avoir encore rien à sélectionner (commentaires en chargement) : on réessaie
@@ -162,7 +173,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
         peeking = false
     }
 
-    BackHandler {
+    BackHandler(enabled = !covered) {
         when {
             panel != null -> panel = null
             controls -> controls = false

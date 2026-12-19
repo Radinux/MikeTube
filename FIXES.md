@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user request): the channel button in the player no longer stops the video. The channel
+  page opens over it on a translucent background while the video keeps playing behind; Back returns to the
+  video with its controls. Choosing a video on that page plays it
 - [x] MikeTube on TV (user report): after a voice search the app jumped back to Home. Coming back from the
   voice window, focus re-entered the side rail, whose focus restorer picked the last rail item touched
   (Home, when the search was started from there), and rail items switch tab on focus. Entering the rail now

@@ -98,6 +98,8 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     val pages = remember { mutableStateListOf<TvPage>() }
     var pageCount by remember { mutableStateOf(0L) }
     fun push(page: (Long) -> TvPage) = pages.add(page(pageCount++))
+    /** La chaîne ouverte depuis le lecteur : affichée par-dessus la vidéo, qui continue. */
+    var channelOverPlayer by remember { mutableStateOf<TvChannelRef?>(null) }
     /** L'onglet Recherche, tel que l'accueil l'ouvre (sa barre : le clavier ; son micro : ce qui a été dit). */
     var searchStart by remember { mutableStateOf(TvSearchStart(null, edit = false, id = 0)) }
     val link by links.collectAsState()
@@ -122,6 +124,7 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
 
     fun closePlayer() {
         PlayerHolder.stop()
+        channelOverPlayer = null
         playerOpen = false
     }
 
@@ -307,12 +310,36 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
             TvPlayer(
                 onExit = ::closePlayer,
                 onOpen = { play(it.url) },
-                // La page de la chaîne : le lecteur se ferme, la page s'ouvre par-dessus l'écran
-                onOpenChannel = { ref ->
-                    closePlayer()
-                    push { TvPage.Channel(ref, it) }
-                },
+                onOpenChannel = { channelOverPlayer = it },
+                covered = channelOverPlayer != null,
             )
+            // La page de la chaîne par-dessus la vidéo, qui continue derrière ; Retour revient à la vidéo
+            channelOverPlayer?.let { ref ->
+                key(ref.url) {
+                    val first = remember { FocusRequester() }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Pelage.Nuit.copy(alpha = 0.86f))
+                            .focusRequester(first)
+                            .focusRestorer()
+                            .focusGroup(),
+                    ) {
+                        TvChannel(ref) { video, _ ->
+                            channelOverPlayer = null
+                            PlayerHolder.videoPlaylist.value = emptyList()
+                            play(video.url)
+                        }
+                    }
+                    BackHandler { channelOverPlayer = null }
+                    LaunchedEffect(Unit) {
+                        repeat(30) {
+                            kotlinx.coroutines.delay(16)
+                            if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                        }
+                    }
+                }
+            }
         }
     }
     }
