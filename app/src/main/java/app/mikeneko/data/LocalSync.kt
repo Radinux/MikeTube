@@ -117,6 +117,8 @@ object LocalSync {
     private var loopJob: Job? = null
     /** Le PIN affiché en ce moment (null : on n'appaire pas). */
     @Volatile private var pin: String? = null
+    /** Le PIN est affiché par une TV pour se connecter à YouTube (4.2.0) : elle accepte le compte que le téléphone envoie. */
+    @Volatile private var accountWanted = false
     private var wrongTries = 0
     /** Ce qui garde la porte ouverte : des appareils liés, l'écran de synchro. */
     private var screenOpen = false
@@ -244,6 +246,7 @@ object LocalSync {
     fun screenClosed(context: Context) {
         screenOpen = false
         pin = null
+        accountWanted = false
         _state.value = State.Idle
         refresh(context.applicationContext)
     }
@@ -252,15 +255,49 @@ object LocalSync {
 
     private fun newPin(): String = (random.nextInt(900_000) + 100_000).toString()
 
-    /** Cet appareil attend l'autre : un PIN, valable tant que l'écran est ouvert. */
-    fun showPin(context: Context) {
+    /**
+     * Cet appareil attend l'autre : un PIN, valable tant que l'écran est ouvert. [account] : la TV attend aussi
+     * un compte YouTube du téléphone ([qrCode], [joinForAccount]).
+     */
+    fun showPin(context: Context, account: Boolean = false) {
         val app = context.applicationContext
         screenOpened(app)
         wrongTries = 0
+        accountWanted = account
         val code = newPin()
         pin = code
         _state.value = State.Waiting(code, deviceName(), localAddress(app)?.let { a -> server?.localPort?.let { "$a:$it" } })
         announce(app) // « j'attends un PIN » dans l'annonce
+    }
+
+    // ------------------------------------------------------------------ connecter une TV (4.2.0)
+
+    private const val QR_PREFIX = "mikeneko-tv:"
+
+    /** Ce que montre le QR code de la TV : son adresse, sa porte et son PIN (« mikeneko-tv:192.168.1.33:53318:123456 »). */
+    fun qrCode(waiting: State.Waiting): String? = waiting.address?.let { QR_PREFIX + it + ":" + waiting.pin }
+
+    /** Un QR code de TV lu par le téléphone : (adresse, porte, PIN), ou null si ce n'en est pas un. */
+    fun parseQrCode(text: String): Triple<String, Int, String>? {
+        if (!text.startsWith(QR_PREFIX)) return null
+        val parts = text.removePrefix(QR_PREFIX).split(':')
+        if (parts.size != 3) return null
+        val port = parts[1].toIntOrNull()?.takeIf { it in 1..65_535 } ?: return null
+        if (parts[0].isBlank() || parts[2].length != 6 || !parts[2].all(Char::isDigit)) return null
+        return Triple(parts[0], port, parts[2])
+    }
+
+    /**
+     * Le téléphone connecte la TV : appairage par le PIN du QR code (les deux sont liés et synchronisés comme
+     * d'habitude) et, dans le même échange chiffré, les cookies d'une connexion à YouTube faite pour la TV
+     * ([cookieHeader]). Renvoie vrai si l'échange a réussi (la TV vérifie le compte de son côté et l'affiche).
+     */
+    suspend fun joinForAccount(context: Context, host: String, port: Int, code: String, cookieHeader: String): Boolean {
+        val app = context.applicationContext
+        val outcome = syncing.withLock {
+            runCatching { connect(app, host, port) { exchange(app, it, asHost = false, mode = Mode.Pin(code, cookieHeader), via = host to port) } }.getOrElse { Outcome.Error }
+        }
+        return outcome is Outcome.Synced
     }
 
     /** Se connecte à l'autre appareil avec le PIN qu'il affiche. */
@@ -499,7 +536,8 @@ object LocalSync {
     // ------------------------------------------------------------------ l'échange
 
     private sealed interface Mode {
-        data class Pin(val code: String) : Mode
+        /** [account] : les cookies YouTube à donner à une TV qui les attend (sinon null). */
+        data class Pin(val code: String, val account: String? = null) : Mode
         data class Linked(val link: Link) : Mode
         /** On coupe la synchro : on le dit à l'autre, sans rien échanger. */
         data class Goodbye(val link: Link) : Mode
@@ -655,9 +693,18 @@ object LocalSync {
         // En plus (2.19.0) : la clé du coffre GitHub, pour que l'autre synchronise aussi hors du réseau.
         // Un Mikeneko plus ancien ne l'envoie ni ne la lit : on passe sans rien dire.
         runCatching {
-            channel.send(crypto.seal(JSONObject().put("cle", GitHubSync.keyToShare(context) ?: "").toString().toByteArray()))
+            val mine = JSONObject().put("cle", GitHubSync.keyToShare(context) ?: "")
+            // Le compte YouTube pour la TV (4.2.0) : seulement de celui qui l'a scannée, par PIN
+            (mode as? Mode.Pin)?.account?.let { mine.put("compte", it) }
+            channel.send(crypto.seal(mine.toString().toByteArray()))
             val extras = crypto.open(channel.receive())?.let { JSONObject(String(it)) }
             GitHubSync.receiveKey(context, extras?.optString("cle")?.ifEmpty { null })
+            // …accepté seulement par une TV qui affiche son QR code de connexion
+            val account = extras?.optString("compte")?.ifEmpty { null }
+            if (asHost && byPin && accountWanted && account != null && YouTubeAccount.completeSignIn(context, account)) {
+                accountWanted = false
+                AccountSync.syncNow(context)
+            }
         }
         // L'autre n'a rien changé depuis notre dernière synchro avec lui : rien à fusionner (la fusion se fait
         // sur le fil principal et figeait toute l'appli jusqu'à 0,7 s, 3.1.0)

@@ -909,4 +909,10 @@
     <string name="devices_bluetooth_pick">Bluetooth デバイスを選ぶ</string>
     <string name="devices_headphones">ヘッドホン</string>
     <string name="devices_wifi">Wi‑Fi 上</string>
+    <string name="tv_connect">テレビを接続</string>
+    <string name="tv_connect_text">テレビの MikeTube に表示されたコードをスキャンして、ここでログインします。テレビには専用のセッションが渡されます</string>
+    <string name="tv_qr_invalid">MikeTube のテレビ用コードではありません</string>
+    <string name="tv_scan_failed">コードスキャナーを開けませんでした</string>
+    <string name="tv_connected">テレビに送信しました</string>
+    <string name="tv_connect_failed">テレビに接続できませんでした。両方が同じネットワークにあるか確認してください</string>
 </resources>

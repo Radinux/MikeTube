@@ -85,6 +85,9 @@ account sign-in, song recognition) are not there yet.
   made for the remote. A side rail (Search, Home, Subscriptions, Library, Account, Settings), rows of videos under
   a big preview of the one you're on, search by keyboard or voice, and a full-screen player: OK to pause, left /
   right to skip 10 seconds, up / down for the controls, captions, quality and Up next. Shorts aren't on TV yet.
+- **Sign in on TV with a QR code**: the TV's Account tab shows a code; on your phone, Settings › Sync › Connect a
+  TV scans it and you sign in there, with the phone's keyboard. The TV gets its own session (and its library
+  syncs with the phone's from then on).
 
 ### MikeTune 4.4
 
@@ -916,6 +919,7 @@ Code comments are in French. Ideas and bug reports are welcome in the issues.
 - [Genius](https://genius.com): its community translations of song lyrics, used to translate Japanese, Korean and
   Chinese lyrics (MikeTune).
 - [MusicBrainz](https://musicbrainz.org) (open music database, CC0 data): the music genre of artists (MikeTune).
+- [ZXing](https://github.com/zxing/zxing) (Apache-2.0): the sign-in QR code MikeTube shows on TV.
 - **M PLUS Rounded 1c** font (The M+ FONTS Project Authors), SIL Open Font License 1.1, trimmed to
   Latin, kana and "三毛猫".
 

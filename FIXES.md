@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user request): sign in with a QR code. The TV's Account tab shows a QR code (address, port
+  and PIN of a local sync pairing in "account" mode); on the phone, Settings › Sync › Connect a TV scans it with
+  the Google Play code scanner (no camera permission), opens the usual YouTube sign-in, and sends the new
+  session's cookies to the TV inside the encrypted pairing. The phone keeps nothing, so the TV has its own
+  session; both devices end up linked like a PIN pairing
 - [x] MikeTube on TV (user report: Account and Settings could only be scrolled): their rows were focused by the
   remote but Material's focus veil is invisible from the couch; on TV every ordinary button now gets a light
   fill and a cream outline when focused (`TvIndication`). The open side rail is opaque so content doesn't show

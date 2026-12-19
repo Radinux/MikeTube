@@ -929,4 +929,10 @@
     <string name="devices_bluetooth_pick">Elegir un dispositivo Bluetooth</string>
     <string name="devices_headphones">Auriculares</string>
     <string name="devices_wifi">En el Wi‑Fi</string>
+    <string name="tv_connect">Conectar una TV</string>
+    <string name="tv_connect_text">Escanea el código que muestra MikeTube en tu TV y luego inicia sesión aquí: la TV recibe su propia sesión</string>
+    <string name="tv_qr_invalid">No es un código de MikeTube para TV</string>
+    <string name="tv_scan_failed">No se pudo abrir el lector de códigos</string>
+    <string name="tv_connected">Enviado a la TV</string>
+    <string name="tv_connect_failed">No se pudo contactar con la TV. Comprueba que ambos están en la misma red</string>
 </resources>

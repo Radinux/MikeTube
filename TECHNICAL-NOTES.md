@@ -1790,6 +1790,16 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   player is open), so closing the player and requesting focus on the browse group lets the nested
   `focusRestorer`s land back on the card that was opened. At start, focus goes to the current rail item
   (a plain enter would pick the topmost rail item, Search, and switch tabs).
+- QR sign-in: `TvAccount` (signed out) calls `LocalSync.showPin(context, account = true)` and draws
+  `LocalSync.qrCode(waiting)` = `mikeneko-tv:<ipv4>:<port>:<pin>` with ZXing (`tubeImplementation`, Apache-2.0).
+  The phone (`ConnectTvRow` in `YouTubeAccountUi.kt`, hidden on leanback devices) reads it with
+  `play-services-code-scanner` (`GmsBarcodeScanning`, no camera permission; needs Google Play services),
+  `LocalSync.parseQrCode`, then the warning and the sign-in WebView on `www.youtube.com` (even in MikeTune).
+  The cookies go through `LocalSync.joinForAccount` = a normal PIN pairing (`Mode.Pin(code, account)`) whose
+  extras JSON carries `compte`; the host accepts it only with `byPin && accountWanted` and runs
+  `YouTubeAccount.completeSignIn` + `AccountSync.syncNow`. The phone never stores those cookies: a fresh
+  session per device, because two devices sharing one cookie jar end up invalidating each other when Google
+  rotates `__Secure-*PSIDTS`. Desktop: `LocalSync` and `YouTubeAccountUi` have twins, so nothing changes there.
 - `TvRoot` provides `LocalIndication = TvIndication` (fill + cream outline on focus): every `clickable` that uses
   the default indication (Account, Settings rows and chips) shows focus without changing its code. Material
   buttons that hard-code `ripple()` (dialog `TextButton`s) still only get the faint veil.

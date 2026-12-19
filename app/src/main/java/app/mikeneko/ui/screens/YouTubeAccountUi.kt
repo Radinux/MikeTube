@@ -52,6 +52,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import app.mikeneko.BuildConfig
 import app.mikeneko.R
 import app.mikeneko.data.AccountSync
+import app.mikeneko.data.LocalSync
 import app.mikeneko.data.YouTubeAccount
 import app.mikeneko.ui.components.AnimatedDialog
 import app.mikeneko.ui.components.Capsule
@@ -59,6 +60,9 @@ import app.mikeneko.ui.components.Loading
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
 import coil3.compose.AsyncImage
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 
 /**
@@ -73,9 +77,22 @@ internal fun YouTubeAccountSection() {
     val status by AccountSync.status.collectAsState()
     var warning by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
+    /** La TV dont on a lu le QR code (adresse, porte, PIN) : la connexion qui suit est pour elle. */
+    var tv by remember { mutableStateOf<Triple<String, Int, String>?>(null) }
     if (warning) AccountWarningDialog(onAccept = { signingIn = true }) { warning = false }
-    if (signingIn) YouTubeSignInDialog { signingIn = false }
+    if (signingIn) YouTubeSignInDialog(forTv = tv) {
+        signingIn = false
+        tv = null
+    }
     Section(stringResource(R.string.yt_account_section)) {
+        // Sur la TV elle-même, c'est elle qui affiche le QR code (onglet Compte)
+        if (!context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) {
+            ConnectTvRow { scanned ->
+                tv = scanned
+                warning = true
+            }
+            Divider()
+        }
         when (val s = state) {
             is YouTubeAccount.State.In -> {
                 var confirm by remember { mutableStateOf(false) }
@@ -131,6 +148,26 @@ internal fun YouTubeAccountSection() {
     }
 }
 
+/**
+ * « Connecter une TV » (4.2.0) : le lecteur de codes de Google Play lit le QR code de MikeTube sur la TV, puis on
+ * se connecte ici, au clavier du téléphone ; la TV reçoit sa propre session (pas celle du téléphone : deux appareils
+ * sur les mêmes cookies finiraient par se déconnecter l'un l'autre).
+ */
+@Composable
+private fun ConnectTvRow(onScanned: (Triple<String, Int, String>) -> Unit) {
+    val context = LocalContext.current
+    ActionRow(MkIcons.Cast, stringResource(R.string.tv_connect), stringResource(R.string.tv_connect_text), Pelage.Texte) {
+        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        GmsBarcodeScanning.getClient(context, options).startScan()
+            .addOnSuccessListener { code ->
+                val target = LocalSync.parseQrCode(code.rawValue.orEmpty())
+                if (target != null) onScanned(target)
+                else Toast.makeText(context, context.getString(R.string.tv_qr_invalid), Toast.LENGTH_LONG).show()
+            }
+            .addOnFailureListener { Toast.makeText(context, context.getString(R.string.tv_scan_failed), Toast.LENGTH_LONG).show() }
+    }
+}
+
 /** L'avertissement avant de se connecter : YouTube n'aime pas les applis non officielles. */
 @Composable
 private fun AccountWarningDialog(onAccept: () -> Unit, onDismiss: () -> Unit) {
@@ -157,11 +194,13 @@ private fun AccountWarningDialog(onAccept: () -> Unit, onDismiss: () -> Unit) {
 
 /**
  * La page de connexion de YouTube dans une WebView. Dès qu'elle revient sur YouTube avec un compte (cookie
- * `SAPISID`), ses cookies passent à [YouTubeAccount] puis sont effacés de la WebView.
+ * `SAPISID`), ses cookies passent à [YouTubeAccount] puis sont effacés de la WebView. [forTv] : ils partent à la
+ * TV de ce QR code (par la synchro locale, chiffrée) et le téléphone ne les garde pas.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun YouTubeSignInDialog(onDismiss: () -> Unit) {
+private fun YouTubeSignInDialog(forTv: Triple<String, Int, String>? = null, onDismiss: () -> Unit) {
+    val signInUrl = YouTubeAccount.signInUrl(BuildConfig.MUSIC && forTv == null)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -193,6 +232,15 @@ private fun YouTubeSignInDialog(onDismiss: () -> Unit) {
                                     if (!header.contains("SAPISID=")) return
                                     busy = true
                                     scope.launch {
+                                        if (forTv != null) {
+                                            val (tvHost, tvPort, tvPin) = forTv
+                                            val sent = LocalSync.joinForAccount(context, tvHost, tvPort, tvPin, header)
+                                            cookies.removeAllCookies(null)
+                                            WebStorage.getInstance().deleteAllData()
+                                            Toast.makeText(context, context.getString(if (sent) R.string.tv_connected else R.string.tv_connect_failed), Toast.LENGTH_LONG).show()
+                                            close()
+                                            return@launch
+                                        }
                                         val ok = YouTubeAccount.completeSignIn(context, header)
                                         cookies.removeAllCookies(null)
                                         WebStorage.getInstance().deleteAllData()
@@ -202,12 +250,12 @@ private fun YouTubeSignInDialog(onDismiss: () -> Unit) {
                                         } else {
                                             busy = false
                                             Toast.makeText(context, context.getString(R.string.yt_sign_in_failed), Toast.LENGTH_LONG).show()
-                                            view.loadUrl(YouTubeAccount.signInUrl(BuildConfig.MUSIC))
+                                            view.loadUrl(signInUrl)
                                         }
                                     }
                                 }
                             }
-                            loadUrl(YouTubeAccount.signInUrl(BuildConfig.MUSIC))
+                            loadUrl(signInUrl)
                         }
                     },
                     onRelease = { it.destroy() },

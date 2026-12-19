@@ -14,4 +14,9 @@
     <string name="tv_forward">Avancer de 10 secondes</string>
     <string name="tv_previous_video">Vidéo précédente</string>
     <string name="tv_next_video">Vidéo suivante</string>
+    <string name="tv_sign_in_title">Se connecter avec le téléphone</string>
+    <string name="tv_sign_in_steps">Sur ton téléphone, ouvre MikeTube ou MikeTune › Réglages › Synchro › Connecter une TV et scanne ce code. Tu te connectes sur le téléphone, rien à taper ici.</string>
+    <string name="tv_sign_in_pin">Code %1$s</string>
+    <string name="tv_sign_in_no_network">Pas de réseau. Connecte la TV au même réseau que ton téléphone.</string>
+    <string name="tv_sign_in_retry">Nouveau code</string>
 </resources>

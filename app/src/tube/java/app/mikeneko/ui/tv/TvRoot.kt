@@ -60,7 +60,6 @@ import app.mikeneko.data.VideoItem
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.VideoSurface
 import app.mikeneko.ui.icons.MkIcons
-import app.mikeneko.ui.screens.AccountContent
 import app.mikeneko.ui.screens.SettingsContent
 import app.mikeneko.ui.screens.SettingsStart
 import app.mikeneko.ui.theme.Pelage
@@ -176,7 +175,7 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                         TvTab.Home -> TvHome(::open)
                         TvTab.Subscriptions -> TvSubscriptions(::open)
                         TvTab.Library -> TvLibrary(::open)
-                        TvTab.Account -> AccountContent(onOpenSettings = {
+                        TvTab.Account -> TvAccount(onOpenSettings = {
                             SettingsStart.tab.value = it
                             tab = TvTab.Settings
                         })
