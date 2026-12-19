@@ -92,6 +92,9 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     var railFocused by remember { mutableStateOf(false) }
     val browse = remember { FocusRequester() }
     val tabFocus = remember { TvTab.entries.associateWith { FocusRequester() } }
+    val content = remember { FocusRequester() }
+    /** La page d'une chaîne ouverte par-dessus l'écran (depuis les abonnements). */
+    var channel by remember { mutableStateOf<TvChannelRef?>(null) }
     val link by links.collectAsState()
 
     // Pas d'accueil à attendre ici : le logo de démarrage s'efface tout de suite
@@ -150,8 +153,17 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         return
     }
 
+    // Retour depuis la page d'une chaîne : l'écran d'où on l'a ouverte, sur la même chaîne
+    BackHandler(enabled = !playerOpen && channel != null && !railFocused) {
+        channel = null
+        scope.launch {
+            kotlinx.coroutines.delay(16)
+            runCatching { content.requestFocus() }
+        }
+    }
+
     // Retour : depuis un écran, d'abord la barre latérale ; depuis la barre, l'accueil ; puis on quitte
-    BackHandler(enabled = !playerOpen && (!railFocused || tab != TvTab.Home)) {
+    BackHandler(enabled = !playerOpen && (channel == null || railFocused) && (!railFocused || tab != TvTab.Home)) {
         if (!railFocused) {
             runCatching { tabFocus.getValue(tab).requestFocus() }
         } else {
@@ -173,33 +185,63 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                 .focusRestorer()
                 .focusGroup(),
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(start = RAIL_COLLAPSED)
-                    .focusRestorer()
-                    .focusGroup(),
-            ) {
-                key(tab) {
-                    when (tab) {
-                        TvTab.Search -> TvSearch(::open)
-                        TvTab.Home -> TvHome(::open)
-                        TvTab.Subscriptions -> TvSubscriptions(::open)
-                        TvTab.Library -> TvLibrary(::open)
-                        TvTab.Account -> TvAccount(onOpenSettings = {
-                            SettingsStart.tab.value = it
-                            tab = TvTab.Settings
-                        })
-                        TvTab.Settings -> SettingsContent(onBack = { tab = TvTab.Home })
+            // La barre à gauche, l'écran à droite : quand elle s'ouvre, l'écran se resserre (il ne passe plus dessous)
+            Row(Modifier.fillMaxSize()) {
+                Rail(
+                    current = tab,
+                    focusFor = tabFocus,
+                    onFocusInside = { railFocused = it },
+                    onSelect = {
+                        if (it != tab) channel = null
+                        tab = it
+                    },
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .focusRequester(content)
+                        .focusRestorer()
+                        .focusGroup(),
+                ) {
+                    // L'écran reste en place sous la page d'une chaîne (invisible, sans focus) : en revenant, le
+                    // focus retrouve la chaîne d'où on venait
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = if (channel != null) 0f else 1f }
+                            .focusProperties { onEnter = { if (channel != null) cancelFocusChange() } }
+                            .focusRestorer()
+                            .focusGroup(),
+                    ) {
+                        key(tab) {
+                            when (tab) {
+                                TvTab.Search -> TvSearch(::open)
+                                TvTab.Home -> TvHome(::open)
+                                TvTab.Subscriptions -> TvSubscriptions(::open, onOpenChannel = { channel = it })
+                                TvTab.Library -> TvLibrary(::open)
+                                TvTab.Account -> TvAccount(onOpenSettings = {
+                                    SettingsStart.tab.value = it
+                                    tab = TvTab.Settings
+                                })
+                                TvTab.Settings -> SettingsContent(onBack = { tab = TvTab.Home })
+                            }
+                        }
+                    }
+                    channel?.let { ref ->
+                        key(ref.url) {
+                            val first = remember { FocusRequester() }
+                            Box(Modifier.fillMaxSize().background(Pelage.Nuit).focusRequester(first).focusRestorer().focusGroup()) {
+                                TvChannel(ref, ::open)
+                            }
+                            LaunchedEffect(Unit) {
+                                kotlinx.coroutines.delay(16)
+                                runCatching { first.requestFocus() }
+                            }
+                        }
                     }
                 }
             }
-            Rail(
-                current = tab,
-                focusFor = tabFocus,
-                onFocusInside = { railFocused = it },
-                onSelect = { tab = it },
-            )
         }
 
         if (playerOpen) {
@@ -226,11 +268,7 @@ private fun Rail(
         Modifier
             .fillMaxHeight()
             .width(width)
-            .background(
-                // Ouverte, elle passe devant l'écran : opaque, fondue seulement sur son bord droit
-                if (open) Brush.horizontalGradient(0f to Pelage.Nuit, 0.86f to Pelage.Nuit, 1f to Color.Transparent)
-                else Brush.horizontalGradient(0f to Pelage.Nuit, 1f to Pelage.Nuit),
-            )
+            .background(Pelage.Nuit) // opaque ; l'écran à droite se resserre quand elle s'ouvre
             .padding(start = 14.dp, end = 10.dp, top = Tv.SAFE_V, bottom = Tv.SAFE_V)
             .onFocusChanged {
                 open = it.hasFocus
@@ -286,4 +324,4 @@ private fun RailItem(tab: TvTab, selected: Boolean, open: Boolean, focus: FocusR
 }
 
 private val RAIL_COLLAPSED = 76.dp
-private val RAIL_OPEN = 270.dp
+private val RAIL_OPEN = 240.dp

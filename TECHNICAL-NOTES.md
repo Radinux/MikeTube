@@ -1809,6 +1809,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - `TvRoot` provides `LocalIndication = TvIndication` (fill + cream outline on focus): every `clickable` that uses
   the default indication (Account, Settings rows and chips) shows focus without changing its code. Material
   buttons that hard-code `ripple()` (dialog `TextButton`s) still only get the faint veil.
+- Layout: `Row { Rail; content }`; the rail animates its width (76 ↔ 240 dp) and the content (`weight(1f)`)
+  narrows with it instead of being covered.
+- Subscriptions (`TvSubscriptions.kt`): channel `LazyColumn` (focus selects, like the rail) + header + video grid
+  (feed videos of that channel, or `YouTubeRepository.channelLatest` when the feed has none). "Channel page" sets
+  `TvRoot.channel` (`TvChannelRef`): `TvChannel` is drawn over the tab content, which stays composed (alpha 0,
+  `onEnter` cancelled) so Back lands on the same channel. Switching tab closes the channel page.
 - Rail: a tab is shown as soon as its item gets focus; Back from content goes to the rail, from the rail to Home,
   then leaves. Account and Settings reuse `AccountContent` / `SettingsContent` as they are.
 - Data: `TvHome` reuses the phone home categories (`CATEGORIES`, `cachedCategory`, `loadCategory`, now

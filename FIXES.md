@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user request): Subscriptions redone as channels on the left (All channels first, then by
+  latest upload; focus picks one) and their videos on the right, with a "Channel page" button on top that opens
+  the creator page (banner, avatar, subscribers, every video with paging). The side rail is fully opaque and
+  no longer covers the screen: the screen on the right narrows while the rail is open
 - [x] MikeTube (user request): a cast button next to the search loupe sends videos to MikeTube on a linked TV, over
   the app's own local protocol. It shows up when a linked TV announces itself on the network; once a TV is
   picked (orange button), every video opened on the phone plays on the TV, and a video already playing moves

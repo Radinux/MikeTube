@@ -98,37 +98,6 @@ fun TvHome(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
     TvShelves(shelves, loading = pending, empty = stringResource(R.string.tv_load_failed), onOpen = onOpen)
 }
 
-/**
- * Les abonnements : les dernières vidéos de toutes les chaînes, puis une rangée par chaîne (celles
- * qui ont publié le plus récemment d'abord).
- */
-@Composable
-fun TvSubscriptions(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
-    val context = LocalContext.current
-    val store = remember { SubscriptionStore.get(context) }
-    val subs by store.items.collectAsState()
-    val feedback = remember { Feedback.get(context) }
-    val feed by produceState(SubscriptionFeed.cached(subs), subs) {
-        value = SubscriptionFeed.cached(subs) ?: runCatching { SubscriptionFeed.latest(subs) }.getOrDefault(emptyList())
-    }
-    val latest = stringResource(R.string.tv_latest)
-    val shelves = remember(feed, subs) {
-        val videos = feed.orEmpty().filter { !it.video.isShort && feedback.allows(it.video) }.sortedByDescending { it.published }
-        val names = subs.associate { it.channelId to it.name }
-        val perChannel = videos.groupBy { it.channelId }.entries
-            .sortedByDescending { (_, list) -> list.first().published }
-            .take(MAX_CHANNELS)
-            .map { (id, list) -> TvShelf(names[id] ?: list.first().video.channel, list.map { it.video }.take(MAX_ROW)) }
-        listOfNotNull(videos.takeIf { it.isNotEmpty() }?.let { TvShelf(latest, it.take(MAX_ROW).map { f -> f.video }) }) + perChannel
-    }
-    TvShelves(
-        shelves,
-        loading = subs.isNotEmpty() && feed == null,
-        empty = stringResource(R.string.tv_no_subscriptions),
-        onOpen = onOpen,
-    )
-}
-
 /** La bibliothèque : l'historique, « À regarder plus tard », les vidéos aimées, puis les playlists. */
 @Composable
 fun TvLibrary(onOpen: (VideoItem, List<VideoItem>) -> Unit) {

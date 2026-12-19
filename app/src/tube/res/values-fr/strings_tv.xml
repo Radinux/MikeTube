@@ -23,4 +23,6 @@
     <string name="tv_cast_this_phone">Ce téléphone</string>
     <string name="tv_cast_sent">Lecture sur %1$s</string>
     <string name="tv_cast_failed">Impossible de joindre %1$s. MikeTube y est-il ouvert ?</string>
+    <string name="tv_all_channels">Toutes les chaînes</string>
+    <string name="tv_open_channel">Page de la chaîne</string>
 </resources>
