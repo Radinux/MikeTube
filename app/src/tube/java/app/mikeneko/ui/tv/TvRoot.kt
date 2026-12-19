@@ -152,6 +152,19 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         started = true
     }
 
+    // Retour d'une autre fenêtre (la recherche vocale, le clavier…) : le focus revient dans l'écran s'il y était,
+    // au lieu de tomber sur la barre latérale
+    val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    var railWhenLeft by remember { mutableStateOf(false) }
+    LaunchedEffect(windowFocused) {
+        if (!windowFocused) {
+            railWhenLeft = railFocused
+        } else if (started && !playerOpen && !railWhenLeft) {
+            kotlinx.coroutines.delay(50)
+            runCatching { content.requestFocus() }
+        }
+    }
+
     // L'appli quittée pendant une vidéo (image dans l'image) : juste la vidéo
     if (inPip) {
         Box(Modifier.fillMaxSize().background(Color.Black)) { VideoSurface(Modifier.fillMaxSize()) }
@@ -318,6 +331,7 @@ sealed interface TvPage {
  * La barre latérale : des icônes, qui s'ouvrent sur leurs noms quand le focus y est. Passer sur une
  * rubrique l'affiche ; y revenir depuis l'écran ramène sur la rubrique affichée.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Rail(
     current: TvTab,
@@ -337,7 +351,10 @@ private fun Rail(
                 open = it.hasFocus
                 onFocusInside(it.hasFocus)
             }
-            .focusRestorer(focusFor.getValue(current))
+            // Y entrer mène toujours sur la rubrique affichée (un focusRestorer ramenait la dernière rubrique
+            // touchée, l'accueil après une recherche lancée depuis lui : la barre y repassait en revenant
+            // de la recherche vocale)
+            .focusProperties { enter = { focusFor.getValue(current) } }
             .focusGroup(),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {

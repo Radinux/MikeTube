@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user report): after a voice search the app jumped back to Home. Coming back from the
+  voice window, focus re-entered the side rail, whose focus restorer picked the last rail item touched
+  (Home, when the search was started from there), and rail items switch tab on focus. Entering the rail now
+  always lands on the shown tab, and after another window closes the focus goes back into the screen
 - [x] MikeTube on TV (user request): new player layout. Title, channel, views and date at the top left; at
   the bottom the time and progress bar, then the channel picture (opens its page), Description and the bell
   (subscribe) on the left, play/pause in the middle, like, dislike (shows fewer like it), comments and watch
