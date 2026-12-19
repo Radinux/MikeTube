@@ -343,7 +343,7 @@ fun TvSearchPage(initial: String?, onOpen: (VideoItem, List<VideoItem>) -> Unit,
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     items(channels, key = { it.url }) { channel ->
-                                        Creator(channel) { onOpenChannel(TvChannelRef(channel.url, channel.name, channel.avatar)) }
+                                        Creator(channel) { onOpenChannel(TvChannelRef(channel.url, channel.name, channel.avatar, channel.channelId)) }
                                     }
                                 }
                             }

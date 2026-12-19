@@ -67,7 +67,7 @@ import app.mikeneko.ui.theme.Pelage
 import coil3.compose.AsyncImage
 
 /** Une chaîne à ouvrir (page créateur) : depuis un abonnement ou une vidéo. */
-data class TvChannelRef(val url: String, val name: String, val avatar: String?)
+data class TvChannelRef(val url: String, val name: String, val avatar: String?, val channelId: String? = null)
 
 /**
  * Les abonnements (4.2.0, refait) : les chaînes à gauche (« Toutes » d'abord, puis par vidéo la plus récente ; le
@@ -118,7 +118,7 @@ fun TvSubscriptions(onOpen: (VideoItem, List<VideoItem>) -> Unit, onOpenChannel:
                     Spacer(Modifier.width(12.dp))
                     Text(channel.name, Modifier.weight(1f, fill = false), color = Pelage.Texte, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.width(16.dp))
-                    TvPill(stringResource(R.string.tv_open_channel), MkIcons.Person) { onOpenChannel(TvChannelRef(channel.url, channel.name, channel.avatar)) }
+                    TvPill(stringResource(R.string.tv_open_channel), MkIcons.Person) { onOpenChannel(TvChannelRef(channel.url, channel.name, channel.avatar, channel.channelId)) }
                 }
             }
             key(selected) {
@@ -142,6 +142,9 @@ fun TvSubscriptions(onOpen: (VideoItem, List<VideoItem>) -> Unit, onOpenChannel:
  */
 @Composable
 fun TvChannel(ref: TvChannelRef, onOpen: (VideoItem, List<VideoItem>) -> Unit) {
+    val context = LocalContext.current
+    val store = remember { SubscriptionStore.get(context) }
+    val subs by store.items.collectAsState()
     var page by remember(ref.url) { mutableStateOf<ChannelPage?>(null) }
     var failed by remember(ref.url) { mutableStateOf(false) }
     val videos = remember(ref.url) { mutableStateListOf<VideoItem>() }
@@ -150,6 +153,8 @@ fun TvChannel(ref: TvChannelRef, onOpen: (VideoItem, List<VideoItem>) -> Unit) {
         val loaded = runCatching { YouTubeRepository.channel(ref.url) }.getOrNull()
         if (loaded == null) failed = true else {
             page = loaded
+            // Une chaîne suivie sans image (importée) : elle reçoit celle-ci au passage
+            store.setAvatar(loaded.id, loaded.avatar)
             videos.addAll(loaded.videos.filterNot { it.isShort })
             next = loaded.next
         }
@@ -175,10 +180,25 @@ fun TvChannel(ref: TvChannelRef, onOpen: (VideoItem, List<VideoItem>) -> Unit) {
             Row(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = Tv.SAFE_H, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(page?.avatar ?: ref.avatar, ref.name, 72.dp)
                 Spacer(Modifier.width(18.dp))
-                Column {
+                Column(Modifier.weight(1f, fill = false)) {
                     Text(page?.name ?: ref.name, color = Pelage.Creme, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     page?.subscribers?.let { formatCount(it) }?.ifEmpty { null }?.let {
                         Text(stringResource(R.string.subscribers_count, it), color = Pelage.Gris, fontSize = 14.sp)
+                    }
+                }
+                Spacer(Modifier.width(20.dp))
+                // S'abonner / se désabonner : là dès l'ouverture (c'est aussi là que le focus arrive pendant le chargement)
+                val id = page?.id ?: ref.channelId ?: ref.url.substringAfter("/channel/", "").substringBefore('/').substringBefore('?').ifEmpty { null }
+                val subscribed = id != null && subs.any { it.channelId == id }
+                TvPill(
+                    stringResource(if (subscribed) R.string.unsubscribe else R.string.subscribe),
+                    if (subscribed) MkIcons.Close else MkIcons.Plus,
+                ) {
+                    if (id == null) return@TvPill
+                    if (subscribed) {
+                        store.remove(id)
+                    } else {
+                        store.addAll(listOf(app.mikeneko.data.Subscription(page?.name ?: ref.name, "https://www.youtube.com/channel/$id", id, page?.avatar ?: ref.avatar)))
                     }
                 }
             }

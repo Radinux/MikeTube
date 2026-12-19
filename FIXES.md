@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user report): the channel page looked frozen. While it loaded it had nothing to focus,
+  so the focus stayed on the hidden screen below and the arrows moved there. The page now has a
+  Subscribe / Unsubscribe button from the first frame, and opening a page retries moving the focus onto it
 - [x] MikeTube on TV (user request): search has its own page again. The bar and mic at the top left of Home
   only open it (OK: keyboard ready; mic: straight to the results). The page shows recent searches, YouTube
   suggestions while typing, then creators (OK opens the channel page) and videos, loading more while

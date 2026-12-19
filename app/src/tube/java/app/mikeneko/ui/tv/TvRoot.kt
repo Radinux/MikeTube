@@ -267,9 +267,13 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                                 }
                             }
                             // La page de recherche sans texte met elle-même le focus dans son champ (clavier ouvert)
+                            // Le focus doit quitter l'écran d'en dessous (sinon les flèches y bougeraient, invisibles, et la
+                            // page semblerait figée) : on réessaie tant que la page n'a rien d'encore prêt à le prendre
                             if (!(page is TvPage.Search && page.query == null)) LaunchedEffect(Unit) {
-                                kotlinx.coroutines.delay(16)
-                                runCatching { first.requestFocus() }
+                                repeat(30) {
+                                    kotlinx.coroutines.delay(16)
+                                    if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                                }
                             }
                         }
                     }
