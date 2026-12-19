@@ -50,7 +50,7 @@ fun ProfileAvatar(avatar: String?, pseudo: String, frame: ProfileFrame, size: Dp
         Canvas(Modifier.fillMaxSize()) { drawFrame(frame, front = false) }
         Box(Modifier.size(size).clip(CircleShape).background(Pelage.RouxNuit), contentAlignment = Alignment.Center) {
             if (avatar != null) {
-                AsyncImage(File(avatar), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(if (avatar.startsWith("http")) avatar else File(avatar), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
                 val initials = pseudo.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }
                 if (initials.isNotEmpty()) {

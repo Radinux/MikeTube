@@ -56,7 +56,10 @@ object TvIndication : IndicationNodeFactory {
             val f = focus.value
             if (f <= 0f && !pressed) return
             val stroke = 3.dp.toPx()
-            val radius = CornerRadius(minOf(16.dp.toPx(), size.minDimension / 2))
+            // L'indication ne connaît pas la forme de l'objet : des coins aussi ronds que les plus ronds de l'appli
+            // (28 dp, ou une pilule si c'est plus petit). Plus rond que l'objet, le contour reste dedans ; moins rond,
+            // il dépasserait sous ses coins (ou serait coupé par la carte arrondie qui le contient)
+            val radius = CornerRadius(minOf(28.dp.toPx(), size.minDimension / 2))
             drawRoundRect(Pelage.Creme.copy(alpha = 0.14f * f + if (pressed) 0.12f else 0f), cornerRadius = radius)
             if (f > 0f) {
                 drawRoundRect(

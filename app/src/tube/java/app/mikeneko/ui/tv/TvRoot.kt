@@ -62,14 +62,13 @@ import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.VideoSurface
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.screens.SettingsContent
-import app.mikeneko.ui.screens.SettingsStart
+import app.mikeneko.ui.screens.LocalTv
 import app.mikeneko.ui.theme.Pelage
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** Les rubriques de la barre latérale de la TV. */
 enum class TvTab(val icon: ImageVector, @StringRes val label: Int) {
-    Search(MkIcons.Search, R.string.tab_search),
     Home(MkIcons.Home, R.string.tab_home),
     Subscriptions(MkIcons.Subscriptions, R.string.tv_subscriptions),
     Library(MkIcons.Library, R.string.library_title),
@@ -138,8 +137,8 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         }
     }
 
-    // Au démarrage, le focus sur la rubrique affichée dans la barre (sinon il irait à la première,
-    // la recherche) ; le lecteur fermé, il retourne à la vidéo d'où on venait (focusRestorer)
+    // Au démarrage, le focus sur la rubrique affichée dans la barre (sinon il irait à la première
+    // de la barre) ; le lecteur fermé, il retourne à la vidéo d'où on venait (focusRestorer)
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(playerOpen) {
         if (playerOpen) return@LaunchedEffect
@@ -173,8 +172,27 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     }
 
     // Le focus bien visible sur tous les boutons ordinaires (Compte, Réglages…)
-    CompositionLocalProvider(LocalIndication provides TvIndication) {
-    Box(Modifier.fillMaxSize().background(Pelage.Nuit)) {
+    // Un bouton qui disparaît sous le focus (se déconnecter, une ligne qui change…) : le focus, perdu, revient dans
+    // l'écran, au lieu d'atterrir sur la barre latérale (qui changerait de rubrique)
+    var hadFocus by remember { mutableStateOf(false) }
+    CompositionLocalProvider(LocalIndication provides TvIndication, LocalTv provides true) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Pelage.Nuit)
+            .onFocusChanged {
+                if (it.hasFocus) {
+                    hadFocus = true
+                } else if (hadFocus && started) {
+                    hadFocus = false
+                    scope.launch {
+                        kotlinx.coroutines.delay(32)
+                        if (!playerOpen) runCatching { content.requestFocus() }
+                    }
+                }
+            }
+            .focusGroup(),
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -216,14 +234,10 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                     ) {
                         key(tab) {
                             when (tab) {
-                                TvTab.Search -> TvSearch(::open)
                                 TvTab.Home -> TvHome(::open)
                                 TvTab.Subscriptions -> TvSubscriptions(::open, onOpenChannel = { channel = it })
                                 TvTab.Library -> TvLibrary(::open)
-                                TvTab.Account -> TvAccount(onOpenSettings = {
-                                    SettingsStart.tab.value = it
-                                    tab = TvTab.Settings
-                                })
+                                TvTab.Account -> TvAccount()
                                 TvTab.Settings -> SettingsContent(onBack = { tab = TvTab.Home })
                             }
                         }

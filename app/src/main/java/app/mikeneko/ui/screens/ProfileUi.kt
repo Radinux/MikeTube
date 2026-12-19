@@ -76,7 +76,7 @@ import kotlinx.coroutines.withContext
 @Composable
 private fun Banner(profile: Profile, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Pelage.RouxFonce, Pelage.RouxNuit)))) {
-        profile.banner?.let { AsyncImage(File(it), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        profile.banner?.let { AsyncImage(if (it.startsWith("http")) it else File(it), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
     }
 }
 
@@ -240,13 +240,45 @@ private fun frameLabel(frame: ProfileFrame) = when (frame) {
 }
 
 /**
+ * Le profil tel qu'on le montre : dans MikeTube connecté à YouTube, la photo et la bannière de la chaîne du compte
+ * remplacent celles du profil (et son nom, si le pseudo est vide). La bannière vient de la page de la chaîne.
+ */
+@Composable
+internal fun shownProfile(profile: Profile): Profile {
+    val state by app.mikeneko.data.YouTubeAccount.state.collectAsState()
+    val account = (state as? app.mikeneko.data.YouTubeAccount.State.In)?.account
+    if (app.mikeneko.BuildConfig.MUSIC || account == null) return profile
+    val banner by androidx.compose.runtime.produceState(AccountBanner.cached(account.handle), account.handle) {
+        value = AccountBanner.load(account.handle)
+    }
+    return profile.copy(
+        pseudo = profile.pseudo.ifBlank { account.name },
+        avatar = account.avatar ?: profile.avatar,
+        banner = banner ?: profile.banner,
+    )
+}
+
+/** La bannière de la chaîne du compte YouTube, gardée pour la session. */
+private object AccountBanner {
+    private val known = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun cached(handle: String?): String? = handle?.let { known[it] }
+    suspend fun load(handle: String?): String? {
+        val at = handle?.trim()?.ifEmpty { null } ?: return null
+        known[at]?.let { return it }
+        val url = "https://www.youtube.com/" + (if (at.startsWith("@")) at else "@$at")
+        return runCatching { app.mikeneko.data.YouTubeRepository.channel(url).banner }.getOrNull()?.also { known[at] = it }
+    }
+}
+
+/**
  * L'onglet Compte de MikeTune (4.0.0) : ton profil (un tap pour le modifier), puis les réglages, rangés
  * comme leurs onglets (le compte GitHub sous « Synchro » quand il est connecté).
  */
 @Composable
 internal fun AccountContent(onOpenSettings: (SettingsTab) -> Unit) {
     val context = LocalContext.current
-    val profile by remember { ProfileStore.load(context) }.collectAsState()
+    val stored by remember { ProfileStore.load(context) }.collectAsState()
+    val profile = shownProfile(stored)
     val github by app.mikeneko.data.GitHubSync.login.collectAsState()
     var editing by remember { mutableStateOf(false) }
     if (editing) ProfileEditor { editing = false }

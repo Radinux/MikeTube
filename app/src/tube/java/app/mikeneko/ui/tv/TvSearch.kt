@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -38,7 +40,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,52 +73,73 @@ import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
 import kotlinx.coroutines.delay
 
-/**
- * La recherche à la télécommande : le champ (OK ouvre le clavier de la TV), le micro (la recherche
- * vocale de la télécommande), puis les suggestions ou l'historique, et les résultats en grille.
- */
-@Composable
-fun TvSearch(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
-    val context = LocalContext.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val history = remember { SearchHistory.get(context) }
-    val past by history.items.collectAsState()
-    var field by remember { mutableStateOf(TextFieldValue("")) }
-    var submitted by rememberSaveable { mutableStateOf<String?>(null) }
-    var results by remember { mutableStateOf<List<VideoItem>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+/** La recherche de l'accueil (4.2.0 : en haut à gauche, plus un onglet à part) : ce qu'on tape, ce qu'on a cherché, les résultats. */
+@Stable
+class TvSearchState internal constructor(private val history: SearchHistory) {
+    var field by mutableStateOf(TextFieldValue(""))
+    var submitted by mutableStateOf<String?>(null)
+    var results by mutableStateOf<List<VideoItem>?>(null)
+    var failed by mutableStateOf(false)
+    var suggestions by mutableStateOf<List<String>>(emptyList())
+    /** Le focus est dans le champ, le micro ou les propositions : on montre l'historique. */
+    var active by mutableStateOf(false)
 
     fun submit(text: String) {
         val query = text.trim().ifEmpty { return }
         field = TextFieldValue(query, TextRange(query.length))
-        keyboard?.hide()
         history.add(query)
         submitted = query
     }
 
-    LaunchedEffect(submitted) {
-        val query = submitted ?: return@LaunchedEffect
-        results = YouTubeRepository.cachedSearch(query)
+    /** Retour : les résultats fermés, l'accueil revient. */
+    fun clear() {
+        submitted = null
+        results = null
         failed = false
-        if (results == null) {
-            results = runCatching { YouTubeRepository.search(query) }.getOrNull()?.filterNot { it.isShort }
-            failed = results == null
+        field = TextFieldValue("")
+    }
+}
+
+@Composable
+fun rememberTvSearch(): TvSearchState {
+    val context = LocalContext.current
+    val state = remember { TvSearchState(SearchHistory.get(context)) }
+    LaunchedEffect(state.submitted) {
+        val query = state.submitted ?: return@LaunchedEffect
+        state.results = YouTubeRepository.cachedSearch(query)
+        state.failed = false
+        if (state.results == null) {
+            state.results = runCatching { YouTubeRepository.search(query) }.getOrNull()?.filterNot { it.isShort }
+            state.failed = state.results == null
         }
     }
     // Les suggestions de YouTube pendant la frappe (un petit délai : pas une requête par lettre)
-    LaunchedEffect(field.text) {
-        val text = field.text.trim()
-        if (text.isEmpty() || text == submitted) {
-            suggestions = emptyList()
+    LaunchedEffect(state.field.text) {
+        val text = state.field.text.trim()
+        if (text.isEmpty() || text == state.submitted) {
+            state.suggestions = emptyList()
             return@LaunchedEffect
         }
         delay(250)
-        suggestions = runCatching { YouTubeRepository.suggestions(text) }.getOrDefault(emptyList()).take(8)
+        state.suggestions = runCatching { YouTubeRepository.suggestions(text) }.getOrDefault(emptyList()).take(8)
     }
+    return state
+}
 
-    // La recherche vocale : la télécommande a un micro, Android TV fournit la reconnaissance
+/**
+ * Le champ (OK ouvre le clavier de la TV) et le micro (la recherche vocale de la télécommande), puis les
+ * suggestions pendant la frappe ou les dernières recherches quand le focus y est.
+ */
+@Composable
+fun TvSearchBar(state: TvSearchState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val past by remember { SearchHistory.get(context) }.items.collectAsState()
+    fun submit(text: String) {
+        keyboard?.hide()
+        state.submit(text)
+    }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(::submit)
@@ -132,29 +155,30 @@ fun TvSearch(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
+    Column(modifier.onFocusChanged { state.active = it.hasFocus }.focusGroup()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            Modifier.padding(start = 24.dp, end = Tv.SAFE_H),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             var fieldFocused by remember { mutableStateOf(false) }
-            val pill = RoundedCornerShape(28.dp)
+            val pill = RoundedCornerShape(24.dp)
             BasicTextField(
-                value = field,
-                onValueChange = { field = it },
+                value = state.field,
+                onValueChange = { state.field = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Pelage.Creme, fontSize = 18.sp),
+                textStyle = TextStyle(color = Pelage.Creme, fontSize = 16.sp),
                 cursorBrush = SolidColor(Pelage.Roux),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submit(field.text) }),
+                keyboardActions = KeyboardActions(onSearch = { submit(state.field.text) }),
                 modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp)
+                    .width(380.dp)
+                    .height(46.dp)
                     .onFocusChanged { fieldFocused = it.isFocused }
                     // Les flèches quittent le champ (sinon elles ne font que bouger le curseur) ; OK ouvre le clavier
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val field = state.field
                         when (event.key) {
                             Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
                             Key.DirectionUp -> true
@@ -173,47 +197,50 @@ fun TvSearch(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
                             .fillMaxSize()
                             .background(Pelage.Coussin, pill)
                             .border(if (fieldFocused) 3.dp else 1.dp, if (fieldFocused) Pelage.Creme else Pelage.Bord, pill)
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(MkIcons.Search, null, tint = Pelage.Gris, modifier = Modifier.size(22.dp))
-                        Box(Modifier.weight(1f).padding(start = 12.dp)) {
-                            if (field.text.isEmpty()) Text(stringResource(R.string.search_hint), color = Pelage.Gris, fontSize = 18.sp)
+                        Icon(MkIcons.Search, null, tint = Pelage.Gris, modifier = Modifier.size(20.dp))
+                        Box(Modifier.weight(1f).padding(start = 10.dp)) {
+                            if (state.field.text.isEmpty()) Text(stringResource(R.string.search_hint), color = Pelage.Gris, fontSize = 16.sp)
                             inner()
                         }
                     }
                 },
             )
-            TvRoundButton(MkIcons.Listen, stringResource(R.string.tv_voice_search), onClick = ::listen)
+            TvRoundButton(MkIcons.Listen, stringResource(R.string.tv_voice_search), size = 46.dp, onClick = ::listen)
         }
 
-        // Ce qu'on peut chercher : les suggestions pendant la frappe, sinon les dernières recherches
-        val chips = suggestions.ifEmpty { if (submitted == null) past.take(12) else emptyList() }
+        // Ce qu'on peut chercher : les suggestions pendant la frappe, sinon (le focus ici) les dernières recherches
+        val chips = state.suggestions.ifEmpty { if (state.active && state.submitted == null) past.take(12) else emptyList() }
         if (chips.isNotEmpty()) {
             LazyRow(
-                Modifier.fillMaxWidth().padding(top = 18.dp).focusRestorer(),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(top = 10.dp).focusRestorer(),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(chips) { text -> TvChip(text) { submit(text) } }
             }
         }
+    }
+}
 
-        val shown = results
-        when {
-            submitted == null -> Unit
-            shown == null && !failed -> Loading(Modifier.fillMaxWidth().padding(top = 40.dp))
-            shown.isNullOrEmpty() -> TvMessage(stringResource(if (failed) R.string.tv_load_failed else R.string.tv_no_results))
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(200.dp),
-                modifier = Modifier.fillMaxSize().padding(top = 12.dp).focusRestorer(),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 12.dp, bottom = Tv.SAFE_V),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
-            ) {
-                items(shown, key = { it.url }) { video ->
-                    TvVideoCard(video, Modifier) { onOpen(video, shown) }
-                }
+/** Les résultats d'une recherche, en grille (Retour les ferme : [TvSearchState.clear]). */
+@Composable
+fun TvSearchResults(state: TvSearchState, onOpen: (VideoItem, List<VideoItem>) -> Unit) {
+    val shown = state.results
+    when {
+        shown == null && !state.failed -> Loading(Modifier.fillMaxWidth().padding(top = 40.dp))
+        shown.isNullOrEmpty() -> TvMessage(stringResource(if (state.failed) R.string.tv_load_failed else R.string.tv_no_results))
+        else -> LazyVerticalGrid(
+            columns = GridCells.Adaptive(200.dp),
+            modifier = Modifier.fillMaxSize().padding(top = 8.dp).focusRestorer(),
+            contentPadding = PaddingValues(start = 24.dp, end = Tv.SAFE_H, top = 12.dp, bottom = Tv.SAFE_V),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            items(shown, key = { it.url }) { video ->
+                TvVideoCard(video, Modifier) { onOpen(video, shown) }
             }
         }
     }

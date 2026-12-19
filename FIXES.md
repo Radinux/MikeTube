@@ -4,6 +4,15 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user requests): search field and mic moved to the top left of Home (the Search tab is
+  gone; Back closes the results). The Account tab keeps only the essentials: the profile, the QR sign-in or,
+  signed in, the last sync with "Sync now" and "Sign out". Settings drop what a TV can't use (custom colors
+  from the touch color wheel, status bar, GitHub, import/export files, downloads, ambient mode, tutorial,
+  back arrow). The focus outline now uses rounder corners (up to 28 dp, pill-shaped on small items) so it no
+  longer sticks out past rounded corners. When the focused button disappears, focus goes back into the screen
+  instead of landing on the side rail (which switched the tab back to Account)
+- [x] MikeTube: signed in to YouTube, the profile shows the account's channel picture, banner (from the
+  channel page) and name (when no nickname is set)
 - [x] MikeTube on TV (user request): Subscriptions redone as channels on the left (All channels first, then by
   latest upload; focus picks one) and their videos on the right, with a "Channel page" button on top that opens
   the creator page (banner, avatar, subscribers, every video with paging). The side rail is fully opaque and

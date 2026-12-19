@@ -147,8 +147,8 @@ fun TvVideoRow(
  * titre, chaîne, vues et date à gauche), comme sur l'accueil d'une TV.
  */
 @Composable
-fun TvHero(video: VideoItem?, placeholder: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(TV_HERO_HEIGHT)) {
+fun TvHero(video: VideoItem?, placeholder: String, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = TV_HERO_HEIGHT) {
+    Box(modifier.fillMaxWidth().height(height)) {
         if (video != null) {
             AsyncImage(
                 model = video.thumbnail,

@@ -1,5 +1,8 @@
 package app.mikeneko.ui.tv
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,10 +52,11 @@ fun TvShelves(
     loading: Boolean,
     empty: String,
     onOpen: (VideoItem, List<VideoItem>) -> Unit,
+    heroHeight: androidx.compose.ui.unit.Dp = TV_HERO_HEIGHT,
 ) {
     var focused by remember { mutableStateOf<VideoItem?>(null) }
     Column(Modifier.fillMaxSize()) {
-        TvHero(focused ?: shelves.firstOrNull()?.videos?.firstOrNull(), placeholder = "")
+        TvHero(focused ?: shelves.firstOrNull()?.videos?.firstOrNull(), placeholder = "", height = heroHeight)
         when {
             shelves.isEmpty() && loading -> Loading(Modifier.fillMaxWidth())
             shelves.isEmpty() -> TvMessage(empty)
@@ -71,7 +75,7 @@ fun TvShelves(
 /** Ce que la TV ne montre pas dans ses rangées : les shorts (verticaux) et ce qu'on a écarté. */
 private fun List<VideoItem>.forTv(feedback: Feedback): List<VideoItem> = filter { !it.isShort && feedback.allows(it) }
 
-/** L'accueil : « Pour toi », puis les rubriques de l'accueil du téléphone, une rangée chacune. */
+/** L'accueil : la recherche et le micro en haut à gauche, puis « Pour toi » et les rubriques de l'accueil du téléphone, une rangée chacune. */
 @Composable
 fun TvHome(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
     val context = LocalContext.current
@@ -95,7 +99,18 @@ fun TvHome(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
             TvShelf(AppLocale.string(category.label), videos.take(MAX_ROW))
         }
     }
-    TvShelves(shelves, loading = pending, empty = stringResource(R.string.tv_load_failed), onOpen = onOpen)
+    val search = rememberTvSearch()
+    // Retour sur des résultats : l'accueil revient (le champ garde le focus)
+    BackHandler(enabled = search.submitted != null) { search.clear() }
+    Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
+        TvSearchBar(search)
+        if (search.submitted != null) {
+            TvSearchResults(search, onOpen)
+        } else {
+            // Moins haute sous la recherche : une rangée entière reste visible
+            TvShelves(shelves, loading = pending, empty = stringResource(R.string.tv_load_failed), onOpen = onOpen, heroHeight = 130.dp)
+        }
+    }
 }
 
 /** La bibliothèque : l'historique, « À regarder plus tard », les vidéos aimées, puis les playlists. */

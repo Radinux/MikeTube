@@ -1809,6 +1809,13 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - `TvRoot` provides `LocalIndication = TvIndication` (fill + cream outline on focus): every `clickable` that uses
   the default indication (Account, Settings rows and chips) shows focus without changing its code. Material
   buttons that hard-code `ripple()` (dialog `TextButton`s) still only get the faint veil.
+- Home holds the search (`TvSearchState` / `TvSearchBar` / `TvSearchResults` in `TvSearch.kt`); results
+  replace the shelves, a `BackHandler` clears them.
+- `LocalTv` (main, `SettingsScreen.kt`) is provided by `TvRoot`; settings rows that make no sense on a TV
+  check it. `shownProfile()` (`ProfileUi.kt`) swaps in the YouTube account's avatar/banner/name in MikeTube.
+- `TvIndication` can't know the clicked item's shape: corners are `min(28 dp, minDimension / 2)`, rounder
+  than or equal to every shape in the app, so the outline stays inside rounded items and rounded cards.
+- Lost focus (focused item removed) is caught by `onFocusChanged` on the root and sent back to the content.
 - Layout: `Row { Rail; content }`; the rail animates its width (76 ↔ 240 dp) and the content (`weight(1f)`)
   narrows with it instead of being covered.
 - Subscriptions (`TvSubscriptions.kt`): channel `LazyColumn` (focus selects, like the rail) + header + video grid

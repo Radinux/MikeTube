@@ -104,6 +104,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 internal val Secondary = Color(0xFFCFC6BD)
+
+/**
+ * Les réglages affichés sur une TV (MikeTube, 4.2.0) : sans ce qui n'y sert à rien (couleurs perso au cercle
+ * tactile, barre d'état, fichiers à importer/exporter, compte GitHub, téléchargements, tuto du téléphone…).
+ */
+val LocalTv = androidx.compose.runtime.staticCompositionLocalOf { false }
 internal val SLEEP_DELAYS = listOf(30, 45, 60, 90, 120)
 
 /** Les réglages de l'appli : langue, lecture, SponsorBlock, historique, bien-être, compte, à propos. */
@@ -132,7 +138,8 @@ fun SettingsContent(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
+                    // Sur TV, la touche Retour de la télécommande suffit
+                    if (!LocalTv.current) Box(
                         Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.back), onClick = onBack),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -184,6 +191,7 @@ fun SettingsContent(onBack: () -> Unit) {
 
 @Composable
 private fun ColumnScope.SettingsTabContent(tab: SettingsTab, list: LazyListState, context: Context) {
+    val tv = LocalTv.current
     LazyColumn(
         Modifier.fillMaxWidth().weight(1f),
         state = list,
@@ -199,12 +207,15 @@ private fun ColumnScope.SettingsTabContent(tab: SettingsTab, list: LazyListState
             }
             SettingsTab.Sync -> {
                 item { SyncSection() }
-                item { YouTubeAccountSection() }
-                item { GitHubSection() }
-                item { BackupSection() }
+                // Sur TV : le compte YouTube est dans l'onglet Compte ; GitHub et les fichiers n'y servent pas
+                if (!tv) {
+                    item { YouTubeAccountSection() }
+                    item { GitHubSection() }
+                    item { BackupSection() }
+                }
             }
             SettingsTab.About -> item { AboutSection(context) }
-            else -> flavorSettingsItems(tab, context)
+            else -> flavorSettingsItems(tab, context, tv)
         }
     }
 }
@@ -520,7 +531,7 @@ private fun AppearanceSection() {
                 }
                 // Tes couleurs (2.16.0 ; plusieurs depuis 2.26.1) : un tap la choisit ; touchée à nouveau (ou
                 // appui long), elle rouvre le cercle pour la modifier ou la supprimer
-                Appearance.customs.forEach { custom ->
+                if (!LocalTv.current) Appearance.customs.forEach { custom ->
                     val selected = accent.id == Accent.CUSTOM && Appearance.custom == custom
                     fun edit() {
                         editing = custom
@@ -530,8 +541,8 @@ private fun AppearanceSection() {
                         if (selected) edit() else AppSettings.setCustomAccent(custom)
                     }
                 }
-                // Le « + » : le cercle chromatique
-                Box(
+                // Le « + » : le cercle chromatique (tactile : pas sur TV)
+                if (!LocalTv.current) Box(
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
@@ -573,10 +584,10 @@ private fun AppearanceSection() {
         SwitchRow(MkIcons.Moon, stringResource(R.string.settings_amoled), stringResource(R.string.settings_amoled_text), Appearance.amoled) {
             AppSettings.setAmoled(it)
         }
-        // Masquer la barre d'état (3.7.0 : venu de Lecture, c'est l'affichage de toute l'appli)
-        Divider()
+        // Masquer la barre d'état (3.7.0 : venu de Lecture, c'est l'affichage de toute l'appli ; pas sur TV)
         val hideStatusBar by AppSettings.hideStatusBar.collectAsState()
-        SwitchRow(MkIcons.Fullscreen, stringResource(R.string.settings_hide_status_bar), stringResource(R.string.settings_hide_status_bar_text), hideStatusBar) {
+        if (!LocalTv.current) Divider()
+        if (!LocalTv.current) SwitchRow(MkIcons.Fullscreen, stringResource(R.string.settings_hide_status_bar), stringResource(R.string.settings_hide_status_bar_text), hideStatusBar) {
             AppSettings.setHideStatusBar(it)
         }
     }
@@ -627,8 +638,10 @@ private fun AboutSection(context: Context) {
         Divider()
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { UpdateRow(context) }
         Divider()
-        AboutRow(MkIcons.Rewind, stringResource(R.string.tuto_replay), null) { app.mikeneko.update.Tutorial.replay() }
-        Divider()
+        if (!LocalTv.current) {
+            AboutRow(MkIcons.Rewind, stringResource(R.string.tuto_replay), null) { app.mikeneko.update.Tutorial.replay() }
+            Divider()
+        }
         AboutRow(if (app.mikeneko.BuildConfig.MUSIC) MkIcons.Video else MkIcons.Music, stringResource(R.string.about_sister), stringResource(R.string.about_sister_text)) {
             runCatching { uri.openUri(SISTER_PAGE) }
         }

@@ -58,12 +58,12 @@ import androidx.compose.runtime.setValue
 internal val FLAVOR_SETTINGS_TABS = setOf(SettingsTab.Playback, SettingsTab.ForYou)
 
 /** Le contenu de ces onglets. */
-internal fun androidx.compose.foundation.lazy.LazyListScope.flavorSettingsItems(tab: SettingsTab, context: android.content.Context) {
+internal fun androidx.compose.foundation.lazy.LazyListScope.flavorSettingsItems(tab: SettingsTab, context: android.content.Context, tv: Boolean = false) {
     when (tab) {
         SettingsTab.Playback -> {
             item { PlaybackSection() }
             item { SponsorBlockSection() }
-            item { OfflineSection(context) }
+            if (!tv) item { OfflineSection(context) } // pas de téléchargements sur TV
         }
         SettingsTab.ForYou -> item { HistorySection(context) }
         else -> Unit
@@ -115,7 +115,7 @@ private fun PlaybackSection() {
         SwitchRow(MkIcons.Next, stringResource(R.string.autoplay), stringResource(R.string.autoplay_text), autoplay) { PlayerHolder.setAutoplay(it) }
         Divider()
         SwitchRow(MkIcons.Bubble, stringResource(R.string.settings_auto_pip), stringResource(R.string.settings_auto_pip_text), autoPip) { AppSettings.setAutoPip(it) }
-        if (ambientSupported) {
+        if (ambientSupported && !LocalTv.current) { // la lueur autour de la vidéo : lecteur du téléphone seulement
             Divider()
             SwitchRow(MkIcons.Ambient, stringResource(R.string.ambient_mode), stringResource(R.string.ambient_mode_text), ambient) { PlayerHolder.setAmbient(it) }
         }

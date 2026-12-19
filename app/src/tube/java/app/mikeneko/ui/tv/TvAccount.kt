@@ -39,9 +39,24 @@ import app.mikeneko.R
 import app.mikeneko.data.LocalSync
 import app.mikeneko.data.YouTubeAccount
 import app.mikeneko.ui.components.Loading
-import app.mikeneko.ui.screens.AccountContent
-import app.mikeneko.ui.screens.SettingsTab
-import app.mikeneko.ui.screens.YouTubeAccountSection
+import app.mikeneko.data.AccountSync
+import app.mikeneko.data.Profile
+import app.mikeneko.data.ProfileFrame
+import app.mikeneko.data.ProfileStore
+import app.mikeneko.data.formatAgo
+import app.mikeneko.ui.components.ProfileAvatar
+import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.ui.screens.shownProfile
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import java.io.File
+import java.time.Instant
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.common.BitMatrix
@@ -49,26 +64,85 @@ import com.google.zxing.qrcode.QRCodeWriter
 import app.mikeneko.ui.theme.Pelage
 
 /**
- * L'onglet Compte de la TV (4.2.0) : à gauche le compte YouTube (déconnecté : le QR code à scanner avec le
- * téléphone), à droite le profil et les réglages comme sur le téléphone.
+ * L'onglet Compte de la TV (4.2.0, refait) : l'essentiel. Le profil (connecté, la photo, la bannière et le nom de
+ * la chaîne YouTube), puis le compte : déconnecté, le QR code à scanner avec le téléphone ; connecté, la
+ * dernière synchro, « Synchroniser » et « Se déconnecter ». Les réglages ont leur rubrique dans la barre.
  */
 @Composable
-internal fun TvAccount(onOpenSettings: (SettingsTab) -> Unit) {
+internal fun TvAccount() {
+    val context = LocalContext.current
     val state by YouTubeAccount.state.collectAsState()
-    Row(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .width(340.dp)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, top = Tv.SAFE_V, bottom = Tv.SAFE_V),
-        ) {
-            when (state) {
-                YouTubeAccount.State.Out -> SignInWithPhone()
-                is YouTubeAccount.State.In -> YouTubeAccountSection()
+    val stored by remember { ProfileStore.load(context) }.collectAsState()
+    val profile = shownProfile(stored)
+    val account = (state as? YouTubeAccount.State.In)?.account
+    Row(
+        Modifier.fillMaxSize().padding(start = 24.dp, end = Tv.SAFE_H, top = Tv.SAFE_V, bottom = Tv.SAFE_V),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            ProfileCard(profile, account?.handle)
+            if (account != null) {
+                Spacer(Modifier.height(20.dp))
+                SyncActions()
             }
         }
-        Box(Modifier.weight(1f).fillMaxHeight()) { AccountContent(onOpenSettings) }
+        if (account == null) {
+            Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                SignInWithPhone()
+            }
+        }
+    }
+}
+
+/** La bannière, la photo dans son cadre, le nom et le pseudo YouTube. */
+@Composable
+private fun ProfileCard(profile: Profile, handle: String?) {
+    val avatar = 92.dp
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Pelage.Coussin).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().aspectRatio(3.6f).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Pelage.RouxFonce, Pelage.RouxNuit)))) {
+                profile.banner?.let { AsyncImage(if (it.startsWith("http")) it else File(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            }
+            ProfileAvatar(
+                profile.avatar,
+                profile.pseudo,
+                ProfileFrame.of(profile.frame),
+                avatar,
+                Modifier.align(Alignment.BottomStart).offset(x = 10.dp, y = avatar * 0.7f),
+            )
+        }
+        Column(Modifier.padding(start = avatar * 1.3f + 20.dp, top = 10.dp, bottom = 6.dp).heightIn(min = avatar * 0.6f), verticalArrangement = Arrangement.Center) {
+            Text(profile.pseudo.ifBlank { stringResource(R.string.app_name) }, color = Pelage.Texte, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(handle ?: stringResource(R.string.tv_not_signed_in), color = Pelage.Gris, fontSize = 14.sp, maxLines = 1)
+        }
+    }
+}
+
+/** Connecté : la dernière synchro, et les deux boutons (« Se déconnecter » demande une confirmation). */
+@Composable
+private fun SyncActions() {
+    val context = LocalContext.current
+    val status by AccountSync.status.collectAsState()
+    var confirm by remember { mutableStateOf(false) }
+    val last = AccountSync.lastSync(context)
+    Text(
+        when (val st = status) {
+            AccountSync.Status.Running -> stringResource(R.string.sync_running)
+            is AccountSync.Status.Failed -> stringResource(R.string.yt_sync_failed, st.message)
+            is AccountSync.Status.Done -> stringResource(R.string.sync_last, formatAgo(Instant.ofEpochMilli(st.at)))
+            else -> if (last > 0) stringResource(R.string.sync_last, formatAgo(Instant.ofEpochMilli(last))) else stringResource(R.string.sync_never)
+        },
+        Modifier.padding(start = 6.dp),
+        color = if (status is AccountSync.Status.Failed) Pelage.Rose else Pelage.Gris,
+        fontSize = 14.sp,
+    )
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        TvPill(stringResource(R.string.sync_now), MkIcons.Repeat) { AccountSync.syncNow(context) }
+        TvPill(stringResource(if (confirm) R.string.sync_unlink_confirm else R.string.yt_sign_out), MkIcons.Close) {
+            if (confirm) YouTubeAccount.signOut(context) else confirm = true
+        }
     }
 }
 

@@ -18,7 +18,7 @@ import androidx.compose.runtime.setValue
 internal val FLAVOR_SETTINGS_TABS = setOf(SettingsTab.Music, SettingsTab.Stats)
 
 /** Le contenu de cet onglet (le cache hors ligne y est : pas d'onglet Lecture dans MikeTune). */
-internal fun androidx.compose.foundation.lazy.LazyListScope.flavorSettingsItems(tab: SettingsTab, context: android.content.Context) {
+internal fun androidx.compose.foundation.lazy.LazyListScope.flavorSettingsItems(tab: SettingsTab, context: android.content.Context, @Suppress("UNUSED_PARAMETER") tv: Boolean = false) {
     if (tab == SettingsTab.Stats) {
         item { ListeningStatsSection() }
         return
