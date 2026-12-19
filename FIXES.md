@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (user request, Android TV / Google TV, MikeTube 4.2.0): the same APK shows up in the TV
+  launcher (banner, leanback, no touchscreen or microphone required) and switches to a remote-control interface:
+  a side rail (Search, Home, Subscriptions, Library, Account, Settings) that opens with labels when focused, rows
+  of videos under a large preview of the focused one, search with the TV keyboard, voice search and
+  suggestions, and a full-screen player (OK play / pause, left / right 10 s, media keys, progress bar,
+  previous / next video, captions, quality, Up next). Shorts are left out for now
 - [x] MikeTune for Linux (user request, Vulkan rendering without Compose Desktop's window): `--vulkan` and the menu
   entry "MikeTune (Vulkan)" open an SDL3 window (native Wayland) where Skia draws the same interface with Vulkan;
   touchpad scrolling by the pixel with inertia, compositor moves and resizes, fractional scaling; the usual

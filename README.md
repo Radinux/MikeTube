@@ -79,6 +79,13 @@ account sign-in, song recognition) are not there yet.
 
 ## 🎌 What's new ⸜(｡˃ ᵕ ˂ )⸝♡
 
+### MikeTube 4.2
+
+- **MikeTube on TV** (Android TV, Google TV): install the same APK, it appears in the TV launcher with an interface
+  made for the remote. A side rail (Search, Home, Subscriptions, Library, Account, Settings), rows of videos under
+  a big preview of the one you're on, search by keyboard or voice, and a full-screen player: OK to pause, left /
+  right to skip 10 seconds, up / down for the controls, captions, quality and Up next. Shorts aren't on TV yet.
+
 ### MikeTune 4.4
 
 - **Bubble dock** (MikeTune and MikeTube): the selected tab sits in a glass bubble that swells under your finger,

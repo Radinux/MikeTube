@@ -1,0 +1,273 @@
+package app.mikeneko.ui.tv
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.mikeneko.R
+import app.mikeneko.data.VideoItem
+import app.mikeneko.player.PlayerHolder
+import app.mikeneko.ui.components.VideoSurface
+import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.ui.screens.AccountContent
+import app.mikeneko.ui.screens.SettingsContent
+import app.mikeneko.ui.screens.SettingsStart
+import app.mikeneko.ui.theme.Pelage
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** Les rubriques de la barre latérale de la TV. */
+enum class TvTab(val icon: ImageVector, @StringRes val label: Int) {
+    Search(MkIcons.Search, R.string.tab_search),
+    Home(MkIcons.Home, R.string.tab_home),
+    Subscriptions(MkIcons.Subscriptions, R.string.tv_subscriptions),
+    Library(MkIcons.Library, R.string.library_title),
+    Account(MkIcons.Person, R.string.tab_account),
+    Settings(MkIcons.Settings, R.string.settings),
+}
+
+/**
+ * La racine de MikeTube sur TV : la barre latérale à gauche (elle s'ouvre quand elle a le focus, la
+ * rubrique sous le focus s'affiche), l'écran à droite, et le lecteur en plein écran par-dessus.
+ * Les écrans restent en place sous le lecteur : en le quittant, le focus retrouve la vidéo d'où on
+ * venait.
+ */
+@Composable
+fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tab by rememberSaveable { mutableStateOf(TvTab.Home) }
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var railFocused by remember { mutableStateOf(false) }
+    val browse = remember { FocusRequester() }
+    val tabFocus = remember { TvTab.entries.associateWith { FocusRequester() } }
+    val link by links.collectAsState()
+
+    // Pas d'accueil à attendre ici : le logo de démarrage s'efface tout de suite
+    LaunchedEffect(Unit) { app.mikeneko.ui.BootScreen.ready() }
+
+    fun play(url: String) {
+        playerOpen = true
+        scope.launch {
+            runCatching { PlayerHolder.play(context, url, audioOnly = false) }
+                .onFailure { Toast.makeText(context, context.getString(R.string.error_play_video, it.message.orEmpty()), Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    /** Une vidéo choisie : celles de la bibliothèque s'enchaînent dans leur liste, les autres sur les suggestions. */
+    fun open(video: VideoItem, list: List<VideoItem>) {
+        PlayerHolder.videoPlaylist.value = if (tab == TvTab.Library) list else emptyList()
+        PlayerHolder.videoPlaylistTitle.value = null
+        play(video.url)
+    }
+
+    fun closePlayer() {
+        PlayerHolder.stop()
+        playerOpen = false
+    }
+
+    LaunchedEffect(link) {
+        link?.let {
+            PlayerHolder.videoPlaylist.value = emptyList()
+            play(it)
+            onLinkHandled()
+        }
+    }
+
+    // Au démarrage, le focus sur la rubrique affichée dans la barre (sinon il irait à la première,
+    // la recherche) ; le lecteur fermé, il retourne à la vidéo d'où on venait (focusRestorer)
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(playerOpen) {
+        if (playerOpen) return@LaunchedEffect
+        runCatching { if (started) browse.requestFocus() else tabFocus.getValue(tab).requestFocus() }
+        started = true
+    }
+
+    // L'appli quittée pendant une vidéo (image dans l'image) : juste la vidéo
+    if (inPip) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) { VideoSurface(Modifier.fillMaxSize()) }
+        return
+    }
+
+    // Retour : depuis un écran, d'abord la barre latérale ; depuis la barre, l'accueil ; puis on quitte
+    BackHandler(enabled = !playerOpen && (!railFocused || tab != TvTab.Home)) {
+        if (!railFocused) {
+            runCatching { tabFocus.getValue(tab).requestFocus() }
+        } else {
+            tab = TvTab.Home
+            runCatching { tabFocus.getValue(TvTab.Home).requestFocus() }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Pelage.Nuit)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                // Sous le lecteur : invisible, et le focus n'y entre pas
+                .graphicsLayer { alpha = if (playerOpen) 0f else 1f }
+                .focusRequester(browse)
+                .focusProperties { onEnter = { if (playerOpen) cancelFocusChange() } }
+                .focusRestorer()
+                .focusGroup(),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = RAIL_COLLAPSED)
+                    .focusRestorer()
+                    .focusGroup(),
+            ) {
+                key(tab) {
+                    when (tab) {
+                        TvTab.Search -> TvSearch(::open)
+                        TvTab.Home -> TvHome(::open)
+                        TvTab.Subscriptions -> TvSubscriptions(::open)
+                        TvTab.Library -> TvLibrary(::open)
+                        TvTab.Account -> AccountContent(onOpenSettings = {
+                            SettingsStart.tab.value = it
+                            tab = TvTab.Settings
+                        })
+                        TvTab.Settings -> SettingsContent(onBack = { tab = TvTab.Home })
+                    }
+                }
+            }
+            Rail(
+                current = tab,
+                focusFor = tabFocus,
+                onFocusInside = { railFocused = it },
+                onSelect = { tab = it },
+            )
+        }
+
+        if (playerOpen) {
+            TvPlayer(onExit = ::closePlayer, onOpen = { play(it.url) })
+        }
+    }
+}
+
+/**
+ * La barre latérale : des icônes, qui s'ouvrent sur leurs noms quand le focus y est. Passer sur une
+ * rubrique l'affiche ; y revenir depuis l'écran ramène sur la rubrique affichée.
+ */
+@Composable
+private fun Rail(
+    current: TvTab,
+    focusFor: Map<TvTab, FocusRequester>,
+    onFocusInside: (Boolean) -> Unit,
+    onSelect: (TvTab) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val width by animateDpAsState(if (open) RAIL_OPEN else RAIL_COLLAPSED, label = "rail")
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(width)
+            .background(
+                if (open) Brush.horizontalGradient(0f to Pelage.Nuit, 0.75f to Pelage.Nuit.copy(alpha = 0.96f), 1f to Color.Transparent)
+                else Brush.horizontalGradient(0f to Pelage.Nuit, 1f to Pelage.Nuit),
+            )
+            .padding(start = 14.dp, end = 10.dp, top = Tv.SAFE_V, bottom = Tv.SAFE_V)
+            .onFocusChanged {
+                open = it.hasFocus
+                onFocusInside(it.hasFocus)
+            }
+            .focusRestorer(focusFor.getValue(current))
+            .focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        for (tab in TvTab.entries) {
+            RailItem(tab, selected = tab == current, open = open, focus = focusFor.getValue(tab), onFocused = { onSelect(tab) })
+        }
+    }
+}
+
+@Composable
+private fun RailItem(tab: TvTab, selected: Boolean, open: Boolean, focus: FocusRequester, onFocused: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier
+            .height(48.dp)
+            .focusRequester(focus)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onFocused)
+            .background(if (focused) Pelage.Creme else Color.Transparent, shape)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val tint = when {
+            focused -> Pelage.Encre
+            selected -> Pelage.Roux
+            else -> Pelage.Gris
+        }
+        Icon(tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        AnimatedVisibility(open, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+            Row {
+                Spacer(Modifier.width(14.dp))
+                Text(
+                    stringResource(tab.label),
+                    color = if (focused) Pelage.Encre else Pelage.Texte,
+                    fontSize = 16.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+        }
+    }
+}
+
+private val RAIL_COLLAPSED = 76.dp
+private val RAIL_OPEN = 230.dp

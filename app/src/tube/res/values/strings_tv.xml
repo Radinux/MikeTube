@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MikeTube on TV (ui/tv) -->
+<resources>
+    <string name="tv_subscriptions">Subscriptions</string>
+    <string name="tv_latest">Latest videos</string>
+    <string name="tv_no_subscriptions">No subscriptions yet. Import them in Settings › Sync, or sign in under Account.</string>
+    <string name="tv_library_empty">Your history, Watch later, liked videos and playlists will show up here.</string>
+    <string name="tv_load_failed">Couldn\'t load the videos. Check the connection.</string>
+    <string name="tv_no_results">No results</string>
+    <string name="tv_voice_search">Voice search</string>
+    <string name="tv_voice_missing">Voice search isn\'t available on this device</string>
+    <string name="tv_play">Play</string>
+    <string name="tv_pause">Pause</string>
+    <string name="tv_rewind">Back 10 seconds</string>
+    <string name="tv_forward">Forward 10 seconds</string>
+    <string name="tv_previous_video">Previous video</string>
+    <string name="tv_next_video">Next video</string>
+</resources>

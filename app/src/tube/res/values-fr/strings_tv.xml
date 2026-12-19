@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_subscriptions">Abonnements</string>
+    <string name="tv_latest">Dernières vidéos</string>
+    <string name="tv_no_subscriptions">Pas encore d\'abonnements. Importe-les dans Réglages › Synchro, ou connecte-toi dans Compte.</string>
+    <string name="tv_library_empty">Ton historique, À regarder plus tard, les vidéos aimées et les playlists s\'afficheront ici.</string>
+    <string name="tv_load_failed">Impossible de charger les vidéos. Vérifie la connexion.</string>
+    <string name="tv_no_results">Aucun résultat</string>
+    <string name="tv_voice_search">Recherche vocale</string>
+    <string name="tv_voice_missing">La recherche vocale n\'est pas disponible sur cet appareil</string>
+    <string name="tv_play">Lecture</string>
+    <string name="tv_pause">Pause</string>
+    <string name="tv_rewind">Reculer de 10 secondes</string>
+    <string name="tv_forward">Avancer de 10 secondes</string>
+    <string name="tv_previous_video">Vidéo précédente</string>
+    <string name="tv_next_video">Vidéo suivante</string>
+</resources>

@@ -221,7 +221,7 @@ class HomeState {
  * une recherche ([query]). Les directs ne vont que dans « En direct » ([lives]).
  * « Pour toi » (ni l'un ni l'autre) = le fil par défaut. La musique est dans l'onglet Musique.
  */
-private class Category(
+internal class Category(
     val id: String,
     @StringRes val label: Int,
     val kiosk: String? = null,
@@ -229,7 +229,7 @@ private class Category(
     val lives: Boolean = false,
 )
 
-private val CATEGORIES = listOf(
+internal val CATEGORIES = listOf(
     Category("for_you", R.string.cat_for_you),
     Category("live", R.string.cat_live, kiosk = "live", query = R.string.query_live, lives = true),
     Category("gaming", R.string.cat_gaming, kiosk = "trending_gaming", query = R.string.query_gaming),
@@ -289,6 +289,11 @@ private suspend fun loadFeed(context: Context, feed: HomeFeed, fresh: Boolean = 
         }
     }
 }.forFeed(feed)
+
+/** L'accueil de la TV (ui/tv) : une rubrique, depuis le cache ou chargée. */
+internal fun cachedCategory(context: Context, category: Category): List<VideoItem>? = cachedFeed(context, HomeFeed.Section(category))
+
+internal suspend fun loadCategory(context: Context, category: Category): List<VideoItem> = loadFeed(context, HomeFeed.Section(category))
 
 /** Les vidéos vues en haut de la liste avant de rafraîchir : elles passent après les nouvelles. */
 private const val SEEN_ON_TOP = 12

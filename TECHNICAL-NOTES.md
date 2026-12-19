@@ -1779,6 +1779,30 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Lyrics and queue bodies are `LyricsPanel` / `QueuePanel`, which take a `frame`: the phone wraps them in its
   `MorphSheet` (unchanged), the wide player puts them straight in a column, without title or close button.
 
+## MikeTube on TV (`app/src/tube/java/app/mikeneko/ui/tv/`, 4.2.0)
+
+- Same APK. `Tv.detect` (UiModeManager in television mode, or `FEATURE_LEANBACK`) is checked once at the top of
+  the tube `MikenekoRoot`, which then hands over to `TvRoot` and returns: none of the phone UI (dock, Shorts,
+  sheets, tutorial, update pill) is composed on TV. The manifest (tube) adds `LEANBACK_LAUNCHER`, a 320 × 180
+  `tv_banner` and marks leanback / touchscreen / microphone as not required.
+- Layout: overscan margins `Tv.SAFE_H` / `Tv.SAFE_V` (48 / 27 dp); the screen is about 960 × 540 dp. `TvRoot`
+  keeps the browse screens composed under the player (alpha 0, `focusProperties.onEnter` cancels focus while the
+  player is open), so closing the player and requesting focus on the browse group lets the nested
+  `focusRestorer`s land back on the card that was opened. At start, focus goes to the current rail item
+  (a plain enter would pick the topmost rail item, Search, and switch tabs).
+- Rail: a tab is shown as soon as its item gets focus; Back from content goes to the rail, from the rail to Home,
+  then leaves. Account and Settings reuse `AccountContent` / `SettingsContent` as they are.
+- Data: `TvHome` reuses the phone home categories (`CATEGORIES`, `cachedCategory`, `loadCategory`, now
+  `internal` in `HomeScreen.kt`), `TvSubscriptions` the `SubscriptionFeed`, `TvLibrary` the history, Watch later,
+  likes and playlists. Shorts are filtered out everywhere. Library videos play on in their list
+  (`PlayerHolder.videoPlaylist`), the others on YouTube's suggestions.
+- `TvPlayer`: one `onPreviewKeyEvent` on a focusable root. Media keys always; with the controls hidden, OK /
+  arrows act directly; with them shown, keys go to the buttons and restart the 5 s auto-hide. A key-up whose
+  key-down didn't pass through the player is swallowed: otherwise the OK that opened the video, released after
+  focus moved to the play button, would count as a click (Compose `clickable` fires on key-up).
+- To check on a real device: the ABI (`getprop ro.product.cpu.abilist`; the splits are 64-bit only, add
+  `armeabi-v7a` if the TV runs a 32-bit userspace), and the text field / IME behaviour of the TV keyboard.
+
 ## MikeTune for Linux (`desktop/`, prototype)
 
 - **The app's own screens, not a copy.** `desktop/build.gradle.kts` (`sharedSources`, a Sync task) copies
