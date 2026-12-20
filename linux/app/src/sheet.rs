@@ -7,7 +7,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Shadow, Vector
 use crate::style::{self, GRIS, TEXTE};
 use crate::widgets::icon;
 use crate::{App, Finder, Message, Sheet, i18n, icons};
-use miketune_core::Recognized;
+use miketune_core::{Recognized, cast};
 
 /// The name field (focused when the window opens).
 pub const NAME: &str = "playlist-name";
@@ -43,6 +43,7 @@ impl App {
             }
             Sheet::Finder(step) => self.finder(step),
             Sheet::Sort(id) => self.sort_sheet(id),
+            Sheet::Devices => self.devices_sheet(),
             Sheet::Track { track, list } => {
                 let head = row![
                     self.art(track.thumbnail.as_deref(), 52.0, 12.0.into(), icons::music()),
@@ -228,6 +229,76 @@ impl App {
 }
 
 /// A line of a menu: its symbol and what it does.
+impl App {
+    /// "Listen on" (the Android app's Devices button): this computer's outputs (a Bluetooth headset among them once
+    /// paired), then the Cast devices on the network.
+    fn devices_sheet(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let player = self.player.as_ref();
+        let casting = player.and_then(|p| p.casting());
+        let current = player.and_then(|p| p.output());
+        let line = |handle, name: String, detail: String, on: bool, on_press: Option<Message>| -> Element<'_, Message> {
+            let color = if on { style::ROUX_CLAIR } else { TEXTE };
+            let mut label = column![text(name).size(15).font(if on { style::EXTRABOLD } else { style::BOLD }).color(color).wrapping(text::Wrapping::None)].spacing(2);
+            if !detail.is_empty() {
+                label = label.push(text(detail).size(12).color(GRIS));
+            }
+            let check: Element<'_, Message> = if on { icon(icons::check(), 20.0, style::ROUX_CLAIR).into() } else { space().width(20).into() };
+            button(row![icon(handle, 22.0, color), container(label).width(Length::Fill).clip(true), check].spacing(16).align_y(Alignment::Center))
+                .on_press_maybe(on_press)
+                .padding([10, 14])
+                .width(Length::Fill)
+                .style(style::item(false, 14.0))
+                .into()
+        };
+        let section = |label: &'static str| container(text(label).size(13).font(style::BOLD).color(GRIS)).padding([6, 14]);
+
+        let mut list = column![section(t.devices_here)].spacing(2);
+        if self.outputs.is_empty() {
+            list = list.push(line(icons::speaker(), t.devices_default.to_string(), String::new(), casting.is_none(), None));
+        }
+        for output in &self.outputs {
+            let handle = if output.bluetooth { icons::bluetooth() } else if output.headphones { icons::headphones() } else { icons::speaker() };
+            let on = casting.is_none() && current.as_deref() == Some(output.id.as_str());
+            let detail = if output.bluetooth { "Bluetooth".to_string() } else { String::new() };
+            list = list.push(line(handle, output.name.clone(), detail, on, Some(Message::PickOutput(output.id.clone()))));
+        }
+        list = list.push(container(text(t.devices_bluetooth_hint).size(12).color(GRIS)).padding([4, 14]));
+
+        list = list.push(section(t.devices_wifi));
+        let mut devices = self.cast_devices.clone();
+        if let Some((device, _)) = &casting
+            && !devices.iter().any(|d| d.id == device.id)
+        {
+            devices.insert(0, (*device).clone());
+        }
+        for device in &devices {
+            let here = casting.as_ref().filter(|(d, _)| d.id == device.id);
+            let detail = match here.map(|(_, phase)| phase.clone()) {
+                Some(cast::Phase::Connecting) => t.cast_connecting.to_string(),
+                Some(cast::Phase::Connected) => t.cast_playing.to_string(),
+                _ if device.audio_only => t.cast_sound_only.to_string(),
+                _ => device.model.clone(),
+            };
+            let on_press = if here.is_some() { None } else { Some(Message::CastTo(device.clone())) };
+            list = list.push(line(icons::cast(), device.name.clone(), detail, here.is_some(), on_press));
+        }
+        if devices.is_empty() {
+            list = list.push(container(text(t.cast_searching).size(13).color(GRIS)).padding([8, 14]));
+        }
+        let mut page = column![
+            row![icon(icons::devices(), 22.0, style::ROUX_CLAIR), text(t.devices_title).size(20).font(style::EXTRABOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center),
+            scrollable(list).style(style::scrollbar).height(Length::Shrink)
+        ]
+        .spacing(14);
+        if casting.is_some() {
+            let stop = button(text(t.cast_stop).size(14).font(style::EXTRABOLD)).on_press(Message::StopCast).padding([10, 22]).style(style::pill);
+            page = page.push(row![space::horizontal(), stop]);
+        }
+        page.into()
+    }
+}
+
 fn menu_row(handle: iced::widget::svg::Handle, label: &str, on_press: Message) -> Element<'_, Message> {
     button(row![icon(handle, 22.0, TEXTE), text(label).size(15).font(style::BOLD).color(TEXTE)].spacing(16).align_y(Alignment::Center))
         .on_press(on_press)

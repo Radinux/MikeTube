@@ -19,3 +19,6 @@ base64 = "0.22"
 crc32fast = "1"
 # The account: SAPISIDHASH signs its calls as the YouTube site does
 sha1_smol = "1"
+# Cast: the devices found on the network (mDNS), and their encrypted connection (TLS)
+mdns-sd = "0.23"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

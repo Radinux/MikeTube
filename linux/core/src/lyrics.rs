@@ -212,3 +212,134 @@ mod tests {
         assert_eq!(strip_feat("Avec toi"), "Avec toi");
     }
 }
+
+/// Lyrics translated into the app's language (the Android app's `LyricsTranslator`): a free online translation
+/// service, no key nor account; only the lyrics are sent. It finds their language itself, and a second request
+/// gives the lines of another alphabet in the Latin one (romaji, pinyin…), shown above the translation.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Translation {
+    /// One per line: `None` for an empty line, or nothing changed.
+    pub lines: Vec<Option<String>>,
+    /// One per line, in the Latin alphabet: `None` when the line already is.
+    pub roman: Vec<Option<String>>,
+    /// The language found (`ja`, `en`…).
+    pub source: Option<String>,
+}
+
+impl Translation {
+    /// Already in the asked language: nothing to show.
+    pub fn same_language(&self, target: &str) -> bool {
+        self.source.as_deref().is_some_and(|s| s.split('-').next().unwrap_or(s).eq_ignore_ascii_case(target))
+    }
+}
+
+const TRANSLATE_URL: &str = "https://translate.googleapis.com/translate_a/single";
+
+/// A letter of another alphabet than the Latin one.
+fn foreign(text: &str) -> bool {
+    text.chars().any(|c| c.is_alphabetic() && !matches!(c as u32, 0x41..=0x5A | 0x61..=0x7A | 0xAA | 0xBA | 0xC0..=0x24F | 0x1E00..=0x1EFF))
+}
+
+/// `application/x-www-form-urlencoded`.
+fn form_encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            b' ' => "+".to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// `[[["translated", "original", …], …, [null, null, "target in Latin", "source in Latin"]], null, "ja", …]`: the
+/// translated pieces end to end, the source in the Latin alphabet, the language.
+fn parse_translation(root: &Value) -> (String, Option<String>, Option<String>) {
+    let mut text = String::new();
+    let mut roman: Option<String> = None;
+    for part in root[0].as_array().into_iter().flatten() {
+        match part[0].as_str() {
+            Some(piece) => text.push_str(piece),
+            None => roman = part[3].as_str().filter(|r| !r.is_empty()).map(str::to_string).or(roman),
+        }
+    }
+    let source = root[2].as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    (text, roman, source)
+}
+
+impl Music {
+    /// `lines` translated into `target` (`fr`, `en`…); `None`: offline, or the service didn't answer.
+    pub async fn translate(&self, lines: &[String], target: &str) -> Option<Translation> {
+        // Empty lines (parts without voice) aren't sent
+        let sent: Vec<usize> = (0..lines.len()).filter(|&i| !lines[i].trim().is_empty()).collect();
+        if sent.is_empty() {
+            return Some(Translation { lines: vec![None; lines.len()], roman: vec![None; lines.len()], source: None });
+        }
+        let (text, _, source) = self.translate_text(&sent.iter().map(|&i| lines[i].trim()).collect::<Vec<_>>().join("\n"), "auto", target, false).await?;
+        let mut translated: Vec<String> = text.split('\n').map(str::to_string).collect();
+        // The service keeps the line breaks; else (rare), one line at a time
+        if translated.len() != sent.len() {
+            translated = Vec::new();
+            for &i in &sent {
+                translated.push(self.translate_text(lines[i].trim(), "auto", target, false).await?.0.replace('\n', " "));
+            }
+        }
+        let mut out = Translation { lines: vec![None; lines.len()], roman: vec![None; lines.len()], source };
+        for (k, &i) in sent.iter().enumerate() {
+            let original = lines[i].trim();
+            let t = translated[k].trim();
+            out.lines[i] = (!t.is_empty() && !t.eq_ignore_ascii_case(original)).then(|| t.to_string());
+        }
+        // In the Latin alphabet: the romanization comes as one line, so the lines are sent between "¶"
+        let others: Vec<usize> = sent.iter().copied().filter(|&i| foreign(&lines[i])).collect();
+        if !others.is_empty() && !out.same_language(target) {
+            let from = out.source.clone().unwrap_or_else(|| "auto".into());
+            let joined = others.iter().map(|&i| lines[i].trim().replace('¶', " ")).collect::<Vec<_>>().join(" ¶ ");
+            if let Some((_, Some(roman), _)) = self.translate_text(&joined, &from, target, true).await {
+                let parts: Vec<&str> = roman.split('¶').collect();
+                if parts.len() == others.len() {
+                    for (k, &i) in others.iter().enumerate() {
+                        let r = parts[k].split_whitespace().collect::<Vec<_>>().join(" ");
+                        out.roman[i] = (!r.is_empty() && r != lines[i].trim()).then_some(r);
+                    }
+                }
+            }
+        }
+        Some(out)
+    }
+
+    /// The translated text (or, `roman`, only the source in the Latin alphabet) and the language found.
+    async fn translate_text(&self, text: &str, from: &str, target: &str, roman: bool) -> Option<(String, Option<String>, Option<String>)> {
+        let what = if roman { "rm" } else { "t" };
+        let response = self
+            .http
+            .post(format!("{TRANSLATE_URL}?client=gtx&sl={from}&tl={target}&dt={what}"))
+            .header("Content-Type", "application/x-www-form-urlencoded;charset=utf-8")
+            .header("User-Agent", innertube::web_user_agent())
+            .body(format!("q={}", form_encode(text)))
+            .send()
+            .await
+            .ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        let root: Value = serde_json::from_slice(&response.bytes().await.ok()?).ok()?;
+        Some(parse_translation(&root))
+    }
+}
+
+#[cfg(test)]
+mod translation {
+    use super::*;
+
+    #[test]
+    fn reads_the_answer() {
+        let root = json!([[["Bonjour\n", "こんにちは\n", null, null, 10], ["le monde", "世界", null, null, 10], [null, null, "Bonjour\nle monde", "Kon'nichiwa\nsekai"]], null, "ja"]);
+        let (text, roman, source) = parse_translation(&root);
+        assert_eq!(text, "Bonjour\nle monde");
+        assert_eq!(roman.as_deref(), Some("Kon'nichiwa\nsekai"));
+        assert_eq!(source.as_deref(), Some("ja"));
+        assert!(foreign("世界") && !foreign("Ça déménage") && !foreign("♪ 123"));
+        assert_eq!(form_encode("a b&é"), "a+b%26%C3%A9");
+        assert!(Translation { source: Some("fr-FR".into()), ..Default::default() }.same_language("fr"));
+    }
+}

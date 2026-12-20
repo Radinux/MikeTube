@@ -28,7 +28,8 @@ use iced::{Element, Length, Size, Subscription, Task, Theme};
 use miketune_core::foryou::{self, Suggestions};
 use miketune_core::effects::Preset;
 use miketune_core::music::Sound;
-use miketune_core::{Collection, Heard, Library, Lyrics, Music, Player, PlayerEvent, Recognized, Stream, Track};
+use miketune_core::player::Output;
+use miketune_core::{Collection, Heard, Library, Lyrics, Music, Player, PlayerEvent, Recognized, Stream, Track, Translation, cast};
 
 use style::TEXTE;
 
@@ -103,6 +104,8 @@ pub enum Sheet {
     /// How a playlist is sorted.
     Sort(String),
     Finder(Finder),
+    /// Where the sound goes: this computer's outputs, the Cast devices.
+    Devices,
 }
 
 /// Recognizing the song playing around, step by step (one at a time: the size of `Found` doesn't matter).
@@ -185,6 +188,14 @@ struct App {
     /// the lyrics panel was last scrolled to.
     lyrics: HashMap<String, Option<Lyrics>>,
     lyrics_asked: HashSet<String>,
+    /// The lyrics' translation: on or off (kept), and by song id (`None`: the service didn't answer).
+    translate_on: bool,
+    translations: HashMap<String, Option<Translation>>,
+    translating: HashSet<String>,
+    /// The "Listen on" window: this computer's outputs, and the Cast devices found while it's open.
+    outputs: Vec<Output>,
+    discovery: Option<cast::Discovery>,
+    cast_devices: Vec<cast::CastDevice>,
     lyric_line: Option<usize>,
     mosaics_asked: HashSet<String>,
     to_compose: HashMap<String, Vec<String>>,
@@ -298,6 +309,14 @@ enum Message {
     Lives(String, Result<Vec<Track>, String>),
     Mosaic(String, Option<Vec<u8>>),
     Lyrics(String, Option<Lyrics>),
+    /// The translation button of the lyrics.
+    Translate,
+    /// The "Listen on" window, and its choices.
+    Devices,
+    PickOutput(String),
+    CastTo(cast::CastDevice),
+    StopCast,
+    Translated(String, Option<Translation>),
     /// A lyrics line was clicked: there, in ms.
     SeekLine(u64),
     Recognize,
@@ -333,6 +352,7 @@ impl App {
         let mut error = None;
         let music = Music::new().map_err(|e| error = Some(e)).ok();
         let player = Player::new().map_err(|e| error = Some(e)).ok();
+        let library = Library::open();
         let mut app = App {
             music,
             player,
@@ -360,11 +380,17 @@ impl App {
             mosaics: HashMap::new(),
             lyrics: HashMap::new(),
             lyrics_asked: HashSet::new(),
+            translate_on: library.translate_lyrics(),
+            translations: HashMap::new(),
+            translating: HashSet::new(),
+            outputs: Vec::new(),
+            discovery: None,
+            cast_devices: Vec::new(),
             lyric_line: None,
             mosaics_asked: HashSet::new(),
             to_compose: HashMap::new(),
             requested: HashSet::new(),
-            library: Library::open(),
+            library,
             suggestions: Suggestions::default(),
             suggested_for: None,
             suggesting: false,
@@ -531,7 +557,39 @@ impl App {
             Message::Lyrics(id, lyrics) => {
                 self.lyrics.insert(id, lyrics.filter(|l| !l.is_empty()));
                 self.lyric_line = None;
-                return self.follow_lyrics();
+                return Task::batch([self.follow_lyrics(), self.translate_lyrics()]);
+            }
+            Message::Translate => {
+                self.translate_on = !self.translate_on;
+                self.library.set_translate_lyrics(self.translate_on);
+                return self.translate_lyrics();
+            }
+            Message::Devices => {
+                self.outputs = self.player.as_ref().map(|p| p.outputs()).unwrap_or_default();
+                self.discovery = cast::Discovery::start();
+                self.cast_devices.clear();
+                self.sheet = Some(Sheet::Devices);
+            }
+            Message::PickOutput(id) => {
+                if let Some(player) = &mut self.player {
+                    player.stop_cast();
+                    player.set_output(&id);
+                }
+            }
+            Message::CastTo(device) => {
+                if let Some(player) = &mut self.player {
+                    player.cast_to(device);
+                }
+            }
+            Message::StopCast => {
+                if let Some(player) = &mut self.player {
+                    player.stop_cast();
+                    player.set_volume(self.volume as f64);
+                }
+            }
+            Message::Translated(id, translation) => {
+                self.translating.remove(&id);
+                self.translations.insert(id, translation);
             }
             Message::SeekLine(ms) => {
                 self.seek_to(ms as f64 / 1000.0);
@@ -941,6 +999,9 @@ impl App {
                     self.frame = frame::Look::load();
                 }
                 let live = self.current().is_some_and(|t| t.live);
+                if let Some(discovery) = &self.discovery {
+                    self.cast_devices = discovery.devices();
+                }
                 let Some(player) = &mut self.player else { return Task::none() };
                 let events = player.poll();
                 self.position = player.position();
@@ -973,6 +1034,12 @@ impl App {
                         PlayerEvent::Error(e) => {
                             self.loading = false;
                             self.error = Some(e);
+                        }
+                        PlayerEvent::CastLost => {
+                            self.error = Some(i18n::texts().cast_lost.to_string());
+                            if let Some(player) = &self.player {
+                                player.set_volume(self.volume as f64);
+                            }
                         }
                     }
                 }
@@ -1032,6 +1099,7 @@ impl App {
         self.duration = track.duration.unwrap_or(0) as f64;
         if let Some(player) = &mut self.player {
             player.stop();
+            player.describe(cast::Meta { title: track.title.clone(), artist: track.artists.clone(), image: track.cover.clone().or_else(|| track.thumbnail.clone()) });
         }
         let request = self.request;
         self.lyric_line = None;
@@ -1051,7 +1119,28 @@ impl App {
             Some(url) => Task::perform(async move { music.image(&url).await }, move |r| Message::Backdrop(request, r)),
             None => Task::none(),
         };
-        Task::batch([stream, cover, lyrics])
+        Task::batch([stream, cover, lyrics, self.translate_lyrics()])
+    }
+
+    /// The playing song's lyrics translated, when the button is on (once per song; again after a failure when the
+    /// button is pressed again).
+    fn translate_lyrics(&mut self) -> Task<Message> {
+        let Some(music) = self.music.clone() else { return Task::none() };
+        let Some(track) = self.current() else { return Task::none() };
+        let id = track.id.clone();
+        let Some(Some(lyrics)) = self.lyrics.get(&id) else { return Task::none() };
+        if !self.translate_on || self.translating.contains(&id) || self.translations.get(&id).is_some_and(Option::is_some) {
+            return Task::none();
+        }
+        let lines: Vec<String> = if lyrics.synced.is_empty() {
+            lyrics.plain.as_deref().unwrap_or_default().lines().map(str::to_string).collect()
+        } else {
+            lyrics.synced.iter().map(|l| l.text.clone()).collect()
+        };
+        // (a failure is kept as `None`: pressing the button again tries again)
+        self.translating.insert(id.clone());
+        let target = i18n::language();
+        Task::perform(async move { music.translate(&lines, target).await }, move |t| Message::Translated(id.clone(), t))
     }
 
     /// Plays `track` then its radio.
@@ -1090,6 +1179,7 @@ impl App {
         if let Some(stop) = self.listening.take() {
             stop.store(true, Ordering::Relaxed);
         }
+        self.discovery = None;
         if matches!(self.sheet.take(), Some(Sheet::Finder(_)))
             && std::mem::take(&mut self.resume)
             && !self.playing()

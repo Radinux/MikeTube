@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the lyrics' Translate button (as on Android: each line in the Latin alphabet when it's
+  written in another one, then translated into the app's language; the choice is kept), and "Listen on" (the
+  Devices button of the player bar and the open player): this computer's sound outputs, a Bluetooth headset among
+  them once paired, switched while playing, and the Cast devices of the network, as the Android app casts (without
+  Google's services; the stream is served by the computer).
 - [x] MikeTune for Linux, Flatpak: the YouTube account works there too (read-only access to the web browsers'
   profiles; yt-dlp imported from the bundled program), and the speed effects (Slowed, Sped Up, Nightcore, Lo-Fi)
   get their GStreamer element, built in the Flatpak.

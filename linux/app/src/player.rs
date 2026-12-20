@@ -113,10 +113,17 @@ impl App {
             left = left.push(progress);
         }
         left = left.push(transport);
-        // What the sound is, as on the phone (under the buttons)
-        if let Some(sound) = &self.sound {
-            left = left.push(container(text(sound.line()).size(12).font(style::BOLD).color(BRUME)).padding(Padding { top: 6.0, ..Padding::ZERO }));
-        }
+        // What the sound is, as on the phone (under the buttons), and where it plays
+        let t = i18n::texts();
+        let casting = self.player.as_ref().and_then(|p| p.casting()).map(|(d, _)| d.name.clone());
+        let away = casting.is_some();
+        let place = casting.unwrap_or_else(|| t.devices.to_string());
+        let devices = button(row![icon(if away { icons::cast() } else { icons::devices() }, 16.0, if away { style::ROUX_CLAIR } else { BRUME }), text(place).size(12).font(style::BOLD).color(if away { style::ROUX_CLAIR } else { BRUME })].spacing(6).align_y(Alignment::Center))
+            .on_press(Message::Devices)
+            .padding([6, 12])
+            .style(style::capsule(false));
+        let sound = self.sound.as_ref().map(|s| s.line()).unwrap_or_default();
+        left = left.push(row![text(sound).size(12).font(style::BOLD).color(BRUME), space::horizontal(), devices].align_y(Alignment::Center).padding(Padding { top: 6.0, ..Padding::ZERO }));
         left.height(Length::Fill).align_x(Alignment::Center)
     }
 
@@ -128,31 +135,75 @@ impl App {
             Some(None) => return empty_cat(t.lyrics_none, t.lyrics_none_text),
             Some(Some(lyrics)) => lyrics,
         };
-        if lyrics.synced.is_empty() {
-            let body = match &lyrics.plain {
-                Some(plain) => plain.as_str(),
-                None => return empty_cat(t.instrumental, ""),
-            };
-            return scrollable(container(text(body).size(19).font(style::BOLD).color(TEXTE).line_height(1.5)).padding([24, 28]).width(Length::Fill))
-                .style(style::scrollbar)
-                .height(Length::Fill)
-                .into();
+        if lyrics.synced.is_empty() && lyrics.plain.is_none() {
+            return empty_cat(t.instrumental, "");
         }
-        let playing = lyrics.line_at((self.position * 1000.0) as u64);
-        let mut lines = column![Space::new().height(LYRICS_MARGIN)].spacing(4).padding([0, 14]);
-        for (i, line) in lyrics.synced.iter().enumerate() {
-            let active = Some(i) == playing;
-            let color = match playing {
-                Some(p) if i == p => TEXTE,
-                Some(p) if i < p => style::alpha(TEXTE, 0.45),
-                _ => style::alpha(TEXTE, 0.75),
-            };
-            let words = if line.text.is_empty() { "♪" } else { line.text.as_str() };
-            let label = text(words).size(if active { 26 } else { 21 }).font(if active { style::EXTRABOLD } else { style::BOLD }).color(color).line_height(1.3);
-            lines = lines.push(button(label).on_press(Message::SeekLine(line.ms)).padding([8, 14]).width(Length::Fill).style(style::item(false, 14.0)));
-        }
-        lines = lines.push(Space::new().height(LYRICS_MARGIN));
-        scrollable(lines).id(LYRICS).style(style::scrollbar).height(Length::Fill).into()
+        // The translation (the Android app's button): under each line, in the Latin alphabet then translated; none
+        // when the lyrics already are in the app's language
+        let answer = self.translations.get(&now.id).filter(|_| self.translate_on);
+        let translation = answer.and_then(Option::as_ref).filter(|tr| !tr.same_language(i18n::language()));
+        let extra = |i: usize, color: iced::Color, size: u32| -> Option<Element<'_, Message>> {
+            let tr = translation?;
+            let mut under = column![].spacing(2);
+            let mut any = false;
+            for (line, italic) in [(tr.roman.get(i), true), (tr.lines.get(i), false)] {
+                if let Some(Some(words)) = line {
+                    any = true;
+                    let font = if italic { iced::Font { style: iced::font::Style::Italic, ..style::BOLD } } else { style::BOLD };
+                    under = under.push(text(words.as_str()).size(size).font(font).color(color).line_height(1.25));
+                }
+            }
+            any.then(|| under.into())
+        };
+        let status = if !self.translate_on {
+            ""
+        } else if self.translating.contains(&now.id) {
+            t.translating
+        } else if answer == Some(&None) {
+            t.translate_failed
+        } else {
+            ""
+        };
+        let on = self.translate_on;
+        let toggle = button(row![icon(icons::translate(), 18.0, if on { style::ENCRE } else { TEXTE }), text(t.translate).size(14).font(style::BOLD)].spacing(8).align_y(Alignment::Center))
+            .on_press(Message::Translate)
+            .padding([8, 16])
+            .style(style::capsule(on));
+        let bar = row![toggle, text(status).size(13).color(GRIS)].spacing(12).align_y(Alignment::Center).padding([10, 22]);
+
+        let body: Element<'_, Message> = if lyrics.synced.is_empty() {
+            let plain = lyrics.plain.as_deref().unwrap_or_default();
+            let mut lines = column![].spacing(6).padding([16, 28]).width(Length::Fill);
+            for (i, line) in plain.lines().enumerate() {
+                let mut one = column![text(line).size(19).font(style::BOLD).color(TEXTE).line_height(1.4)].spacing(2);
+                if let Some(under) = extra(i, style::alpha(style::ROUX_CLAIR, 0.75), 14) {
+                    one = one.push(under);
+                }
+                lines = lines.push(one);
+            }
+            scrollable(lines).style(style::scrollbar).height(Length::Fill).into()
+        } else {
+            let playing = lyrics.line_at((self.position * 1000.0) as u64);
+            let mut lines = column![Space::new().height(LYRICS_MARGIN)].spacing(4).padding([0, 14]);
+            for (i, line) in lyrics.synced.iter().enumerate() {
+                let active = Some(i) == playing;
+                let color = match playing {
+                    Some(p) if i == p => TEXTE,
+                    Some(p) if i < p => style::alpha(TEXTE, 0.45),
+                    _ => style::alpha(TEXTE, 0.75),
+                };
+                let words = if line.text.is_empty() { "♪" } else { line.text.as_str() };
+                let label = text(words).size(if active { 26 } else { 21 }).font(if active { style::EXTRABOLD } else { style::BOLD }).color(color).line_height(1.3);
+                let mut one = column![label].spacing(3);
+                if let Some(under) = extra(i, style::alpha(color, color.a * 0.6), if active { 16 } else { 15 }) {
+                    one = one.push(under);
+                }
+                lines = lines.push(button(one).on_press(Message::SeekLine(line.ms)).padding([8, 14]).width(Length::Fill).style(style::item(false, 14.0)));
+            }
+            lines = lines.push(Space::new().height(LYRICS_MARGIN));
+            scrollable(lines).id(LYRICS).style(style::scrollbar).height(Length::Fill).into()
+        };
+        column![bar, body].height(Length::Fill).into()
     }
 
     /// The audio effects: a click for this song, the pin for every song.

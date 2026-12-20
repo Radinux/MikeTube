@@ -315,6 +315,16 @@ impl Library {
         let _ = self.writer.send((self.dir.join("radio.json"), "ambiance", id.to_string()));
     }
 
+    /// The lyrics' translation button, kept (`paroles.json` › `traduire`).
+    pub fn translate_lyrics(&self) -> bool {
+        let prefs: Option<Value> = std::fs::read(self.dir.join("paroles.json")).ok().and_then(|b| serde_json::from_slice(&b).ok());
+        prefs.and_then(|p| p.get("traduire")?.get("v")?.as_str().map(|v| v == "true")).unwrap_or(false)
+    }
+
+    pub fn set_translate_lyrics(&self, on: bool) {
+        let _ = self.writer.send((self.dir.join("paroles.json"), "traduire", on.to_string()));
+    }
+
     pub fn pinned_first(&self) -> Vec<&Playlist> {
         let mut list: Vec<&Playlist> = self.playlists.iter().collect();
         list.sort_by_key(|p| !p.pinned);

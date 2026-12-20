@@ -9,6 +9,7 @@ use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app as gst_app;
 
+use crate::cast::{self, CastDevice, Meta, Phase};
 use crate::effects::{Preset, Processor, Shared};
 use crate::music::Stream;
 
@@ -18,6 +19,18 @@ pub enum PlayerEvent {
     /// The track played to its end.
     Ended,
     Error(String),
+    /// The Cast device was lost or taken by another app: the song goes on here.
+    CastLost,
+}
+
+/// A sound output of this computer (speakers, headphones, a Bluetooth headset…).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Output {
+    /// The sound server's name for it.
+    pub id: String,
+    pub name: String,
+    pub bluetooth: bool,
+    pub headphones: bool,
 }
 
 pub struct Player {
@@ -36,6 +49,14 @@ pub struct Player {
     live: bool,
     /// A flush caused by a speed change: the effects keep their tails and their fade.
     gliding: Arc<AtomicBool>,
+    /// The sound server's sink (`pulsesink`, also through PipeWire): its device can change while playing.
+    sink: Option<gst::Element>,
+    /// The stream loaded, what the Cast device shows of it, and the session when casting.
+    stream: Option<Stream>,
+    meta: Meta,
+    cast: Option<cast::Session>,
+    /// Where to go once the song is ready (coming back from a Cast device).
+    resume_at: Option<f64>,
 }
 
 /// The audio filter: stereo float frames through the effects ([`Processor`]), then the speed (`pitch`).
@@ -122,11 +143,32 @@ impl Player {
             feed(&appsrc, stream);
             None
         });
-        Ok(Player { playbin, playing: false, source, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding })
+        // The sound server's own sink when there is one: the output can then be picked (and changed while playing)
+        let sink = gst::ElementFactory::make("pulsesink").build().ok();
+        if let Some(sink) = &sink {
+            playbin.set_property("audio-sink", sink);
+        }
+        Ok(Player { playbin, playing: false, source, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding, sink, stream: None, meta: Meta::default(), cast: None, resume_at: None })
     }
 
-    /// Plays `stream` from the start, replacing what was playing.
+    /// What the Cast device shows of the next song (title, artist, cover).
+    pub fn describe(&mut self, meta: Meta) {
+        self.meta = meta;
+    }
+
+    /// Plays `stream` from the start, replacing what was playing (on the Cast device when casting).
     pub fn load(&mut self, stream: Stream) {
+        self.stream = Some(stream.clone());
+        self.resume_at = None;
+        if let Some(session) = &self.cast {
+            session.load(&stream, &self.meta, 0.0, true);
+            self.live = stream.live;
+            return;
+        }
+        self.load_here(stream);
+    }
+
+    fn load_here(&mut self, stream: Stream) {
         let _ = self.playbin.set_state(gst::State::Null);
         // A new song starts at speed 1; the preset's speed comes back once it's ready (`poll`)
         self.applied = 1.0;
@@ -152,10 +194,17 @@ impl Player {
     }
 
     pub fn is_playing(&self) -> bool {
-        self.playing
+        match &self.cast {
+            Some(session) => session.is_playing(),
+            None => self.playing,
+        }
     }
 
     pub fn set_playing(&mut self, playing: bool) {
+        if let Some(session) = &self.cast {
+            session.set_playing(playing);
+            return;
+        }
         let state = if playing { gst::State::Playing } else { gst::State::Paused };
         if self.playbin.set_state(state).is_ok() {
             self.playing = playing;
@@ -163,20 +212,30 @@ impl Player {
     }
 
     pub fn toggle(&mut self) {
-        self.set_playing(!self.playing);
+        self.set_playing(!self.is_playing());
     }
 
     /// Position in seconds.
     pub fn position(&self) -> f64 {
+        if let Some(session) = &self.cast {
+            return session.position();
+        }
         self.playbin.query_position::<gst::ClockTime>().map(|t| t.mseconds() as f64 / 1000.0).unwrap_or(0.0)
     }
 
     /// Duration in seconds, once known (`pitch` answers it in played time: back to the song's).
     pub fn duration(&self) -> Option<f64> {
+        if let Some(session) = &self.cast {
+            return session.duration();
+        }
         self.playbin.query_duration::<gst::ClockTime>().map(|t| t.mseconds() as f64 / 1000.0 * self.applied)
     }
 
     pub fn seek(&self, seconds: f64) {
+        if let Some(session) = &self.cast {
+            session.seek(seconds.max(0.0));
+            return;
+        }
         let target = gst::ClockTime::from_mseconds((seconds.max(0.0) * 1000.0) as u64);
         // (with the rate in force: a plain seek would bring the speed back to 1)
         let _ = self.playbin.seek(self.applied, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, target, gst::SeekType::None, gst::ClockTime::NONE);
@@ -220,6 +279,10 @@ impl Player {
 
     /// Volume from 0 to 1 (cubic, as the ear hears it).
     pub fn set_volume(&self, volume: f64) {
+        if let Some(session) = &self.cast {
+            session.set_volume(volume);
+            return;
+        }
         let v = volume.clamp(0.0, 1.0);
         self.playbin.set_property("volume", v * v * v);
     }
@@ -227,6 +290,19 @@ impl Player {
     /// Messages from GStreamer since the last call (end of track, errors).
     pub fn poll(&mut self) -> Vec<PlayerEvent> {
         let mut events = Vec::new();
+        if let Some(session) = &self.cast {
+            if session.take_ended() {
+                events.push(PlayerEvent::Ended);
+            }
+            if let Some(e) = session.take_error() {
+                events.push(PlayerEvent::Error(e));
+            }
+            if matches!(session.phase(), Phase::Failed(_) | Phase::Closed) {
+                self.stop_cast();
+                events.push(PlayerEvent::CastLost);
+            }
+            return events;
+        }
         let Some(bus) = self.playbin.bus() else { return events };
         while let Some(message) = bus.pop() {
             match message.view() {
@@ -246,7 +322,90 @@ impl Player {
         if settled && self.speed != self.applied {
             self.apply_speed();
         }
+        if settled && let Some(at) = self.resume_at.take() {
+            self.seek(at);
+        }
         events
+    }
+
+    // ------------------------------------------------------------------ outputs
+
+    /// This computer's sound outputs (none without the sound server's sink).
+    pub fn outputs(&self) -> Vec<Output> {
+        if self.sink.is_none() {
+            return Vec::new();
+        }
+        let Some(provider) = gst::DeviceProviderFactory::by_name("pulsedeviceprovider") else { return Vec::new() };
+        let mut list: Vec<Output> = provider
+            .devices()
+            .iter()
+            .filter(|d| d.device_class() == "Audio/Sink")
+            .filter_map(|device| {
+                let element = device.create_element(None).ok()?;
+                let id = element.property::<Option<String>>("device")?;
+                let properties = device.properties();
+                let text = |key: &str| properties.as_ref().and_then(|p| p.get::<String>(key).ok()).unwrap_or_default();
+                let bluetooth = text("device.bus") == "bluetooth" || id.starts_with("bluez");
+                let form = text("device.form_factor");
+                let headphones = matches!(form.as_str(), "headphone" | "headset" | "hands-free") || text("device.icon_name").contains("headphone") || text("device.icon_name").contains("headset");
+                Some(Output { id, name: device.display_name().to_string(), bluetooth, headphones })
+            })
+            .collect();
+        list.sort_by_key(|o| (!o.bluetooth, o.name.to_lowercase()));
+        list
+    }
+
+    /// The output playing now (known once the sound runs).
+    pub fn output(&self) -> Option<String> {
+        self.sink.as_ref()?.property::<Option<String>>("current-device")
+    }
+
+    /// Sends the sound to `id`, at once.
+    pub fn set_output(&self, id: &str) {
+        if let Some(sink) = &self.sink {
+            sink.set_property("device", id);
+        }
+    }
+
+    // ------------------------------------------------------------------ Cast
+
+    /// The device being cast to, and how it goes.
+    pub fn casting(&self) -> Option<(&CastDevice, Phase)> {
+        self.cast.as_ref().map(|s| (&s.device, s.phase()))
+    }
+
+    /// Sends what plays to `device`, from where it is; the sound stops here.
+    pub fn cast_to(&mut self, device: CastDevice) {
+        let (at, playing) = (self.position(), self.is_playing());
+        self.stop_cast_quietly();
+        let _ = self.playbin.set_state(gst::State::Paused);
+        self.playing = false;
+        let session = cast::Session::start(device);
+        if let Some(stream) = &self.stream {
+            session.load(stream, &self.meta, if stream.live { 0.0 } else { at }, playing);
+        }
+        self.cast = Some(session);
+    }
+
+    /// Back on this computer, where the device was.
+    pub fn stop_cast(&mut self) {
+        let Some(session) = self.cast.take() else { return };
+        let (at, playing) = (session.position(), session.is_playing());
+        drop(session);
+        if let Some(stream) = self.stream.clone() {
+            let live = stream.live;
+            self.load_here(stream);
+            if !live && at > 1.0 {
+                self.resume_at = Some(at);
+            }
+            if !playing {
+                self.set_playing(false);
+            }
+        }
+    }
+
+    fn stop_cast_quietly(&mut self) {
+        self.cast = None;
     }
 }
 
@@ -262,10 +421,10 @@ const CHUNK: u64 = 512 * 1024;
 /// Reads a stream by bounded byte ranges, from a position GStreamer can move (seeking). The demuxer
 /// asks for small pieces and jumps around (often a little backwards): the stream is cut into aligned
 /// [`CHUNK`]s and the last few downloaded are kept.
-struct RangeReader {
+pub(crate) struct RangeReader {
     http: ureq::Agent,
     stream: Stream,
-    offset: u64,
+    pub(crate) offset: u64,
     /// Downloaded chunks (by index = offset / CHUNK), most recently used last.
     cache: Vec<(u64, Vec<u8>)>,
 }
@@ -274,9 +433,13 @@ struct RangeReader {
 const CACHED_CHUNKS: usize = 4;
 
 impl RangeReader {
+    pub(crate) fn new(stream: Stream) -> RangeReader {
+        RangeReader { http: agent_for(&stream.url), stream, offset: 0, cache: Vec::new() }
+    }
+
     /// The next `want` bytes (fewer only at the end of the stream), or `None` at the end. A short piece
     /// anywhere else would be taken for the end of the file by the demuxer.
-    fn next(&mut self, want: usize) -> Result<Option<Vec<u8>>, String> {
+    pub(crate) fn next(&mut self, want: usize) -> Result<Option<Vec<u8>>, String> {
         if self.offset >= self.stream.size {
             return Ok(None);
         }
@@ -362,7 +525,7 @@ fn feed(appsrc: &gst_app::AppSrc, stream: Stream) {
     appsrc.set_stream_type(gst_app::AppStreamType::RandomAccess);
     appsrc.set_size(stream.size as i64);
     appsrc.set_format(gst::Format::Bytes);
-    let reader = Arc::new(Mutex::new(RangeReader { http: agent_for(&stream.url), stream, offset: 0, cache: Vec::new() }));
+    let reader = Arc::new(Mutex::new(RangeReader::new(stream)));
     let seek_reader = reader.clone();
     appsrc.set_callbacks(
         gst_app::AppSrcCallbacks::builder()

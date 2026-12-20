@@ -105,6 +105,21 @@ pub struct Texts {
     pub yt_switch_wait: &'static str,
     pub yt_pick: &'static str,
     pub yt_pick_text: &'static str,
+    pub translate: &'static str,
+    pub translating: &'static str,
+    pub translate_failed: &'static str,
+    pub devices: &'static str,
+    pub devices_title: &'static str,
+    pub devices_here: &'static str,
+    pub devices_bluetooth_hint: &'static str,
+    pub devices_default: &'static str,
+    pub devices_wifi: &'static str,
+    pub cast_searching: &'static str,
+    pub cast_connecting: &'static str,
+    pub cast_playing: &'static str,
+    pub cast_stop: &'static str,
+    pub cast_sound_only: &'static str,
+    pub cast_lost: &'static str,
     pub play_next: &'static str,
     pub queue_add: &'static str,
     pub mix_start: &'static str,
@@ -235,6 +250,21 @@ const EN: Texts = Texts {
     yt_switch_wait: "Wait for the sync to end to change account.",
     yt_pick: "Which account?",
     yt_pick_text: "Several accounts are signed in your web browser: MikeTune uses the one you pick (you can change it later).",
+    translate: "Translate",
+    translating: "Translating…",
+    translate_failed: "No translation (offline?)",
+    devices: "Devices",
+    devices_title: "Listen on",
+    devices_here: "On this computer",
+    devices_bluetooth_hint: "A Bluetooth headset paired in the system settings shows up here",
+    devices_default: "System output",
+    devices_wifi: "On the network",
+    cast_searching: "Looking for devices on the network…",
+    cast_connecting: "Connecting…",
+    cast_playing: "Playing here",
+    cast_stop: "Stop casting",
+    cast_sound_only: "sound only",
+    cast_lost: "Lost the connection to the Cast device",
     play_next: "Play next",
     queue_add: "Add to queue",
     mix_start: "Start a mix from this track",
@@ -365,6 +395,21 @@ const FR: Texts = Texts {
     yt_switch_wait: "Attends la fin de la synchro pour changer de compte.",
     yt_pick: "Quel compte ?",
     yt_pick_text: "Plusieurs comptes sont connectés dans ton navigateur web : MikeTune utilise celui que tu choisis (tu pourras changer ensuite).",
+    translate: "Traduire",
+    translating: "Traduction…",
+    translate_failed: "Pas de traduction (hors ligne ?)",
+    devices: "Appareils",
+    devices_title: "Écouter sur",
+    devices_here: "Sur cet ordinateur",
+    devices_bluetooth_hint: "Un casque Bluetooth jumelé dans les réglages du système apparaît ici",
+    devices_default: "Sortie du système",
+    devices_wifi: "Sur le réseau",
+    cast_searching: "Recherche des appareils sur le réseau…",
+    cast_connecting: "Connexion…",
+    cast_playing: "Lecture ici",
+    cast_stop: "Arrêter de caster",
+    cast_sound_only: "son seulement",
+    cast_lost: "Connexion à l'appareil Cast perdue",
     play_next: "Lire ensuite",
     queue_add: "Ajouter à la file",
     mix_start: "Lancer un mix à partir de ce morceau",
@@ -393,8 +438,13 @@ const FR: Texts = Texts {
 };
 
 pub fn texts() -> &'static Texts {
+    if language() == "fr" { &FR } else { &EN }
+}
+
+/// The app's language: `fr` or `en` (the lyrics are translated into it).
+pub fn language() -> &'static str {
     let lang = std::env::var("LC_ALL").ok().filter(|v| !v.is_empty()).or_else(|| std::env::var("LANG").ok()).unwrap_or_default();
-    if lang.starts_with("fr") { &FR } else { &EN }
+    if lang.starts_with("fr") { "fr" } else { "en" }
 }
 
 /// An audio effect's name and what it sounds like.

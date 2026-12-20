@@ -2104,6 +2104,26 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   reads first comes empty now, and its fetch `unwrap`s on a 302). The sync runs in a `tokio::spawn` (a panic = an
   error) and returns `Synced { changes, error }`: each part saves its bases, so its changes are applied even when a
   later part fails.
+- **Lyrics translation** (`core/src/lyrics.rs` › `Music::translate`, `app/src/player.rs` › `lyrics_view`): the
+  Android app's `LyricsTranslator` service (`translate_a/single`, `client=gtx`, no key), the non-empty lines in one
+  request (`dt=t`), the language found in `[2]`. The romanization (`dt=rm`) comes back as ONE line with the breaks
+  removed, so a second request sends only the lines of another alphabet joined by " ¶ " (kept through it) and cuts
+  the answer there. Nothing shown when the lyrics are already in the app's language (`same_language`). Genius's
+  human translations (Android 4.2.3) aren't ported. Button kept in `paroles.json` › `traduire`.
+- **Sound outputs** (`core/src/player.rs` › `outputs` / `set_output`): the playbin's `audio-sink` is `pulsesink`
+  (also through PipeWire's Pulse server, and the Flatpak's `--socket=pulseaudio`): its `device` moves the stream
+  live, `current-device` tells where it plays. Listed through `pulsedeviceprovider` directly (the device monitor
+  hides it behind the PipeWire provider, whose `pipewiresink` can't move live). Setting `device` back to none
+  doesn't return to the default: there is no "automatic" entry, the current one is ticked.
+- **Cast** (`core/src/cast.rs`, a port of `cast/Cast.kt`, `CastChannel.kt`, `CastServer.kt`): mDNS through
+  `mdns-sd` (`_googlecast._tcp`, TXT `fn` / `md` / `ca` bit 0 = video), only while the window is open; CASTV2 over
+  rustls (ring) with a verifier that skips the device's certificate chain but checks the handshake signatures; one
+  thread per session (100 ms socket reads, commands from a channel, PING and GET_STATUS every 5 s). The stream is
+  served by a small HTTP server on this computer (ranges, CORS, the last published stream only) reading through
+  the player's own `RangeReader` (YouTube only answers `&range=` requests); WebM for Opus, MP4 for AAC; a live's
+  HLS playlist goes to the device as it is. The `Player` routes play/pause/seek/position/volume/end of song to
+  the session while casting, so the app's code doesn't change; `stop_cast` reloads the stream here at the device's
+  position (`resume_at`, applied once the pipeline settles). A lost session gives `PlayerEvent::CastLost`.
 - **Erasing data** (`app/src/account.rs` › `clear`, `Library::clear_history` / `clear_all`): two clicks (the first
   arms the button). "All" also deletes `account_sync.json` (`account::forget_sync`): with the sync's bases kept, the
   empty library would read as "everything was removed" and be sent to the account; without them the next sync is a

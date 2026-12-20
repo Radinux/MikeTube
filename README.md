@@ -72,7 +72,7 @@ window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`)
 So far: the Android app's wide layout (sidebar, player bar, open player) in frosted glass (the player bar tinted by the cover),
 search with suggestions, Home (For you, your mixes, recently played, your library), favorites and playlists (same
 file format as the Android app; add songs from suggestions, edit, sort), album and artist pages, synced lyrics (YouTube Music, LRCLIB), song recognition from the microphone (into "Found
-songs"), moods with live radios, the phone's 17 audio effects (Slowed + Reverb, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), and an optional YouTube account (the one of your web browser) synced
+songs"), moods with live radios, lyrics translation, sound outputs (Bluetooth included) and Cast, the phone's 17 audio effects (Slowed + Reverb, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), and an optional YouTube account (the one of your web browser) synced
 both ways with your favorites, playlists and albums.
 
 Ready-made Flatpak: `MikeTune-linux-<version>.flatpak` in the MikeTune releases (tags `linux-v…`), installed with

@@ -58,6 +58,13 @@ icons! {
     chevron_left = stroke("M15 6l-6 6 6 6");
     close = stroke("M6 6l12 12M18 6L6 18");
     sort = stroke("M4 7h16 M4 12h11 M4 17h6");
+    // The devices (as on Android): Cast, a Bluetooth headset, headphones, the "Listen on" button
+    cast = stroke("M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6 M2 12a8 8 0 0 1 8 8 M2 16a4 4 0 0 1 4 4 M2 20h.01");
+    bluetooth = stroke("M7 7.5l10 9-5 4.5V3l5 4.5-10 9");
+    headphones = stroke("M4 15v-3a8 8 0 0 1 16 0v3 M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5z M20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5z");
+    devices = stroke("M3 6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M7 16.5h.01 M14 8a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z M15.75 15.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0 M17.5 9.5h.01");
+    // Lucide "languages" (ISC license), as on Android
+    translate = stroke("M5 8l6 6 M4 14l6-6 2-3 M2 5h12 M7 2h1 M22 22l-5-10-5 10 M14 18h6");
     trash = stroke("M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3");
     pin = stroke("M9 4h6l-1 5 3 3v2H7v-2l3-3z M12 14v6");
     pencil = stroke("M4 20h4L19 9l-4-4L4 16v4z M13.5 6.5l4 4");
