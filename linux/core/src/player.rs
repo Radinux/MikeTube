@@ -51,6 +51,8 @@ pub struct Player {
     gliding: Arc<AtomicBool>,
     /// The sound server's sink (`pulsesink`, also through PipeWire): its device can change while playing.
     sink: Option<gst::Element>,
+    /// Our own volume, in the audio filter (see [`Player::set_volume`]).
+    volume: gst::Element,
     /// The stream loaded, what the Cast device shows of it, and the session when casting.
     stream: Option<Stream>,
     meta: Meta,
@@ -59,17 +61,20 @@ pub struct Player {
     resume_at: Option<f64>,
 }
 
-/// The audio filter: stereo float frames through the effects ([`Processor`]), then the speed (`pitch`).
-fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::Element, Option<gst::Element>), String> {
+/// The audio filter: stereo float frames through the effects ([`Processor`]), then the speed (`pitch`), then the
+/// volume.
+fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::Element, Option<gst::Element>, gst::Element), String> {
     let make = |name: &str| gst::ElementFactory::make(name).build().map_err(|e| e.to_string());
     let bin = gst::Bin::new();
     let convert = make("audioconvert")?;
     let caps = gst::Caps::builder("audio/x-raw").field("format", "F32LE").field("channels", 2).field("layout", "interleaved").build();
     let filter = gst::ElementFactory::make("capsfilter").property("caps", &caps).build().map_err(|e| e.to_string())?;
     let pitch = gst::ElementFactory::make("pitch").build().ok();
+    let volume = make("volume")?;
     let out = make("audioconvert")?;
     let mut chain = vec![convert.clone(), filter.clone()];
     chain.extend(pitch.clone());
+    chain.push(volume.clone());
     chain.push(out.clone());
     bin.add_many(&chain).map_err(|e| e.to_string())?;
     gst::Element::link_many(&chain).map_err(|e| e.to_string())?;
@@ -119,7 +124,7 @@ fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::
         }
         gst::PadProbeReturn::Ok
     });
-    Ok((bin.upcast(), pitch))
+    Ok((bin.upcast(), pitch, volume))
 }
 
 impl Player {
@@ -131,7 +136,7 @@ impl Player {
         playbin.set_property("video-sink", &fakesink);
         let effects = Arc::new(Shared::default());
         let gliding = Arc::new(AtomicBool::new(false));
-        let (filter, pitch) = audio_filter(effects.clone(), gliding.clone())?;
+        let (filter, pitch, volume) = audio_filter(effects.clone(), gliding.clone())?;
         playbin.set_property("audio-filter", &filter);
         let source: Arc<Mutex<Option<Stream>>> = Arc::new(Mutex::new(None));
         let pending = source.clone();
@@ -146,9 +151,11 @@ impl Player {
         // The sound server's own sink when there is one: the output can then be picked (and changed while playing)
         let sink = gst::ElementFactory::make("pulsesink").build().ok();
         if let Some(sink) = &sink {
+            // The sound server's own volume stays full (it may have kept a lower one for this app): see set_volume
+            sink.set_property("volume", 1.0f64);
             playbin.set_property("audio-sink", sink);
         }
-        Ok(Player { playbin, playing: false, source, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding, sink, stream: None, meta: Meta::default(), cast: None, resume_at: None })
+        Ok(Player { playbin, playing: false, source, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding, sink, volume, stream: None, meta: Meta::default(), cast: None, resume_at: None })
     }
 
     /// What the Cast device shows of the next song (title, artist, cover).
@@ -277,14 +284,16 @@ impl Player {
         }
     }
 
-    /// Volume from 0 to 1 (cubic, as the ear hears it).
+    /// Volume from 0 to 1 (cubic, as the ear hears it). Applied to the sound before the output, not by the sound
+    /// server: playbin would hand it to `pulsesink`, and PipeWire lets a burst of the buffered sound out when the
+    /// volume of a paused stream changes.
     pub fn set_volume(&self, volume: f64) {
         if let Some(session) = &self.cast {
             session.set_volume(volume);
             return;
         }
         let v = volume.clamp(0.0, 1.0);
-        self.playbin.set_property("volume", v * v * v);
+        self.volume.set_property("volume", v * v * v);
     }
 
     /// Messages from GStreamer since the last call (end of track, errors).

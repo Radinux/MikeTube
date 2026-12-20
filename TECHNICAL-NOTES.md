@@ -2127,6 +2127,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   removed, so a second request sends only the lines of another alphabet joined by " ¶ " (kept through it) and cuts
   the answer there. Nothing shown when the lyrics are already in the app's language (`same_language`). Genius's
   human translations (Android 4.2.3) aren't ported. Button kept in `paroles.json` › `traduire`.
+- **Volume** (`core/src/player.rs` › `set_volume`): a `volume` element at the end of the audio filter. playbin's
+  own `volume` is handed to `pulsesink` (stream volume), and PipeWire plays a burst of the buffered sound when a
+  corked stream's volume changes: heard as a blip when moving the slider while paused. The sink's volume is set
+  to 1 at start (the sound server may have kept a lower one for the app).
 - **Sound outputs** (`core/src/player.rs` › `outputs` / `set_output`): the playbin's `audio-sink` is `pulsesink`
   (also through PipeWire's Pulse server, and the Flatpak's `--socket=pulseaudio`): its `device` moves the stream
   live, `current-device` tells where it plays. Listed through `pulsedeviceprovider` directly (the device monitor

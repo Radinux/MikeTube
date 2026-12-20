@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: changing the volume while paused no longer lets a moment of the song out (the volume is
+  now applied by the app before the output, not by the sound server).
 - [x] MikeTune for Linux: songs start much faster (about 2.5 s instead of 8 to 10: the stream is resolved without
   YouTube's player script and read as soon as it's served, instead of waiting the announced delay), the next song
   is ready before the change (also in shuffle), and downloads: the ⤓ button of a playlist, the favorites or an
