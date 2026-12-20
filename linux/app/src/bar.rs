@@ -84,6 +84,10 @@ impl App {
         let length = self.duration.max(at).max(1.0);
         let shown = self.current().is_some();
         let clock_text = |s: String| text(s).size(12).font(style::BOLD).color(BRUME);
+        if self.current().is_some_and(|t| t.live) {
+            // A live radio: no length, no seeking
+            return container(crate::home::live_tag(1.0)).center_x(Length::Fill).height(24).center_y(24).into();
+        }
         row![
             container(clock_text(if shown { clock(at) } else { String::new() })).align_right(48),
             container(slider(0.0..=length, at, Message::Drag).on_release(Message::Release).step(0.5).style(style::bar(style::ROUX))).padding([0, 10]),

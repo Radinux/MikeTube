@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the Home's moods and live radios, as on the phone. A row of mood capsules (lofi, chill,
+  jazz… remembered) and a "Live · <mood>" shelf of 16:9 cards with their LIVE tag and the heart when saved.
+  Live radios now play (also from the favorites): GStreamer follows the HLS stream, the player shows LIVE in
+  place of the progress bar, no seeking, no lyrics. Songs and radios don't mix in one queue.
+
 - [x] MikeTune for Linux: the playlist page as on the phone. Add | Edit | Details under the header: Add opens a
   page to search songs or pick among songs suggested from the playlist (✓ takes one back out); Edit removes songs
   (⊖) and moves them (arrows); Details opens the playlist's menu (rename, pin, delete). A Sort button (my order,

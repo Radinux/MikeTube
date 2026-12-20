@@ -278,6 +278,17 @@ impl Library {
     }
 
     /// Pinned playlists first (the order stays otherwise), as the Android app shows them.
+    /// The Home's mood (the Android app's `radio` › `ambiance`), `lofi` at first.
+    pub fn mood(&self) -> String {
+        let file = self.dir.join("radio.json");
+        let prefs: Option<Value> = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok());
+        prefs.and_then(|p| p.get("ambiance")?.get("v")?.as_str().map(str::to_string)).unwrap_or_else(|| "lofi".to_string())
+    }
+
+    pub fn set_mood(&self, id: &str) {
+        let _ = self.writer.send((self.dir.join("radio.json"), "ambiance", id.to_string()));
+    }
+
     pub fn pinned_first(&self) -> Vec<&Playlist> {
         let mut list: Vec<&Playlist> = self.playlists.iter().collect();
         list.sort_by_key(|p| !p.pinned);

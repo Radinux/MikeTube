@@ -84,6 +84,8 @@ pub enum List {
     Page(Place),
     /// The suggestions under a playlist (its id).
     Suggestions(String),
+    /// The live radios of the Home's mood.
+    Lives,
 }
 
 /// The window in the middle: a new playlist, or adding the playing song to one.
@@ -218,6 +220,9 @@ struct App {
     shown: Shown,
     /// The playlists' tools ([`playlist`]).
     tools: playlist::Tools,
+    /// The Home's mood, and the live radios found for each (`None`: on the way).
+    mood: String,
+    lives: HashMap<String, Option<Vec<Track>>>,
 }
 
 #[derive(Debug, Clone)]
@@ -274,6 +279,9 @@ enum Message {
     /// The library page's filter.
     Show(Shown),
     Playlist(playlist::Event),
+    /// A mood chosen on the Home, and the live radios found for one.
+    Mood(String),
+    Lives(String, Result<Vec<Track>, String>),
     Mosaic(String, Option<Vec<u8>>),
     Lyrics(String, Option<Lyrics>),
     /// A lyrics line was clicked: there, in ms.
@@ -363,14 +371,20 @@ impl App {
             account: account::Account::default(),
             shown: Shown::All,
             tools: playlist::Tools::default(),
+            mood: String::new(),
+            lives: HashMap::new(),
         };
+        app.mood = app.library.mood();
+        if !miketune_core::music::MOODS.iter().any(|(id, _)| *id == app.mood) {
+            app.mood = miketune_core::music::MOODS[0].0.to_string();
+        }
         if let Some(player) = &app.player {
             player.set_volume(app.volume as f64);
         }
         // The mosaics of playlists that don't exist any more are deleted
         let keys: Vec<String> = app.library.playlists.iter().map(|p| home::thumbs(&p.items)).filter(|u| u.len() == 4).map(|u| mosaic::key(&u)).collect();
         let prune = Task::perform(async move { tokio::task::spawn_blocking(move || mosaic::prune(&keys)).await }, |_| Message::Tick);
-        let start = Task::batch([app.suggest(), app.library_images(), prune, app.account_start()]);
+        let start = Task::batch([app.suggest(), app.library_images(), prune, app.account_start(), app.load_lives()]);
         (app, start)
     }
 
@@ -595,6 +609,18 @@ impl App {
             }
             Message::Show(shown) => self.shown = shown,
             Message::Playlist(event) => return self.playlist_event(event),
+            Message::Mood(id) => {
+                self.library.set_mood(&id);
+                self.mood = id;
+                self.shelves.remove("lives");
+                return Task::batch([self.load_lives(), iced::widget::operation::scroll_to(home::LIVES, iced::widget::scrollable::AbsoluteOffset { x: Some(0.0), y: None })]);
+            }
+            Message::Lives(mood, result) => {
+                let lives = result.unwrap_or_default();
+                let urls = lives.iter().filter_map(|t| t.thumbnail.clone()).collect();
+                self.lives.insert(mood, Some(lives));
+                return self.fetch(urls);
+            }
             Message::PlaylistMenu(id) => self.sheet = Some(Sheet::PlaylistMenu { id, confirm: false }),
             Message::Rename(id) => {
                 let name = self.library.playlist(&id).map(|p| p.name.clone()).unwrap_or_default();
@@ -745,9 +771,11 @@ impl App {
             Message::Backdrop(..) => {}
             Message::Play(list, i) => {
                 let Some(tracks) = self.tracks_of(&list) else { return Task::none() };
-                // The live streams are left out: the place of the song moves with them
-                let skipped = tracks.iter().take(i).filter(|t| t.live).count();
-                self.queue = tracks.iter().filter(|t| !t.live).cloned().collect();
+                // Songs and live radios don't mix in a queue: the ones of the other kind are left out, the place
+                // of the song moves with them
+                let live = tracks.get(i).is_some_and(|t| t.live);
+                let skipped = tracks.iter().take(i).filter(|t| t.live != live).count();
+                self.queue = tracks.iter().filter(|t| t.live == live).cloned().collect();
                 self.from = Some(list);
                 return self.start(i.saturating_sub(skipped));
             }
@@ -880,10 +908,11 @@ impl App {
                 if self.frame.stale() {
                     self.frame = frame::Look::load();
                 }
+                let live = self.current().is_some_and(|t| t.live);
                 let Some(player) = &mut self.player else { return Task::none() };
                 let events = player.poll();
                 self.position = player.position();
-                if let Some(duration) = player.duration() {
+                if let Some(duration) = player.duration().filter(|_| !live) {
                     self.duration = duration;
                 }
                 if self.loading && self.position > 0.0 {
@@ -942,6 +971,9 @@ impl App {
     }
 
     fn seek_to(&mut self, at: f64) {
+        if self.current().is_some_and(|t| t.live) {
+            return;
+        }
         let end = if self.duration > 0.0 { self.duration } else { f64::MAX };
         if let Some(player) = &self.player {
             self.position = at.clamp(0.0, end);
@@ -963,15 +995,18 @@ impl App {
         }
         let request = self.request;
         self.lyric_line = None;
-        let lyrics = if self.lyrics_asked.insert(track.id.clone()) {
+        let lyrics = if !track.live && self.lyrics_asked.insert(track.id.clone()) {
             let (music, song, id) = (music.clone(), track.clone(), track.id.clone());
             Task::perform(async move { music.lyrics(&song).await }, move |l| Message::Lyrics(id.clone(), l))
         } else {
             Task::none()
         };
-        let id = track.id.clone();
+        let (id, live) = (track.id.clone(), track.live);
         let stream_music = music.clone();
-        let stream = Task::perform(async move { stream_music.stream(&id).await }, move |r| Message::Stream(request, r));
+        let stream = Task::perform(
+            async move { if live { stream_music.live_stream(&id).await } else { stream_music.stream(&id).await } },
+            move |r| Message::Stream(request, r),
+        );
         let cover = match track.cover.or(track.thumbnail) {
             Some(url) => Task::perform(async move { music.image(&url).await }, move |r| Message::Backdrop(request, r)),
             None => Task::none(),
@@ -1041,6 +1076,7 @@ impl App {
             List::Results => Some(&self.results),
             List::Recent => Some(&self.library.recent),
             List::Suggested => Some(&self.suggestions.tracks),
+            List::Lives => self.lives.get(&self.mood).and_then(|l| l.as_deref()),
             List::Page(Place::Favorites) => Some(&self.library.favorites),
             List::Page(Place::Playlist(id)) => self.ordered(id),
             List::Page(Place::AddSongs(id)) => self.add_list(id),
@@ -1161,6 +1197,18 @@ impl App {
     }
 
     /// Asks for "For you" again when its seeds changed (one request at a time).
+    /// The live radios of the Home's mood, once a session.
+    fn load_lives(&mut self) -> Task<Message> {
+        if self.lives.contains_key(&self.mood) {
+            return Task::none();
+        }
+        let Some(music) = self.music.clone() else { return Task::none() };
+        let Some((_, query)) = miketune_core::music::MOODS.iter().find(|(id, _)| *id == self.mood) else { return Task::none() };
+        self.lives.insert(self.mood.clone(), None);
+        let mood = self.mood.clone();
+        Task::perform(async move { music.lives(query).await }, move |r| Message::Lives(mood.clone(), r))
+    }
+
     fn suggest(&mut self) -> Task<Message> {
         let seeds = foryou::seeds(&self.library.recent, &self.library.favorites);
         let key = foryou::key(&seeds);

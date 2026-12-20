@@ -85,6 +85,10 @@ pub struct Texts {
     pub add_songs_suggested: &'static str,
     pub add_songs_empty_hint: &'static str,
     pub done: &'static str,
+    pub moods: &'static str,
+    pub live_in: &'static str,
+    pub radio_none: &'static str,
+    pub live_badge: &'static str,
     pub play_next: &'static str,
     pub queue_add: &'static str,
     pub mix_start: &'static str,
@@ -195,6 +199,10 @@ const EN: Texts = Texts {
     add_songs_suggested: "Suggested from this playlist",
     add_songs_empty_hint: "Search for songs to start this playlist",
     done: "Done",
+    moods: "Moods",
+    live_in: "Live · %s",
+    radio_none: "No radio",
+    live_badge: "LIVE",
     play_next: "Play next",
     queue_add: "Add to queue",
     mix_start: "Start a mix from this track",
@@ -305,6 +313,10 @@ const FR: Texts = Texts {
     add_songs_suggested: "Suggestions d’après cette playlist",
     add_songs_empty_hint: "Cherche des morceaux pour commencer cette playlist",
     done: "Terminé",
+    moods: "Ambiances",
+    live_in: "En direct · %s",
+    radio_none: "Pas de radio",
+    live_badge: "EN DIRECT",
     play_next: "Lire ensuite",
     queue_add: "Ajouter à la file",
     mix_start: "Lancer un mix à partir de ce morceau",
@@ -335,6 +347,27 @@ const FR: Texts = Texts {
 pub fn texts() -> &'static Texts {
     let lang = std::env::var("LC_ALL").ok().filter(|v| !v.is_empty()).or_else(|| std::env::var("LANG").ok()).unwrap_or_default();
     if lang.starts_with("fr") { &FR } else { &EN }
+}
+
+/// A mood's name (the ids of `miketune_core::music::MOODS`).
+pub fn mood(id: &str) -> &'static str {
+    let french = std::ptr::eq(texts(), &FR);
+    let (en, fr) = match id {
+        "lofi" => ("Lofi", "Lofi"),
+        "chill" => ("Chill", "Chill"),
+        "jazz" => ("Jazz", "Jazz"),
+        "classique" => ("Classical", "Classique"),
+        "piano" => ("Piano", "Piano"),
+        "ambient" => ("Ambient", "Ambient"),
+        "synthwave" => ("Synthwave", "Synthwave"),
+        "electro" => ("Electronic", "Électro"),
+        "rap_fr" => ("French rap", "Rap FR"),
+        "rock" => ("Rock", "Rock"),
+        "jeux" => ("Video games", "Jeux vidéo"),
+        "kpop" => ("K-pop", "K-pop"),
+        _ => ("", ""),
+    };
+    if french { fr } else { en }
 }
 
 impl Texts {

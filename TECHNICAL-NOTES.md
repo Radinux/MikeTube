@@ -2056,6 +2056,14 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   by rank; the 6 best not in the playlist. The Add page interleaves 3 random seeds' radios (40 songs) and searches
   after 400 ms without typing (a request counter drops stale answers). Edit mode moves with arrows (no drag in
   iced yet) and writes once per move.
+- **Moods and live radios** (`core/src/music.rs` `MOODS`, `lives`, `live_stream`; `app/src/home.rs` `moods`,
+  `lives_shelf`) = `Music.AMBIANCES` / `Music.lives`: a plain YouTube search (`rp.query().search::<VideoItem>`),
+  the live ones first (else all). The stream: yt-dlp `-f 93/94/92/91/95/96/b` on youtube.com (a live only has HLS
+  formats with picture; 93 = 360p carries 128 kb/s AAC-LC, the lower ones 48 kb/s HE-AAC), handed to `playbin` as
+  its `uri` (hlsdemux2 follows the playlist; the video goes to the fakesink) instead of our `appsrc` reader.
+  `Stream.live` picks the path. The duration GStreamer reports for a live is ignored, seeking is off. The mood is
+  saved like Android's `radio` › `ambiance` (`prefs/radio.json`). `List::Play` keeps only the tapped item's kind
+  (songs or radios) in the queue.
 - **YouTube account** (`core/src/account.rs`, `app/src/account.rs`): sign-in reads the youtube.com cookies of the
   web browser through yt-dlp's `extract_cookies_from_browser` (it decrypts Chromium's store through the desktop
   keyring), run with the bundled yt-dlp venv's Python (`core/src/browser_cookies.py`, embedded with

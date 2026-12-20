@@ -48,8 +48,14 @@ impl Player {
     /// Plays `stream` from the start, replacing what was playing.
     pub fn load(&mut self, stream: Stream) {
         let _ = self.playbin.set_state(gst::State::Null);
-        *self.source.lock().unwrap() = Some(stream);
-        self.playbin.set_property("uri", "appsrc://");
+        if stream.live {
+            // HLS: GStreamer's own reader and demuxer follow the playlist
+            *self.source.lock().unwrap() = None;
+            self.playbin.set_property("uri", &stream.url);
+        } else {
+            *self.source.lock().unwrap() = Some(stream);
+            self.playbin.set_property("uri", "appsrc://");
+        }
         let _ = self.playbin.set_state(gst::State::Playing);
         self.playing = true;
     }

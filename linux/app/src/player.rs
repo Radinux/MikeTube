@@ -80,12 +80,17 @@ impl App {
         let at = self.dragging.unwrap_or(self.position);
         let length = self.duration.max(at).max(1.0);
         let clock_text = |s: String| text(s).size(12).font(style::BOLD).color(BRUME);
-        let progress = column![
-            slider(0.0..=length, at, Message::Drag).on_release(Message::Release).step(0.5).style(style::bar(style::ROUX)),
-            row![clock_text(clock(at)), space::horizontal(), clock_text(if self.duration > 0.0 { clock(self.duration) } else { String::new() })],
-        ]
-        .spacing(6)
-        .padding(Padding { top: 8.0, ..Padding::ZERO });
+        let progress: Element<'_, Message> = if now.is_some_and(|t| t.live) {
+            container(crate::home::live_tag(1.0)).center_x(Length::Fill).padding(Padding { top: 14.0, bottom: 8.0, ..Padding::ZERO }).into()
+        } else {
+            column![
+                slider(0.0..=length, at, Message::Drag).on_release(Message::Release).step(0.5).style(style::bar(style::ROUX)),
+                row![clock_text(clock(at)), space::horizontal(), clock_text(if self.duration > 0.0 { clock(self.duration) } else { String::new() })],
+            ]
+            .spacing(6)
+            .padding(Padding { top: 8.0, ..Padding::ZERO })
+            .into()
+        };
 
         let can_skip = self.queue.len() > 1;
         let some = now.is_some();

@@ -94,6 +94,39 @@ pub struct Stream {
     pub user_agent: String,
     /// Unix time from which the server serves it (a few seconds after it was given out; 403 before).
     pub available_at: Option<u64>,
+    /// A live stream: `url` is its HLS playlist, played as it is (no size, no seeking).
+    pub live: bool,
+}
+
+/// The moods of the Home, each with its live radios' search (the Android app's `Music.AMBIANCES`).
+pub const MOODS: [(&str, &str); 12] = [
+    ("lofi", "lofi hip hop radio live"),
+    ("chill", "chill music radio live"),
+    ("jazz", "jazz radio live"),
+    ("classique", "classical music radio live"),
+    ("piano", "relaxing piano radio live"),
+    ("ambient", "ambient music radio live"),
+    ("synthwave", "synthwave radio live"),
+    ("electro", "electronic music radio live"),
+    ("rap_fr", "rap français radio live"),
+    ("rock", "rock music radio live"),
+    ("jeux", "video game music radio live"),
+    ("kpop", "kpop radio live"),
+];
+
+impl From<rustypipe::model::VideoItem> for Track {
+    fn from(item: rustypipe::model::VideoItem) -> Self {
+        Track {
+            thumbnail: item.thumbnail.iter().max_by_key(|t| t.width).map(|t| t.url.clone()),
+            cover: item.thumbnail.iter().max_by_key(|t| t.width).map(|t| t.url.clone()),
+            id: item.id,
+            title: item.name,
+            artists: item.channel.map(|c| c.name).unwrap_or_default(),
+            live: item.is_live,
+            duration: item.duration,
+            ..Track::default()
+        }
+    }
 }
 
 /// The yt-dlp to run: `$MIKETUNE_YTDLP`, else the app's own copy (`<data>/yt-dlp`, set up by
@@ -166,7 +199,34 @@ impl Music {
             .ok_or("unknown stream size")?;
         let user_agent = info["http_headers"]["User-Agent"].as_str().unwrap_or("Mozilla/5.0").to_string();
         let available_at = info["available_at"].as_u64();
-        Ok(Stream { url, size, user_agent, available_at })
+        Ok(Stream { url, size, user_agent, available_at, live: false })
+    }
+
+    /// A live stream's HLS playlist: the 360p format, which carries the 128 kb/s AAC sound (the lower ones carry
+    /// 48 kb/s HE-AAC), else the nearest.
+    pub async fn live_stream(&self, id: &str) -> Result<Stream, String> {
+        let output = tokio::process::Command::new(ytdlp())
+            .args(["--js-runtimes", "node", "--no-warnings", "-f", "93/94/92/91/95/96/b", "-j"])
+            .arg(format!("https://www.youtube.com/watch?v={id}"))
+            .output()
+            .await
+            .map_err(|e| format!("yt-dlp: {e}"))?;
+        if !output.status.success() {
+            let error = String::from_utf8_lossy(&output.stderr);
+            return Err(error.lines().last().unwrap_or("yt-dlp failed").to_string());
+        }
+        let info: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
+        let url = info["url"].as_str().ok_or("yt-dlp: no url")?.to_string();
+        let user_agent = info["http_headers"]["User-Agent"].as_str().unwrap_or("Mozilla/5.0").to_string();
+        Ok(Stream { url, size: 0, user_agent, available_at: None, live: true })
+    }
+
+    /// The live radios of a mood ([`MOODS`]): the ones really live first, else whatever the search gives.
+    pub async fn lives(&self, query: &str) -> Result<Vec<Track>, String> {
+        let found = self.rp.query().search::<rustypipe::model::VideoItem, _>(query).await.map_err(|e| e.to_string())?;
+        let all: Vec<Track> = found.items.items.into_iter().filter(|v| !v.is_short && !v.is_upcoming).map(Track::from).collect();
+        let live: Vec<Track> = all.iter().filter(|t| t.live).cloned().collect();
+        Ok(if live.is_empty() { all } else { live })
     }
 
     /// A song's radio (YouTube Music's endless mix that starts from it), the song itself first.

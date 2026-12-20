@@ -18,11 +18,15 @@ const CARD: f32 = 140.0;
 /// A shelf's side padding and the space between its cards; a card is CARD + 2 × 6 of button padding.
 const SHELF_PADDING: f32 = 14.0;
 const SHELF_SPACING: f32 = 2.0;
-const STRIDE: f32 = CARD + 12.0 + SHELF_SPACING;
 /// How far from the edge a card's center starts fading, and how faint it gets.
 const FADE: f32 = 150.0;
 const MIN_OPACITY: f32 = 0.12;
 const SIDEBAR: f32 = 236.0;
+/// The live radios' cards (16:9, as on Android).
+const LIVE_WIDTH: f32 = 220.0;
+const LIVE_HEIGHT: f32 = 124.0;
+/// The live radios' shelf (its scroll goes back to the start when the mood changes).
+pub const LIVES: &str = "lives";
 
 /// The first 4 different pictures of a list (a playlist's mosaic), else fewer.
 pub fn thumbs(items: &[Track]) -> Vec<&str> {
@@ -122,11 +126,17 @@ impl App {
     /// How visible the card `i` of a shelf is: the cards reaching an edge fade out while the shelf goes on that
     /// way (to the right, or to the left once scrolled), telling there's more without a scrollbar.
     fn fade(&self, shelf: &'static str, count: usize, i: usize) -> f32 {
+        self.fade_sized(shelf, count, i, CARD)
+    }
+
+    /// [`App::fade`] for cards `card` wide.
+    fn fade_sized(&self, shelf: &'static str, count: usize, i: usize, card: f32) -> f32 {
+        let stride = card + 12.0 + SHELF_SPACING;
         let offset = self.shelves.get(shelf).copied().unwrap_or(0.0);
         // The shelf's width: the page inside the glass panel's inset
         let width = self.page_width() - 2.0 * style::inset(24.0);
-        let content = 2.0 * SHELF_PADDING + count as f32 * STRIDE - SHELF_SPACING;
-        let center = SHELF_PADDING + i as f32 * STRIDE + (CARD + 12.0) / 2.0 - offset;
+        let content = 2.0 * SHELF_PADDING + count as f32 * stride - SHELF_SPACING;
+        let center = SHELF_PADDING + i as f32 * stride + (card + 12.0) / 2.0 - offset;
         let edge = |distance: f32| (distance / FADE).clamp(MIN_OPACITY, 1.0);
         let more_right = ((content - offset - width) / 80.0).clamp(0.0, 1.0);
         let more_left = (offset / 80.0).clamp(0.0, 1.0);
@@ -183,6 +193,8 @@ impl App {
             });
             page = page.push(shelf("favorites", t.your_favorites, None, cards));
         }
+        page = page.push(self.moods());
+        page = page.push(self.lives_shelf());
         panel(scrollable(page).style(style::scrollbar).height(Length::Fill).into())
     }
 
@@ -476,6 +488,90 @@ fn shelf<'a>(key: &'static str, title: &'a str, more: Option<Message>, cards: im
         .direction(Direction::Horizontal(Scrollbar::hidden()))
         .on_scroll(move |viewport| Message::Shelf(key, viewport.absolute_offset().x));
     column![container(heading).padding([0, 12]), cards].spacing(6).into()
+}
+
+impl App {
+    /// The moods: a row of capsules, the chosen one lit.
+    fn moods(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let chips = miketune_core::music::MOODS.iter().map(|(id, _)| {
+            let on = self.mood == *id;
+            button(text(i18n::mood(id)).size(14).font(if on { style::EXTRABOLD } else { style::BOLD })).on_press(Message::Mood(id.to_string())).padding([8, 18]).style(style::capsule(on)).into()
+        });
+        let chips = scrollable(row(chips).spacing(8).padding(Padding { left: SHELF_PADDING + 6.0, right: SHELF_PADDING, bottom: 4.0, top: 0.0 })).direction(Direction::Horizontal(Scrollbar::hidden()));
+        column![container(text(t.moods).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]), chips].spacing(10).into()
+    }
+
+    /// "Live · <mood>": the mood's live radios, 16:9 cards with their LIVE tag (and the heart if in the favorites).
+    fn lives_shelf(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let title = t.live_in.replace("%s", i18n::mood(&self.mood));
+        let heading = container(text(title).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]);
+        let note = |s: &'static str| container(text(s).size(14).color(GRIS)).height(LIVE_HEIGHT).center_y(LIVE_HEIGHT).padding([0, 20]).into();
+        let body: Element<'_, Message> = match self.lives.get(&self.mood) {
+            None | Some(None) => note(t.loading),
+            Some(Some(lives)) if lives.is_empty() => note(t.radio_none),
+            Some(Some(lives)) => {
+                let playing_id = self.current().map(|c| c.id.as_str());
+                let cards = lives.iter().enumerate().map(|(i, station)| {
+                    let o = self.fade_sized(LIVES, lives.len(), i, LIVE_WIDTH);
+                    self.live_card(station, playing_id == Some(station.id.as_str()), o, Message::Play(List::Lives, i))
+                });
+                scrollable(row(cards).spacing(SHELF_SPACING).padding(Padding { left: SHELF_PADDING, right: SHELF_PADDING, bottom: 4.0, top: 0.0 }))
+                    .id(LIVES)
+                    .direction(Direction::Horizontal(Scrollbar::hidden()))
+                    .on_scroll(|viewport| Message::Shelf(LIVES, viewport.absolute_offset().x))
+                    .into()
+            }
+        };
+        column![heading, body].spacing(6).into()
+    }
+
+    fn live_card<'a>(&'a self, station: &'a Track, lit: bool, opacity: f32, on_press: Message) -> Element<'a, Message> {
+        let radius: Radius = 14.0.into();
+        let picture: Element<'a, Message> = match station.thumbnail.as_deref().and_then(|u| self.thumbnails.get(u)) {
+            Some(handle) => image(handle.clone()).width(LIVE_WIDTH).height(LIVE_HEIGHT).content_fit(iced::ContentFit::Cover).border_radius(style::image_corners(radius)).opacity(opacity).into(),
+            None => container(icon(icons::music(), 40.0, style::alpha(TEXTE, 0.7 * opacity)))
+                .center_x(LIVE_WIDTH)
+                .center_y(LIVE_HEIGHT)
+                .style(move |_| container::Style {
+                    background: Some(Background::Color(Color::from_rgba8(0x2B, 0x1A, 0x12, opacity))),
+                    border: Border { radius, ..Border::default() },
+                    ..container::Style::default()
+                })
+                .into(),
+        };
+        let mut art = iced::widget::stack![picture];
+        if station.live {
+            art = art.push(container(live_tag(opacity)).padding(8));
+        }
+        if self.library.is_favorite(&station.id) {
+            art = art.push(container(favorite_badge(opacity)).align_right(LIVE_WIDTH).padding(8));
+        }
+        if lit {
+            let bars = container(crate::widgets::playing_bars(self.playing())).center(32).style(style::filled(style::alpha(Color::BLACK, 0.55 * opacity), 16.0));
+            art = art.push(container(bars).padding(8).align_bottom(LIVE_HEIGHT));
+        }
+        let title = text(&station.title)
+            .size(14)
+            .font(if lit { style::EXTRABOLD } else { style::BOLD })
+            .color(style::alpha(if lit { style::ROUX_CLAIR } else { TEXTE }, opacity))
+            .wrapping(text::Wrapping::WordOrGlyph)
+            .height(36)
+            .line_height(text::LineHeight::Absolute(18.0.into()));
+        let channel = text(&station.artists).size(12).color(style::alpha(GRIS, opacity)).wrapping(text::Wrapping::None);
+        let content = column![art, container(column![title, channel].spacing(2)).padding(Padding { top: 4.0, ..Padding::ZERO }).width(LIVE_WIDTH).clip(true)].spacing(4);
+        button(content).on_press(on_press).padding(6).style(style::card).into()
+    }
+}
+
+/// The LIVE tag on a live radio's picture.
+pub fn live_tag<'a>(opacity: f32) -> Element<'a, Message> {
+    let t = i18n::texts();
+    container(text(t.live_badge).size(11).font(style::EXTRABOLD).color(style::alpha(style::ENCRE, opacity)))
+        .padding([3, 8])
+        .style(style::filled(style::alpha(style::ROUX, opacity), 8.0))
+        .into()
 }
 
 fn favorite_badge<'a>(opacity: f32) -> Element<'a, Message> {
