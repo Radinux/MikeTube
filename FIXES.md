@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: a Data section on the Account page: "Erase the history" (Recently played emptied, For you
+  starts over) and "Erase all data" (favorites, playlists, saved albums and artists, history, on this computer only).
+  A second click confirms. Signed in, the account's lists come back at the next sync (it starts again from a merge).
+
 - [x] MikeTune for Linux: the Account page's content sits in the middle of the panel (it was centered in a
   720 px column stuck to the left).
 

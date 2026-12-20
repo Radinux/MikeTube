@@ -290,6 +290,8 @@ enum Message {
     SaveCollection(String),
     /// The library page's filter.
     Show(Shown),
+    /// Erasing the history or all the data (the first click asks to confirm).
+    Clear(account::Clear),
     Playlist(playlist::Event),
     /// A mood chosen on the Home, and the live radios found for one.
     Mood(String),
@@ -623,6 +625,7 @@ impl App {
                 return self.library_images();
             }
             Message::Show(shown) => self.shown = shown,
+            Message::Clear(what) => return self.clear(what),
             Message::Playlist(event) => return self.playlist_event(event),
             Message::Mood(id) => {
                 self.library.set_mood(&id);

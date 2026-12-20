@@ -55,6 +55,16 @@ pub struct Account {
     /// When the last full sync ended, and when the next one is due.
     last_full: u64,
     next_full: u64,
+    /// The erase waiting for its second click, and the last one done.
+    confirm: Option<Clear>,
+    cleared: Option<Clear>,
+}
+
+/// What the Data section erases.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Clear {
+    History,
+    All,
 }
 
 fn now_ms() -> u64 {
@@ -197,6 +207,61 @@ impl App {
         Task::perform(async move { music.sync(here, full).await }, move |result| Message::Account(Event::Synced { full, result }))
     }
 
+    /// Erases the history, or all the data on this computer: on the second click.
+    pub fn clear(&mut self, what: Clear) -> Task {
+        // Not in the middle of a sync: it would write back what it read before
+        if what == Clear::All && self.account.running {
+            return Task::none();
+        }
+        if self.account.confirm != Some(what) {
+            self.account.confirm = Some(what);
+            self.account.cleared = None;
+            return Task::none();
+        }
+        self.account.confirm = None;
+        match what {
+            Clear::History => self.library.clear_history(),
+            Clear::All => {
+                self.library.clear_all();
+                account::forget_sync();
+                if matches!(self.place, crate::Place::Playlist(_) | crate::Place::AddSongs(_)) {
+                    self.place = crate::Place::Account;
+                }
+            }
+        }
+        self.account.cleared = Some(what);
+        // "For you" starts over from what's left
+        self.suggestions = Default::default();
+        self.suggested_for = None;
+        self.suggest()
+    }
+
+    /// Data: erase the history, or everything on this computer (the YouTube account isn't touched).
+    fn data_section(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let line = |what: Clear, title: &'static str, about: &'static str, done: &'static str| {
+            let asking = self.account.confirm == Some(what);
+            let label = if asking { t.confirm_again } else { t.clear };
+            let enabled = !(what == Clear::All && self.account.running);
+            let action = button(text(label).size(14).font(style::EXTRABOLD).color(if asking { style::ENCRE } else { style::ROUX_CLAIR }))
+                .on_press_maybe(enabled.then_some(Message::Clear(what)))
+                .padding([9, 18])
+                .style(style::capsule(asking));
+            let note = if self.account.cleared == Some(what) { done } else { about };
+            let words = column![text(title).size(15).font(style::BOLD).color(TEXTE), text(note).size(13).color(GRIS)].spacing(3).width(Length::Fill);
+            row![words, action].spacing(16).align_y(Alignment::Center)
+        };
+        let section = column![
+            text(t.data).size(18).font(style::EXTRABOLD).color(TEXTE),
+            line(Clear::History, t.clear_history, t.clear_history_text, t.history_cleared),
+            line(Clear::All, t.clear_all, t.clear_all_text, t.all_cleared),
+        ]
+        .spacing(16)
+        .max_width(620);
+        let card = container(section).padding(22).style(style::filled(style::white(0.04), 22.0));
+        container(card).center_x(Length::Fill).padding(iced::Padding { top: 12.0, ..iced::Padding::ZERO }).into()
+    }
+
     /// The Account page: who is signed in and the sync, or how to sign in.
     pub fn account_page(&self) -> Element<'_, Message> {
         let t = i18n::texts();
@@ -253,7 +318,7 @@ impl App {
             }
         };
         // The title on the left, as on the other pages; the rest in the middle of the panel
-        let content = column![title, body].spacing(24).padding([28, 34]).width(Length::Fill);
+        let content = column![title, body, self.data_section()].spacing(24).padding([28, 34]).width(Length::Fill);
         container(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
             .width(Length::Fill)
             .height(Length::Fill)

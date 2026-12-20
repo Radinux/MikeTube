@@ -2079,6 +2079,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   effect follow `PlayerHolder.keepAudioPreset` / `setAudioPreset` (a hold of 3 s on the phone = the pin here).
 - **Sound info**: `music::Sound` from yt-dlp's `acodec` / `abr` / `asr` (`opus` → Opus, `mp4a.40.2` → AAC…), shown
   under the open player's buttons.
+- **Erasing data** (`app/src/account.rs` › `clear`, `Library::clear_history` / `clear_all`): two clicks (the first
+  arms the button). "All" also deletes `account_sync.json` (`account::forget_sync`): with the sync's bases kept, the
+  empty library would read as "everything was removed" and be sent to the account; without them the next sync is a
+  first merge and brings the account's lists back. Disabled while a sync runs.
 - **YouTube account** (`core/src/account.rs`, `app/src/account.rs`): sign-in reads the youtube.com cookies of the
   web browser through yt-dlp's `extract_cookies_from_browser` (it decrypts Chromium's store through the desktop
   keyring), run with the bundled yt-dlp venv's Python (`core/src/browser_cookies.py`, embedded with

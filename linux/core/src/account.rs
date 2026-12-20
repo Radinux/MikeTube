@@ -81,6 +81,12 @@ impl Saved {
     }
 }
 
+/// The sync's memory forgotten (the library was emptied): the next sync is a first one, a merge that brings the
+/// account's lists back instead of reading the empty library as "everything was removed".
+pub fn forget_sync() {
+    let _ = std::fs::remove_file(data_file("account_sync.json"));
+}
+
 /// Cookies by name.
 pub type Jar = BTreeMap<String, String>;
 

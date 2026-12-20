@@ -277,6 +277,26 @@ impl Library {
         saved
     }
 
+    /// "Recently played" emptied ("For you" starts over).
+    pub fn clear_history(&mut self) {
+        self.recent.clear();
+        self.save_tracks("musique_recente.json", &self.recent);
+    }
+
+    /// Everything of the library emptied on this computer: favorites, playlists, saved albums and artists,
+    /// history. (The account's sync memory goes with it: [`crate::account::forget_sync`].)
+    pub fn clear_all(&mut self) {
+        self.favorites.clear();
+        self.playlists.clear();
+        self.albums.clear();
+        self.artists.clear();
+        self.save_favorites();
+        self.save_playlists();
+        self.save_albums();
+        let _ = self.writer.send((self.dir.join("bibliotheque_musique.json"), "artistes", "[]".to_string()));
+        self.clear_history();
+    }
+
     /// Pinned playlists first (the order stays otherwise), as the Android app shows them.
     /// The Home's mood (the Android app's `radio` › `ambiance`), `lofi` at first.
     pub fn mood(&self) -> String {
