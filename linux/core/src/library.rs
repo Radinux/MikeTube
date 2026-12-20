@@ -277,6 +277,17 @@ impl Library {
         saved
     }
 
+    /// What the account's sync shares emptied (favorites, playlists, saved albums): another account's take their
+    /// place.
+    pub fn clear_synced(&mut self) {
+        self.favorites.clear();
+        self.playlists.clear();
+        self.albums.clear();
+        self.save_favorites();
+        self.save_playlists();
+        self.save_albums();
+    }
+
     /// "Recently played" emptied ("For you" starts over).
     pub fn clear_history(&mut self) {
         self.recent.clear();
@@ -286,13 +297,8 @@ impl Library {
     /// Everything of the library emptied on this computer: favorites, playlists, saved albums and artists,
     /// history. (The account's sync memory goes with it: [`crate::account::forget_sync`].)
     pub fn clear_all(&mut self) {
-        self.favorites.clear();
-        self.playlists.clear();
-        self.albums.clear();
+        self.clear_synced();
         self.artists.clear();
-        self.save_favorites();
-        self.save_playlists();
-        self.save_albums();
         let _ = self.writer.send((self.dir.join("bibliotheque_musique.json"), "artistes", "[]".to_string()));
         self.clear_history();
     }

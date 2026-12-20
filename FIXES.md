@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: with several Google accounts signed in the web browser, "Change account" on the Account
+  page lists them (picture, name, @handle) and picks one; it was always the browser's first. The choice is kept.
+  The library here becomes the new account's (emptied, then filled by the sync), so one account's lists never go
+  to another. Accounts without a YouTube channel are shown greyed: YouTube doesn't give their lists.
+
 - [x] MikeTune for Linux: a Data section on the Account page: "Erase the history" (Recently played emptied, For you
   starts over) and "Erase all data" (favorites, playlists, saved albums and artists, history, on this computer only).
   A second click confirms. Signed in, the account's lists come back at the next sync (it starts again from a merge).

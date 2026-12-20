@@ -190,6 +190,8 @@ pub struct Music {
     /// A second client for the account's lists, with its cookies and without storage: they're never written to
     /// disk (the first one keeps its cache in a file).
     pub(crate) signed_rp: std::sync::Arc<std::sync::RwLock<Option<RustyPipe>>>,
+    /// Which of the browser's Google accounts the signed calls use (`X-Goog-AuthUser`, `X-Goog-PageId`).
+    pub(crate) who: std::sync::Arc<std::sync::RwLock<crate::account::Who>>,
 }
 
 impl Music {
@@ -197,7 +199,7 @@ impl Music {
         let dir = crate::data_dir();
         let _ = std::fs::create_dir_all(&dir);
         let rp = RustyPipe::builder().storage_dir(dir).build().map_err(|e| e.to_string())?;
-        Ok(Music { rp, http: reqwest::Client::new(), jar: Default::default(), signed_rp: Default::default() })
+        Ok(Music { rp, http: reqwest::Client::new(), jar: Default::default(), signed_rp: Default::default(), who: Default::default() })
     }
 
     /// Songs matching `query`, best first.

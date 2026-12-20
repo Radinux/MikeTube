@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use iced::widget::{button, column, container, row, scrollable, space, text};
 use iced::{Alignment, Element, Length};
-use miketune_core::account::{self, Change, Profile, Saved, Snapshot};
+use miketune_core::account::{self, Change, Identity, Profile, Saved, Snapshot};
 
 use crate::style::{self, GRIS, TEXTE};
 use crate::{App, Message, i18n, icons};
@@ -21,6 +21,10 @@ pub enum Event {
     /// `quiet`: the sign-in at launch (with the profile used last time).
     SignedIn { quiet: bool, result: Result<Option<Saved>, String> },
     SignOut,
+    /// Shows or hides the browser's other accounts.
+    Choose,
+    /// Use this account (its `datasyncId`; the first click asks to confirm).
+    Switch(String),
     SyncNow,
     Synced { full: bool, result: Result<Vec<Change>, String> },
     Tick,
@@ -41,6 +45,12 @@ pub struct Account {
     pub profile: Option<Profile>,
     /// The browser profile the cookies came from.
     source: String,
+    /// Which of the browser's accounts (`datasyncId`), and all of them (read at sign-in).
+    chosen: String,
+    accounts: Vec<Identity>,
+    choosing: bool,
+    /// The account waiting for the second click.
+    switch_to: Option<String>,
     signing: bool,
     /// No browser is signed in to YouTube (after a click on "Sign in").
     no_browser: bool,
@@ -78,6 +88,7 @@ impl App {
         self.account.last_full = account::last_sync();
         self.account.next_full = self.account.last_full + FULL_EVERY;
         self.account.source = saved.source;
+        self.account.chosen = saved.account;
         let avatar = saved.profile.avatar.clone();
         self.account.profile = Some(saved.profile);
         Task::batch([self.fetch(avatar.into_iter().collect()), self.sign_in(true)])
@@ -87,8 +98,8 @@ impl App {
         let Some(music) = self.music.clone() else { return Task::none() };
         self.account.signing = true;
         self.account.no_browser = false;
-        let source = self.account.source.clone();
-        Task::perform(async move { music.sign_in(source).await }, move |result| Message::Account(Event::SignedIn { quiet, result }))
+        let (source, chosen) = (self.account.source.clone(), self.account.chosen.clone());
+        Task::perform(async move { music.sign_in(source, chosen).await }, move |result| Message::Account(Event::SignedIn { quiet, result }))
     }
 
     fn signed_in(&self) -> bool {
@@ -103,9 +114,11 @@ impl App {
                 match result {
                     Ok(Some(saved)) => {
                         self.account.source = saved.source;
-                        let avatar = saved.profile.avatar.clone();
+                        self.account.chosen = saved.account;
+                        let photos = saved.profile.avatar.iter().cloned().chain(saved.accounts.iter().filter_map(|a| a.photo.clone())).collect();
+                        self.account.accounts = saved.accounts;
                         self.account.profile = Some(saved.profile);
-                        let fetch = self.fetch(avatar.into_iter().collect());
+                        let fetch = self.fetch(photos);
                         // Signing in by hand syncs at once; at launch, only if the last full sync is old
                         if !quiet {
                             self.account.next_full = 0;
@@ -127,6 +140,31 @@ impl App {
                     self.account = Account::default();
                     return Task::perform(async move { music.sign_out().await }, |_| Message::Tick);
                 }
+            }
+            Event::Choose => {
+                self.account.choosing = !self.account.choosing;
+                self.account.switch_to = None;
+            }
+            Event::Switch(datasync) => {
+                if datasync == self.account.chosen || !self.can_switch() {
+                    return Task::none();
+                }
+                if self.account.switch_to.as_deref() != Some(datasync.as_str()) {
+                    self.account.switch_to = Some(datasync);
+                    return Task::none();
+                }
+                // The library here becomes the other account's: emptied, then filled by a first sync (a merge
+                // with nothing, so nothing of one account goes to the other)
+                self.library.clear_synced();
+                account::forget_sync();
+                if matches!(self.place, crate::Place::Playlist(_) | crate::Place::AddSongs(_)) {
+                    self.place = crate::Place::Account;
+                }
+                self.account.chosen = datasync;
+                self.account.choosing = false;
+                self.account.switch_to = None;
+                self.account.status = Status::Idle;
+                return self.sign_in(false);
             }
             Event::SyncNow => {
                 if !self.signed_in() {
@@ -169,6 +207,11 @@ impl App {
         Task::none()
     }
 
+    /// Not while a sync runs or changes wait to be sent: they'd go to the new account, or be lost for the old one.
+    fn can_switch(&self) -> bool {
+        !self.account.running && !self.account.signing && self.library.revision() == self.account.sent
+    }
+
     /// The browser isn't signed in any more (or YouTube refused it): signed out here, the sync's bases kept.
     fn lost_account(&mut self) {
         Saved::clear();
@@ -178,7 +221,8 @@ impl App {
 
     /// A full sync when due; else what changed here, a little after the last change.
     fn account_tick(&mut self) -> Task {
-        if self.account.running || !self.signed_in() {
+        // Signing in (maybe as another account): nothing is sent to the one of before
+        if self.account.running || self.account.signing || !self.signed_in() {
             return Task::none();
         }
         if now_ms() >= self.account.next_full {
@@ -234,6 +278,53 @@ impl App {
         self.suggestions = Default::default();
         self.suggested_for = None;
         self.suggest()
+    }
+
+    /// The browser's other accounts: "Change account", then one line each (the one in use checked).
+    fn switcher(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let toggle = button(text(t.yt_switch).size(14).font(style::BOLD).color(TEXTE))
+            .on_press(Message::Account(Event::Choose))
+            .padding([9, 18])
+            .style(style::capsule(self.account.choosing));
+        if !self.account.choosing {
+            return toggle.into();
+        }
+        let free = self.can_switch();
+        let mut list = column![].spacing(4);
+        for identity in &self.account.accounts {
+            let current = identity.datasync == self.account.chosen;
+            let asking = self.account.switch_to.as_deref() == Some(identity.datasync.as_str());
+            let usable = identity.has_channel || current;
+            let dim = if usable { 1.0 } else { 0.45 };
+            let mut words = column![text(identity.name.as_str()).size(15).font(style::BOLD).color(TEXTE.scale_alpha(dim))].spacing(2).width(Length::Fill);
+            if let Some(by) = &identity.byline {
+                words = words.push(text(by.as_str()).size(13).color(GRIS.scale_alpha(dim)));
+            }
+            let note = if !identity.has_channel {
+                Some(t.yt_no_channel)
+            } else if asking {
+                Some(t.yt_switch_text)
+            } else {
+                None
+            };
+            if let Some(note) = note {
+                words = words.push(text(note).size(13).color(style::ROUX_CLAIR.scale_alpha(dim)));
+            }
+            let mut line = row![self.art(identity.photo.as_deref(), 40.0, 20.0.into(), icons::person()), words].spacing(14).align_y(Alignment::Center);
+            if current {
+                line = line.push(text("✓").size(18).font(style::EXTRABOLD).color(style::ROUX_CLAIR));
+            } else if asking {
+                line = line.push(text(t.confirm_again).size(13).font(style::EXTRABOLD).color(style::ROUX_CLAIR));
+            }
+            let on = (usable && !current && free).then(|| Message::Account(Event::Switch(identity.datasync.clone())));
+            list = list.push(button(line).on_press_maybe(on).padding([8, 12]).width(Length::Fill).style(style::item(asking, 14.0)));
+        }
+        let mut section = column![toggle, list].spacing(10);
+        if !free {
+            section = section.push(text(t.yt_switch_wait).size(13).color(GRIS));
+        }
+        section.into()
     }
 
     /// Data: erase the history, or everything on this computer (the YouTube account isn't touched).
@@ -295,7 +386,11 @@ impl App {
                 ]
                 .spacing(12)
                 .align_y(Alignment::Center);
-                let page = column![card, text(t.yt_sign_in_text).size(14).color(TEXTE), buttons, text(t.yt_account_note).size(13).color(GRIS)].spacing(18).max_width(620);
+                let mut page = column![card, text(t.yt_sign_in_text).size(14).color(TEXTE), buttons].spacing(18).max_width(620);
+                if self.account.accounts.len() > 1 {
+                    page = page.push(self.switcher());
+                }
+                let page = page.push(text(t.yt_account_note).size(13).color(GRIS));
                 container(page).center_x(Length::Fill).into()
             }
             None => {

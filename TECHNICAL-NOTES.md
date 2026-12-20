@@ -2079,6 +2079,15 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   effect follow `PlayerHolder.keepAudioPreset` / `setAudioPreset` (a hold of 3 s on the phone = the pin here).
 - **Sound info**: `music::Sound` from yt-dlp's `acodec` / `abr` / `asr` (`opus` → Opus, `mp4a.40.2` → AAC…), shown
   under the open player's buttons.
+- **Several accounts** (`core/src/account.rs` › `identities`, `parse_identities`): `GET /getAccountSwitcherEndpoint`
+  (JSON after `)]}'`) lists the browser's sessions as `accountItem`s: `authuser=N` in `accountSigninToken.signinUrl`,
+  `datasyncIdToken` = `gaia||` (an account's own channel) or `page||gaia` (a brand account's). The signed calls send
+  `X-Goog-AuthUser: N` (+ `X-Goog-PageId: page`). rustypipe would take the browser's default account (it reads
+  `SESSION_INDEX` from a page): its client is built on an in-memory `CacheStorage` that starts with the
+  `auth_cookie` (cookie, `session_index`, `channel_syncid`, `user_syncid`), nothing on disk. `account.json` keeps
+  the `datasyncId` (an id, not a secret). Switching empties the synced lists + `account_sync.json` (a first merge
+  with nothing) and is refused while a sync runs or a change waits; ticks don't sync while signing in. Without a
+  channel (`hasChannel: false`), the library browse fails in rustypipe ("missing field contents").
 - **Erasing data** (`app/src/account.rs` › `clear`, `Library::clear_history` / `clear_all`): two clicks (the first
   arms the button). "All" also deletes `account_sync.json` (`account::forget_sync`): with the sync's bases kept, the
   empty library would read as "everything was removed" and be sent to the account; without them the next sync is a

@@ -2,7 +2,8 @@
 //! YouTube cookies of the web browser where the user is signed in (through yt-dlp, which decrypts them), again at
 //! each launch: MikeTune keeps no password nor cookie of its own, only which browser profile it was and the
 //! account's name and picture. The account's calls are signed like the YouTube site's (`SAPISIDHASH`); playback
-//! stays anonymous.
+//! stays anonymous. With several Google accounts signed in the browser (or channels of a brand account), the one
+//! picked is asked for by `X-Goog-AuthUser` / `X-Goog-PageId`, as the site does after "Switch account".
 //!
 //! The sync goes both ways, as on Android: favorites ↔ the account's liked songs (LM), playlists ↔ its own
 //! playlists, saved albums ↔ its library's albums. Each list is compared in three: here, on the account, and what
@@ -49,6 +50,91 @@ pub struct Saved {
     /// `<browser>|<profile folder>`.
     pub source: String,
     pub profile: Profile,
+    /// Which of the browser's accounts (its `datasyncId`, an id, nothing secret); empty: the browser's default.
+    pub account: String,
+    /// The browser's accounts (not kept: read at each sign-in).
+    pub accounts: Vec<Identity>,
+}
+
+/// One of the accounts signed in the browser, as YouTube's "Switch account" lists them.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Identity {
+    pub name: String,
+    /// The @handle, else the e-mail address, to tell apart two accounts of the same name.
+    pub byline: Option<String>,
+    pub photo: Option<String>,
+    /// `pageId||gaiaId` for a brand account's channel, `gaiaId||` for a Google account's own.
+    pub datasync: String,
+    /// The session's index in the browser (`authuser`).
+    pub auth_user: String,
+    pub selected: bool,
+    /// Without a YouTube channel, YouTube doesn't give the account's lists (nothing to sync).
+    pub has_channel: bool,
+}
+
+/// The account the signed calls are for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Who {
+    pub(crate) auth_user: String,
+    pub(crate) page_id: Option<String>,
+}
+
+impl Default for Who {
+    fn default() -> Self {
+        Who { auth_user: "0".into(), page_id: None }
+    }
+}
+
+impl Identity {
+    fn who(&self) -> Who {
+        let page_id = match self.datasync.split_once("||") {
+            Some((page, user)) if !user.is_empty() => Some(page.to_string()),
+            _ => None,
+        };
+        Who { auth_user: self.auth_user.clone(), page_id }
+    }
+}
+
+/// The accounts of the browser's account switcher (`getAccountSwitcherEndpoint`, JSON after `)]}'`).
+fn parse_identities(root: &Value) -> Vec<Identity> {
+    let mut items = Vec::new();
+    innertube::find_all(root, "accountItem", &mut items);
+    items
+        .into_iter()
+        .filter_map(|item| {
+            let mut tokens = Vec::new();
+            innertube::find_all(item, "supportedTokens", &mut tokens);
+            let tokens: Vec<&Value> = tokens.into_iter().filter_map(Value::as_array).flatten().collect();
+            let datasync = tokens.iter().find_map(|t| t["datasyncIdToken"]["datasyncIdToken"].as_str())?.to_string();
+            let url = tokens.iter().find_map(|t| t["accountSigninToken"]["signinUrl"].as_str()).unwrap_or_default();
+            let auth_user = url.split(['?', '&']).find_map(|p| p.strip_prefix("authuser=")).filter(|n| n.chars().all(|c| c.is_ascii_digit()) && !n.is_empty()).unwrap_or("0");
+            Some(Identity {
+                name: innertube::text(&item["accountName"])?,
+                byline: innertube::text(&item["channelHandle"]).or_else(|| innertube::text(&item["accountByline"])),
+                photo: item["accountPhoto"]["thumbnails"].as_array().and_then(|t| t.last()).and_then(|t| t["url"].as_str()).map(large),
+                datasync,
+                auth_user: auth_user.to_string(),
+                selected: item["isSelected"].as_bool().unwrap_or(false),
+                has_channel: item["hasChannel"].as_bool().unwrap_or(true),
+            })
+        })
+        .collect()
+}
+
+/// rustypipe's cache, kept in memory only: it starts with the cookies and the account picked (rustypipe would
+/// otherwise take the browser's default account).
+struct MemoryCache(std::sync::Mutex<Option<String>>);
+
+impl rustypipe::cache::CacheStorage for MemoryCache {
+    fn write(&self, data: &str) {
+        if let Ok(mut d) = self.0.lock() {
+            *d = Some(data.to_string());
+        }
+    }
+
+    fn read(&self) -> Option<String> {
+        self.0.lock().ok()?.clone()
+    }
 }
 
 fn data_file(name: &str) -> PathBuf {
@@ -59,11 +145,16 @@ impl Saved {
     pub fn load() -> Option<Saved> {
         let o: Value = serde_json::from_slice(&std::fs::read(data_file("account.json")).ok()?).ok()?;
         let text = |k: &str| o[k].as_str().filter(|s| !s.is_empty()).map(str::to_string);
-        Some(Saved { source: text("source")?, profile: Profile { name: text("name").unwrap_or_default(), handle: text("handle"), avatar: text("avatar") } })
+        Some(Saved {
+            source: text("source")?,
+            profile: Profile { name: text("name").unwrap_or_default(), handle: text("handle"), avatar: text("avatar") },
+            account: text("account").unwrap_or_default(),
+            accounts: Vec::new(),
+        })
     }
 
     fn store(&self) {
-        let o = json!({ "source": self.source, "name": self.profile.name, "handle": self.profile.handle, "avatar": self.profile.avatar });
+        let o = json!({ "source": self.source, "name": self.profile.name, "handle": self.profile.handle, "avatar": self.profile.avatar, "account": self.account });
         let _ = std::fs::create_dir_all(crate::data_dir());
         let _ = std::fs::write(data_file("account.json"), o.to_string());
     }
@@ -131,9 +222,10 @@ impl Music {
         self.jar.read().map(|j| sapisid(&j).is_some()).unwrap_or(false)
     }
 
-    /// Signs in with the browser's cookies (`preferred`: the profile used last time). `Ok(None)`: no browser is
-    /// signed in to YouTube. Blocking parts run off the async threads.
-    pub async fn sign_in(&self, preferred: String) -> Result<Option<Saved>, String> {
+    /// Signs in with the browser's cookies (`preferred`: the profile used last time), as `account` (a
+    /// `datasyncId`; empty or gone: the browser's default account). `Ok(None)`: no browser is signed in to
+    /// YouTube. Blocking parts run off the async threads.
+    pub async fn sign_in(&self, preferred: String, account: String) -> Result<Option<Saved>, String> {
         let found = tokio::task::spawn_blocking(move || browser_cookies(&preferred)).await.map_err(|e| e.to_string())??;
         let Some((source, cookies)) = found else {
             self.sign_out().await;
@@ -141,15 +233,44 @@ impl Music {
         };
         let header = cookies.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ");
         *self.jar.write().map_err(|e| e.to_string())? = cookies;
+        // The browser's accounts; unread (an old page, offline…): its default one, as before
+        let accounts = self.identities(&header).await.unwrap_or_default();
+        let chosen = accounts
+            .iter()
+            .find(|a| !account.is_empty() && a.datasync == account)
+            .or_else(|| accounts.iter().find(|a| a.selected && a.has_channel))
+            .or_else(|| accounts.iter().find(|a| a.has_channel))
+            .or(accounts.first());
+        let who = chosen.map(Identity::who).unwrap_or_default();
+        *self.who.write().map_err(|e| e.to_string())? = who.clone();
         let menu = self.signed("account/account_menu", json!({}), false).await?;
         let profile = parse_profile(&menu).ok_or(SIGNED_OUT)?;
-        // rustypipe reads the account's lists with the same cookies, in a client that keeps nothing on disk
-        let rp = rustypipe::client::RustyPipe::builder().no_storage().build().map_err(|e| e.to_string())?;
-        rp.user_auth_set_cookie(header).await.map_err(|e| e.to_string())?;
+        // rustypipe reads the account's lists with the same cookies and account, in a client that keeps nothing
+        // on disk
+        // datasyncId: "gaia||" (the Google account's channel) or "page||gaia" (a brand account's)
+        let user_syncid = chosen.and_then(|a| a.datasync.split_once("||")).map(|(first, second)| if second.is_empty() { first } else { second }.to_string());
+        let cache = json!({ "auth_cookie": { "cookie": header, "session_index": who.auth_user, "channel_syncid": who.page_id, "user_syncid": user_syncid } });
+        let storage = MemoryCache(std::sync::Mutex::new(Some(cache.to_string())));
+        let rp = rustypipe::client::RustyPipe::builder().storage(Box::new(storage)).build().map_err(|e| e.to_string())?;
         *self.signed_rp.write().map_err(|e| e.to_string())? = Some(rp);
-        let saved = Saved { source, profile };
+        let saved = Saved { source, profile, account: chosen.map(|a| a.datasync.clone()).unwrap_or_default(), accounts };
         saved.store();
         Ok(Some(saved))
+    }
+
+    /// The accounts signed in the browser (its "Switch account" list).
+    async fn identities(&self, cookie: &str) -> Result<Vec<Identity>, String> {
+        let response = self
+            .http
+            .get(format!("{WEB_ORIGIN}/getAccountSwitcherEndpoint"))
+            .header("Cookie", cookie)
+            .header("User-Agent", innertube::web_user_agent())
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        let body = response.text().await.map_err(|e| e.to_string())?;
+        let root: Value = serde_json::from_str(body.trim_start_matches(")]}'").trim()).map_err(|e| e.to_string())?;
+        Ok(parse_identities(&root))
     }
 
     pub async fn sign_out(&self) {
@@ -159,10 +280,14 @@ impl Music {
         if let Ok(mut rp) = self.signed_rp.write() {
             *rp = None;
         }
+        if let Ok(mut who) = self.who.write() {
+            *who = Who::default();
+        }
     }
 
     /// An InnerTube call signed with the account: YouTube Music (`WEB_REMIX`) when `music`, else YouTube (`WEB`).
     pub(crate) async fn signed(&self, endpoint: &str, mut body: Value, music: bool) -> Result<Value, String> {
+        let who = self.who.read().map_err(|e| e.to_string())?.clone();
         let (header, sapisid) = {
             let jar = self.jar.read().map_err(|e| e.to_string())?;
             let sapisid = sapisid(&jar).cloned().ok_or(SIGNED_OUT)?;
@@ -173,13 +298,17 @@ impl Music {
         let (name, version, number) = if music { ("WEB_REMIX", innertube::MUSIC_VERSION, "67") } else { ("WEB", WEB_VERSION, "1") };
         body["context"] = json!({ "client": { "clientName": name, "clientVersion": version, "hl": hl, "gl": gl } });
         let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        let response = self
+        let mut request = self
             .http
             .post(format!("{origin}/youtubei/v1/{endpoint}?prettyPrint=false"))
             .header("Content-Type", "application/json")
             .header("Cookie", header)
             .header("Authorization", authorization(&sapisid, origin, seconds))
-            .header("X-Goog-AuthUser", "0")
+            .header("X-Goog-AuthUser", who.auth_user);
+        if let Some(page) = who.page_id {
+            request = request.header("X-Goog-PageId", page);
+        }
+        let response = request
             .header("X-Origin", origin)
             .header("Origin", origin)
             .header("Referer", format!("{origin}/"))
@@ -879,5 +1008,30 @@ mod tests {
     #[test]
     fn signature() {
         assert_eq!(authorization("abc", "https://music.youtube.com", 1700000000), format!("SAPISIDHASH 1700000000_{}", sha1_smol::Sha1::from("1700000000 abc https://music.youtube.com").digest()));
+    }
+}
+
+#[cfg(test)]
+mod identities {
+    use super::*;
+
+    #[test]
+    fn reads_the_switcher() {
+        let item = |name: &str, n: u32, datasync: &str, selected: bool| {
+            json!({ "accountItem": {
+                "accountName": { "simpleText": name }, "accountByline": { "simpleText": "a@b.c" }, "isSelected": selected,
+                "accountPhoto": { "thumbnails": [{ "url": "https://yt3.ggpht.com/x=s88" }] },
+                "serviceEndpoint": { "selectActiveIdentityEndpoint": { "supportedTokens": [
+                    { "accountSigninToken": { "signinUrl": format!("/signin?action_handle_signin=true&authuser={n}&next=%2F") } },
+                    { "datasyncIdToken": { "datasyncIdToken": datasync } } ] } } } })
+        };
+        let root = json!({ "data": { "actions": [{ "sections": [item("Mia", 0, "g1||", true), item("Brand", 0, "p9||g1", false), item("Neko", 2, "g3||", false)] }] } });
+        let found = parse_identities(&root);
+        assert_eq!(found.len(), 3);
+        assert_eq!(found[0].who(), Who { auth_user: "0".into(), page_id: None });
+        assert_eq!(found[1].who(), Who { auth_user: "0".into(), page_id: Some("p9".into()) });
+        assert_eq!(found[2].who(), Who { auth_user: "2".into(), page_id: None });
+        assert!(found[0].selected && !found[2].selected);
+        assert_eq!(found[2].byline.as_deref(), Some("a@b.c"));
     }
 }
