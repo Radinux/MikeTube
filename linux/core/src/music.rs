@@ -21,7 +21,7 @@ pub struct Track {
     pub artist_id: Option<String>,
     /// `MUSIC_VIDEO_TYPE_ATV` for an official audio track.
     pub music_type: Option<String>,
-    /// A live stream (a radio station saved on the phone): not playable here yet.
+    /// A live stream (a radio): played through its HLS playlist.
     pub live: bool,
 }
 
@@ -96,6 +96,38 @@ pub struct Stream {
     pub available_at: Option<u64>,
     /// A live stream: `url` is its HLS playlist, played as it is (no size, no seeking).
     pub live: bool,
+    /// What the sound is, for the player's line "Opus · 135 kb/s · 48 kHz".
+    pub sound: Sound,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Sound {
+    pub codec: Option<String>,
+    pub kbps: Option<u32>,
+    pub sample_rate: Option<u32>,
+}
+
+impl Sound {
+    /// From yt-dlp's description of the format.
+    fn of(info: &serde_json::Value) -> Sound {
+        let codec = info["acodec"].as_str().filter(|c| *c != "none").map(|c| {
+            match c {
+                "opus" => "Opus",
+                "mp4a.40.2" => "AAC",
+                "mp4a.40.5" | "mp4a.40.29" => "HE-AAC",
+                "vorbis" => "Vorbis",
+                other => other,
+            }
+            .to_string()
+        });
+        Sound { codec, kbps: info["abr"].as_f64().filter(|k| *k > 0.0).map(|k| k.round() as u32), sample_rate: info["asr"].as_u64().map(|r| r as u32) }
+    }
+
+    /// "Opus · 135 kb/s · 48 kHz" (what's known of it).
+    pub fn line(&self) -> String {
+        let khz = self.sample_rate.map(|r| if r % 1000 == 0 { format!("{} kHz", r / 1000) } else { format!("{:.1} kHz", r as f64 / 1000.0) });
+        [self.codec.clone(), self.kbps.map(|k| format!("{k} kb/s")), khz].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+    }
 }
 
 /// The moods of the Home, each with its live radios' search (the Android app's `Music.AMBIANCES`).
@@ -199,7 +231,7 @@ impl Music {
             .ok_or("unknown stream size")?;
         let user_agent = info["http_headers"]["User-Agent"].as_str().unwrap_or("Mozilla/5.0").to_string();
         let available_at = info["available_at"].as_u64();
-        Ok(Stream { url, size, user_agent, available_at, live: false })
+        Ok(Stream { url, size, user_agent, available_at, live: false, sound: Sound::of(&info) })
     }
 
     /// A live stream's HLS playlist: the 360p format, which carries the 128 kb/s AAC sound (the lower ones carry
@@ -218,7 +250,7 @@ impl Music {
         let info: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
         let url = info["url"].as_str().ok_or("yt-dlp: no url")?.to_string();
         let user_agent = info["http_headers"]["User-Agent"].as_str().unwrap_or("Mozilla/5.0").to_string();
-        Ok(Stream { url, size: 0, user_agent, available_at: None, live: true })
+        Ok(Stream { url, size: 0, user_agent, available_at: None, live: true, sound: Sound::of(&info) })
     }
 
     /// The live radios of a mood ([`MOODS`]): the ones really live first, else whatever the search gives.

@@ -2,12 +2,14 @@
 //! YouTube's servers only answer bounded ranges given in the URL (`&range=a-b`, as their own player
 //! does), which GStreamer's HTTP source doesn't ask for.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app as gst_app;
 
+use crate::effects::{Preset, Processor, Shared};
 use crate::music::Stream;
 
 /// What happened since the last [`Player::poll`].
@@ -23,6 +25,80 @@ pub struct Player {
     playing: bool,
     /// The stream the next `appsrc` will read (set before each load).
     source: Arc<Mutex<Option<Stream>>>,
+    /// The audio effects' preset, read by the audio thread.
+    effects: Arc<Shared>,
+    /// The preset's speed (and pitch), wanted and applied: GStreamer's `pitch` (SoundTouch) takes the rate of a
+    /// seek (the tempo) and its `pitch` property lowers or raises the notes as much, like a record played slower.
+    /// Positions stay in the song's time. `None`: the element isn't installed, the speed stays 1.
+    pitch: Option<gst::Element>,
+    speed: f64,
+    applied: f64,
+    live: bool,
+    /// A flush caused by a speed change: the effects keep their tails and their fade.
+    gliding: Arc<AtomicBool>,
+}
+
+/// The audio filter: stereo float frames through the effects ([`Processor`]), then the speed (`pitch`).
+fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::Element, Option<gst::Element>), String> {
+    let make = |name: &str| gst::ElementFactory::make(name).build().map_err(|e| e.to_string());
+    let bin = gst::Bin::new();
+    let convert = make("audioconvert")?;
+    let caps = gst::Caps::builder("audio/x-raw").field("format", "F32LE").field("channels", 2).field("layout", "interleaved").build();
+    let filter = gst::ElementFactory::make("capsfilter").property("caps", &caps).build().map_err(|e| e.to_string())?;
+    let pitch = gst::ElementFactory::make("pitch").build().ok();
+    let out = make("audioconvert")?;
+    let mut chain = vec![convert.clone(), filter.clone()];
+    chain.extend(pitch.clone());
+    chain.push(out.clone());
+    bin.add_many(&chain).map_err(|e| e.to_string())?;
+    gst::Element::link_many(&chain).map_err(|e| e.to_string())?;
+    let sink = gst::GhostPad::with_target(&convert.static_pad("sink").ok_or("no sink pad")?).map_err(|e| e.to_string())?;
+    let src = gst::GhostPad::with_target(&out.static_pad("src").ok_or("no src pad")?).map_err(|e| e.to_string())?;
+    bin.add_pad(&sink).map_err(|e| e.to_string())?;
+    bin.add_pad(&src).map_err(|e| e.to_string())?;
+
+    struct State {
+        processor: Processor,
+        rate: u32,
+        samples: Vec<f32>,
+    }
+    let state = Mutex::new(State { processor: Processor::default(), rate: 48_000, samples: Vec::new() });
+    let pad = filter.static_pad("src").ok_or("no src pad")?;
+    pad.add_probe(gst::PadProbeType::BUFFER | gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::EVENT_FLUSH, move |_, info| {
+        let mut state = state.lock().unwrap();
+        match &mut info.data {
+            Some(gst::PadProbeData::Buffer(buffer)) => {
+                let preset = effects.get();
+                let state = &mut *state;
+                // "Normal" with nothing fading out: the sound as it is
+                if preset == Preset::Normal && state.processor.idle() {
+                    state.processor.process(preset, state.rate, &mut []);
+                    return gst::PadProbeReturn::Ok;
+                }
+                let buffer = buffer.make_mut();
+                let Ok(mut map) = buffer.map_writable() else { return gst::PadProbeReturn::Ok };
+                let bytes = map.as_mut_slice();
+                state.samples.clear();
+                state.samples.extend(bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)));
+                state.processor.process(preset, state.rate, &mut state.samples);
+                for (b, x) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(&state.samples) {
+                    b.copy_from_slice(&x.to_le_bytes());
+                }
+            }
+            Some(gst::PadProbeData::Event(event)) => match event.view() {
+                gst::EventView::Caps(caps) => {
+                    if let Some(rate) = caps.caps().structure(0).and_then(|s| s.get::<i32>("rate").ok()) {
+                        state.rate = rate.max(1) as u32;
+                    }
+                }
+                gst::EventView::FlushStop(_) if !gliding.swap(false, Ordering::Relaxed) => state.processor.flush(),
+                _ => {}
+            },
+            _ => {}
+        }
+        gst::PadProbeReturn::Ok
+    });
+    Ok((bin.upcast(), pitch))
 }
 
 impl Player {
@@ -32,6 +108,10 @@ impl Player {
         // Sound only: no video window even if a stream carries pictures
         let fakesink = gst::ElementFactory::make("fakesink").build().map_err(|e| e.to_string())?;
         playbin.set_property("video-sink", &fakesink);
+        let effects = Arc::new(Shared::default());
+        let gliding = Arc::new(AtomicBool::new(false));
+        let (filter, pitch) = audio_filter(effects.clone(), gliding.clone())?;
+        playbin.set_property("audio-filter", &filter);
         let source: Arc<Mutex<Option<Stream>>> = Arc::new(Mutex::new(None));
         let pending = source.clone();
         // "appsrc://": playbin creates an appsrc, which we feed from our reader
@@ -42,12 +122,18 @@ impl Player {
             feed(&appsrc, stream);
             None
         });
-        Ok(Player { playbin, playing: false, source })
+        Ok(Player { playbin, playing: false, source, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding })
     }
 
     /// Plays `stream` from the start, replacing what was playing.
     pub fn load(&mut self, stream: Stream) {
         let _ = self.playbin.set_state(gst::State::Null);
+        // A new song starts at speed 1; the preset's speed comes back once it's ready (`poll`)
+        self.applied = 1.0;
+        self.live = stream.live;
+        if let Some(pitch) = &self.pitch {
+            pitch.set_property("pitch", 1.0f32);
+        }
         if stream.live {
             // HLS: GStreamer's own reader and demuxer follow the playlist
             *self.source.lock().unwrap() = None;
@@ -85,14 +171,51 @@ impl Player {
         self.playbin.query_position::<gst::ClockTime>().map(|t| t.mseconds() as f64 / 1000.0).unwrap_or(0.0)
     }
 
-    /// Duration in seconds, once known.
+    /// Duration in seconds, once known (`pitch` answers it in played time: back to the song's).
     pub fn duration(&self) -> Option<f64> {
-        self.playbin.query_duration::<gst::ClockTime>().map(|t| t.mseconds() as f64 / 1000.0)
+        self.playbin.query_duration::<gst::ClockTime>().map(|t| t.mseconds() as f64 / 1000.0 * self.applied)
     }
 
     pub fn seek(&self, seconds: f64) {
         let target = gst::ClockTime::from_mseconds((seconds.max(0.0) * 1000.0) as u64);
-        let _ = self.playbin.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, target);
+        // (with the rate in force: a plain seek would bring the speed back to 1)
+        let _ = self.playbin.seek(self.applied, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, target, gst::SeekType::None, gst::ClockTime::NONE);
+    }
+
+    /// The audio effects' preset: its effects at once (with a 2 s crossfade), its speed with a short flush.
+    pub fn set_preset(&mut self, preset: Preset) {
+        self.effects.set(preset);
+        self.speed = preset.speed();
+        self.apply_speed();
+    }
+
+    pub fn preset(&self) -> Preset {
+        self.effects.get()
+    }
+
+    /// Whether the speed presets can play (GStreamer's `pitch` element, in gst-plugins-bad, is there).
+    pub fn has_speed(&self) -> bool {
+        self.pitch.is_some()
+    }
+
+    fn apply_speed(&mut self) {
+        let Some(pitch) = &self.pitch else { return };
+        if self.live || self.speed == self.applied {
+            return;
+        }
+        let Some(at) = self.playbin.query_position::<gst::ClockTime>() else { return };
+        self.gliding.store(true, Ordering::Relaxed);
+        // `pitch` reads a seek's position in the time it plays at the old rate, then at the new one: the place
+        // asked lands at place × old ÷ new. Asked at place × new ÷ old, the song goes on where it was.
+        let at = gst::ClockTime::from_nseconds((at.nseconds() as f64 * self.speed / self.applied) as u64);
+        pitch.set_property("pitch", self.speed as f32);
+        let flags = gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE;
+        if self.playbin.seek(self.speed, flags, gst::SeekType::Set, at, gst::SeekType::None, gst::ClockTime::NONE).is_ok() {
+            self.applied = self.speed;
+        } else {
+            pitch.set_property("pitch", self.applied as f32);
+            self.gliding.store(false, Ordering::Relaxed);
+        }
     }
 
     /// Volume from 0 to 1 (cubic, as the ear hears it).
@@ -117,6 +240,11 @@ impl Player {
                 }
                 _ => {}
             }
+        }
+        // A new song plays at speed 1 until it's ready: then the preset's speed
+        let settled = self.playbin.current_state() >= gst::State::Paused && self.playbin.pending_state() == gst::State::VoidPending;
+        if settled && self.speed != self.applied {
+            self.apply_speed();
         }
         events
     }

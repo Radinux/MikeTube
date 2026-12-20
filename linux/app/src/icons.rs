@@ -52,6 +52,7 @@ icons! {
     listen = stroke("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21 M8.5 21h7");
     more = thick("M12 5.5h.01M12 12h.01M12 18.5h.01");
     check = stroke("M5 12.5l4.5 4.5L19 7.5");
+    effects = stroke("M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6");
     minus_circle = stroke("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M8 12h8");
     chevron_up = stroke("M6 15l6-6 6 6");
     chevron_left = stroke("M15 6l-6 6 6 6");

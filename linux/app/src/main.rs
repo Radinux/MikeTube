@@ -26,6 +26,8 @@ use std::time::Duration;
 use iced::widget::{column, container, image, row, space, stack};
 use iced::{Element, Length, Size, Subscription, Task, Theme};
 use miketune_core::foryou::{self, Suggestions};
+use miketune_core::effects::Preset;
+use miketune_core::music::Sound;
 use miketune_core::{Collection, Heard, Library, Lyrics, Music, Player, PlayerEvent, Recognized, Stream, Track};
 
 use style::TEXTE;
@@ -121,6 +123,7 @@ pub enum Finder {
 pub enum Panel {
     Lyrics,
     Queue,
+    Effects,
     About,
 }
 
@@ -220,6 +223,12 @@ struct App {
     shown: Shown,
     /// The playlists' tools ([`playlist`]).
     tools: playlist::Tools,
+    /// The audio effect kept for every song, and the song an effect was picked for alone (as on Android: a
+    /// click is for the song playing, the next one gets the kept effect back).
+    kept_effect: Preset,
+    effect_for: Option<String>,
+    /// What the playing sound is (codec, bitrate, sample rate).
+    sound: Option<Sound>,
     /// The Home's mood, and the live radios found for each (`None`: on the way).
     mood: String,
     lives: HashMap<String, Option<Vec<Track>>>,
@@ -231,6 +240,9 @@ enum Message {
     OpenPlayer(Option<Panel>),
     ClosePlayer,
     Panel(Panel),
+    /// An audio effect for the song playing, or kept for every song.
+    Effect(Preset),
+    KeepEffect(Preset),
     Query(String),
     Search,
     Results(Result<Vec<Track>, String>),
@@ -373,6 +385,9 @@ impl App {
             tools: playlist::Tools::default(),
             mood: String::new(),
             lives: HashMap::new(),
+            kept_effect: Preset::Normal,
+            effect_for: None,
+            sound: None,
         };
         app.mood = app.library.mood();
         if !miketune_core::music::MOODS.iter().any(|(id, _)| *id == app.mood) {
@@ -817,6 +832,19 @@ impl App {
                 return self.follow_lyrics();
             }
             Message::ClosePlayer => self.player_open = false,
+            Message::Effect(preset) => {
+                self.effect_for = if preset == self.kept_effect { None } else { self.current().map(|t| t.id.clone()) };
+                if let Some(player) = &mut self.player {
+                    player.set_preset(preset);
+                }
+            }
+            Message::KeepEffect(preset) => {
+                self.kept_effect = preset;
+                self.effect_for = None;
+                if let Some(player) = &mut self.player {
+                    player.set_preset(preset);
+                }
+            }
             Message::Panel(panel) => {
                 self.panel = panel;
                 self.lyric_line = None;
@@ -860,6 +888,7 @@ impl App {
             Message::Key(_) => {}
             Message::Stream(request, result) if request == self.request => match result {
                 Ok(stream) => {
+                    self.sound = Some(stream.sound.clone()).filter(|s| !s.line().is_empty());
                     if let Some(player) = &mut self.player {
                         player.load(stream);
                     }
@@ -986,6 +1015,14 @@ impl App {
         let (Some(music), Some(track)) = (self.music.clone(), self.queue.get(i).cloned()) else { return Task::none() };
         self.index = Some(i);
         self.request += 1;
+        self.sound = None;
+        // Another song: an effect picked for the last one alone gives way to the kept one
+        if self.effect_for.as_ref().is_some_and(|id| *id != track.id) {
+            self.effect_for = None;
+            if let Some(player) = &mut self.player {
+                player.set_preset(self.kept_effect);
+            }
+        }
         self.loading = true;
         self.error = None;
         self.position = 0.0;

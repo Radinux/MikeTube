@@ -3,6 +3,7 @@
 //! No UI here, so the same code can later serve other front ends.
 
 pub mod account;
+pub mod effects;
 pub mod foryou;
 pub mod innertube;
 pub mod library;

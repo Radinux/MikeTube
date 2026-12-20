@@ -112,7 +112,12 @@ impl App {
         if some {
             left = left.push(progress);
         }
-        left.push(transport).height(Length::Fill).align_x(Alignment::Center)
+        left = left.push(transport);
+        // What the sound is, as on the phone (under the buttons)
+        if let Some(sound) = &self.sound {
+            left = left.push(container(text(sound.line()).size(12).font(style::BOLD).color(BRUME)).padding(Padding { top: 6.0, ..Padding::ZERO }));
+        }
+        left.height(Length::Fill).align_x(Alignment::Center)
     }
 
     /// The lyrics: synced (the playing line large and bright, the sung ones dimmer; a click goes there) or plain.
@@ -150,6 +155,35 @@ impl App {
         scrollable(lines).id(LYRICS).style(style::scrollbar).height(Length::Fill).into()
     }
 
+    /// The audio effects: a click for this song, the pin for every song.
+    fn effects_view(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let player = self.player.as_ref();
+        let playing = player.map(|p| p.preset()).unwrap_or_default();
+        let speed = player.is_some_and(|p| p.has_speed());
+        let mut list = column![container(text(t.fx_hint).size(13).color(GRIS)).padding([4, 14])].spacing(2).padding([12, 14]);
+        for preset in miketune_core::effects::Preset::ALL {
+            // (the speed presets need GStreamer's pitch element)
+            if preset.speed() != 1.0 && !speed {
+                continue;
+            }
+            let on = preset == playing;
+            let kept = preset == self.kept_effect;
+            let (name, vibe) = i18n::preset(preset);
+            let check: Element<'_, Message> = if on { icon(icons::check(), 20.0, style::ROUX_CLAIR).into() } else { Space::new().width(20).into() };
+            let label = column![
+                text(name).size(15).font(if on { style::EXTRABOLD } else { style::BOLD }).color(if on { style::ROUX_CLAIR } else { TEXTE }),
+                text(vibe).size(12).color(iced::Color::from_rgb8(0xCF, 0xC6, 0xBD))
+            ]
+            .spacing(2)
+            .width(Length::Fill);
+            let line = button(row![check, label].spacing(16).align_y(Alignment::Center)).on_press(Message::Effect(preset)).padding([9, 14]).width(Length::Fill).style(style::item(false, 14.0));
+            let pin = symbol(icons::pin(), 40.0, 18.0, if kept { style::ROUX_CLAIR } else { style::white(0.4) }, Some(Message::KeepEffect(preset)));
+            list = list.push(row![line, pin].spacing(4).align_y(Alignment::Center));
+        }
+        scrollable(list).style(style::scrollbar).height(Length::Fill).into()
+    }
+
     /// Lyrics, queue or about, always visible.
     fn player_right(&self) -> iced::widget::Column<'_, Message> {
         let t = i18n::texts();
@@ -160,7 +194,12 @@ impl App {
                 .padding([10, 20])
                 .style(style::capsule(on))
         };
-        let tabs = row![tab(Panel::Lyrics, icons::lyrics(), t.lyrics), tab(Panel::Queue, icons::queue(), t.queue), tab(Panel::About, icons::info(), t.about)]
+        let tabs = row![
+            tab(Panel::Lyrics, icons::lyrics(), t.lyrics),
+            tab(Panel::Queue, icons::queue(), t.queue),
+            tab(Panel::Effects, icons::effects(), t.effects),
+            tab(Panel::About, icons::info(), t.about)
+        ]
             .spacing(8)
             .padding(Padding { top: 2.0, bottom: 12.0, ..Padding::ZERO });
 
@@ -172,6 +211,7 @@ impl App {
                 let rows = self.queue.iter().enumerate().map(|(i, track)| self.track_row(track, self.index == Some(i), Message::Jump(i), None));
                 scrollable(column(rows).spacing(2).padding([12, 14])).style(style::scrollbar).height(Length::Fill).into()
             }
+            (Some(_), Panel::Effects) => self.effects_view(),
             (Some(now), Panel::About) => {
                 let fact = |label: &'static str, value: &str| {
                     column![text(label).size(13).font(style::EXTRABOLD).color(GRIS), text(value.to_string()).size(17).font(style::BOLD).color(TEXTE)].spacing(4)

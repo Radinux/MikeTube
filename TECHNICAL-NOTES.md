@@ -2064,6 +2064,21 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `Stream.live` picks the path. The duration GStreamer reports for a live is ignored, seeking is off. The mood is
   saved like Android's `radio` › `ambiance` (`prefs/radio.json`). `List::Play` keeps only the tapped item's kind
   (songs or radios) in the queue.
+- **Audio effects** (`core/src/effects.rs` = `AudioEffects.kt`, every number kept, Xstrm Bass included): `Preset`,
+  `Chain` (biquads RBJ, reverb, look-ahead limiter at −0.3 dBFS, bass harmonics/slam/ducker, sub-octave, Haas,
+  early reflections, 8D pan, old radio), `Processor` (the 2 s crossfade of up to 4 leaving sounds, `smooth` /
+  `unsmooth`). In `core/src/player.rs` it's playbin's `audio-filter`: `audioconvert ! capsfilter(F32LE, 2 ch) !
+  pitch ! audioconvert`, with a pad probe on the capsfilter's src that runs the processor on each buffer (rate from
+  the caps event; a flush resets the tails unless it's our own speed change). The preset is an atomic shared with
+  the app. Speed + pitch: GStreamer's `pitch` (SoundTouch, gst-plugins-bad) takes a seek's rate as its tempo (the
+  sink gets rate 1, applied rate = speed) and its `pitch` property lowers the notes as much. Positions stay in the
+  song's time; its duration query comes back in played time (× speed to undo). Gotcha: on a rate change it reads
+  the seek position at old rate ÷ new rate, so we ask `position × new ÷ old`. A new song starts at rate 1 and gets
+  the speed once the pipeline settles (`poll`). No `pitch` element: the speed presets are hidden. Seeks are
+  `ACCURATE` now (`KEY_UNIT` landed on the WebM cue before, up to ~10 s early). The kept effect / the song's own
+  effect follow `PlayerHolder.keepAudioPreset` / `setAudioPreset` (a hold of 3 s on the phone = the pin here).
+- **Sound info**: `music::Sound` from yt-dlp's `acodec` / `abr` / `asr` (`opus` → Opus, `mp4a.40.2` → AAC…), shown
+  under the open player's buttons.
 - **YouTube account** (`core/src/account.rs`, `app/src/account.rs`): sign-in reads the youtube.com cookies of the
   web browser through yt-dlp's `extract_cookies_from_browser` (it decrypts Chromium's store through the desktop
   keyring), run with the bundled yt-dlp venv's Python (`core/src/browser_cookies.py`, embedded with

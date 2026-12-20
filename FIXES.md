@@ -4,6 +4,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the audio effects, as on the phone. An Effects tab in the open player (and a button in the
+  player bar, lit when an effect plays): the same 17 presets with the same sound (the Android DSP ported to Rust).
+  A click picks an effect for the song playing; the pin keeps it for every song. Changing effect during a song
+  crossfades in 2 s. Slowed / Sped Up / Nightcore / Lo-Fi change speed and pitch together, like a record. Under
+  the player's buttons, what the sound is (codec · kb/s · kHz). Fixed on the way: seeking landed up to ~10 s
+  before the asked place (the seek snapped to the stream's previous key point); it's exact now.
+
 - [x] MikeTune for Linux: the Home's moods and live radios, as on the phone. A row of mood capsules (lofi, chill,
   jazz… remembered) and a "Live · <mood>" shelf of 16:9 cards with their LIVE tag and the heart when saved.
   Live radios now play (also from the favorites): GStreamer follows the HLS stream, the player shows LIVE in

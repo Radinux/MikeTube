@@ -65,6 +65,7 @@ impl App {
         let right = row![
             symbol(icons::lyrics(), 40.0, 22.0, style::white(0.9), some.then_some(Message::OpenPlayer(Some(Panel::Lyrics)))),
             symbol(icons::queue(), 40.0, 22.0, style::white(0.9), some.then_some(Message::OpenPlayer(Some(Panel::Queue)))),
+            symbol(icons::effects(), 40.0, 21.0, if self.player.as_ref().is_some_and(|p| p.preset() != miketune_core::effects::Preset::Normal) { style::ROUX_CLAIR } else { style::white(0.9) }, some.then_some(Message::OpenPlayer(Some(Panel::Effects)))),
             volume,
             symbol(icons::expand(), 40.0, 20.0, style::white(0.9), some.then_some(Message::OpenPlayer(None))),
         ]

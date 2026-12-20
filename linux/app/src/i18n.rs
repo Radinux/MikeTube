@@ -89,6 +89,8 @@ pub struct Texts {
     pub live_in: &'static str,
     pub radio_none: &'static str,
     pub live_badge: &'static str,
+    pub effects: &'static str,
+    pub fx_hint: &'static str,
     pub play_next: &'static str,
     pub queue_add: &'static str,
     pub mix_start: &'static str,
@@ -203,6 +205,8 @@ const EN: Texts = Texts {
     live_in: "Live · %s",
     radio_none: "No radio",
     live_badge: "LIVE",
+    effects: "Effects",
+    fx_hint: "Click: for this song. The pin: for every song.",
     play_next: "Play next",
     queue_add: "Add to queue",
     mix_start: "Start a mix from this track",
@@ -317,6 +321,8 @@ const FR: Texts = Texts {
     live_in: "En direct · %s",
     radio_none: "Pas de radio",
     live_badge: "EN DIRECT",
+    effects: "Effets",
+    fx_hint: "Un clic : pour ce morceau. L’épingle : pour tous les morceaux.",
     play_next: "Lire ensuite",
     queue_add: "Ajouter à la file",
     mix_start: "Lancer un mix à partir de ce morceau",
@@ -347,6 +353,32 @@ const FR: Texts = Texts {
 pub fn texts() -> &'static Texts {
     let lang = std::env::var("LC_ALL").ok().filter(|v| !v.is_empty()).or_else(|| std::env::var("LANG").ok()).unwrap_or_default();
     if lang.starts_with("fr") { &FR } else { &EN }
+}
+
+/// An audio effect's name and what it sounds like.
+pub fn preset(preset: miketune_core::effects::Preset) -> (&'static str, &'static str) {
+    use miketune_core::effects::Preset;
+    let french = std::ptr::eq(texts(), &FR);
+    let (en, fr) = match preset {
+        Preset::Normal => (("Normal", "The song as it is"), ("Normal", "Le morceau tel quel")),
+        Preset::Slowed => (("Slowed + Reverb", "Slower and lower, dreamy, like a slowed-down record"), ("Slowed + Reverb", "Plus lent et plus grave, planant, comme un vinyle ralenti")),
+        Preset::SpedUp => (("Sped Up", "Faster and higher, punchy"), ("Sped Up", "Plus rapide et plus aigu, nerveux")),
+        Preset::Nightcore => (("Nightcore", "Even faster and higher"), ("Nightcore", "Encore plus rapide et plus aigu")),
+        Preset::Spatial => (("360 Spatial", "A 3D bubble of sound around your headphones, no echo"), ("Spatial 360", "Une bulle sonore 3D autour du casque, sans écho")),
+        Preset::EightD => (("8D Audio", "The sound turns around your head (headphones)"), ("Audio 8D", "Le son tourne autour de la tête (au casque)")),
+        Preset::BassBoost => (("Bass Boost", "Deep, clean bass that leaves the voice alone"), ("Basses renforcées", "Des basses profondes et propres, la voix intacte")),
+        Preset::DeepBass => (("Deep Bass", "Extra-deep sub-bass, felt more than heard (headphones, subwoofer)"), ("Deep Bass", "Des sub-basses extra profondes, qu’on sent plus qu’on n’entend (casque, caisson)")),
+        Preset::XstrmBass => (("Xstrm Bass", "Slamming bass for small speakers with passive radiators (68 Hz), voices up front"), ("Xstrm Bass", "Des basses qui crachent pour les petites enceintes à radiateurs passifs (68 Hz), voix bien devant")),
+        Preset::Crispy => (("Crispy Clear", "Crystal-clear and airy"), ("Cristallin", "Ultra net et aéré")),
+        Preset::VBalance => (("V-Balance", "Punchy bass and bright highs for everyday listening"), ("Courbe en V", "Basses et aigus mis en avant, pour l’écoute de tous les jours")),
+        Preset::Vocal => (("Vocal", "Voices up front (podcasts, acoustic)"), ("Voix", "Les voix au premier plan (podcasts, acoustique)")),
+        Preset::Warm => (("Warm", "Soft and round, for long listening"), ("Chaud et doux", "Rond et doux, sans fatigue")),
+        Preset::Wide => (("Wide Stereo", "A wider stage, no artificial echo"), ("Stéréo large", "Une scène plus large, sans écho ajouté")),
+        Preset::Muffled => (("Muffled", "Music behind a door, underwater"), ("Étouffé", "La musique derrière une porte, sous l’eau")),
+        Preset::OldRadio => (("Old Radio", "A vintage 1950s AM radio"), ("Vieille radio", "Un poste AM des années 50")),
+        Preset::LoFi => (("Lo-Fi", "The old radio, a bit slower"), ("Lo-fi", "La vieille radio, un peu ralentie")),
+    };
+    if french { fr } else { en }
 }
 
 /// A mood's name (the ids of `miketune_core::music::MOODS`).

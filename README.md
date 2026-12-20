@@ -72,7 +72,7 @@ window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`)
 So far: the Android app's wide layout (sidebar, player bar, open player) in frosted glass (the player bar tinted by the cover),
 search with suggestions, Home (For you, your mixes, recently played, your library), favorites and playlists (same
 file format as the Android app; add songs from suggestions, edit, sort), album and artist pages, synced lyrics (YouTube Music, LRCLIB), song recognition from the microphone (into "Found
-songs"), moods with live radios, the desktop's media controls (MPRIS), and an optional YouTube account (the one of your web browser) synced
+songs"), moods with live radios, the phone's 17 audio effects (Slowed + Reverb, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), and an optional YouTube account (the one of your web browser) synced
 both ways with your favorites, playlists and albums.
 
 Two ways to install it, both under the id `app.mikeneko.MikeTune`:
@@ -84,8 +84,8 @@ flatpak-builder --user --install --force-clean --state-dir=target/flatpak/state 
     target/flatpak/build flatpak/app.mikeneko.MikeTune.yml     # Flatpak: yt-dlp and Node.js bundled
 ```
 
-The native build needs GStreamer (`gstreamer`, `gst-plugins-good`, `gst-plugins-base`, `gst-libav`), Python 3 and
-Node.js. For development, `cargo run -p miketune` uses a yt-dlp installed in `linux/target/tools/ytdlp`
+The native build needs GStreamer (`gstreamer`, `gst-plugins-good`, `gst-plugins-base`, `gst-libav`; `gst-plugins-bad`
+for the live radios and the speed of the Slowed / Sped Up effects), Python 3 and Node.js. For development, `cargo run -p miketune` uses a yt-dlp installed in `linux/target/tools/ytdlp`
 (`python3 -m venv target/tools/ytdlp && target/tools/ytdlp/bin/pip install "yt-dlp[default]"`).
 
 ### MikeTune for Linux, Compose prototype (paused)
