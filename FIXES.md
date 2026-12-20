@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user report): once a song played, the window's bottom corners went square and round
+  corners showed at the top, under the title bar. iced 0.14's image shader reads per-corner radii in the opposite
+  order of its quads (a 180° turn), so the blurred backdrop's bottom rounding was drawn at its top; the quick tiles'
+  pictures and the mosaics' cells were rounded on the wrong corners too. `style::image_corners` gives images the
+  turned radii.
 - [x] MikeTune for Linux (Rust, user request): Home and the library, ported from `MusicHome.kt`. Greeting, quick
   tiles, For you (songs and mixes from the radios of your last songs and favorites), Recently played (a song plays
   again with its radio), Your library (new playlist, favorites, playlists with their mosaic cover, saved albums and

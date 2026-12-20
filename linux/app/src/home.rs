@@ -49,7 +49,7 @@ impl App {
     /// A picture, or `glyph` on a warm tile while there's none (or it loads).
     pub fn art(&self, url: Option<&str>, size: f32, radius: Radius, glyph: svg::Handle) -> Element<'_, Message> {
         match url.and_then(|u| self.thumbnails.get(u)) {
-            Some(handle) => image(handle.clone()).width(size).height(size).content_fit(iced::ContentFit::Cover).border_radius(radius).into(),
+            Some(handle) => image(handle.clone()).width(size).height(size).content_fit(iced::ContentFit::Cover).border_radius(style::image_corners(radius)).into(),
             None => container(icon(glyph, size * 0.42, style::alpha(TEXTE, 0.7)))
                 .center(size)
                 .style(move |_| container::Style {

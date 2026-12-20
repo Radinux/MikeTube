@@ -31,6 +31,13 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color::from_rgb8(r, g, b)
 }
 
+/// The corners to give an image so it's drawn with `wanted`: iced 0.14's image shader reads the four radii in
+/// the opposite order of its quads (a 180° turn), so a cover rounded at the bottom came out rounded at the top.
+pub fn image_corners(wanted: impl Into<iced::border::Radius>) -> iced::border::Radius {
+    let w = wanted.into();
+    iced::border::Radius { top_left: w.bottom_right, top_right: w.bottom_left, bottom_right: w.top_left, bottom_left: w.top_right }
+}
+
 pub const fn white(alpha: f32) -> Color {
     Color { r: 1.0, g: 1.0, b: 1.0, a: alpha }
 }

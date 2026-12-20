@@ -1983,6 +1983,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   list rather than carrying its songs, so the rows don't clone a playlist each frame. The open player has the
   heart and "Add to a playlist" (`sheet.rs`: a centered window over a dim veil, `opaque` so clicks don't go
   through; Esc closes it first).
+- **iced image corners**: in iced 0.14 `image(...).border_radius(r)` with different corners comes out turned 180°
+  (the image shader's SDF reads `[top_left, top_right, bottom_right, bottom_left]` as bottom-right, bottom-left,
+  top-left, top-right). Always pass non-uniform image radii through `style::image_corners`; quads (containers)
+  are right.
 - **Window frame** (`app/src/frame.rs`): `decorations: false` + `transparent: true`; the app draws a libadwaita-like
   header bar (47 px, 24 px round window buttons, 15 px corners, 1 px outline). Colors: `--headerbar-bg-color`,
   `--headerbar-fg-color`, `--headerbar-backdrop-color` declared on `:root` in the user's `gtk-4.0/gtk.css`

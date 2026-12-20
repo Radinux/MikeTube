@@ -728,7 +728,7 @@ impl App {
                     .width(Length::Fill)
                     .height(Length::Fill)
                     .content_fit(iced::ContentFit::Cover)
-                    .border_radius(iced::border::bottom(radius))
+                    .border_radius(style::image_corners(iced::border::bottom(radius)))
                     .into(),
                 None => container(space()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
                     background: Some(iced::Background::Gradient(
