@@ -28,6 +28,18 @@ fn fill(path: &str) -> Handle {
     Handle::from_memory(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="white" d="{path}"/></svg>"#).into_bytes())
 }
 
+/// Long and flat (the arrow that lowers the open player), on a 64 × 16 grid.
+fn wide(path: &str) -> Handle {
+    Handle::from_memory(
+        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 16"><path fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="{path}"/></svg>"#).into_bytes(),
+    )
+}
+
+/// The notch that comes down from the top edge (124 × 30), its joins with the edge rounded inwards.
+fn notch_shape(path: &str) -> Handle {
+    Handle::from_memory(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 30"><path fill="white" d="{path}"/></svg>"#).into_bytes())
+}
+
 macro_rules! icons {
     ($($name:ident = $kind:ident($path:literal);)*) => {
         $(
@@ -77,6 +89,8 @@ icons! {
     heart_filled = fill("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z");
     expand = stroke("M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7");
     chevron_down = stroke("M6 9l6 6 6-6");
+    chevron_wide = wide("M3 4l29 8 29-8");
+    notch = notch_shape("M0 0H124Q112 0 112 12V16.5Q112 30 98.5 30H25.5Q12 30 12 16.5V12Q12 0 0 0Z");
     queue = stroke("M7 2h10 M5 6h14 M5 10h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z");
     lyrics = stroke("M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3");
     info = stroke("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 11v6 M12 7.5h.01");

@@ -5,6 +5,7 @@
 mod account;
 mod backdrop;
 mod mosaic;
+mod motion;
 mod playlist;
 mod bar;
 mod frame;
@@ -157,6 +158,8 @@ struct App {
     place: Place,
     /// The player open in full window, and what its right side shows.
     player_open: bool,
+    /// The movements under way (the player sliding, pages and windows coming in, the lyrics gliding).
+    motion: motion::Motions,
     panel: Panel,
     query: String,
     searching: bool,
@@ -354,6 +357,8 @@ enum Message {
     Volume(f32),
     Mute,
     Tick,
+    /// A frame of the screen while something moves.
+    Animate(std::time::Instant),
     Key(iced::keyboard::Event),
     Frame(frame::Action),
     Window(iced::window::Id, iced::window::Event),
@@ -374,6 +379,7 @@ impl App {
             error,
             place: Place::Home,
             player_open: false,
+            motion: motion::Motions::new(),
             panel: Panel::Queue,
             query: String::new(),
             searching: false,
@@ -466,9 +472,49 @@ impl App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        if let Message::Animate(at) = message {
+            self.motion.now = at;
+            // The lyrics glide by small steps of the scroll
+            if !self.motion.lyrics_done {
+                self.motion.lyrics_done = !self.motion.lyrics.is_animating(at);
+                let y = self.motion.lyrics_at(at);
+                return iced::widget::operation::snap_to(player::LYRICS, iced::widget::scrollable::RelativeOffset { x: 0.0, y });
+            }
+            return Task::none();
+        }
+        let (open, place, panel) = (self.player_open, self.place.clone(), self.panel);
+        let sheet = self.sheet.as_ref().map(std::mem::discriminant);
         let task = self.react(message);
         self.refresh_order();
+        self.start_motions(open, place, panel, sheet);
         task
+    }
+
+    /// Starts the movements for what just changed: the player going up or down, a new page, a new panel, a
+    /// window coming in or going away.
+    fn start_motions(&mut self, open: bool, place: Place, panel: Panel, sheet: Option<std::mem::Discriminant<Sheet>>) {
+        let now = std::time::Instant::now();
+        self.motion.now = now;
+        if open != self.player_open {
+            self.motion.player.go_mut(self.player_open, now);
+        }
+        if place != self.place {
+            self.motion.page = motion::fresh(260, now);
+        }
+        if panel != self.panel || (!open && self.player_open) {
+            self.motion.panel = motion::fresh(240, now);
+        }
+        let now_sheet = self.sheet.as_ref().map(std::mem::discriminant);
+        if now_sheet != sheet {
+            if self.sheet.is_some() {
+                // A new window (or another one in its place) grows in
+                self.motion.closing = false;
+                self.motion.sheet = motion::fresh(200, now);
+            } else {
+                self.motion.closing = true;
+                self.motion.sheet.go_mut(false, now);
+            }
+        }
     }
 
     fn react(&mut self, message: Message) -> Task<Message> {
@@ -1047,6 +1093,7 @@ impl App {
                     player.set_volume(volume as f64);
                 }
             }
+            Message::Animate(_) => {}
             Message::Tick => {
                 if self.frame.stale() {
                     self.frame = frame::Look::load();
@@ -1119,10 +1166,26 @@ impl App {
         if line == self.lyric_line {
             return Task::none();
         }
+        // More than a few lines away (a jump in the song, a new song, the panel just shown): no glide
+        let far = match (self.lyric_line, line) {
+            (Some(a), Some(b)) => a.abs_diff(b) > 3,
+            _ => true,
+        };
         self.lyric_line = line;
         // The lines sit between two blank margins of half a panel: the place of line i is about i / count
         let y = line.map_or(0.0, |i| i as f32 / lyrics.synced.len().max(1) as f32);
-        iced::widget::operation::snap_to(player::LYRICS, iced::widget::scrollable::RelativeOffset { x: 0.0, y })
+        // A new song or the panel just shown: straight there; otherwise the lines glide
+        let now = std::time::Instant::now();
+        if far {
+            self.motion.lyrics_from = y;
+            self.motion.lyrics_to = y;
+            self.motion.lyrics = iced::animation::Animation::new(true);
+            self.motion.lyrics_done = true;
+            return iced::widget::operation::snap_to(player::LYRICS, iced::widget::scrollable::RelativeOffset { x: 0.0, y });
+        }
+        self.motion.now = now;
+        self.motion.glide_lyrics(y, now);
+        Task::none()
     }
 
     fn seek_to(&mut self, at: f64) {
@@ -1510,6 +1573,8 @@ impl App {
             iced::time::every(Duration::from_millis(if self.player_open && self.panel == Panel::Lyrics { 100 } else { 250 })).map(|_| Message::Tick),
             iced::window::events().map(|(id, event)| Message::Window(id, event)),
             iced::keyboard::listen().map(Message::Key),
+            // Every frame of the screen, only while something moves
+            if self.motion.moving() { iced::window::frames().map(Message::Animate) } else { Subscription::none() },
             Subscription::run(mpris::events).map(Message::Mpris),
             // The account: what changed here is sent a little after, and all of it is read again every 15 min
             iced::time::every(Duration::from_secs(2)).map(|_| Message::Account(account::Event::Tick)),
@@ -1519,7 +1584,9 @@ impl App {
     fn view(&self) -> Element<'_, Message> {
         let radius = if self.maximized { 0.0 } else { frame::RADIUS };
         let rounded = iced::Border { radius: iced::border::bottom(radius), ..iced::Border::default() };
-        let body: Element<'_, Message> = if self.player_open {
+        // The open player slides up from the player bar, and back down
+        let up = motion::at(&self.motion.player, self.motion.now);
+        let body: Element<'_, Message> = if self.player_open && up >= 1.0 {
             self.full_player(rounded)
         } else {
             // The backdrop: the theme's warm gradient (the cover's colors stay in the player bar and the open player)
@@ -1535,13 +1602,19 @@ impl App {
                 ..container::Style::default()
             }).into();
             let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style { border: rounded, ..style::veil(theme) });
-            let layout = column![row![self.sidebar(), self.page()].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
-            stack![backdrop, veil, layout].into()
+            let page = motion::rise(self.page(), motion::at(&self.motion.page, self.motion.now), 18.0);
+            let layout = column![row![self.sidebar(), page].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
+            let main = stack![backdrop, veil, layout];
+            if up > 0.0 { main.push(motion::slide_up(self.full_player(rounded), up)).into() } else { main.into() }
         };
         let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];
         let mut layers = stack![window];
+        // The centered window grows in over a veil that darkens; once closed, the veil fades out
+        let shown = self.motion.sheet.interpolate(0.0f32, 1.0, self.motion.now);
         if let Some(sheet) = &self.sheet {
-            layers = layers.push(self.sheet(sheet));
+            layers = layers.push(self.sheet(sheet, shown));
+        } else if self.motion.closing && shown > 0.0 {
+            layers = layers.push(container(space()).width(Length::Fill).height(Length::Fill).style(style::filled(iced::Color::from_rgba(0.0, 0.0, 0.0, 0.45 * shown), 0.0)));
         }
         layers = layers.push(self.frame.outline(self.maximized));
         if !self.maximized {

@@ -1,7 +1,7 @@
 //! The open player (Android's `WidePlayer`): the cover and the controls on the left, lyrics / queue / about always
 //! visible on the right, over a background that goes from the cover's color down to the night.
 
-use iced::widget::{Space, button, column, container, image, responsive, row, scrollable, slider, space, stack, text};
+use iced::widget::{Space, button, column, container, image, mouse_area, responsive, row, scrollable, slider, space, stack, svg, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector};
 
 use crate::style::{self, BRUME, GRIS, NUIT, TEXTE};
@@ -34,8 +34,27 @@ impl App {
             self.player_right().width(Length::FillPortion(54)),
         ]
         .spacing(36)
-        .padding(Padding { top: 14.0, right: 28.0, bottom: 18.0, left: 28.0 });
-        stack![background, content].into()
+        .padding(Padding { top: 38.0, right: 28.0, bottom: 18.0, left: 28.0 });
+        stack![background, content, container(self.notch(color)).center_x(Length::Fill)].into()
+    }
+
+    /// The arrow that lowers the player (Android's notch): long and flat, in a dark notch of the cover's color that
+    /// comes down from the top edge and melts into it; lighter under the pointer.
+    fn notch(&self, color: Color) -> Element<'_, Message> {
+        let shade = style::alpha(style::mix(color, Color::BLACK, 0.25), 0.92);
+        let lit = style::alpha(style::mix(color, Color::WHITE, 0.12), 0.95);
+        let shape = svg(icons::notch()).width(124).height(30).style(move |_, status| svg::Style {
+            color: Some(if matches!(status, svg::Status::Hovered) { lit } else { shade }),
+        });
+        let arrow = container(icon(icons::chevron_wide(), 0.0, style::white(0.9)).width(52).height(13)).center(Length::Fill);
+        let notch = stack![shape, arrow].width(124).height(30);
+        let t = i18n::texts();
+        iced::widget::tooltip(
+            mouse_area(notch).on_press(Message::ClosePlayer).interaction(iced::mouse::Interaction::Pointer),
+            container(text(t.minimize).size(12).font(style::BOLD).color(TEXTE)).padding([5, 10]).style(style::filled(style::ENCRE, 10.0)),
+            iced::widget::tooltip::Position::Bottom,
+        )
+        .into()
     }
 
     /// The cover, the title, the progress and the transport.
@@ -43,7 +62,6 @@ impl App {
         let t = i18n::texts();
         let now = self.current();
         let base = style::mix(self.cover_color(), NUIT, 0.62);
-        let minimize = row![disc(icons::chevron_down(), 44.0, 22.0, style::mix(base, Color::WHITE, 0.08), TEXTE, Some(Message::ClosePlayer))];
 
         // The square cover, as large as the place allows
         let cover = responsive(move |size| {
@@ -108,7 +126,7 @@ impl App {
         .align_y(Alignment::Center)
         .padding(Padding { top: 4.0, ..Padding::ZERO });
 
-        let mut left = column![minimize, container(cover).height(Length::Fill).padding([10, 0]), title];
+        let mut left = column![container(cover).height(Length::Fill).padding([10, 0]), title];
         if some {
             left = left.push(progress);
         }
@@ -274,6 +292,8 @@ impl App {
                 scrollable(facts).style(style::scrollbar).height(Length::Fill).into()
             }
         };
+        // A new panel rises into place
+        let inner = crate::motion::rise(inner, crate::motion::at(&self.motion.panel, self.motion.now), 14.0);
         let panel = container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(28.0)).style(|_| container::Style {
             background: Some(Background::Color(style::alpha(Color::BLACK, 0.24))),
             border: Border { color: style::white(0.08), width: 1.0, radius: 28.0.into() },

@@ -13,7 +13,8 @@ use miketune_core::{Recognized, cast};
 pub const NAME: &str = "playlist-name";
 
 impl App {
-    pub fn sheet<'a>(&'a self, sheet: &'a Sheet) -> Element<'a, Message> {
+    /// `shown`: from 0 (away) to 1 (in place), as it comes in or goes away.
+    pub fn sheet<'a>(&'a self, sheet: &'a Sheet, shown: f32) -> Element<'a, Message> {
         let t = i18n::texts();
         let content: Element<'a, Message> = match sheet {
             Sheet::NewPlaylist { name, .. } => {
@@ -126,8 +127,8 @@ impl App {
             shadow: Shadow { color: style::alpha(Color::BLACK, 0.5), offset: Vector::new(0.0, 16.0), blur_radius: 40.0 },
             ..container::Style::default()
         });
-        let veil = mouse_area(container(space()).width(Length::Fill).height(Length::Fill).style(style::filled(style::alpha(Color::BLACK, 0.45), 0.0))).on_press(Message::CloseSheet);
-        iced::widget::stack![opaque(veil), container(opaque(card)).center(Length::Fill)].into()
+        let veil = mouse_area(container(space()).width(Length::Fill).height(Length::Fill).style(style::filled(style::alpha(Color::BLACK, 0.45 * shown), 0.0))).on_press(Message::CloseSheet);
+        iced::widget::stack![opaque(veil), container(opaque(crate::motion::grow(card, shown))).center(Length::Fill)].into()
     }
 
     /// Recognizing the song playing around: listening, then the song and where it went.

@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the open player is lowered by Android's notch (a long flat arrow in a notch of the
+  cover's color, top center) instead of a round button; movements: the player slides up from the player bar and
+  back down, pages and the player's panels rise into place, centered windows grow in over a darkening veil, and
+  the synced lyrics glide from line to line.
 - [x] MikeTune for Linux: changing the volume while paused no longer lets a moment of the song out (the volume is
   now applied by the app before the output, not by the sound server).
 - [x] MikeTune for Linux: songs start much faster (about 2.5 s instead of 8 to 10: the stream is resolved without

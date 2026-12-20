@@ -2127,6 +2127,13 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   removed, so a second request sends only the lines of another alphabet joined by " ¶ " (kept through it) and cuts
   the answer there. Nothing shown when the lyrics are already in the app's language (`same_language`). Genius's
   human translations (Android 4.2.3) aren't ported. Button kept in `paroles.json` › `traduire`.
+- **Movements** (`app/src/motion.rs`): `iced::animation::Animation<bool>` per movement (player, page, panel,
+  sheet, lyrics), started in `App::update` by comparing the state before and after `react` (player open, place,
+  panel, kind of sheet), so no call site has to know. `window::frames()` is subscribed only while one moves
+  (judged at the last frame's time, so the final frame lands). Moving is drawn with the `float` widget
+  (translate / scale, drawn as an overlay: no layout change): the player slides by its own height, pages rise
+  18 px, panels 14 px, sheets scale from 0.94. A closed sheet's veil fades alone (iced has no opacity for a whole
+  card). The lyrics glide by sending `snap_to` at each frame (450 ms ease in-out); jumps of more than 3 lines snap.
 - **Volume** (`core/src/player.rs` › `set_volume`): a `volume` element at the end of the audio filter. playbin's
   own `volume` is handed to `pulsesink` (stream volume), and PipeWire plays a burst of the buffered sound when a
   corked stream's volume changes: heard as a blip when moving the slider while paused. The sink's volume is set
