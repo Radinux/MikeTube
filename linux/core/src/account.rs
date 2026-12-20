@@ -35,6 +35,8 @@ const SAFE_REMOVALS: usize = 5;
 const MAX_ERASED: usize = 500;
 /// Songs read at most from a list of the account.
 const MAX_ITEMS: usize = 5000;
+/// Pages read at most from a list of the account (about 100 songs each).
+const MAX_PAGES: usize = 60;
 
 /// Who is signed in.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -255,8 +257,16 @@ impl Music {
         let user_syncid = chosen.and_then(|a| a.datasync.split_once("||")).map(|(first, second)| if second.is_empty() { first } else { second }.to_string());
         let cache = json!({ "auth_cookie": { "cookie": header, "session_index": who.auth_user, "channel_syncid": who.page_id, "user_syncid": user_syncid } });
         let storage = MemoryCache(std::sync::Mutex::new(Some(cache.to_string())));
-        // No error reports either: rustypipe writes them in the current folder, with the account's pages in them
-        let rp = rustypipe::client::RustyPipe::builder().storage(Box::new(storage)).no_reporter().build().map_err(|e| e.to_string())?;
+        // No error reports either: rustypipe writes them in the current folder, with the account's pages in them.
+        // Its visitor id is given: fetching one itself, rustypipe panics when YouTube answers with a redirect
+        // (`visitor_data.rs`, an unwrap), which killed the sync.
+        let visitor = self.visitor_data().await;
+        let rp = rustypipe::client::RustyPipe::builder()
+            .storage(Box::new(storage))
+            .no_reporter()
+            .visitor_data_opt(visitor)
+            .build()
+            .map_err(|e| e.to_string())?;
         *self.signed_rp.write().map_err(|e| e.to_string())? = Some(rp);
         let saved = Saved { source, profile, account: chosen.map(|a| a.datasync.clone()).unwrap_or_default(), accounts };
         saved.store();
@@ -267,6 +277,16 @@ impl Music {
     pub async fn sign_in(&self, preferred: String, account: String) -> Result<Option<Saved>, String> {
         let Some((source, accounts)) = self.browser_accounts(preferred).await? else { return Ok(None) };
         self.use_account(source, accounts, &account).await.map(Some)
+    }
+
+    /// A visitor id: the `VISITOR_DATA` of YouTube Music's home page (the `__Secure-YEC` cookie rustypipe looks at
+    /// first comes empty now).
+    pub(crate) async fn visitor_data(&self) -> Option<String> {
+        let response = self.http.get(MUSIC_ORIGIN).header("Cookie", "SOCS=CAISAiAD").header("User-Agent", innertube::web_user_agent()).send().await.ok()?;
+        let html = response.text().await.ok()?;
+        let start = html.find("\"VISITOR_DATA\":\"")? + "\"VISITOR_DATA\":\"".len();
+        let value = &html[start..start + html[start..].find('"')?];
+        (!value.is_empty()).then(|| value.to_string())
     }
 
     /// The accounts signed in the browser (its "Switch account" list).
@@ -370,11 +390,20 @@ impl Music {
         Ok(dedupe(playlist.tracks.items.into_iter().map(Track::from).collect()))
     }
 
+    /// A playlist's songs, read as the Android app does (`browse VL<id>`, then the shelf's next pages): rustypipe
+    /// 0.11 can't read the page of a playlist the account made any more ("album playlist containing items from
+    /// different albums", "playlist without header").
     async fn playlist_items(&self, id: &str) -> Result<Vec<Track>, String> {
-        let query = self.reader()?;
-        let mut playlist = query.music_playlist(id).await.map_err(|e| e.to_string())?;
-        playlist.tracks.extend_limit(&query, MAX_ITEMS).await.map_err(|e| e.to_string())?;
-        Ok(dedupe(playlist.tracks.items.into_iter().map(Track::from).collect()))
+        let mut root = self.signed("browse", json!({ "browseId": format!("VL{id}") }), true).await?;
+        let mut out = Vec::new();
+        for _ in 0..MAX_PAGES {
+            let (songs, next) = shelf(&root);
+            out.extend(songs);
+            let Some(token) = next.filter(|_| out.len() < MAX_ITEMS) else { break };
+            pause().await;
+            root = self.signed("browse", json!({ "continuation": token }), true).await?;
+        }
+        Ok(dedupe(out))
     }
 
     async fn saved_albums(&self) -> Result<Vec<Album>, String> {
@@ -474,19 +503,25 @@ impl Music {
 
     /// Syncs the library with the account: `full` reads the account (at launch every 15 min at most, and on
     /// "Sync now"); otherwise only what changed here since the bases is sent. Gives the changes to make here.
-    pub async fn sync(&self, here: Snapshot, full: bool) -> Result<Vec<Change>, String> {
+    /// The changes come back even when a later part fails: each part saves its bases as done, so what it read
+    /// must reach the library (else the next sync would take it as removed here).
+    pub async fn sync(&self, here: Snapshot, full: bool) -> Synced {
         let mut state = State::load();
         let mut changes = Vec::new();
-        self.sync_favorites(&mut state, &here, full, &mut changes).await?;
-        state.save();
-        self.sync_albums(&mut state, &here, full, &mut changes).await?;
-        state.save();
-        self.sync_playlists(&mut state, here.playlists, full, &mut changes).await?;
-        if full {
-            state.last = now_ms();
+        let result = async {
+            self.sync_favorites(&mut state, &here, full, &mut changes).await?;
+            state.save();
+            self.sync_albums(&mut state, &here, full, &mut changes).await?;
+            state.save();
+            self.sync_playlists(&mut state, here.playlists.clone(), full, &mut changes).await?;
+            if full {
+                state.last = now_ms();
+            }
+            state.save();
+            Ok::<(), String>(())
         }
-        state.save();
-        Ok(changes)
+        .await;
+        Synced { changes, error: result.err() }
     }
 
     async fn sync_favorites(&self, state: &mut State, here: &Snapshot, full: bool, changes: &mut Vec<Change>) -> Result<(), String> {
@@ -723,6 +758,13 @@ impl Music {
     }
 }
 
+/// What a sync brings: the changes to make here (also those read before a failure) and the failure.
+#[derive(Debug, Clone, Default)]
+pub struct Synced {
+    pub changes: Vec<Change>,
+    pub error: Option<String>,
+}
+
 /// What the library had when the sync started.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
@@ -913,6 +955,68 @@ fn musical(items: &[Track]) -> bool {
     !items.is_empty() && items.iter().filter(|t| t.music_type.is_some()).count() * 4 >= items.len()
 }
 
+/// The songs of a playlist page (`musicPlaylistShelfRenderer`) or of its next page
+/// (`musicPlaylistShelfContinuation`, `appendContinuationItemsAction`), and the token of the page after. Only the
+/// shelf's own: the page's other continuation is the suggestions under it.
+fn shelf(root: &Value) -> (Vec<Track>, Option<String>) {
+    let shelf = innertube::find(root, "musicPlaylistShelfRenderer").or_else(|| innertube::find(root, "musicPlaylistShelfContinuation"));
+    let items: Vec<&Value> = match shelf {
+        Some(shelf) => shelf["contents"].as_array().map(|a| a.iter().collect()).unwrap_or_default(),
+        None => innertube::find(root, "appendContinuationItemsAction").and_then(|a| a["continuationItems"].as_array()).map(|a| a.iter().collect()).unwrap_or_default(),
+    };
+    let songs = items.iter().filter_map(|i| song(&i["musicResponsiveListItemRenderer"])).collect();
+    let token = items
+        .iter()
+        .find_map(|i| i["continuationItemRenderer"]["continuationEndpoint"]["continuationCommand"]["token"].as_str())
+        .or_else(|| shelf.and_then(|s| s["continuations"][0]["nextContinuationData"]["continuation"].as_str()))
+        .map(str::to_string);
+    (songs, token)
+}
+
+/// A song of a YouTube Music list (`musicResponsiveListItemRenderer`), as `YTMusicParser.song` reads it: the title
+/// (and the video id) in the first column, the artists, album and length in the others.
+fn song(item: &Value) -> Option<Track> {
+    let columns: Vec<Vec<&Value>> = item["flexColumns"]
+        .as_array()?
+        .iter()
+        .map(|c| c["musicResponsiveListItemFlexColumnRenderer"]["text"]["runs"].as_array().map(|r| r.iter().collect()).unwrap_or_default())
+        .collect();
+    let title = columns.first()?.first()?;
+    let watch = &title["navigationEndpoint"]["watchEndpoint"];
+    let id = watch["videoId"].as_str().or_else(|| item["playlistItemData"]["videoId"].as_str()).filter(|id| !id.is_empty())?;
+    let play = if watch.is_object() { watch } else { &item["overlay"]["musicItemThumbnailOverlayRenderer"]["content"]["musicPlayButtonRenderer"]["playNavigationEndpoint"]["watchEndpoint"] };
+    let music_type = play["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"].as_str().map(str::to_string);
+    let browse = |run: &Value| run["navigationEndpoint"]["browseEndpoint"]["browseId"].as_str().map(str::to_string);
+    let details: Vec<&Value> = columns.iter().skip(1).flatten().copied().collect();
+    let artists: String = columns.get(1).map(|runs| runs.iter().map(|r| r["text"].as_str().unwrap_or_default()).take_while(|t| *t != " • ").collect()).unwrap_or_default();
+    let album = details.iter().find(|r| browse(r).is_some_and(|b| b.starts_with("MPREb_")));
+    let fixed = item["fixedColumns"].as_array().into_iter().flatten().flat_map(|c| c["musicResponsiveListItemFixedColumnRenderer"]["text"]["runs"].as_array().into_iter().flatten());
+    let duration = fixed.chain(details.iter().copied()).filter_map(|r| r["text"].as_str()).filter_map(seconds).next_back();
+    let picture = item["thumbnail"]["musicThumbnailRenderer"]["thumbnail"]["thumbnails"].as_array().and_then(|t| t.last()).and_then(|t| t["url"].as_str());
+    Some(Track {
+        id: id.to_string(),
+        title: title["text"].as_str()?.to_string(),
+        artists,
+        album: album.and_then(|r| r["text"].as_str()).map(str::to_string),
+        album_id: album.and_then(|r| browse(r)),
+        artist_id: details.iter().filter_map(|r| browse(r)).find(|b| b.starts_with("UC")),
+        duration,
+        thumbnail: picture.map(|u| sized(u, 120)),
+        cover: picture.map(large),
+        music_type,
+        live: false,
+    })
+}
+
+/// "3:45" → 225, "1:02:03" → 3723; anything else: none.
+fn seconds(text: &str) -> Option<u32> {
+    let parts: Vec<&str> = text.trim().split(':').collect();
+    if !(2..=3).contains(&parts.len()) || parts.iter().any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_digit())) {
+        return None;
+    }
+    parts.iter().try_fold(0u32, |total, p| Some(total * 60 + p.parse::<u32>().ok()?))
+}
+
 fn parse_profile(root: &Value) -> Option<Profile> {
     let header = innertube::find(root, "activeAccountHeaderRenderer")?;
     let name = innertube::text(&header["accountName"])?;
@@ -1025,6 +1129,34 @@ mod tests {
 #[cfg(test)]
 mod identities {
     use super::*;
+
+    #[test]
+    fn reads_a_playlist_shelf() {
+        let run = |text: &str, browse: Option<&str>| match browse {
+            Some(id) => json!({ "text": text, "navigationEndpoint": { "browseEndpoint": { "browseId": id } } }),
+            None => json!({ "text": text }),
+        };
+        let column = |runs: Vec<Value>| json!({ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": runs } } });
+        let item = json!({ "musicResponsiveListItemRenderer": {
+            "flexColumns": [
+                column(vec![json!({ "text": "Song", "navigationEndpoint": { "watchEndpoint": { "videoId": "abc",
+                    "watchEndpointMusicSupportedConfigs": { "watchEndpointMusicConfig": { "musicVideoType": "MUSIC_VIDEO_TYPE_ATV" } } } } })]),
+                column(vec![run("Ann", Some("UC1")), run(" & ", None), run("Bo", Some("UC2"))]),
+                column(vec![run("Disc", Some("MPREb_9"))]),
+            ],
+            "fixedColumns": [{ "musicResponsiveListItemFixedColumnRenderer": { "text": { "runs": [{ "text": "3:45" }] } } }],
+        } });
+        let root = json!({ "contents": { "musicPlaylistShelfRenderer": { "contents": [item,
+            { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "next" } } } }] } } });
+        let (songs, token) = shelf(&root);
+        assert_eq!(token.as_deref(), Some("next"));
+        let song = &songs[0];
+        assert_eq!((song.id.as_str(), song.title.as_str(), song.artists.as_str()), ("abc", "Song", "Ann & Bo"));
+        assert_eq!((song.album.as_deref(), song.album_id.as_deref(), song.artist_id.as_deref()), (Some("Disc"), Some("MPREb_9"), Some("UC1")));
+        assert_eq!(song.duration, Some(225));
+        assert_eq!(seconds("1:02:03"), Some(3723));
+        assert_eq!(seconds("Album"), None);
+    }
 
     #[test]
     fn reads_the_switcher() {

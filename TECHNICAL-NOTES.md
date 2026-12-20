@@ -2091,6 +2091,16 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   two steps: `browser_accounts` (cookies + the list, nothing signed yet: `signed_in()` also needs the account's
   rustypipe client) then `use_account`; the app shows the list in between when more than one account has a channel.
   `sign_in` does both with the kept `datasyncId` (launch); a kept account without one is asked again.
+- **Reading the account's playlists** (`core/src/account.rs` › `playlist_items`, `shelf`, `song`): rustypipe
+  0.11.4's `music_playlist` fails on the account's own playlists (`twoColumnBrowseResultsRenderer`: header in
+  `tabs`, songs in `secondaryContents › musicPlaylistShelfRenderer`; errors "album playlist containing items from
+  different albums" / "playlist without header"). Read as `AccountSync.Remote.playlistItems` + `YTMusicParser.song`
+  do: signed `browse VL<id>` (WEB_REMIX), then `browse {continuation}` with the shelf's own token only (the page's
+  `sectionListRenderer` continuation is the suggestions). Liked songs (`LM`) still go through rustypipe. Its
+  account client gets a visitor id at build (`VISITOR_DATA` of music.youtube.com; the `__Secure-YEC` cookie it
+  reads first comes empty now, and its fetch `unwrap`s on a 302). The sync runs in a `tokio::spawn` (a panic = an
+  error) and returns `Synced { changes, error }`: each part saves its bases, so its changes are applied even when a
+  later part fails.
 - **Erasing data** (`app/src/account.rs` › `clear`, `Library::clear_history` / `clear_all`): two clicks (the first
   arms the button). "All" also deletes `account_sync.json` (`account::forget_sync`): with the sync's bases kept, the
   empty library would read as "everything was removed" and be sent to the account; without them the next sync is a

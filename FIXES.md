@@ -4,6 +4,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the account's sync brought nothing back. Three causes: the library used to read
+  playlists can't read the page of a playlist the account made any more (each failed after ~5 s, the sync took
+  almost 2 minutes and brought no playlist); it could crash while fetching a visitor id, which left the sync
+  "running" forever; and when a part failed, what the parts before had read was dropped while their memory was
+  saved (the next sync would have taken those songs as removed here). Playlists are now read as on Android, the
+  sync can't stay stuck, and what was read is always applied. A full sync of 18 playlists takes ~11 s.
+
 - [x] MikeTune for Linux: signing in asks which account first when several (with a YouTube channel) are signed in
   the web browser, instead of taking the browser's default one. An account kept from before this asks once too.
 

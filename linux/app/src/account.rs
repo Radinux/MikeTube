@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use iced::widget::{button, column, container, row, scrollable, space, text};
 use iced::{Alignment, Element, Length};
-use miketune_core::account::{self, Change, Identity, Profile, Saved, Snapshot};
+use miketune_core::account::{self, Identity, Profile, Saved, Snapshot, Synced};
 
 use crate::style::{self, GRIS, TEXTE};
 use crate::{App, Message, i18n, icons};
@@ -32,7 +32,7 @@ pub enum Event {
     /// Use this account (its `datasyncId`; the first click asks to confirm).
     Switch(String),
     SyncNow,
-    Synced { full: bool, result: Result<Vec<Change>, String> },
+    Synced { full: bool, result: Synced },
     Tick,
 }
 
@@ -239,11 +239,12 @@ impl App {
             }
             Event::Synced { full, result } => {
                 self.account.running = false;
-                match result {
-                    Ok(changes) => {
-                        let untouched = self.library.revision() == self.account.started;
-                        let any = !changes.is_empty();
-                        self.library.apply(changes);
+                let untouched = self.library.revision() == self.account.started;
+                let any = !result.changes.is_empty();
+                // What was read is applied even when a later part failed (its base is saved already)
+                self.library.apply(result.changes);
+                match result.error {
+                    None => {
                         // Changed here during the sync: sent next
                         self.account.sent = if untouched { self.library.revision() } else { self.account.started };
                         self.account.seen = self.library.revision();
@@ -251,18 +252,18 @@ impl App {
                             self.account.last_full = now_ms();
                             self.account.status = Status::Done(self.account.last_full);
                         }
-                        if any {
-                            return self.library_images();
-                        }
                     }
-                    Err(e) if e == account::SIGNED_OUT => self.lost_account(),
-                    Err(e) => {
+                    Some(e) if e == account::SIGNED_OUT => self.lost_account(),
+                    Some(e) => {
                         // A send that failed is left to the next full sync (it compares with the base)
                         self.account.sent = self.account.started;
                         if full {
                             self.account.status = Status::Failed(e);
                         }
                     }
+                }
+                if any {
+                    return self.library_images();
                 }
             }
             Event::Tick => return self.account_tick(),
@@ -311,7 +312,9 @@ impl App {
             self.account.next_full = now_ms() + FULL_EVERY;
         }
         let here = Snapshot { favorites: self.library.favorites.clone(), playlists: self.library.playlists.clone(), albums: self.library.albums.clone() };
-        Task::perform(async move { music.sync(here, full).await }, move |result| Message::Account(Event::Synced { full, result }))
+        // In a task of its own: a panic in a library (rustypipe has unwraps) ends as an error, not a sync left running
+        let sync = async move { tokio::spawn(async move { music.sync(here, full).await }).await.unwrap_or_else(|e| Synced { changes: Vec::new(), error: Some(format!("sync: {e}")) }) };
+        Task::perform(sync, move |result| Message::Account(Event::Synced { full, result }))
     }
 
     /// Erases the history, or all the data on this computer: on the second click.
