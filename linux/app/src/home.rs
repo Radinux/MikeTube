@@ -86,6 +86,17 @@ impl App {
 
     fn mosaic_faded(&self, items: &[Track], size: f32, radius: f32, glyph: svg::Handle, opacity: f32) -> Element<'_, Message> {
         let urls = thumbs(items);
+        if urls.len() == 4
+            && let Some(handle) = self.mosaics.get(&crate::mosaic::key(&urls))
+        {
+            return image(handle.clone())
+                .width(size)
+                .height(size)
+                .content_fit(iced::ContentFit::Cover)
+                .border_radius(style::image_corners(radius))
+                .opacity(opacity)
+                .into();
+        }
         if urls.len() < 4 {
             return self.art_faded(urls.first().copied(), size, radius.into(), glyph, opacity);
         }

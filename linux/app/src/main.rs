@@ -3,6 +3,7 @@
 //! window; in frosted glass over the blurred cover of the playing song.
 
 mod backdrop;
+mod mosaic;
 mod bar;
 mod frame;
 mod home;
@@ -149,6 +150,11 @@ struct App {
     /// The level the speaker button gives back after muting.
     unmuted: f32,
     thumbnails: HashMap<String, image::Handle>,
+    /// The playlists' mosaics made into one picture, by their 4 pictures ([`mosaic::key`]); `mosaics_asked`: looked
+    /// for already; `to_compose`: not on disk, made once their 4 pictures are here.
+    mosaics: HashMap<String, image::Handle>,
+    mosaics_asked: HashSet<String>,
+    to_compose: HashMap<String, Vec<String>>,
     /// The pictures asked for (not twice).
     requested: HashSet<String>,
     library: Library,
@@ -214,6 +220,7 @@ enum Message {
     /// Adds the song of the window to this playlist.
     AddTo(String),
     CloseSheet,
+    Mosaic(String, Option<Vec<u8>>),
     Recognize,
     Heard(Heard),
     Matched(Recognized, Result<Option<Track>, String>),
@@ -270,6 +277,9 @@ impl App {
             volume: 0.8,
             unmuted: 0.8,
             thumbnails: HashMap::new(),
+            mosaics: HashMap::new(),
+            mosaics_asked: HashSet::new(),
+            to_compose: HashMap::new(),
             requested: HashSet::new(),
             library: Library::open(),
             suggestions: Suggestions::default(),
@@ -293,7 +303,10 @@ impl App {
         if let Some(player) = &app.player {
             player.set_volume(app.volume as f64);
         }
-        let start = Task::batch([app.suggest(), app.fetch(app.home_images())]);
+        // The mosaics of playlists that don't exist any more are deleted
+        let keys: Vec<String> = app.library.playlists.iter().map(|p| home::thumbs(&p.items)).filter(|u| u.len() == 4).map(|u| mosaic::key(&u)).collect();
+        let prune = Task::perform(async move { tokio::task::spawn_blocking(move || mosaic::prune(&keys)).await }, |_| Message::Tick);
+        let start = Task::batch([app.suggest(), app.library_images(), prune]);
         (app, start)
     }
 
@@ -411,6 +424,16 @@ impl App {
             }
             Message::Thumbnail(url, Ok(bytes)) => {
                 self.thumbnails.insert(url, image::Handle::from_bytes(bytes));
+                return self.compose_mosaics();
+            }
+            Message::Mosaic(key, Some(bytes)) => {
+                self.mosaics.insert(key, image::Handle::from_bytes(bytes));
+            }
+            Message::Mosaic(key, None) => {
+                // Not made yet: from its 4 pictures, once they're downloaded
+                let urls: Vec<String> = key.split('\n').map(str::to_string).collect();
+                self.to_compose.insert(key, urls.clone());
+                return Task::batch([self.fetch(urls), self.compose_mosaics()]);
             }
             Message::Thumbnail(_, Err(_)) => {}
             Message::Suggested(key, suggestions) => {
@@ -459,6 +482,7 @@ impl App {
                     match add {
                         Some(track) => {
                             self.library.add_to_playlist(&id, &track);
+                            return self.library_images();
                         }
                         None => return self.update(Message::Go(Place::Playlist(id))),
                     }
@@ -467,6 +491,7 @@ impl App {
             Message::AddTo(id) => {
                 if let Some(Sheet::AddTo(track)) = self.sheet.take() {
                     self.library.add_to_playlist(&id, &track);
+                    return self.library_images();
                 }
             }
             Message::CloseSheet => self.close_sheet(),
@@ -516,6 +541,7 @@ impl App {
                     None => (None, false),
                 };
                 self.sheet = Some(Sheet::Finder(Finder::Found { song, track, playlist, fresh }));
+                return self.library_images();
             }
             Message::PlayFound(track) => {
                 self.resume = false;
@@ -734,7 +760,6 @@ impl App {
         Task::batch([stream, cover])
     }
 
-    /// Downloads the pictures not asked for yet (covers of lists, cards, the sidebar).
     /// Plays `track` then its radio.
     fn radio(&mut self, track: Track) -> Task<Message> {
         let Some(music) = self.music.clone() else { return Task::none() };
@@ -780,6 +805,7 @@ impl App {
         }
     }
 
+    /// Downloads the pictures not asked for yet (covers of lists, cards, the sidebar).
     fn fetch(&mut self, urls: Vec<String>) -> Task<Message> {
         let Some(music) = self.music.clone() else { return Task::none() };
         let fresh: Vec<String> = urls.into_iter().filter(|url| self.requested.insert(url.clone())).collect();
@@ -807,14 +833,8 @@ impl App {
     /// What opening a place needs: its pictures, an album or artist from YouTube Music, fresh suggestions.
     fn open(&mut self, place: &Place) -> Task<Message> {
         match place {
-            Place::Home => {
-                let urls = self.home_images();
-                Task::batch([self.fetch(urls), self.suggest()])
-            }
-            Place::Library => {
-                let urls = self.home_images();
-                self.fetch(urls)
-            }
+            Place::Home => Task::batch([self.library_images(), self.suggest()]),
+            Place::Library => self.library_images(),
             Place::Album(id) | Place::Artist(id) => {
                 if self.collections.get(id).is_some_and(|c| c.is_ok()) {
                     return Task::none();
@@ -838,11 +858,76 @@ impl App {
         }
     }
 
-    /// The pictures of the Home and the library: favorites, playlists, recently played, saved albums and artists.
+    /// The pictures of the Home and the library, and the playlists' mosaics.
+    fn library_images(&mut self) -> Task<Message> {
+        let urls = self.home_images();
+        Task::batch([self.fetch(urls), self.playlist_mosaics()])
+    }
+
+    /// Looks for the playlists' mosaics on disk (each one once): `Mosaic(key, None)` when it isn't there.
+    fn playlist_mosaics(&mut self) -> Task<Message> {
+        let keys: Vec<String> = self.library.playlists.iter().map(|p| home::thumbs(&p.items)).filter(|u| u.len() == 4).map(|u| mosaic::key(&u)).collect();
+        let fresh: Vec<String> = keys.into_iter().filter(|k| self.mosaics_asked.insert(k.clone())).collect();
+        Task::batch(fresh.into_iter().map(|key| {
+            Task::perform(
+                async move {
+                    let bytes = tokio::task::spawn_blocking({
+                        let key = key.clone();
+                        move || mosaic::load(&key)
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    (key, bytes)
+                },
+                |(key, bytes)| Message::Mosaic(key, bytes),
+            )
+        }))
+    }
+
+    /// Makes the mosaics whose 4 pictures are all here.
+    fn compose_mosaics(&mut self) -> Task<Message> {
+        let ready: Vec<String> = self
+            .to_compose
+            .iter()
+            .filter(|(_, urls)| urls.iter().all(|u| matches!(self.thumbnails.get(u), Some(image::Handle::Bytes(..)))))
+            .map(|(key, _)| key.clone())
+            .collect();
+        Task::batch(ready.into_iter().filter_map(|key| {
+            let urls = self.to_compose.remove(&key)?;
+            let cells: Vec<Vec<u8>> = urls
+                .iter()
+                .filter_map(|u| match self.thumbnails.get(u) {
+                    Some(image::Handle::Bytes(_, bytes)) => Some(bytes.to_vec()),
+                    _ => None,
+                })
+                .collect();
+            Some(Task::perform(
+                async move {
+                    let bytes = tokio::task::spawn_blocking({
+                        let key = key.clone();
+                        move || mosaic::compose(&key, &cells)
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    (key, bytes)
+                },
+                // A picture that can't be read: the mosaic stays drawn from its 4 pictures
+                |(key, bytes)| match bytes {
+                    Some(bytes) => Message::Mosaic(key, Some(bytes)),
+                    None => Message::Tick,
+                },
+            ))
+        }))
+    }
+
+    /// The pictures of the Home and the library: favorites, playlists (their first one: the mosaic is apart),
+    /// recently played, saved albums and artists.
     fn home_images(&self) -> Vec<String> {
         let library = &self.library;
         let mut urls: Vec<String> = library.favorites.iter().chain(library.recent.iter()).filter_map(|t| t.thumbnail.clone()).collect();
-        urls.extend(library.playlists.iter().flat_map(|p| home::thumbs(&p.items)).map(str::to_string));
+        urls.extend(library.playlists.iter().filter_map(|p| home::thumbs(&p.items).first().map(|u| u.to_string())));
         urls.extend(library.albums.iter().filter_map(|a| a.thumbnail.as_deref()).map(home::card_size));
         urls.extend(library.artists.iter().filter_map(|a| a.avatar.clone()));
         urls

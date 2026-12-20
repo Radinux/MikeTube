@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request): playlist covers are cached. The 2×2 mosaic of the first 4 pictures is
+  made once into one 480 px JPEG (`~/.cache/miketune-rs/mosaics/`), kept until those 4 pictures change; at the
+  next launch it is read from disk and only each playlist's first picture is downloaded (sidebar, tiles).
+  Mosaics of deleted or changed playlists are removed at launch.
 - [x] MikeTune for Linux (user request): the cover's colors stay in the player bar (tinted at 60 %) and the open
   player; the window behind the panels keeps the theme's warm gradient instead of the blurred cover.
 - [x] MikeTune for Linux (user request): song recognition, as on Android. A microphone button beside the search

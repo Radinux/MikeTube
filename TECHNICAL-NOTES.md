@@ -1973,6 +1973,11 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   top of the Search page (field id `search`, Ctrl+F). Typing moves to the Search page (focus + cursor to the end
   by id) and asks `Music::suggestions` (rustypipe `music_search_suggestion`) for each keystroke; an answer for an
   older text is dropped.
+- **Playlist mosaics** (`app/src/mosaic.rs`): key = the 4 first distinct thumbnail URLs joined by `\n`; file =
+  FNV-1a of the key (stable across Rust versions) in `$XDG_CACHE_HOME/miketune-rs/mosaics`. `playlist_mosaics`
+  looks each key up once (`mosaics_asked`); missing → `to_compose`, its 4 pictures fetched, composed off the UI
+  thread (`spawn_blocking`) from the `image::Handle::Bytes` already downloaded. `App::mosaic` draws the cached
+  picture, else the 4 cells (mixes always use the cells). `prune` at launch keeps only current playlists' files.
 - **Song recognition** (`core/src/recognize.rs` = `SongRecognizer.kt` + `SongListener`): the same ShazamIO
   fingerprint port (FFT 2048 every 128 samples, peaks of four bands, CRC-32 + base64) and request. The microphone
   runs on a thread of its own (appsink pulled every 200 ms, requests spawned on the tokio runtime); an
