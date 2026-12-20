@@ -2035,7 +2035,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   Flatpak: `linux/flatpak/app.mikeneko.MikeTune.yml` on Freedesktop 26.08 (its GStreamer has opus, matroska,
   isomp4, libav, pipewire, pulse), Node from the node24 extension copied in `/app/node`, yt-dlp's self-contained
   zip app (includes `yt_dlp_ejs`, the JS solver; bump its URL + sha256 when YouTube breaks it); cargo builds with
-  network allowed (local only; Flathub would need flatpak-cargo-generator sources).
+  network allowed (local only; Flathub would need flatpak-cargo-generator sources). The runtime has no `pitch`
+  (SoundTouch): `soundtouch` 2.4.1 (cmake) and only `ext/soundtouch` of gst-plugins-bad at the runtime's GStreamer
+  version (1.28.6: bump with the runtime) are built, `libgstsoundtouch.so` in `/app/lib/gstreamer-1.0` (on the
+  runtime's `GST_PLUGIN_SYSTEM_PATH`).
 - **Menus** (`sheet.rs`): `Sheet::Track { track, list }` (the list says whether "Remove" applies: favorites or a
   playlist), `Sheet::PlaylistMenu { id, confirm }` (Delete asks a second click), `Sheet::Rename`. `track_row`
   takes an optional menu message, shown as a ⋮ button and bound to the right click (`mouse_area`); the queue panel
@@ -2120,8 +2123,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `SAFE_REMOVALS`, playlist links, erased/ignored, `musical` = a quarter of ATV songs): it works on a snapshot of
   the library and returns `Change`s that `Library::apply` makes. `Library::revision()` grows at each save of the
   favorites, playlists or albums; the app sends when it moved and stayed still 8 s, and runs a full sync when 15
-  min have passed. Not in the Flatpak yet: the sandbox can't read the browser's profile, and its yt-dlp is a zip
-  app (no importable module).
+  min have passed. In the Flatpak: read-only `--filesystem` for the Firefox-family and Chromium-family profile
+  folders (+ the keyrings' D-Bus names for the Chromium ones), and the script imports `yt_dlp` from the bundled zip
+  app (its path in argv[2], put in `sys.path` when the import fails). The Flatpak's data is its own
+  (`~/.var/app/app.mikeneko.MikeTune/data/miketune-rs`): the account's sync fills its library.
 - Checks without the UI: `cargo run -p miketune-core --example probe -- "query"`, `--example play_probe` (plays
   muted, prints the position, seeks), `--example library` (reads the library, builds "For you"), `--example
   account` (signs in from the browser and counts the account's lists, changing nothing).

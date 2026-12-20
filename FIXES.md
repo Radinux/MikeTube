@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux, Flatpak: the YouTube account works there too (read-only access to the web browsers'
+  profiles; yt-dlp imported from the bundled program), and the speed effects (Slowed, Sped Up, Nightcore, Lo-Fi)
+  get their GStreamer element, built in the Flatpak.
+
 - [x] MikeTune for Linux: the account's sync brought nothing back. Three causes: the library used to read
   playlists can't read the page of a playlist the account made any more (each failed after ~5 s, the sync took
   almost 2 minutes and brought no playlist); it could crash while fetching a visitor id, which left the sync

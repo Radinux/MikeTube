@@ -190,7 +190,7 @@ pub fn browser_cookies(preferred: &str) -> Result<Option<(String, Jar)>, String>
     let ytdlp = PathBuf::from(crate::music::ytdlp());
     let python = ytdlp.parent().map(|bin| bin.join("python3")).filter(|p| p.exists()).unwrap_or_else(|| PathBuf::from("python3"));
     let output = std::process::Command::new(python)
-        .args(["-I", "-c", include_str!("browser_cookies.py"), preferred])
+        .args(["-I", "-c", include_str!("browser_cookies.py"), preferred, &ytdlp.to_string_lossy()])
         .current_dir(std::env::temp_dir())
         .output()
         .map_err(|e| format!("python: {e}"))?;

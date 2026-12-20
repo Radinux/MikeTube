@@ -81,7 +81,7 @@ Two ways to install it, both under the id `app.mikeneko.MikeTune`:
 cd linux
 ./install.sh          # native: builds it, gives it its own yt-dlp, adds MikeTune to the app menu
 flatpak-builder --user --install --force-clean --state-dir=target/flatpak/state \
-    target/flatpak/build flatpak/app.mikeneko.MikeTune.yml     # Flatpak: yt-dlp and Node.js bundled
+    target/flatpak/build flatpak/app.mikeneko.MikeTune.yml     # Flatpak: yt-dlp, Node.js and SoundTouch bundled
 ```
 
 The native build needs GStreamer (`gstreamer`, `gst-plugins-good`, `gst-plugins-base`, `gst-libav`; `gst-plugins-bad`

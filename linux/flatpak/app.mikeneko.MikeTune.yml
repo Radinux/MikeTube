@@ -20,6 +20,24 @@ finish-args:
   - --filesystem=xdg-config/gtk-4.0:ro
   # The desktop's media controls (MPRIS)
   - --own-name=org.mpris.MediaPlayer2.MikeTune
+  # The YouTube account: the cookies of the web browser where the user is signed in, read only (Firefox-family
+  # profiles keep them unencrypted; Chromium-family ones need the keyring)
+  - --filesystem=~/.mozilla:ro
+  - --filesystem=xdg-config/mozilla:ro
+  - --filesystem=xdg-config/zen:ro
+  - --filesystem=~/.zen:ro
+  - --filesystem=~/.librewolf:ro
+  - --filesystem=~/.floorp:ro
+  - --filesystem=~/.waterfox:ro
+  - --filesystem=xdg-config/chromium:ro
+  - --filesystem=xdg-config/google-chrome:ro
+  - --filesystem=xdg-config/BraveSoftware:ro
+  - --filesystem=xdg-config/microsoft-edge:ro
+  - --filesystem=xdg-config/vivaldi:ro
+  - --filesystem=xdg-config/opera:ro
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.kwalletd5
+  - --talk-name=org.kde.kwalletd6
   # yt-dlp (stream addresses) and Node.js (which runs YouTube's player script for it) are bundled
   - --env=MIKETUNE_YTDLP=/app/bin/yt-dlp
   - --env=PATH=/app/bin:/app/node/bin:/usr/bin
@@ -28,6 +46,36 @@ modules:
     buildsystem: simple
     build-commands:
       - /usr/lib/sdk/node24/install.sh
+
+  # The speed of the Slowed / Sped Up / Nightcore / Lo-Fi effects: GStreamer's `pitch` (SoundTouch), not in the
+  # runtime. Only that plugin is built, against the runtime's GStreamer (same version).
+  - name: soundtouch
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_SHARED_LIBS=ON
+      - -DSOUNDSTRETCH=OFF
+    sources:
+      - type: archive
+        url: https://codeberg.org/soundtouch/soundtouch/archive/2.4.1.tar.gz
+        sha256: 35d404e6e8c2ebd12fb4000da6fadd75c99e37eed2126a04721828c11c0377ec
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - /lib/cmake
+      - /share/doc
+
+  - name: gst-soundtouch
+    buildsystem: simple
+    build-commands:
+      - meson setup _build --prefix=/app -Dauto_features=disabled -Dsoundtouch=enabled -Dexamples=disabled -Dtools=disabled
+        -Dtests=disabled -Dintrospection=disabled -Dnls=disabled -Dorc=disabled -Ddoc=disabled
+      - ninja -C _build ext/soundtouch/libgstsoundtouch.so
+      - install -Dm755 _build/ext/soundtouch/libgstsoundtouch.so /app/lib/gstreamer-1.0/libgstsoundtouch.so
+    sources:
+      - type: archive
+        url: https://gstreamer.freedesktop.org/src/gst-plugins-bad/gst-plugins-bad-1.28.6.tar.xz
+        sha256: 6636f2c2289ceda52c4aba971338c81e2b5780d3381bd3673c1c116ec87587c3
 
   # The self-contained yt-dlp (a Python zip app; Python is in the runtime), with its JavaScript solver
   - name: yt-dlp

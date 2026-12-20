@@ -1,8 +1,13 @@
 # The YouTube cookies of the web browser where the user is signed in, read with yt-dlp (which decrypts the
 # Chromium ones). Prints {"source": "<browser>|<profile>", "cookies": {...}} or null. argv[1]: the source to try
-# first (the one used last time).
+# first (the one used last time); argv[2]: the yt-dlp program, imported from its zip when yt-dlp isn't installed as a
+# module (the Flatpak bundles the self-contained one).
 import glob, json, os, sys
-from yt_dlp.cookies import extract_cookies_from_browser
+try:
+    from yt_dlp.cookies import extract_cookies_from_browser
+except ImportError:
+    sys.path.insert(0, sys.argv[2])
+    from yt_dlp.cookies import extract_cookies_from_browser
 
 home = os.path.expanduser("~")
 def g(*patterns):
