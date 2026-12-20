@@ -78,10 +78,16 @@ impl App {
     pub fn page(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         match &self.place {
-            Place::Search => match &self.error {
-                Some(error) => column![text(error.clone()).size(13).color(style::ROUX_CLAIR), self.results_panel()].spacing(8).into(),
-                None => self.results_panel(),
-            },
+            Place::Search => {
+                let mut page = column![self.search_row()].spacing(12);
+                if let Some(panel) = self.suggestions_panel() {
+                    page = page.push(panel);
+                }
+                if let Some(error) = &self.error {
+                    page = page.push(text(error.clone()).size(13).color(style::ROUX_CLAIR));
+                }
+                page.push(self.results_panel()).into()
+            }
             Place::Home => self.home(),
             Place::Library => self.library_page(),
             Place::Account => empty_cat(t.account, t.soon),
@@ -89,11 +95,9 @@ impl App {
         }
     }
 
-    /// The bar over the sidebar and the page: the Home button and the search field, in the middle (Ctrl+F).
-    pub fn top_bar(&self) -> Element<'_, Message> {
+    /// The search field (on the Home's greeting line, and on top of the Search page; Ctrl+F).
+    pub fn search_field(&self) -> Element<'_, Message> {
         let t = i18n::texts();
-        let home = self.place == Place::Home;
-        let home = crate::widgets::disc(icons::home(), 48.0, 24.0, style::white(if home { 0.16 } else { 0.1 }), if home { style::ROUX_CLAIR } else { TEXTE }, Some(Message::Go(Place::Home)));
         let field = text_input(t.search, &self.query)
             .id(crate::SEARCH)
             .on_input(Message::Query)
@@ -101,14 +105,34 @@ impl App {
             .size(16)
             .padding(4)
             .style(style::search);
-        let search = container(row![icon(icons::search(), 21.0, GRIS), field].spacing(12).align_y(Alignment::Center))
+        container(row![icon(icons::search(), 21.0, GRIS), field].spacing(12).align_y(Alignment::Center))
             .height(48)
-            .max_width(560)
             .width(Length::Fill)
             .padding([0, 18])
             .align_y(Alignment::Center)
-            .style(style::glass(24.0));
-        row![space::horizontal(), home, search, space::horizontal()].spacing(10).align_y(Alignment::Center).into()
+            .style(style::glass(24.0))
+            .into()
+    }
+
+    /// The search field and, beside it, the button that recognizes the song playing around.
+    pub fn search_row(&self) -> Element<'_, Message> {
+        let listen = crate::widgets::disc(icons::listen(), 48.0, 22.0, style::white(0.1), TEXTE, Some(Message::Recognize));
+        row![self.search_field(), listen].spacing(10).align_y(Alignment::Center).into()
+    }
+
+    /// What YouTube Music suggests for what is being typed (a click searches it).
+    fn suggestions_panel(&self) -> Option<Element<'_, Message>> {
+        if !self.typing || self.terms.is_empty() {
+            return None;
+        }
+        let mut list = iced::widget::Column::new().spacing(2);
+        for term in self.terms.iter().take(8) {
+            let line = row![icon(icons::search(), 17.0, GRIS), text(term.as_str()).size(15).font(style::BOLD).color(TEXTE).wrapping(text::Wrapping::None)]
+                .spacing(14)
+                .align_y(Alignment::Center);
+            list = list.push(button(container(line).clip(true)).on_press(Message::Suggestion(term.clone())).padding([10, 14]).width(Length::Fill).style(style::item(false, 14.0)));
+        }
+        Some(container(list).padding(8).width(Length::Fill).style(style::glass(24.0)).into())
     }
 
     fn results_panel(&self) -> Element<'_, Message> {

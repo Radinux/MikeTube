@@ -16,12 +16,14 @@ mod style;
 mod widgets;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use iced::widget::{column, container, image, row, space, stack};
 use iced::{Element, Length, Size, Subscription, Task, Theme};
 use miketune_core::foryou::{self, Suggestions};
-use miketune_core::{Collection, Library, Music, Player, PlayerEvent, Stream, Track};
+use miketune_core::{Collection, Heard, Library, Music, Player, PlayerEvent, Recognized, Stream, Track};
 
 use style::TEXTE;
 
@@ -82,6 +84,20 @@ pub enum List {
 pub enum Sheet {
     NewPlaylist { name: String, add: Option<Track> },
     AddTo(Track),
+    Finder(Finder),
+}
+
+/// Recognizing the song playing around, step by step (one at a time: the size of `Found` doesn't matter).
+#[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
+pub enum Finder {
+    Listening(f32),
+    /// Recognized: looking for it on YouTube Music.
+    Matching(Recognized),
+    Found { song: Recognized, track: Option<Track>, playlist: Option<String>, fresh: bool },
+    NotFound,
+    Failed,
+    NoMic(String),
 }
 
 /// What the right side of the open player shows.
@@ -143,6 +159,13 @@ struct App {
     /// Albums and artists opened (by id), loaded from YouTube Music.
     collections: HashMap<String, Result<Collection, String>>,
     sheet: Option<Sheet>,
+    /// Set to stop the microphone (the recognition window closed).
+    listening: Option<Arc<AtomicBool>>,
+    /// The music paused for the listening, to start again after.
+    resume: bool,
+    /// The searches YouTube Music suggests for what is typed, while typing (`typing`).
+    terms: Vec<String>,
+    typing: bool,
     /// How far each Home shelf is scrolled sideways (its cards fade at the edges).
     shelves: HashMap<&'static str, f32>,
     /// The window's width (the Home's tiles fit it).
@@ -191,6 +214,13 @@ enum Message {
     /// Adds the song of the window to this playlist.
     AddTo(String),
     CloseSheet,
+    Recognize,
+    Heard(Heard),
+    Matched(Recognized, Result<Option<Track>, String>),
+    PlayFound(Track),
+    OpenFound(String),
+    Terms(String, Result<Vec<String>, String>),
+    Suggestion(String),
     /// A Home shelf scrolled sideways (its name, its offset).
     Shelf(&'static str, f32),
     Stream(u64, Result<Stream, String>),
@@ -247,6 +277,10 @@ impl App {
             suggesting: false,
             collections: HashMap::new(),
             sheet: None,
+            listening: None,
+            resume: false,
+            terms: Vec::new(),
+            typing: false,
             shelves: HashMap::new(),
             width: 1280.0,
             art: None,
@@ -325,7 +359,31 @@ impl App {
                     Command::SetPosition(at) => self.seek_to(at),
                 }
             }
-            Message::Query(query) => self.query = query,
+            Message::Query(query) => {
+                self.query = query;
+                self.typing = true;
+                let mut tasks = Vec::new();
+                // Typing in the Home's field goes on in the Search page, with the suggestions
+                if self.place != Place::Search {
+                    self.place = Place::Search;
+                    self.player_open = false;
+                    tasks.push(iced::widget::operation::focus(SEARCH));
+                    tasks.push(iced::widget::operation::move_cursor_to_end(SEARCH));
+                }
+                let query = self.query.trim().to_string();
+                if query.is_empty() {
+                    self.terms.clear();
+                } else if let Some(music) = self.music.clone() {
+                    tasks.push(Task::perform(async move { (query.clone(), music.suggestions(&query).await) }, |(q, r)| Message::Terms(q, r)));
+                }
+                return Task::batch(tasks);
+            }
+            Message::Terms(query, Ok(terms)) if query == self.query.trim() => self.terms = terms,
+            Message::Terms(..) => {}
+            Message::Suggestion(term) => {
+                self.query = term;
+                return self.update(Message::Search);
+            }
             Message::Search => {
                 let query = self.query.trim().to_string();
                 let Some(music) = self.music.clone() else { return Task::none() };
@@ -336,6 +394,7 @@ impl App {
                 self.place = Place::Search;
                 self.player_open = false;
                 self.searching = true;
+                self.typing = false;
                 self.error = None;
                 return Task::perform(async move { music.search(&query).await }, Message::Results);
             }
@@ -410,7 +469,63 @@ impl App {
                     self.library.add_to_playlist(&id, &track);
                 }
             }
-            Message::CloseSheet => self.sheet = None,
+            Message::CloseSheet => self.close_sheet(),
+            Message::Recognize => {
+                self.resume = self.playing();
+                if self.resume
+                    && let Some(player) = &mut self.player
+                {
+                    player.toggle();
+                }
+                return self.listen();
+            }
+            Message::Heard(heard) => {
+                if !matches!(self.sheet, Some(Sheet::Finder(Finder::Listening(_)))) {
+                    return Task::none();
+                }
+                let step = match heard {
+                    Heard::Progress(progress) => Finder::Listening(progress),
+                    Heard::Found(song) => {
+                        self.listening = None;
+                        self.sheet = Some(Sheet::Finder(Finder::Matching(song.clone())));
+                        let cover = self.fetch(song.cover.iter().cloned().collect());
+                        let Some(music) = self.music.clone() else { return cover };
+                        let (title, artist) = (song.title.clone(), song.artist.clone());
+                        let find = Task::perform(async move { music.find_song(&title, &artist).await }, move |r| Message::Matched(song.clone(), r));
+                        return Task::batch([cover, find]);
+                    }
+                    Heard::NotFound => Finder::NotFound,
+                    Heard::Failed => Finder::Failed,
+                    Heard::NoMic(e) => Finder::NoMic(e),
+                };
+                if !matches!(step, Finder::Listening(_)) {
+                    self.listening = None;
+                }
+                self.sheet = Some(Sheet::Finder(step));
+            }
+            Message::Matched(song, result) => {
+                if !matches!(self.sheet, Some(Sheet::Finder(Finder::Matching(_)))) {
+                    return Task::none();
+                }
+                let track = result.ok().flatten();
+                let (playlist, fresh) = match &track {
+                    Some(track) => {
+                        let (id, fresh) = self.library.add_found(i18n::texts().found_songs, track);
+                        (Some(id), fresh)
+                    }
+                    None => (None, false),
+                };
+                self.sheet = Some(Sheet::Finder(Finder::Found { song, track, playlist, fresh }));
+            }
+            Message::PlayFound(track) => {
+                self.resume = false;
+                self.close_sheet();
+                return self.radio(track);
+            }
+            Message::OpenFound(id) => {
+                self.close_sheet();
+                return self.update(Message::Go(Place::Playlist(id)));
+            }
             Message::Shelf(key, offset) => {
                 self.shelves.insert(key, offset);
             }
@@ -428,12 +543,7 @@ impl App {
             }
             Message::Radio(list, i) => {
                 let Some(track) = self.tracks_of(&list).and_then(|t| t.get(i)).cloned() else { return Task::none() };
-                let Some(music) = self.music.clone() else { return Task::none() };
-                self.queue = vec![track.clone()];
-                self.from = None;
-                let id = track.id.clone();
-                let radio = Task::perform(async move { music.radio(&id).await }, move |r| Message::RadioTracks(track.id.clone(), r));
-                return Task::batch([self.start(0), radio]);
+                return self.radio(track);
             }
             Message::RadioTracks(seed, Ok(tracks)) => {
                 // Still the queue that radio was asked for
@@ -489,12 +599,18 @@ impl App {
                 return self.update(Message::Volume(volume));
             }
             Message::Key(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape), .. }) => {
-                if self.sheet.take().is_none() {
+                if self.sheet.is_some() {
+                    self.close_sheet();
+                } else {
                     self.player_open = false;
                 }
             }
             Message::Key(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Character(c), modifiers, .. }) if modifiers.command() && c.as_str() == "f" => {
+                // The field is on the Home and the Search page: elsewhere, the Search page opens
                 self.player_open = false;
+                if !matches!(self.place, Place::Home | Place::Search) {
+                    self.place = Place::Search;
+                }
                 return iced::widget::operation::focus(SEARCH);
             }
             Message::Key(_) => {}
@@ -619,6 +735,51 @@ impl App {
     }
 
     /// Downloads the pictures not asked for yet (covers of lists, cards, the sidebar).
+    /// Plays `track` then its radio.
+    fn radio(&mut self, track: Track) -> Task<Message> {
+        let Some(music) = self.music.clone() else { return Task::none() };
+        self.queue = vec![track.clone()];
+        self.from = None;
+        let id = track.id.clone();
+        let radio = Task::perform(async move { music.radio(&id).await }, move |r| Message::RadioTracks(track.id.clone(), r));
+        Task::batch([self.start(0), radio])
+    }
+
+    /// Opens the recognition window and listens (again).
+    fn listen(&mut self) -> Task<Message> {
+        if let Some(stop) = self.listening.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        self.listening = Some(stop.clone());
+        self.sheet = Some(Sheet::Finder(Finder::Listening(0.0)));
+        let stream = iced::stream::channel(16, move |mut out: iced::futures::channel::mpsc::Sender<Heard>| async move {
+            use iced::futures::SinkExt;
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            miketune_core::recognize::listen(tokio::runtime::Handle::current(), stop, move |heard| {
+                let _ = tx.send(heard);
+            });
+            while let Some(heard) = rx.recv().await {
+                let _ = out.send(heard).await;
+            }
+        });
+        Task::run(stream, Message::Heard)
+    }
+
+    /// Closes the window in the middle; the recognition one stops the microphone and starts the music again.
+    fn close_sheet(&mut self) {
+        if let Some(stop) = self.listening.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+        if matches!(self.sheet.take(), Some(Sheet::Finder(_)))
+            && std::mem::take(&mut self.resume)
+            && !self.playing()
+            && let Some(player) = &mut self.player
+        {
+            player.toggle();
+        }
+    }
+
     fn fetch(&mut self, urls: Vec<String>) -> Task<Message> {
         let Some(music) = self.music.clone() else { return Task::none() };
         let fresh: Vec<String> = urls.into_iter().filter(|url| self.requested.insert(url.clone())).collect();
@@ -764,7 +925,7 @@ impl App {
                 }).into(),
             };
             let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style { border: rounded, ..style::veil(theme) });
-            let layout = column![self.top_bar(), row![self.sidebar(), self.page()].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
+            let layout = column![row![self.sidebar(), self.page()].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
             stack![backdrop, veil, layout].into()
         };
         let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];
@@ -780,7 +941,7 @@ impl App {
     }
 }
 
-/// The top bar's search field (Ctrl+F focuses it).
+/// The search field (Ctrl+F focuses it).
 pub const SEARCH: &str = "search";
 
 /// A number from 0 to `n - 1` (shuffle), from the clock's nanoseconds.

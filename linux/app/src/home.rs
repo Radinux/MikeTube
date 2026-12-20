@@ -128,7 +128,10 @@ impl App {
         let t = i18n::texts();
         let library = &self.library;
         let mut page = Column::new().spacing(22).padding(Padding { top: 24.0, bottom: 28.0, ..Padding::ZERO });
-        page = page.push(container(text(t.greeting(i18n::hour())).size(30).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]));
+        // Hello on the left, the search on the right (the phone has its search circles there)
+        let greeting = text(t.greeting(i18n::hour())).size(30).font(style::EXTRABOLD).color(TEXTE).width(Length::Fill).wrapping(text::Wrapping::None);
+        let search = container(self.search_row()).width(438);
+        page = page.push(row![greeting, search].spacing(20).align_y(Alignment::Center).padding([0, 20]));
         page = page.push(self.quick_tiles());
 
         let suggested = &self.suggestions.tracks;

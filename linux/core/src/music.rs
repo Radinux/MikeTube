@@ -197,6 +197,27 @@ impl Music {
         Ok(Collection { title: artist.name, subtitle: String::new(), cover, tracks })
     }
 
+    /// Search suggestions while typing: the completed searches YouTube Music proposes.
+    pub async fn suggestions(&self, query: &str) -> Result<Vec<String>, String> {
+        let suggestion = self.rp.query().music_search_suggestion(query).await.map_err(|e| e.to_string())?;
+        Ok(suggestion.terms)
+    }
+
+    /// A recognized song on YouTube Music ("Artist - Title"), only if the result really is it: its title
+    /// holds the title's words and its artists the artist's; the official audio track first.
+    pub async fn find_song(&self, title: &str, artist: &str) -> Result<Option<Track>, String> {
+        let results = self.search(&format!("{artist} - {title}")).await?;
+        let title_words = words(&clean_title(title));
+        let artist_words = words(artist.split([',', '&']).next().unwrap_or(artist));
+        let holds = |text: &str, wanted: &[String]| {
+            let have = words(text);
+            !wanted.is_empty() && wanted.iter().filter(|w| have.contains(w)).count() * 5 >= wanted.len() * 4
+        };
+        let mut good: Vec<Track> = results.into_iter().take(10).filter(|t| holds(&t.title, &title_words) && holds(&t.artists, &artist_words)).collect();
+        good.sort_by_key(|t| t.music_type.is_none());
+        Ok(good.into_iter().next())
+    }
+
     /// Downloads an image (covers).
     pub async fn image(&self, url: &str) -> Result<Vec<u8>, String> {
         let response = self.http.get(url).send().await.map_err(|e| e.to_string())?;
@@ -205,8 +226,36 @@ impl Music {
     }
 }
 
+/// A title without what's between brackets ("(feat. …)", "[Remastered]") nor after " - ".
+fn clean_title(title: &str) -> String {
+    let mut out = String::new();
+    let mut depth = 0;
+    for c in title.chars() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = (depth - 1).max(0),
+            _ if depth == 0 => out.push(c),
+            _ => {}
+        }
+    }
+    let out = out.split(" - ").next().unwrap_or_default().trim().to_string();
+    if out.is_empty() { title.to_string() } else { out }
+}
+
+/// The lowercase words of a text (letters and digits, any script).
+fn words(text: &str) -> Vec<String> {
+    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn clean_titles() {
+        assert_eq!(super::clean_title("Blinding Lights (feat. X) [Remastered]"), "Blinding Lights");
+        assert_eq!(super::clean_title("Song - Radio Edit"), "Song");
+        assert_eq!(super::words("Beyoncé, JAY-Z"), ["beyoncé", "jay", "z"]);
+    }
+
     #[test]
     fn large_covers() {
         assert_eq!(

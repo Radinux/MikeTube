@@ -14,3 +14,6 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 # The player's reader runs on GStreamer threads: a plain blocking client, no async runtime inside
 ureq = "3"
 gstreamer-app = "0.25"
+# Song recognition: the fingerprint is sent as base64, with a CRC-32 in its header
+base64 = "0.22"
+crc32fast = "1"

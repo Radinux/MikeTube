@@ -6,10 +6,12 @@ pub mod foryou;
 pub mod library;
 pub mod music;
 pub mod player;
+pub mod recognize;
 
 pub use library::{Album, Artist, Library, Playlist};
 pub use music::{Collection, Music, Stream, Track};
 pub use player::{Player, PlayerEvent};
+pub use recognize::{Heard, Recognized};
 
 /// Where MikeTune for Linux keeps its data (`$XDG_DATA_HOME/miketune-rs`, else `~/.local/share/miketune-rs`).
 pub fn data_dir() -> std::path::PathBuf {

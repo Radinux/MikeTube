@@ -180,6 +180,28 @@ impl Library {
         list
     }
 
+    /// The "Found songs" playlist (recognized songs, newest first): created with its first song, and again if it
+    /// was deleted (the Android app's `morceaux_trouves`). Gives its id and whether the song is new in it.
+    pub fn add_found(&mut self, name: &str, track: &Track) -> (String, bool) {
+        let file = self.dir.join("morceaux_trouves.json");
+        let kept = std::fs::read(&file)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .and_then(|prefs| prefs["playlist"]["v"].as_str().map(str::to_string))
+            .filter(|id| self.playlist(id).is_some());
+        let id = kept
+            .or_else(|| self.playlists.iter().find(|p| p.name.eq_ignore_ascii_case(name)).map(|p| p.id.clone()))
+            .unwrap_or_else(|| self.create_playlist(name));
+        let _ = self.writer.send((file, "playlist", id.clone()));
+        let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == id) else { return (id, false) };
+        if playlist.items.iter().any(|t| t.id == track.id) {
+            return (id, false);
+        }
+        playlist.items.insert(0, track.clone());
+        self.save_playlists();
+        (id, true)
+    }
+
     fn save_tracks(&self, file: &str, tracks: &[Track]) {
         let value = Value::Array(tracks.iter().map(track_to_json).collect()).to_string();
         let _ = self.writer.send((self.dir.join(file), "liste", value));

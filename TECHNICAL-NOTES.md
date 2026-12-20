@@ -1967,8 +1967,17 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   short, album/artistId/albumId/musicType). The first launch copies the Compose prototype's files from
   `~/.local/share/MikeTune/prefs`. Saves go through one writer thread (in order, temp file + rename), so a
   250-song playlist never holds the screen. Covers: stored at 544 px, shown at 240 (`music::sized`).
-- **Top bar** (`pages.rs`, `top_bar`): Home disc + search capsule centered over the sidebar and the page (desktop
-  only, the phone has its search in the Home). Field id `search`, focused by Ctrl+F.
+- **Search field** (`pages.rs`, `search_row`): glass capsule + microphone disc, on the Home's greeting line and on
+  top of the Search page (field id `search`, Ctrl+F). Typing moves to the Search page (focus + cursor to the end
+  by id) and asks `Music::suggestions` (rustypipe `music_search_suggestion`) for each keystroke; an answer for an
+  older text is dropped.
+- **Song recognition** (`core/src/recognize.rs` = `SongRecognizer.kt` + `SongListener`): the same ShazamIO
+  fingerprint port (FFT 2048 every 128 samples, peaks of four bands, CRC-32 + base64) and request. The microphone
+  runs on a thread of its own (appsink pulled every 200 ms, requests spawned on the tokio runtime); an
+  `AtomicBool` stops it when the window closes. The app gets the steps through `iced::stream::channel`
+  (`Message::Heard`, progress at most every 1 %). `Music::find_song` = a lighter `PlaylistImport.findSong`
+  (80 % of the title's and the first artist's words). `Library::add_found` keeps the "Found songs" id in
+  `morceaux_trouves.json` (raw string, like Android's `putString`). `core/examples/recognize.rs` recognizes a file.
 - **Home** (`app/src/home.rs`) = `MusicHome.kt`: greeting by hour (`libc::localtime_r`), quick tiles (library,
   favorites, 3 pinned-first playlists, then recent songs; 2–4 a row from the window width), shelves For you / Your
   mixes / Recently played / Your library / Your favorites (horizontal scrollables: the wheel still scrolls the page,

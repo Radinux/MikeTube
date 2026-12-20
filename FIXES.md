@@ -4,10 +4,17 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
-- [x] MikeTune for Linux (user request): a top bar over the sidebar and the page, with a round Home button and a
-  glass search capsule (48 px high, up to 560 px wide) in the middle. Enter shows the results in the Search page
-  from anywhere (closing the open player); Ctrl+F focuses it. The Search page lost its own field. (First tried in
-  the title bar; the user wanted it under it.)
+- [x] MikeTune for Linux (user request): song recognition, as on Android. A microphone button beside the search
+  field opens a window that listens up to 13 s (GStreamer `autoaudiosrc`, 16 kHz mono), sends the fingerprint at
+  4, 7, 10 and 13 s and stops at the first answer; the music pauses while listening and starts again on close.
+  The song is looked up on YouTube Music (its title and artist words must match, official audio first) and goes
+  into the "Found songs" playlist (same `morceaux_trouves` file as Android); Play starts it with its radio.
+- [x] MikeTune for Linux (user request): search suggestions while typing (YouTube Music's), in a glass list under
+  the field; a click searches it. Typing in the Home's field goes on in the Search page.
+- [x] MikeTune for Linux (user request): the search field sits on the Home's greeting line, at the right (where
+  the phone has its search circles), and on top of the Search page; Ctrl+F focuses it (opening the Search page
+  from elsewhere). The title bar shows only the title and the window buttons. (First tried in the title bar,
+  then in a bar of its own under it.)
 - [x] MikeTune for Linux (user request): thinner title bar, 36 px instead of libadwaita's 47 (buttons 8 px from
   the sides).
 - [x] MikeTune for Linux (user report): shuffle and repeat didn't work from the desktop's media controls. MPRIS

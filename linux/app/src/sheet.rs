@@ -1,12 +1,13 @@
 //! The window in the middle of the app (Android's bottom sheets): naming a new playlist, or picking the
 //! playlist the playing song goes to. Over a dim veil that closes it.
 
-use iced::widget::{Column, button, column, container, mouse_area, opaque, row, scrollable, space, text, text_input};
+use iced::widget::{Column, button, column, container, mouse_area, opaque, progress_bar, row, scrollable, space, text, text_input};
 use iced::{Alignment, Background, Border, Color, Element, Length, Shadow, Vector};
 
 use crate::style::{self, GRIS, TEXTE};
 use crate::widgets::icon;
-use crate::{App, Message, Sheet, i18n, icons};
+use crate::{App, Finder, Message, Sheet, i18n, icons};
+use miketune_core::Recognized;
 
 /// The name field (focused when the window opens).
 pub const NAME: &str = "playlist-name";
@@ -40,6 +41,7 @@ impl App {
                 }
                 column![title(t.playlist_add), scrollable(list).style(style::scrollbar).height(Length::Shrink)].spacing(14).into()
             }
+            Sheet::Finder(step) => self.finder(step),
         };
         let card = container(content).width(420).max_height(560).padding(22).style(|_| container::Style {
             background: Some(Background::Color(Color::from_rgba8(0x1F, 0x1B, 0x18, 0.97))),
@@ -49,6 +51,88 @@ impl App {
         });
         let veil = mouse_area(container(space()).width(Length::Fill).height(Length::Fill).style(style::filled(style::alpha(Color::BLACK, 0.45), 0.0))).on_press(Message::CloseSheet);
         iced::widget::stack![opaque(veil), container(opaque(card)).center(Length::Fill)].into()
+    }
+
+    /// Recognizing the song playing around: listening, then the song and where it went.
+    fn finder<'a>(&'a self, step: &'a Finder) -> Element<'a, Message> {
+        let t = i18n::texts();
+        let close = |label: &'static str| button(text(label).size(14).font(style::BOLD)).on_press(Message::CloseSheet).padding([10, 18]).style(style::capsule(false));
+        let pill = |label: &'static str, message: Message| {
+            button(container(text(label).size(14).font(style::EXTRABOLD)).center_x(Length::Fill)).on_press(message).padding([11, 22]).width(Length::Fill).style(style::pill)
+        };
+        let body: Element<'a, Message> = match step {
+            Finder::Listening(progress) => {
+                let mic = crate::widgets::disc(icons::listen(), 110.0, 50.0, style::ROUX, style::ENCRE, None);
+                let bar = progress_bar(0.0..=1.0, *progress).girth(6).length(220).style(|_| progress_bar::Style {
+                    background: style::white(0.12).into(),
+                    bar: style::ROUX_CLAIR.into(),
+                    border: Border { radius: 3.0.into(), ..Border::default() },
+                });
+                column![
+                    heading(t.rec_listening),
+                    container(mic).padding([10, 0]),
+                    bar,
+                    text(t.rec_listening_text).size(14).color(GRIS).center(),
+                    row![space::horizontal(), close(t.rec_stop)],
+                ]
+                .spacing(14)
+                .align_x(Alignment::Center)
+                .into()
+            }
+            Finder::Matching(song) => column![self.song_card(song), text(t.rec_matching).size(13).color(GRIS), row![space::horizontal(), close(t.rec_close)]]
+                .spacing(12)
+                .align_x(Alignment::Center)
+                .into(),
+            Finder::Found { song, track, playlist, fresh } => {
+                let status = match (track, fresh) {
+                    (None, _) => t.rec_not_on_youtube.to_string(),
+                    (Some(_), true) => t.rec_added.replace("%s", t.found_songs),
+                    (Some(_), false) => t.rec_already.replace("%s", t.found_songs),
+                };
+                let mut page = column![self.song_card(song), text(status).size(13).font(style::BOLD).color(style::ROUX_CLAIR)].spacing(12).align_x(Alignment::Center);
+                if let Some(track) = track {
+                    page = page.push(pill(t.rec_play, Message::PlayFound(track.clone())));
+                }
+                let mut buttons = row![].spacing(10);
+                if let Some(id) = playlist {
+                    buttons = buttons.push(button(text(t.rec_open).size(14).font(style::BOLD)).on_press(Message::OpenFound(id.clone())).padding([10, 18]).style(style::capsule(false)));
+                }
+                page.push(buttons.push(space::horizontal()).push(close(t.rec_close))).into()
+            }
+            Finder::NotFound | Finder::Failed | Finder::NoMic(_) => {
+                let (head, body) = match step {
+                    Finder::NotFound => (t.rec_none, t.rec_none_text.to_string()),
+                    Finder::Failed => (t.rec_failed, t.rec_failed_text.to_string()),
+                    Finder::NoMic(e) => (t.rec_no_mic, e.clone()),
+                    _ => unreachable!(),
+                };
+                column![
+                    heading(head),
+                    text(body).size(14).color(GRIS).center(),
+                    pill(t.rec_retry, Message::Recognize),
+                    row![space::horizontal(), close(t.rec_close)],
+                ]
+                .spacing(14)
+                .align_x(Alignment::Center)
+                .into()
+            }
+        };
+        column![row![icon(icons::listen(), 20.0, style::ROUX_CLAIR), text(t.rec_title).size(14).font(style::BOLD).color(GRIS)].spacing(8).align_y(Alignment::Center), body]
+            .spacing(16)
+            .width(Length::Fill)
+            .into()
+    }
+
+    /// The recognized song: its cover, title and artist.
+    fn song_card<'a>(&'a self, song: &'a Recognized) -> Element<'a, Message> {
+        column![
+            self.art(song.cover.as_deref(), 168.0, 18.0.into(), icons::music()),
+            text(song.title.as_str()).size(21).font(style::EXTRABOLD).color(TEXTE).center(),
+            text(song.artist.as_str()).size(15).color(GRIS).center(),
+        ]
+        .spacing(6)
+        .align_x(Alignment::Center)
+        .into()
     }
 
     /// A line to pick: a picture, a name, a count; `None`: already there (greyed).
@@ -65,6 +149,10 @@ impl App {
             .style(style::item(false, 14.0))
             .into()
     }
+}
+
+fn heading(label: &str) -> Element<'_, Message> {
+    text(label).size(20).font(style::EXTRABOLD).color(TEXTE).center().into()
 }
 
 fn title(label: &str) -> Element<'_, Message> {

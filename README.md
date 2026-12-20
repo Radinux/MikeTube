@@ -70,8 +70,9 @@ window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`)
 [rustypipe](https://codeberg.org/ThetaDev/rustypipe), playback through GStreamer. Stream addresses come from
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) (with Node.js), which keeps up with YouTube's player changes. First
 So far: the Android app's wide layout (sidebar, player bar, open player) in frosted glass over the blurred cover,
-search, Home (For you, your mixes, recently played, your library), favorites and playlists (same file format as
-the Android app), album and artist pages, and the desktop's media controls (MPRIS).
+search with suggestions, Home (For you, your mixes, recently played, your library), favorites and playlists (same
+file format as the Android app), album and artist pages, song recognition from the microphone (into "Found
+songs"), and the desktop's media controls (MPRIS).
 
 Two ways to install it, both under the id `app.mikeneko.MikeTune`:
 
