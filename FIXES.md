@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: songs start much faster (about 2.5 s instead of 8 to 10: the stream is resolved without
+  YouTube's player script and read as soon as it's served, instead of waiting the announced delay), the next song
+  is ready before the change (also in shuffle), and downloads: the ⤓ button of a playlist, the favorites or an
+  album keeps its songs on the computer (they start at once, even offline), kept in line with the list.
 - [x] MikeTune for Linux: the lyrics' Translate button (as on Android: each line in the Latin alphabet when it's
   written in another one, then translated into the app's language; the choice is kept), and "Listen on" (the
   Devices button of the player bar and the open player): this computer's sound outputs, a Bluetooth headset among

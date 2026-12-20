@@ -475,16 +475,30 @@ impl RangeReader {
         Ok(&self.cache.last().unwrap().1)
     }
 
-    /// Downloads [`CHUNK`] bytes from `offset`. Retries a failed request twice.
+    /// Downloads [`CHUNK`] bytes from `offset` (read from the disk for a downloaded song). Retries a failed request
+    /// twice.
     fn download(&mut self, offset: u64) -> Result<Vec<u8>, String> {
-        // Not served before its time: wait (we're on a GStreamer thread, nothing else waits on it)
+        let end = (offset + CHUNK).min(self.stream.size) - 1;
+        if let Some(path) = self.stream.url.strip_prefix("file://") {
+            use std::io::{Read, Seek};
+            let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+            file.seek(std::io::SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
+            let mut bytes = Vec::with_capacity((end + 1 - offset) as usize);
+            file.take(end + 1 - offset).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+            return Ok(bytes);
+        }
+        // Not served before its time (403): asked again every quarter second until then, as it often comes sooner
+        // than announced (we're on a GStreamer thread, nothing else waits on it)
         if let Some(at) = self.stream.available_at.take() {
-            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-            if at > now {
-                std::thread::sleep(std::time::Duration::from_secs(at - now));
+            let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            while now() < at + 2 {
+                let response = self.http.get(&format!("{}&range={}-{}", self.stream.url, offset, end)).header("User-Agent", &self.stream.user_agent).call();
+                match response.and_then(|mut r| r.body_mut().with_config().limit(CHUNK + 1).read_to_vec()) {
+                    Ok(bytes) if !bytes.is_empty() => return Ok(bytes),
+                    _ => std::thread::sleep(std::time::Duration::from_millis(250)),
+                }
             }
         }
-        let end = (offset + CHUNK).min(self.stream.size) - 1;
         let mut last = String::new();
         for _ in 0..3 {
             let response = self

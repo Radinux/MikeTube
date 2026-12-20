@@ -28,6 +28,7 @@ use iced::{Element, Length, Size, Subscription, Task, Theme};
 use miketune_core::foryou::{self, Suggestions};
 use miketune_core::effects::Preset;
 use miketune_core::music::Sound;
+use miketune_core::offline::{self, Offline};
 use miketune_core::player::Output;
 use miketune_core::{Collection, Heard, Library, Lyrics, Music, Player, PlayerEvent, Recognized, Stream, Track, Translation, cast};
 
@@ -192,6 +193,16 @@ struct App {
     translate_on: bool,
     translations: HashMap<String, Option<Translation>>,
     translating: HashSet<String>,
+    /// Downloads (synced with the library every few seconds).
+    offline: Offline,
+    offline_synced: std::time::Instant,
+    /// Streams resolved ahead (the next song, while this one plays), by song id, with when they were given out;
+    /// `prefetching`: on the way; `awaiting`: the song started while its stream was on the way.
+    streams: HashMap<String, (Stream, std::time::Instant)>,
+    prefetching: HashSet<String>,
+    awaiting: Option<String>,
+    /// The next song, picked ahead (also in shuffle) so its stream can be ready: its place and id.
+    next_pick: Option<(usize, String)>,
     /// The "Listen on" window: this computer's outputs, and the Cast devices found while it's open.
     outputs: Vec<Output>,
     discovery: Option<cast::Discovery>,
@@ -317,6 +328,10 @@ enum Message {
     CastTo(cast::CastDevice),
     StopCast,
     Translated(String, Option<Translation>),
+    /// A stream resolved ahead.
+    Prefetched(String, Result<Stream, String>),
+    /// The ⤓ button of a list page: download it, or stop keeping it.
+    Download(Place),
     /// A lyrics line was clicked: there, in ms.
     SeekLine(u64),
     Recognize,
@@ -383,6 +398,12 @@ impl App {
             translate_on: library.translate_lyrics(),
             translations: HashMap::new(),
             translating: HashSet::new(),
+            offline: Offline::open(),
+            offline_synced: std::time::Instant::now() - Duration::from_secs(60),
+            streams: HashMap::new(),
+            prefetching: HashSet::new(),
+            awaiting: None,
+            next_pick: None,
             outputs: Vec::new(),
             discovery: None,
             cast_devices: Vec::new(),
@@ -586,6 +607,32 @@ impl App {
                     player.stop_cast();
                     player.set_volume(self.volume as f64);
                 }
+            }
+            Message::Prefetched(id, result) => {
+                self.prefetching.remove(&id);
+                let wanted = self.awaiting.as_ref() == Some(&id) && self.current().is_some_and(|t| t.id == id);
+                if wanted {
+                    self.awaiting = None;
+                    return match result {
+                        Ok(stream) => self.update(Message::Stream(self.request, Ok(stream))),
+                        // (failed ahead: once more, the usual way)
+                        Err(_) => self.fetch_stream(),
+                    };
+                }
+                if let Ok(stream) = result {
+                    self.streams.insert(id, (stream, std::time::Instant::now()));
+                }
+            }
+            Message::Download(place) => {
+                let (key, tracks) = match &place {
+                    Place::Favorites => (offline::FAVORITES.to_string(), None),
+                    Place::Playlist(id) => (id.clone(), None),
+                    Place::Album(id) => (offline::album_key(id), self.collections.get(id).and_then(|c| c.as_ref().ok()).map(|c| c.tracks.clone())),
+                    _ => return Task::none(),
+                };
+                let on = !self.offline.kept(&key);
+                self.offline.keep(&key, tracks, on);
+                self.sync_downloads();
             }
             Message::Translated(id, translation) => {
                 self.translating.remove(&id);
@@ -911,13 +958,17 @@ impl App {
                 self.lyric_line = None;
                 return self.follow_lyrics();
             }
-            Message::Shuffle => self.shuffle = !self.shuffle,
+            Message::Shuffle => {
+                self.shuffle = !self.shuffle;
+                return self.prefetch_next();
+            }
             Message::Repeat => {
                 self.repeat = match self.repeat {
                     Repeat::Off => Repeat::All,
                     Repeat::All => Repeat::One,
                     Repeat::One => Repeat::Off,
-                }
+                };
+                return self.prefetch_next();
             }
             Message::Mute => {
                 // The speaker cuts the sound, and gives back the level it had
@@ -949,6 +1000,7 @@ impl App {
             Message::Key(_) => {}
             Message::Stream(request, result) if request == self.request => match result {
                 Ok(stream) => {
+                    let prefetch = self.prefetch_next();
                     self.sound = Some(stream.sound.clone()).filter(|s| !s.line().is_empty());
                     if let Some(player) = &mut self.player {
                         player.load(stream);
@@ -956,6 +1008,7 @@ impl App {
                     if let Some(track) = self.current().cloned() {
                         self.library.played(&track);
                     }
+                    return prefetch;
                 }
                 Err(e) => {
                     self.loading = false;
@@ -1001,6 +1054,9 @@ impl App {
                 let live = self.current().is_some_and(|t| t.live);
                 if let Some(discovery) = &self.discovery {
                     self.cast_devices = discovery.devices();
+                }
+                if self.offline_synced.elapsed() > Duration::from_secs(5) {
+                    self.sync_downloads();
                 }
                 let Some(player) = &mut self.player else { return Task::none() };
                 let events = player.poll();
@@ -1109,12 +1165,9 @@ impl App {
         } else {
             Task::none()
         };
-        let (id, live) = (track.id.clone(), track.live);
-        let stream_music = music.clone();
-        let stream = Task::perform(
-            async move { if live { stream_music.live_stream(&id).await } else { stream_music.stream(&id).await } },
-            move |r| Message::Stream(request, r),
-        );
+        self.awaiting = None;
+        self.next_pick = None;
+        let stream = self.fetch_stream();
         let cover = match track.cover.or(track.thumbnail) {
             Some(url) => Task::perform(async move { music.image(&url).await }, move |r| Message::Backdrop(request, r)),
             None => Task::none(),
@@ -1141,6 +1194,71 @@ impl App {
         self.translating.insert(id.clone());
         let target = i18n::language();
         Task::perform(async move { music.translate(&lines, target).await }, move |t| Message::Translated(id.clone(), t))
+    }
+
+    /// The playing song's stream: downloaded, resolved ahead, on the way, or asked now.
+    fn fetch_stream(&mut self) -> Task<Message> {
+        let request = self.request;
+        let (Some(music), Some(track)) = (self.music.clone(), self.current().cloned()) else { return Task::none() };
+        if !track.live {
+            if let Some(stream) = self.offline.local(&track.id) {
+                return Task::done(Message::Stream(request, Ok(stream)));
+            }
+            // (YouTube's addresses last a few hours: an hour is safe)
+            if let Some((stream, at)) = self.streams.remove(&track.id)
+                && at.elapsed() < Duration::from_secs(3600)
+            {
+                return Task::done(Message::Stream(request, Ok(stream)));
+            }
+            if self.prefetching.contains(&track.id) {
+                self.awaiting = Some(track.id);
+                return Task::none();
+            }
+        }
+        let (id, live) = (track.id.clone(), track.live);
+        Task::perform(async move { if live { music.live_stream(&id).await } else { music.stream(&id).await } }, move |r| Message::Stream(request, r))
+    }
+
+    /// Picks the next song now and resolves its stream while this one plays: the change of song is then immediate.
+    fn prefetch_next(&mut self) -> Task<Message> {
+        let (Some(music), Some(i)) = (self.music.clone(), self.index) else { return Task::none() };
+        let n = self.queue.len();
+        let next = if self.repeat == Repeat::One {
+            return Task::none();
+        } else if self.shuffle && n > 1 {
+            (i + 1 + random(n - 1)) % n
+        } else if i + 1 < n {
+            i + 1
+        } else if self.repeat == Repeat::All && n > 1 {
+            0
+        } else {
+            return Task::none();
+        };
+        let track = self.queue[next].clone();
+        self.next_pick = Some((next, track.id.clone()));
+        self.streams.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(3600));
+        if track.live || self.offline.has(&track.id) || self.streams.contains_key(&track.id) || !self.prefetching.insert(track.id.clone()) {
+            return Task::none();
+        }
+        let id = track.id.clone();
+        Task::perform(async move { music.stream(&id).await }, move |r| Message::Prefetched(track.id.clone(), r))
+    }
+
+    /// The songs of every downloaded list, handed to the downloads (they fetch what's missing, delete the rest).
+    fn sync_downloads(&mut self) {
+        self.offline_synced = std::time::Instant::now();
+        let Some(music) = &self.music else { return };
+        let mut wanted: Vec<Track> = Vec::new();
+        for (key, tracks) in self.offline.lists() {
+            if let Some(tracks) = tracks {
+                wanted.extend(tracks);
+            } else if key == offline::FAVORITES {
+                wanted.extend(self.library.favorites.iter().cloned());
+            } else if let Some(playlist) = self.library.playlist(&key) {
+                wanted.extend(playlist.items.iter().cloned());
+            }
+        }
+        self.offline.sync(wanted, music);
     }
 
     /// Plays `track` then its radio.
@@ -1367,6 +1485,13 @@ impl App {
             return Task::none();
         }
         let n = self.queue.len();
+        // The one picked ahead (its stream may be ready), if it's still there
+        if let Some((next, id)) = self.next_pick.take()
+            && self.queue.get(next).is_some_and(|t| t.id == id)
+            && next != i
+        {
+            return self.start(next);
+        }
         let next = if self.shuffle && n > 1 {
             (i + 1 + random(n - 1)) % n
         } else if i + 1 < n {

@@ -420,6 +420,28 @@ impl App {
             }
             _ => {}
         }
+        // ⤓: the list kept on this computer (its songs downloaded one by one)
+        let key = match place {
+            Place::Favorites => Some(miketune_core::offline::FAVORITES.to_string()),
+            Place::Playlist(id) if !editing => Some(id.clone()),
+            Place::Album(id) if self.collections.get(id).is_some_and(|c| c.is_ok()) => Some(miketune_core::offline::album_key(id)),
+            _ => None,
+        };
+        if let Some(key) = key.filter(|_| !tracks.is_empty()) {
+            let kept = self.offline.kept(&key);
+            let have = self.offline.count(tracks);
+            let label = if !kept {
+                t.download.to_string()
+            } else if have >= tracks.iter().filter(|t| !t.live).count() {
+                t.downloaded.to_string()
+            } else {
+                format!("{have} / {}", tracks.len())
+            };
+            let glyph = if kept { icons::downloaded() } else { icons::download() };
+            let content = row![icon(glyph, 18.0, if kept { style::ROUX_CLAIR } else { TEXTE }), text(label).size(14).font(style::BOLD)].spacing(8).align_y(Alignment::Center);
+            let button = button(content).on_press(Message::Download(place.clone())).padding([10, 18]).style(style::capsule(kept));
+            actions = actions.push(iced::widget::tooltip(button, container(text(t.download_hint).size(12).color(TEXTE)).padding([6, 10]).style(style::filled(style::ENCRE, 10.0)), iced::widget::tooltip::Position::Bottom));
+        }
         let mut about = column![
             text(kind).size(13).font(style::EXTRABOLD).color(GRIS),
             text(title).size(30).font(style::EXTRABOLD).color(if self.playing_from(&list) { style::ROUX_CLAIR } else { TEXTE }),

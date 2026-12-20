@@ -2104,6 +2104,23 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   reads first comes empty now, and its fetch `unwrap`s on a 302). The sync runs in a `tokio::spawn` (a panic = an
   error) and returns `Synced { changes, error }`: each part saves its bases, so its changes are applied even when a
   later part fails.
+- **Song start time** (`core/src/music.rs` › `stream`, `core/src/player.rs` › `RangeReader::download`): yt-dlp's
+  default run took ~3.5 s and gave a stream answering 403 until `available_at` (~5 s later: yt-dlp's
+  `playback_wait`); the reader slept until then, so 8–10 s before any sound. Now first with
+  `--extractor-args youtube:skip=hls;player_skip=js` (~2 s, stream served at once, full speed, whole file
+  checked), else the full run; and the reader asks every 250 ms until `available_at` + 2 s instead of sleeping
+  (served ~2 s after the answer). Tried and dropped: rustypipe's player (only the iOS client still answers, and
+  without a PO token its stream stops after the first 512 KB with 403), a resident yt-dlp process (~0.5 s won).
+  Pages (search, album, artist, radio) take 0.3–0.8 s. The app resolves the next song while one plays
+  (`prefetch_next`, the shuffle's pick made ahead in `next_pick`; streams kept an hour; a song started while its
+  stream is on the way waits for it: `awaiting`).
+- **Downloads** (`core/src/offline.rs`, a port of `PlaylistDownloads`): lists kept in `offline/index.json`
+  (`favoris`, playlist ids, `album:<id>` with its songs) with the songs on disk (`<id>.webm|m4a`, size, codec);
+  read back only if the file has its size, `.part` leftovers deleted at start. The app hands the songs of every
+  kept list to `sync` every 5 s (missing ones queued, others deleted); one worker thread (own tokio runtime for
+  yt-dlp) downloads through `RangeReader`, 1 s between songs, a failure retried later, 3 failures = left out
+  until the list is kept again. A downloaded song plays as a `file://` stream: `RangeReader` reads the file, so
+  the player and the Cast server need nothing else.
 - **Lyrics translation** (`core/src/lyrics.rs` › `Music::translate`, `app/src/player.rs` › `lyrics_view`): the
   Android app's `LyricsTranslator` service (`translate_a/single`, `client=gtx`, no key), the non-empty lines in one
   request (`dt=t`), the language found in `[2]`. The romanization (`dt=rm`) comes back as ONE line with the breaks

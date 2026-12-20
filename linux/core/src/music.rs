@@ -213,13 +213,22 @@ impl Music {
     /// Resolved by yt-dlp: YouTube's stream URLs now need its player script solved (signature, "n"
     /// parameter), which rustypipe's extractor can't do any more; yt-dlp is updated within days of
     /// each YouTube change. Search, artists, playlists… stay on rustypipe.
+    ///
+    /// First without YouTube's player script (`player_skip=js`, no HLS manifest): about 2 s instead of 3.5, and the
+    /// stream is served at once instead of a few seconds later. Else (YouTube changed something) the full way.
     pub async fn stream(&self, id: &str) -> Result<Stream, String> {
-        let output = tokio::process::Command::new(ytdlp())
-            .args(["--js-runtimes", "node", "--no-playlist", "--no-warnings", "-f", "bestaudio", "-j"])
-            .arg(format!("https://music.youtube.com/watch?v={id}"))
-            .output()
-            .await
-            .map_err(|e| format!("yt-dlp: {e}"))?;
+        let run = |quick: bool| {
+            let mut command = tokio::process::Command::new(ytdlp());
+            command.args(["--js-runtimes", "node", "--no-playlist", "--no-warnings", "-f", "bestaudio", "-j"]);
+            if quick {
+                command.args(["--extractor-args", "youtube:skip=hls;player_skip=js"]);
+            }
+            command.arg(format!("https://music.youtube.com/watch?v={id}")).output()
+        };
+        let mut output = run(true).await.map_err(|e| format!("yt-dlp: {e}"))?;
+        if !output.status.success() {
+            output = run(false).await.map_err(|e| format!("yt-dlp: {e}"))?;
+        }
         if !output.status.success() {
             let error = String::from_utf8_lossy(&output.stderr);
             return Err(error.lines().last().unwrap_or("yt-dlp failed").to_string());
