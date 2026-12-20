@@ -319,7 +319,7 @@ fn left() -> Radius {
 
 /// A page on glass.
 fn panel(content: Element<'_, Message>) -> Element<'_, Message> {
-    container(content).width(Length::Fill).height(Length::Fill).style(style::glass(24.0)).into()
+    container(content).width(Length::Fill).height(Length::Fill).padding(style::inset(24.0)).style(style::glass(24.0)).into()
 }
 
 /// A shelf: its title (a "›" when it opens a page), then cards scrolled sideways.

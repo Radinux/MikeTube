@@ -114,7 +114,7 @@ impl App {
             let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(track, playing_id == Some(track.id.as_str()), Message::Play(List::Results, i)));
             scrollable(column(rows).spacing(2).padding([10, 14])).style(style::scrollbar).height(Length::Fill).into()
         };
-        container(inner).width(Length::Fill).height(Length::Fill).style(style::glass(24.0)).into()
+        container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(24.0)).style(style::glass(24.0)).into()
     }
 
     /// A song in a list: cover, title, artist · album, duration.

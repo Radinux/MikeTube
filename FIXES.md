@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user report): scrolled covers and the scrollbar went over the glass panels' round
+  corners. iced doesn't clip a container's content to its corners, so the scrolled list (Home, pages, search
+  results, the open player's panel) now sits inset by `style::inset(radius)` (radius × (1 − 1/√2), rounded up),
+  which keeps its rectangle inside the rounding.
 - [x] MikeTune for Linux (user report): once a song played, the window's bottom corners went square and round
   corners showed at the top, under the title bar. iced 0.14's image shader reads per-corner radii in the opposite
   order of its quads (a 180° turn), so the blurred backdrop's bottom rounding was drawn at its top; the quick tiles'

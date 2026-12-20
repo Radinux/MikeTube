@@ -38,6 +38,12 @@ pub fn image_corners(wanted: impl Into<iced::border::Radius>) -> iced::border::R
     iced::border::Radius { top_left: w.bottom_right, top_right: w.bottom_left, bottom_right: w.top_left, bottom_left: w.top_right }
 }
 
+/// The inset that keeps a rectangle (a scrolled list, its bar) inside a panel's round corners: iced doesn't clip
+/// a container's content to its corners, so a list scrolled to the edge spilled over them.
+pub fn inset(radius: f32) -> f32 {
+    (radius * (1.0 - std::f32::consts::FRAC_1_SQRT_2)).ceil() + 1.0
+}
+
 pub const fn white(alpha: f32) -> Color {
     Color { r: 1.0, g: 1.0, b: 1.0, a: alpha }
 }

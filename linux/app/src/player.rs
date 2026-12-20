@@ -136,7 +136,7 @@ impl App {
                 scrollable(facts).style(style::scrollbar).height(Length::Fill).into()
             }
         };
-        let panel = container(inner).width(Length::Fill).height(Length::Fill).style(|_| container::Style {
+        let panel = container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(28.0)).style(|_| container::Style {
             background: Some(Background::Color(style::alpha(Color::BLACK, 0.24))),
             border: Border { color: style::white(0.08), width: 1.0, radius: 28.0.into() },
             ..container::Style::default()
