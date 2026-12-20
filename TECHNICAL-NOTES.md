@@ -1992,7 +1992,7 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Round panels don't clip**: a container's radius only shapes its background; a scrollable inside keeps its
   rectangle. Inset it by `style::inset(radius)` so the scrolled content and its bar stay inside the corners.
 - **Window frame** (`app/src/frame.rs`): `decorations: false` + `transparent: true`; the app draws a libadwaita-like
-  header bar (36 px, thinner than libadwaita's 47 on request; 24 px round window buttons, 15 px corners, 1 px outline). Colors: `--headerbar-bg-color`,
+  header bar with a search field at its right end (`Look::search`, id `header-search`, Ctrl+F) (36 px, thinner than libadwaita's 47 on request; 24 px round window buttons, 15 px corners, 1 px outline). Colors: `--headerbar-bg-color`,
   `--headerbar-fg-color`, `--headerbar-backdrop-color` declared on `:root` in the user's `gtk-4.0/gtk.css`
   (including `@media (prefers-color-scheme: …)` blocks; `var()`, `@define-color`, hex and `rgb()` resolved), else
   libadwaita's defaults. Color scheme and `button-layout` come from the settings portal through `gdbus` (same path

@@ -332,6 +332,9 @@ impl App {
                 if query.is_empty() {
                     return Task::none();
                 }
+                // From the title bar's field too: the results show in the Search page
+                self.place = Place::Search;
+                self.player_open = false;
                 self.searching = true;
                 self.error = None;
                 return Task::perform(async move { music.search(&query).await }, Message::Results);
@@ -489,6 +492,9 @@ impl App {
                 if self.sheet.take().is_none() {
                     self.player_open = false;
                 }
+            }
+            Message::Key(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Character(c), modifiers, .. }) if modifiers.command() && c.as_str() == "f" => {
+                return iced::widget::operation::focus(HEADER_SEARCH);
             }
             Message::Key(_) => {}
             Message::Stream(request, result) if request == self.request => match result {
@@ -760,7 +766,8 @@ impl App {
             let layout = column![row![self.sidebar(), self.page()].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
             stack![backdrop, veil, layout].into()
         };
-        let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];
+        let search = self.frame.search(self.focused, HEADER_SEARCH, i18n::texts().search, &self.query, Message::Query, Message::Search);
+        let window = column![self.frame.header("MikeTune", self.focused, self.maximized, search, Message::Frame), body];
         let mut layers = stack![window];
         if let Some(sheet) = &self.sheet {
             layers = layers.push(self.sheet(sheet));
@@ -772,6 +779,9 @@ impl App {
         layers.into()
     }
 }
+
+/// The title bar's search field (Ctrl+F focuses it).
+const HEADER_SEARCH: &str = "header-search";
 
 /// A number from 0 to `n - 1` (shuffle), from the clock's nanoseconds.
 fn random(n: usize) -> usize {
