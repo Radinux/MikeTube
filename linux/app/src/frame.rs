@@ -14,7 +14,8 @@ use iced::{Alignment, Background, Border, Color, Element, Font, Length, border, 
 
 /// libadwaita's corner radius of windows.
 pub const RADIUS: f32 = 15.0;
-const HEIGHT: f32 = 47.0;
+/// The header bar: thinner than libadwaita's 47 px (user request).
+const HEIGHT: f32 = 36.0;
 const EDGE: f32 = 6.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +92,7 @@ impl Look {
         let sides = row![buttons(&self.left), space::horizontal(), buttons(&self.right)]
             .height(Length::Fill)
             .align_y(Alignment::Center)
-            .padding([0, 11]);
+            .padding([0, 8]);
         let title = container(text(title).size(14.7).font(Font { weight: font::Weight::Bold, ..Font::DEFAULT }).color(fg)).center(Length::Fill);
         let radius = if maximized { 0.0 } else { RADIUS };
         let bar = container(stack![title, sides].height(Length::Fill)).height(HEIGHT).width(Length::Fill).style(move |_| container::Style {

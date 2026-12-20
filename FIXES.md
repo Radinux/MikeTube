@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request): thinner title bar, 36 px instead of libadwaita's 47 (buttons 8 px from
+  the sides).
 - [x] MikeTune for Linux (user report): shuffle and repeat didn't work from the desktop's media controls. MPRIS
   now publishes `Shuffle` and `LoopStatus` (Off ↔ None, One ↔ Track, All ↔ Playlist) and takes their changes.
 - [x] MikeTune for Linux (user request): no horizontal scrollbars on the Home shelves. iced can't fade a region,
