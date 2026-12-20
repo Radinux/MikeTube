@@ -1,32 +1,38 @@
 //! MikeTune for Linux: iced (wgpu → Vulkan, native Wayland) over the Rust engine (`miketune-core`).
-//! First step: search, a queue from the results, and the player bar, in frosted glass.
+//! The Android app's wide layout (tablets, computer): the sidebar, the player bar, and the open player in full
+//! window; in frosted glass over the blurred cover of the playing song.
 
 mod backdrop;
+mod bar;
 mod frame;
 mod i18n;
 mod icons;
 mod mpris;
+mod pages;
+mod player;
 mod style;
+mod widgets;
 
 use std::collections::HashMap;
 use std::time::Duration;
 
-use iced::widget::{button, column, container, image, row, scrollable, slider, space, stack, svg, text, text_input};
-use iced::{Alignment, Element, Length, Size, Subscription, Task, Theme};
+use iced::widget::{column, container, image, row, space, stack};
+use iced::{Element, Length, Size, Subscription, Task, Theme};
 use miketune_core::{Music, Player, PlayerEvent, Stream, Track};
 
-use style::{GRIS, TEXTE};
+use style::TEXTE;
 
 fn main() -> iced::Result {
-    iced::application(App::new, App::update, App::view)
+    let mut app = iced::application(App::new, App::update, App::view)
         .title("MikeTune")
         .subscription(App::subscription)
         .theme(|_: &App| Theme::Dark)
         // A see-through window background: what's outside the rounded corners stays transparent
         .style(|_: &App, _: &Theme| iced::theme::Style { background_color: iced::Color::TRANSPARENT, text_color: TEXTE })
+        .default_font(style::REGULAR)
         .window(iced::window::Settings {
-            size: Size::new(1120.0, 740.0),
-            min_size: Some(Size::new(720.0, 480.0)),
+            size: Size::new(1280.0, 800.0),
+            min_size: Some(Size::new(900.0, 560.0)),
             // The app draws its own frame in the GTK theme's colors (see frame.rs); transparent for the round corners
             decorations: false,
             transparent: true,
@@ -34,8 +40,36 @@ fn main() -> iced::Result {
             platform_specific: iced::window::settings::PlatformSpecific { application_id: "app.mikeneko.MikeTune".into(), ..Default::default() },
             ..iced::window::Settings::default()
         })
-        .antialiasing(true)
-        .run()
+        .antialiasing(true);
+    for font in style::FONTS {
+        app = app.font(font);
+    }
+    app.run()
+}
+
+/// Where the sidebar leads (its tabs, then the favorites and playlists below them).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    Home,
+    Search,
+    Library,
+    Account,
+    Favorites,
+}
+
+/// What the right side of the open player shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    Lyrics,
+    Queue,
+    About,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Repeat {
+    Off,
+    All,
+    One,
 }
 
 struct App {
@@ -43,6 +77,10 @@ struct App {
     player: Option<Player>,
     /// The last problem, shown under the search bar.
     error: Option<String>,
+    place: Place,
+    /// The player open in full window, and what its right side shows.
+    player_open: bool,
+    panel: Panel,
     query: String,
     searching: bool,
     /// Whether a search was done (to tell "no results" from "nothing searched yet").
@@ -51,6 +89,8 @@ struct App {
     /// What plays: the results list it was started from, and the place in it.
     queue: Vec<Track>,
     index: Option<usize>,
+    shuffle: bool,
+    repeat: Repeat,
     /// Waiting for the stream of the current song (yt-dlp, then the server's few seconds).
     loading: bool,
     /// Counts the songs asked for: a late stream of an older request is dropped.
@@ -60,8 +100,11 @@ struct App {
     /// While the progress bar is dragged: where it is (the seek happens on release).
     dragging: Option<f64>,
     volume: f32,
+    /// The level the speaker button gives back after muting.
+    unmuted: f32,
     thumbnails: HashMap<String, image::Handle>,
-    backdrop: Option<image::Handle>,
+    /// The playing song's cover, its blurred copy and its color.
+    art: Option<backdrop::Art>,
     frame: frame::Look,
     window: Option<iced::window::Id>,
     focused: bool,
@@ -72,20 +115,31 @@ struct App {
 
 #[derive(Debug, Clone)]
 enum Message {
+    Go(Place),
+    OpenPlayer(Option<Panel>),
+    ClosePlayer,
+    Panel(Panel),
     Query(String),
     Search,
     Results(Result<Vec<Track>, String>),
     Thumbnail(String, Result<Vec<u8>, String>),
     Backdrop(u64, Result<Vec<u8>, String>),
+    /// A song of the search results (they become the queue).
     Play(usize),
+    /// A song of the queue.
+    Jump(usize),
     Stream(u64, Result<Stream, String>),
     Toggle,
     Next,
     Previous,
+    Shuffle,
+    Repeat,
     Drag(f64),
     Release,
     Volume(f32),
+    Mute,
     Tick,
+    Key(iced::keyboard::Event),
     Frame(frame::Action),
     Window(iced::window::Id, iced::window::Event),
     Maximized(bool),
@@ -101,20 +155,26 @@ impl App {
             music,
             player,
             error,
+            place: Place::Search,
+            player_open: false,
+            panel: Panel::Queue,
             query: String::new(),
             searching: false,
             searched: false,
             results: Vec::new(),
             queue: Vec::new(),
             index: None,
+            shuffle: false,
+            repeat: Repeat::Off,
             loading: false,
             request: 0,
             position: 0.0,
             duration: 0.0,
             dragging: None,
             volume: 0.8,
+            unmuted: 0.8,
             thumbnails: HashMap::new(),
-            backdrop: None,
+            art: None,
             frame: frame::Look::load(),
             window: None,
             focused: true,
@@ -129,6 +189,15 @@ impl App {
 
     fn current(&self) -> Option<&Track> {
         self.index.and_then(|i| self.queue.get(i))
+    }
+
+    fn playing(&self) -> bool {
+        self.current().is_some() && self.player.as_ref().is_some_and(|p| p.is_playing())
+    }
+
+    /// The playing song's color (a warm dark one without a cover).
+    fn cover_color(&self) -> iced::Color {
+        self.art.as_ref().map(|a| a.color).unwrap_or(style::ROUX_NUIT)
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -201,13 +270,47 @@ impl App {
             }
             Message::Thumbnail(_, Err(_)) => {}
             Message::Backdrop(request, Ok(bytes)) if request == self.request => {
-                self.backdrop = backdrop::blurred(&bytes);
+                self.art = backdrop::art(&bytes);
             }
             Message::Backdrop(..) => {}
             Message::Play(i) => {
                 self.queue = self.results.clone();
                 return self.start(i);
             }
+            Message::Jump(i) => return self.start(i),
+            Message::Go(place) => self.place = place,
+            Message::OpenPlayer(panel) => {
+                if let Some(panel) = panel {
+                    self.panel = panel;
+                }
+                self.player_open = true;
+            }
+            Message::ClosePlayer => self.player_open = false,
+            Message::Panel(panel) => self.panel = panel,
+            Message::Shuffle => self.shuffle = !self.shuffle,
+            Message::Repeat => {
+                self.repeat = match self.repeat {
+                    Repeat::Off => Repeat::All,
+                    Repeat::All => Repeat::One,
+                    Repeat::One => Repeat::Off,
+                }
+            }
+            Message::Mute => {
+                // The speaker cuts the sound, and gives back the level it had
+                let volume = if self.volume > 0.0 {
+                    self.unmuted = self.volume;
+                    0.0
+                } else if self.unmuted > 0.0 {
+                    self.unmuted
+                } else {
+                    0.5
+                };
+                return self.update(Message::Volume(volume));
+            }
+            Message::Key(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape), .. }) => {
+                self.player_open = false;
+            }
+            Message::Key(_) => {}
             Message::Stream(request, result) if request == self.request => match result {
                 Ok(stream) => {
                     if let Some(player) = &mut self.player {
@@ -225,11 +328,7 @@ impl App {
                     player.toggle();
                 }
             }
-            Message::Next => {
-                if let Some(i) = self.index.filter(|i| i + 1 < self.queue.len()) {
-                    return self.start(i + 1);
-                }
-            }
+            Message::Next => return self.advance(false),
             Message::Previous => {
                 // Back to the start of the song after a few seconds, else the song before
                 match self.index {
@@ -284,7 +383,7 @@ impl App {
                 }
                 for event in events {
                     match event {
-                        PlayerEvent::Ended => return self.update(Message::Next),
+                        PlayerEvent::Ended => return self.advance(true),
                         PlayerEvent::Error(e) => {
                             self.loading = false;
                             self.error = Some(e);
@@ -342,174 +441,76 @@ impl App {
         )
     }
 
+    /// The next song: by the button, or because one ended (then "repeat one" plays it again). Shuffle picks any
+    /// other song of the queue; at the end, "repeat all" goes back to the first.
+    fn advance(&mut self, ended: bool) -> Task<Message> {
+        let Some(i) = self.index else { return Task::none() };
+        if ended && self.repeat == Repeat::One {
+            if let Some(player) = &mut self.player {
+                player.seek(0.0);
+                player.set_playing(true);
+            }
+            return Task::none();
+        }
+        let n = self.queue.len();
+        let next = if self.shuffle && n > 1 {
+            let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
+            (i + 1 + nanos as usize % (n - 1)) % n
+        } else if i + 1 < n {
+            i + 1
+        } else if self.repeat == Repeat::All {
+            0
+        } else {
+            return Task::none();
+        };
+        self.start(next)
+    }
+
     fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
             iced::time::every(Duration::from_millis(250)).map(|_| Message::Tick),
             iced::window::events().map(|(id, event)| Message::Window(id, event)),
+            iced::keyboard::listen().map(Message::Key),
             Subscription::run(mpris::events).map(Message::Mpris),
         ])
     }
 
     fn view(&self) -> Element<'_, Message> {
         let radius = if self.maximized { 0.0 } else { frame::RADIUS };
-        let content = column![self.search_bar(), self.results_panel(), self.player_bar()].spacing(16).padding(22);
-        let backdrop: Element<'_, Message> = match &self.backdrop {
-            Some(handle) => image(handle.clone())
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .content_fit(iced::ContentFit::Cover)
-                .border_radius(iced::border::bottom(radius))
-                .into(),
-            None => container(space()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
-                background: Some(iced::Background::Gradient(
-                    iced::gradient::Linear::new(iced::Radians(2.4))
-                        .add_stop(0.0, iced::Color::from_rgb8(0x3A, 0x26, 0x18))
-                        .add_stop(0.55, style::NUIT)
-                        .add_stop(1.0, iced::Color::from_rgb8(0x26, 0x24, 0x23))
-                        .into(),
-                )),
-                border: iced::Border { radius: iced::border::bottom(radius), ..iced::Border::default() },
-                ..container::Style::default()
-            }).into(),
+        let rounded = iced::Border { radius: iced::border::bottom(radius), ..iced::Border::default() };
+        let body: Element<'_, Message> = if self.player_open {
+            self.full_player(rounded)
+        } else {
+            // The backdrop: the blurred cover, or a warm gradient before any song
+            let backdrop: Element<'_, Message> = match &self.art {
+                Some(art) => image(art.blurred.clone())
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .content_fit(iced::ContentFit::Cover)
+                    .border_radius(iced::border::bottom(radius))
+                    .into(),
+                None => container(space()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
+                    background: Some(iced::Background::Gradient(
+                        iced::gradient::Linear::new(iced::Radians(2.4))
+                            .add_stop(0.0, style::ROUX_NUIT)
+                            .add_stop(0.55, style::NUIT)
+                            .add_stop(1.0, iced::Color::from_rgb8(0x26, 0x24, 0x23))
+                            .into(),
+                    )),
+                    border: rounded,
+                    ..container::Style::default()
+                }).into(),
+            };
+            let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style { border: rounded, ..style::veil(theme) });
+            let layout = column![row![self.sidebar(), self.page()].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
+            stack![backdrop, veil, layout].into()
         };
-        let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style {
-            border: iced::Border { radius: iced::border::bottom(radius), ..iced::Border::default() },
-            ..style::veil(theme)
-        });
-        let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), stack![backdrop, veil, content]];
+        let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];
         let mut layers = stack![window, self.frame.outline(self.maximized)];
         if !self.maximized {
             layers = layers.push(frame::edges(Message::Frame));
         }
         layers.into()
-    }
-
-    fn search_bar(&self) -> Element<'_, Message> {
-        let t = i18n::texts();
-        let field = text_input(t.search, &self.query)
-            .on_input(Message::Query)
-            .on_submit(Message::Search)
-            .size(17)
-            .padding(4)
-            .style(style::search);
-        let mut bar = column![container(
-            row![svg(icons::search()).width(20).height(20).style(|_, _| svg::Style { color: Some(GRIS) }), field]
-                .spacing(12)
-                .align_y(Alignment::Center),
-        )
-        .padding([12, 18])
-        .style(style::glass(26.0))];
-        if let Some(error) = &self.error {
-            bar = bar.push(text(error.clone()).size(13).color(style::ROUX)).spacing(8);
-        }
-        bar.into()
-    }
-
-    fn results_panel(&self) -> Element<'_, Message> {
-        let t = i18n::texts();
-        let message = |s: &'static str| container(text(s).size(15).color(GRIS)).center(Length::Fill);
-        let inner: Element<'_, Message> = if self.searching {
-            message(t.searching).into()
-        } else if self.results.is_empty() {
-            message(if self.searched { t.no_results } else { t.empty }).into()
-        } else {
-            let playing_id = self.current().map(|c| c.id.as_str());
-            let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(i, track, playing_id == Some(track.id.as_str())));
-            scrollable(column(rows).spacing(2).padding([10, 14])).style(style::scrollbar).height(Length::Fill).into()
-        };
-        container(inner).width(Length::Fill).height(Length::Fill).style(style::glass(24.0)).into()
-    }
-
-    fn track_row<'a>(&'a self, i: usize, track: &'a Track, playing: bool) -> Element<'a, Message> {
-        let subtitle = match &track.album {
-            Some(album) => format!("{} · {}", track.artists, album),
-            None => track.artists.clone(),
-        };
-        let line = row![
-            self.cover(track.thumbnail.as_deref(), 46.0, 10.0),
-            column![
-                text(&track.title).size(15).color(if playing { style::ROUX } else { TEXTE }).wrapping(text::Wrapping::None),
-                text(subtitle).size(13).color(GRIS).wrapping(text::Wrapping::None),
-            ]
-            .spacing(3)
-            .width(Length::Fill),
-            text(track.duration.map(|d| clock(d as f64)).unwrap_or_default()).size(13).color(GRIS),
-        ]
-        .spacing(14)
-        .align_y(Alignment::Center);
-        button(line).on_press(Message::Play(i)).padding([7, 10]).width(Length::Fill).style(style::row(playing)).into()
-    }
-
-    /// A rounded cover, or a music note on glass while it loads.
-    fn cover(&self, url: Option<&str>, size: f32, radius: f32) -> Element<'_, Message> {
-        match url.and_then(|u| self.thumbnails.get(u)) {
-            Some(handle) => image(handle.clone()).width(size).height(size).content_fit(iced::ContentFit::Cover).border_radius(radius).into(),
-            None => container(svg(icons::note()).width(size * 0.45).height(size * 0.45).style(|_, _| svg::Style { color: Some(GRIS) }))
-                .center(size)
-                .style(style::glass(radius))
-                .into(),
-        }
-    }
-
-    fn player_bar(&self) -> Element<'_, Message> {
-        let t = i18n::texts();
-        let current = self.current();
-        let playing = self.player.as_ref().is_some_and(|p| p.is_playing());
-
-        let (title, subtitle) = match current {
-            Some(track) => (track.title.clone(), if self.loading { t.loading.to_string() } else { track.artists.clone() }),
-            None => (t.nothing_playing.to_string(), String::new()),
-        };
-        let now = row![
-            self.cover(current.and_then(|c| c.thumbnail.as_deref()), 58.0, 12.0),
-            column![
-                text(title).size(15).color(TEXTE).wrapping(text::Wrapping::None),
-                text(subtitle).size(13).color(GRIS).wrapping(text::Wrapping::None),
-            ]
-            .spacing(3),
-        ]
-        .spacing(14)
-        .align_y(Alignment::Center)
-        .width(Length::FillPortion(3));
-
-        let icon = |handle: svg::Handle, size: f32, primary: bool| {
-            svg(handle).width(size).height(size).style(move |_, _| svg::Style { color: Some(if primary { style::ENCRE } else { TEXTE }) })
-        };
-        let controls = row![
-            button(icon(icons::previous(), 22.0, false)).on_press(Message::Previous).padding(10).style(style::round(false)),
-            button(icon(if playing { icons::pause() } else { icons::play() }, 26.0, true))
-                .on_press_maybe(current.map(|_| Message::Toggle))
-                .padding(14)
-                .style(style::round(true)),
-            button(icon(icons::next(), 22.0, false)).on_press(Message::Next).padding(10).style(style::round(false)),
-        ]
-        .spacing(14)
-        .align_y(Alignment::Center);
-
-        let at = self.dragging.unwrap_or(self.position);
-        let length = self.duration.max(at).max(1.0);
-        let progress = row![
-            text(clock(at)).size(12).color(GRIS),
-            slider(0.0..=length, at, Message::Drag).on_release(Message::Release).step(0.5).style(style::bar),
-            text(clock(self.duration)).size(12).color(GRIS),
-        ]
-        .spacing(12)
-        .align_y(Alignment::Center);
-        let middle = column![controls, progress].spacing(8).align_x(Alignment::Center).width(Length::FillPortion(5));
-
-        let volume = row![
-            svg(icons::volume()).width(20).height(20).style(|_, _| svg::Style { color: Some(GRIS) }),
-            slider(0.0..=1.0, self.volume, Message::Volume).step(0.01_f32).width(120).style(style::bar),
-        ]
-        .spacing(10)
-        .align_y(Alignment::Center);
-        let right = container(volume).align_right(Length::FillPortion(2));
-
-        container(row![now, middle, right].spacing(24).align_y(Alignment::Center))
-            .padding([14, 22])
-            .width(Length::Fill)
-            .style(style::glass(28.0))
-            .into()
     }
 }
 

@@ -1,0 +1,141 @@
+//! The sidebar (Android's `WideSidebar`) and the pages it opens.
+
+use iced::widget::{Space, button, column, container, row, scrollable, space, text, text_input};
+use iced::{Alignment, Element, Length, Padding};
+use miketune_core::Track;
+
+use crate::style::{self, GRIS, TEXTE};
+use crate::widgets::{empty_cat, icon};
+use crate::{App, Message, Place, clock, i18n, icons};
+
+/// Width of the sidebar.
+const SIDEBAR_WIDTH: f32 = 236.0;
+
+impl App {
+    /// The glass sidebar: the app's name, the dock's tabs, then your favorites and playlists.
+    pub fn sidebar(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let header = row![
+            iced::widget::svg(icons::mascot()).width(34).height(34),
+            text("MikeTune").size(20).font(style::EXTRABOLD).color(TEXTE)
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center)
+        .padding(Padding { left: 8.0, bottom: 14.0, ..Padding::ZERO });
+
+        let tab = |place: Place, handle, label: &'static str| {
+            let on = self.place == place;
+            let glyph = container(icon(handle, 22.0, if on { style::ROUX_CLAIR } else { TEXTE })).center(36);
+            self.side_item(glyph.into(), label, on, Message::Go(place))
+        };
+        let tabs = column![
+            tab(Place::Home, icons::home(), t.home),
+            tab(Place::Search, icons::search(), t.search_tab),
+            tab(Place::Library, icons::library(), t.library),
+            tab(Place::Account, icons::person(), t.account),
+        ];
+        let divider = container(container(space()).width(Length::Fill).height(1).style(style::filled(style::white(0.1), 0.0))).padding(12);
+        let playlists = row![
+            text(t.playlists).size(13).font(style::EXTRABOLD).color(GRIS).width(Length::Fill),
+            // Playlists come with the library (not ported yet)
+            button(container(icon(icons::plus(), 20.0, style::white(0.35))).center(Length::Fill)).width(34).height(34).padding(0).style(style::bare),
+        ]
+        .align_y(Alignment::Center)
+        .padding(Padding { left: 12.0, bottom: 4.0, ..Padding::ZERO });
+        let heart = container(icon(icons::heart_filled(), 18.0, style::ROSE)).center(36).style(style::filled(style::white(0.1), 9.0));
+        let list = scrollable(column![self.side_item(heart.into(), t.favorites, self.place == Place::Favorites, Message::Go(Place::Favorites))])
+            .style(style::scrollbar)
+            .height(Length::Fill);
+
+        container(column![header, tabs, divider, playlists, list])
+            .width(SIDEBAR_WIDTH)
+            .height(Length::Fill)
+            .padding([14, 10])
+            .style(style::tinted(30.0, iced::Color::from_rgba8(0x10, 0x0D, 0x0B, 0.4)))
+            .into()
+    }
+
+    /// A line of the sidebar: its picture and its name, lit when it's the open place.
+    fn side_item<'a>(&self, leading: Element<'a, Message>, label: &'a str, selected: bool, on_press: Message) -> Element<'a, Message> {
+        let label = text(label)
+            .size(15)
+            .font(if selected { style::EXTRABOLD } else { style::BOLD })
+            .color(if selected { style::ROUX_CLAIR } else { TEXTE })
+            .wrapping(text::Wrapping::None);
+        button(row![leading, label].spacing(12).align_y(Alignment::Center))
+            .on_press(on_press)
+            .padding([5, 8])
+            .width(Length::Fill)
+            .style(style::item(selected, 16.0))
+            .into()
+    }
+
+    /// What the sidebar opened.
+    pub fn page(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        match self.place {
+            Place::Search => column![self.search_bar(), self.results_panel()].spacing(12).into(),
+            Place::Home => empty_cat(t.home, t.soon),
+            Place::Library => empty_cat(t.library, t.soon),
+            Place::Account => empty_cat(t.account, t.soon),
+            Place::Favorites => empty_cat(t.favorites, t.soon),
+        }
+    }
+
+    fn search_bar(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let field = text_input(t.search, &self.query)
+            .on_input(Message::Query)
+            .on_submit(Message::Search)
+            .size(17)
+            .padding(4)
+            .style(style::search);
+        let mut bar = column![container(row![icon(icons::search(), 20.0, GRIS), field].spacing(12).align_y(Alignment::Center))
+            .padding([12, 18])
+            .style(style::glass(26.0))];
+        if let Some(error) = &self.error {
+            bar = bar.push(text(error.clone()).size(13).color(style::ROUX_CLAIR)).spacing(8);
+        }
+        bar.into()
+    }
+
+    fn results_panel(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let inner: Element<'_, Message> = if self.searching {
+            container(text(t.searching).size(15).color(GRIS)).center(Length::Fill).into()
+        } else if self.results.is_empty() {
+            empty_cat(if self.searched { t.no_results } else { t.pick }, if self.searched { "" } else { t.empty })
+        } else {
+            let playing_id = self.current().map(|c| c.id.as_str());
+            let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(track, playing_id == Some(track.id.as_str()), Message::Play(i)));
+            scrollable(column(rows).spacing(2).padding([10, 14])).style(style::scrollbar).height(Length::Fill).into()
+        };
+        container(inner).width(Length::Fill).height(Length::Fill).style(style::glass(24.0)).into()
+    }
+
+    /// A song in a list: cover, title, artist · album, duration.
+    pub fn track_row<'a>(&'a self, track: &'a Track, playing: bool, on_press: Message) -> Element<'a, Message> {
+        let subtitle = match &track.album {
+            Some(album) => format!("{} · {}", track.artists, album),
+            None => track.artists.clone(),
+        };
+        let line = row![
+            self.cover(track.thumbnail.as_deref(), 46.0, 10.0),
+            column![
+                text(&track.title)
+                    .size(15)
+                    .font(style::BOLD)
+                    .color(if playing { style::ROUX_CLAIR } else { TEXTE })
+                    .wrapping(text::Wrapping::None),
+                text(subtitle).size(13).color(GRIS).wrapping(text::Wrapping::None),
+            ]
+            .spacing(3)
+            .width(Length::Fill),
+            text(track.duration.map(|d| clock(d as f64)).unwrap_or_default()).size(13).color(GRIS),
+            Space::new().width(4),
+        ]
+        .spacing(14)
+        .align_y(Alignment::Center);
+        button(line).on_press(on_press).padding([7, 10]).width(Length::Fill).style(style::row(playing)).into()
+    }
+}

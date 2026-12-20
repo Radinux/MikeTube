@@ -1955,6 +1955,11 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Look**: iced has no backdrop blur. The playing song's cover is shrunk to 96 px and blurred on the CPU
   (`backdrop.rs`), stretched under a dark veil; panels are translucent white with a light edge (`style::glass`).
   Liquid glass (shader) comes later.
+- **Layout** = Android's `WideLayout.kt` (sidebar 236 px radius 30, player bar 80 px radius 28, open player
+  46/54 split): `pages.rs` (sidebar + pages), `bar.rs`, `player.rs`, shared pieces in `widgets.rs`. Icons are
+  `MkIcons`' paths (`icons.rs`), the mascot is `ic_mikeneko.xml` converted to `assets/mascot.svg`, the font is the
+  app's M PLUS Rounded (`assets/fonts`; each weight is its own family name, see `style.rs`). `backdrop::art` decodes a
+  cover once: picture, blurred copy, dominant color (port of `CoverColor.kt`).
 - **Window frame** (`app/src/frame.rs`): `decorations: false` + `transparent: true`; the app draws a libadwaita-like
   header bar (47 px, 24 px round window buttons, 15 px corners, 1 px outline). Colors: `--headerbar-bg-color`,
   `--headerbar-fg-color`, `--headerbar-backdrop-color` declared on `:root` in the user's `gtk-4.0/gtk.css`

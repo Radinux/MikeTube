@@ -1,35 +1,59 @@
-//! The player's icons, drawn as SVG (tinted by the button that holds them).
+//! The app's icons, the same drawings as Android's `MkIcons` (24 px, round 2.1 px strokes or filled shapes),
+//! tinted by whoever shows them. Made once.
 
-use iced::widget::svg;
+use std::sync::LazyLock;
 
-fn handle(path: &'static str) -> svg::Handle {
-    svg::Handle::from_memory(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="white" d="{path}"/></svg>"#).into_bytes())
+use iced::widget::svg::Handle;
+
+fn stroke(path: &str) -> Handle {
+    Handle::from_memory(
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="white" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="{path}"/></svg>"#
+        )
+        .into_bytes(),
+    )
 }
 
-pub fn play() -> svg::Handle {
-    handle("M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4a1 1 0 0 0 0-1.8l-10-6.4c-.7-.4-1.6.1-1.6.9z")
+fn fill(path: &str) -> Handle {
+    Handle::from_memory(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="white" d="{path}"/></svg>"#).into_bytes())
 }
 
-pub fn pause() -> svg::Handle {
-    handle("M7 5h3a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm7 0h3a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z")
+macro_rules! icons {
+    ($($name:ident = $kind:ident($path:literal);)*) => {
+        $(
+            pub fn $name() -> Handle {
+                static ICON: LazyLock<Handle> = LazyLock::new(|| $kind($path));
+                ICON.clone()
+            }
+        )*
+    };
 }
 
-pub fn next() -> svg::Handle {
-    handle("M5 6.6v10.8c0 .8.9 1.3 1.6.8l7.6-5.4a1 1 0 0 0 0-1.6L6.6 5.8C5.9 5.3 5 5.8 5 6.6zM17 5h1.5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H17a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z")
+icons! {
+    home = stroke("M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z");
+    search = stroke("M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M20 20l-4-4");
+    library = stroke("M5 4.5v15M9.5 4.5v15M14 5.5l5 13.5");
+    person = stroke("M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M4.5 20.5a7.5 7.5 0 0 1 15 0");
+    plus = stroke("M12 5v14M5 12h14");
+    heart_filled = fill("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z");
+    expand = stroke("M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7");
+    chevron_down = stroke("M6 9l6 6 6-6");
+    queue = stroke("M7 2h10 M5 6h14 M5 10h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z");
+    lyrics = stroke("M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3");
+    info = stroke("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 11v6 M12 7.5h.01");
+    shuffle = stroke("M16 3h5v5 M4 20L21 3 M21 16v5h-5 M15 15l6 6 M4 4l5 5");
+    repeat = stroke("M17 2l4 4-4 4 M3 11v-1a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3");
+    repeat_one = stroke("M17 2l4 4-4 4 M3 11v-1a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3 M11 10h1v4");
+    speaker = stroke("M11 5L6 9H3v6h3l5 4z M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13");
+    music = stroke("M9 18V5l12-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z");
+    play = fill("M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z");
+    pause = fill("M7.5 5h1A1.5 1.5 0 0 1 10 6.5v11A1.5 1.5 0 0 1 8.5 19h-1A1.5 1.5 0 0 1 6 17.5v-11A1.5 1.5 0 0 1 7.5 5z M15.5 5h1A1.5 1.5 0 0 1 18 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-1A1.5 1.5 0 0 1 14 17.5v-11A1.5 1.5 0 0 1 15.5 5z");
+    next = fill("M17.5 5h.5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-.5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M5 5.5v13a1 1 0 0 0 1.5.9l8.7-6.5a1 1 0 0 0 0-1.8L6.5 4.6A1 1 0 0 0 5 5.5z");
+    previous = fill("M6 5h.5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M19 5.5v13a1 1 0 0 1-1.5.9L8.8 12.9a1 1 0 0 1 0-1.8l8.7-6.5a1 1 0 0 1 1.5.9z");
 }
 
-pub fn previous() -> svg::Handle {
-    handle("M19 6.6v10.8c0 .8-.9 1.3-1.6.8l-7.6-5.4a1 1 0 0 1 0-1.6l7.6-5.4c.7-.5 1.6 0 1.6.8zM7 5H5.5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1H7a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z")
-}
-
-pub fn search() -> svg::Handle {
-    handle("M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.2 4.2a1 1 0 0 1-1.4 1.4l-4.2-4.2A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z")
-}
-
-pub fn volume() -> svg::Handle {
-    handle("M4 9h3l4.4-3.7c.6-.5 1.6-.1 1.6.8v11.8c0 .9-1 1.3-1.6.8L7 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zm12.5-.9a1 1 0 0 1 1.4.1 6 6 0 0 1 0 7.6 1 1 0 1 1-1.5-1.3 4 4 0 0 0 0-5 1 1 0 0 1 .1-1.4z")
-}
-
-pub fn note() -> svg::Handle {
-    handle("M9 17.5a3 3 0 1 1-2-2.8V6.3a1 1 0 0 1 .8-1l10-2A1 1 0 0 1 19 4.3v11.2a3 3 0 1 1-2-2.8V8.2l-8 1.6v7.7z")
+/// Mikeneko's head as a sticker (Android's `ic_mikeneko`, converted).
+pub fn mascot() -> Handle {
+    static ICON: LazyLock<Handle> = LazyLock::new(|| Handle::from_memory(include_bytes!("../assets/mascot.svg").as_slice()));
+    ICON.clone()
 }
