@@ -1935,3 +1935,25 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Not there yet:** the player page and other screens still need checking one by one; downloads, offline
   cache, local sync, account sign-in, song recognition, equalizer, gapless.
 
+
+## MikeTune for Linux, native rewrite (`linux/`, Rust + iced)
+
+- Workspace: `linux/core` (`miketune-core`: no UI, meant to be reusable, e.g. the DSP later on Android through JNI)
+  and `linux/app` (`miketune`: iced 0.14, wgpu → Vulkan, native Wayland).
+- **Search and metadata**: rustypipe 0.11 (`Music::search`, YouTube Music "songs" filter).
+- **Stream addresses**: yt-dlp (`Music::stream`, `-f bestaudio -j`, `--js-runtimes node`). rustypipe 0.11.4 (and its
+  git main, Dec 2026) can't solve the current player script ("could not get deobf data" for every client but iOS),
+  and iOS URLs without a PO token stop after ~1 MB (403). `rustypipe-botguard` builds against `openssl-3`
+  (`OPENSSL_INCLUDE_DIR=/usr/include/openssl-3 OPENSSL_LIB_DIR=/usr/lib/openssl-3`) but didn't help.
+  yt-dlp lookup: `$MIKETUNE_YTDLP`, then (debug builds) `linux/target/tools/ytdlp/bin/yt-dlp`, then the PATH.
+- **Reading the stream** (`player.rs`, `RangeReader`): googlevideo only serves bounded ranges, given in the URL
+  (`&range=a-b`, 512 KB per request); a plain GET (what `souphttpsrc` does) gets 302 → 403. The URL is bound to
+  the IP that asked for it (`ip=`), so the HTTP client (ureq, blocking, on GStreamer's thread) uses the same IP
+  family. TV-client URLs answer 403 until `available_at` (≈ 5 s after yt-dlp gives them): the reader waits.
+  Bytes go to `playbin` through `appsrc://` in random-access mode; the demuxer jumps around in 4 KB pieces, so the
+  last downloaded range is cached.
+- **Look**: iced has no backdrop blur. The playing song's cover is shrunk to 96 px and blurred on the CPU
+  (`backdrop.rs`), stretched under a dark veil; panels are translucent white with a light edge (`style::glass`).
+  Liquid glass (shader) comes later.
+- Checks without the UI: `cargo run -p miketune-core --example probe -- "query"`, `--example play_probe` (plays
+  muted, prints the position, seeks).

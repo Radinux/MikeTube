@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux, native rewrite started (user request): Rust + iced in `linux/` (Wayland, Vulkan through
+  wgpu). Search on YouTube Music, play from the results (next, previous, seek, volume, next song at the end), in
+  frosted glass over the blurred cover of the playing song
 - [x] MikeTube on TV (user request): the channel button in the player no longer stops the video. The channel
   page opens over it on a translucent background while the video keeps playing behind; Back returns to the
   video with its controls. Choosing a video on that page plays it

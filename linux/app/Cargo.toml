@@ -1,0 +1,12 @@
+[package]
+name = "miketune"
+description = "MikeTune for Linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+miketune-core = { path = "../core" }
+iced = { version = "0.14", features = ["tokio", "image", "svg"] }
+# The blurred backdrop behind the frosted glass
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }

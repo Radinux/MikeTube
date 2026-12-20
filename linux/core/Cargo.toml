@@ -1,0 +1,16 @@
+[package]
+name = "miketune-core"
+description = "MikeTune engine: YouTube Music access and playback, without any UI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rustypipe = "0.11"
+gstreamer = "0.25"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+# The player's reader runs on GStreamer threads: a plain blocking client, no async runtime inside
+ureq = "3"
+gstreamer-app = "0.25"

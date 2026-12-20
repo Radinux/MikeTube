@@ -63,7 +63,23 @@ lives in both repositories, [Radinux/MikeTune](https://github.com/Radinux/MikeTu
 Official APKs are signed with the key whose SHA-256 fingerprint is
 `0F:0B:6E:19:0A:E7:2C:34:63:A0:20:03:61:12:9D:54:F9:F4:B8:6B:CF:DC:70:8A:09:99:3B:03:A7:96:83:DC`.
 
-### MikeTune for Linux (prototype)
+### MikeTune for Linux, native (Rust, in progress)
+
+MikeTune for Linux is being rewritten in Rust in `linux/`: an [iced](https://iced.rs) interface (native Wayland
+window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`): YouTube Music search through
+[rustypipe](https://codeberg.org/ThetaDev/rustypipe), playback through GStreamer. Stream addresses come from
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) (with Node.js), which keeps up with YouTube's player changes. First
+step: search, playing from the results, and the player bar, in frosted glass over the blurred cover.
+
+```sh
+cd linux
+python3 -m venv target/tools/ytdlp && target/tools/ytdlp/bin/pip install "yt-dlp[default]"   # or a yt-dlp in the PATH
+cargo run -p miketune
+```
+
+Needs GStreamer (`gstreamer`, `gst-plugins-good`, `gst-plugins-base`, `gst-libav`) and Node.js.
+
+### MikeTune for Linux, Compose prototype (paused)
 
 A desktop version of MikeTune lives in `desktop/`. It shows the app's own screens (the wide layout shared with
 tablets: sidebar, player bar and a full-screen player, compiled from the same source files as the phone) in a desktop window, plays through GStreamer (`gstreamer`,
