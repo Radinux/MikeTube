@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (Rust, user request): MPRIS. The desktop's media controls (GNOME's media panel, media
+  keys, headset buttons) show the song with its cover and drive play/pause, next, previous, seek and volume
+  (`org.mpris.MediaPlayer2.MikeTune`, desktop entry `app.mikeneko.MikeTune`).
 - [x] MikeTune for Linux (Rust, user request): the window frame follows the GTK theme. GNOME draws no frame on
   Wayland and winit's fallback ignores the theme, so the app draws its own header bar: libadwaita's
   `--headerbar-*` colors (or `@define-color headerbar_*`) from `~/.config/gtk-4.0/gtk.css`, light or dark as the

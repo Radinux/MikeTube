@@ -1963,6 +1963,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   natively and in the Flatpak, which gets `--filesystem=xdg-config/gtk-4.0:ro`). The file's mtime is checked on
   each tick, so a theme regenerated from the wallpaper repaints the bar. No shadow: winit can't set the window
   geometry, so a shadow margin would count as part of the window.
+- **MPRIS** (`app/src/mpris.rs`, crate `mpris-server` on zbus/tokio): its `Player` isn't `Send`, so it runs on its
+  own thread (current-thread tokio runtime + `LocalSet`), started by an iced `Subscription::run` stream that first
+  hands the app a `Link` (snapshot sender), then forwards the desktop's commands as messages. The app sends a
+  full `Snapshot` each 250 ms tick; the thread diffs it (metadata when the song or its length changes, status,
+  volume, position) and emits `Seeked` when the position jumps more than the clock explains. Track ids are
+  `/app/mikeneko/MikeTune/track/<request>`. The Flatpak owns the name with `--own-name`.
 - **Install**: one id everywhere, `app.mikeneko.MikeTune` (Wayland app id set in `main.rs`, desktop file, icon).
   Native: `linux/install.sh` (binary in `~/.local/share/miketune-rs/bin`, its own yt-dlp venv in
   `~/.local/share/miketune-rs/yt-dlp`, upgraded at each install; removes the Compose prototype's menu entries).

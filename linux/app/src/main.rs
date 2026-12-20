@@ -5,6 +5,7 @@ mod backdrop;
 mod frame;
 mod i18n;
 mod icons;
+mod mpris;
 mod style;
 
 use std::collections::HashMap;
@@ -63,6 +64,8 @@ struct App {
     window: Option<iced::window::Id>,
     focused: bool,
     maximized: bool,
+    /// Where the desktop's media controls get what plays (once their server runs).
+    mpris: Option<mpris::Link>,
 }
 
 #[derive(Debug, Clone)]
@@ -84,6 +87,7 @@ enum Message {
     Frame(frame::Action),
     Window(iced::window::Id, iced::window::Event),
     Maximized(bool),
+    Mpris(mpris::Event),
 }
 
 impl App {
@@ -113,6 +117,7 @@ impl App {
             window: None,
             focused: true,
             maximized: false,
+            mpris: None,
         };
         if let Some(player) = &app.player {
             player.set_volume(app.volume as f64);
@@ -148,6 +153,25 @@ impl App {
                 }
             }
             Message::Maximized(maximized) => self.maximized = maximized,
+            Message::Mpris(mpris::Event::Ready(link)) => self.mpris = Some(link),
+            Message::Mpris(mpris::Event::Command(command)) => {
+                use mpris::Command;
+                match command {
+                    Command::PlayPause => return self.update(Message::Toggle),
+                    Command::Next => return self.update(Message::Next),
+                    Command::Previous => return self.update(Message::Previous),
+                    Command::Volume(volume) => return self.update(Message::Volume(volume as f32)),
+                    Command::Raise => return self.window.map(iced::window::gain_focus).unwrap_or_else(Task::none),
+                    Command::Quit => return iced::exit(),
+                    Command::Play | Command::Pause | Command::Stop => {
+                        if let Some(player) = &mut self.player {
+                            player.set_playing(matches!(command, Command::Play));
+                        }
+                    }
+                    Command::Seek(by) => self.seek_to(self.position + by),
+                    Command::SetPosition(at) => self.seek_to(at),
+                }
+            }
             Message::Query(query) => self.query = query,
             Message::Search => {
                 let query = self.query.trim().to_string();
@@ -242,6 +266,20 @@ impl App {
                 if self.loading && self.position > 0.0 {
                     self.loading = false;
                 }
+                if let Some(link) = &self.mpris {
+                    let track = self.index.and_then(|i| self.queue.get(i));
+                    link.send(mpris::Snapshot {
+                        key: self.request,
+                        title: track.map(|t| t.title.clone()),
+                        artist: track.map(|t| t.artists.clone()),
+                        album: track.and_then(|t| t.album.clone()),
+                        art: track.and_then(|t| t.cover.clone().or_else(|| t.thumbnail.clone())),
+                        length: self.duration,
+                        playing: player.is_playing(),
+                        position: self.position,
+                        volume: self.volume as f64,
+                    });
+                }
                 for event in events {
                     match event {
                         PlayerEvent::Ended => return self.update(Message::Next),
@@ -254,6 +292,14 @@ impl App {
             }
         }
         Task::none()
+    }
+
+    fn seek_to(&mut self, at: f64) {
+        let end = if self.duration > 0.0 { self.duration } else { f64::MAX };
+        if let Some(player) = &self.player {
+            self.position = at.clamp(0.0, end);
+            player.seek(self.position);
+        }
     }
 
     /// Plays the song at `i` of the queue: its stream, and its cover for the backdrop.
@@ -298,6 +344,7 @@ impl App {
         Subscription::batch([
             iced::time::every(Duration::from_millis(250)).map(|_| Message::Tick),
             iced::window::events().map(|(id, event)| Message::Window(id, event)),
+            Subscription::run(mpris::events).map(Message::Mpris),
         ])
     }
 

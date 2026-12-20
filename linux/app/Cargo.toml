@@ -10,3 +10,5 @@ miketune-core = { path = "../core" }
 iced = { version = "0.14", features = ["tokio", "image", "svg"] }
 # The blurred backdrop behind the frosted glass
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+mpris-server = { version = "0.11", features = ["tokio"] }
+tokio = { version = "1", features = ["rt", "sync"] }

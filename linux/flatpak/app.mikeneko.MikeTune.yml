@@ -18,6 +18,8 @@ finish-args:
   - --socket=pulseaudio
   # The GTK 4 theme (its colors paint the window frame)
   - --filesystem=xdg-config/gtk-4.0:ro
+  # The desktop's media controls (MPRIS)
+  - --own-name=org.mpris.MediaPlayer2.MikeTune
   # yt-dlp (stream addresses) and Node.js (which runs YouTube's player script for it) are bundled
   - --env=MIKETUNE_YTDLP=/app/bin/yt-dlp
   - --env=PATH=/app/bin:/app/node/bin:/usr/bin
