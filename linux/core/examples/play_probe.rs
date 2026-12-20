@@ -2,12 +2,13 @@
 #[tokio::main]
 async fn main() {
     let music = miketune_core::Music::new().expect("client");
-    let tracks = music.search("forest birds ambient").await.expect("search");
+    let query = std::env::args().nth(1).unwrap_or_else(|| "forest birds ambient".into());
+    let tracks = music.search(&query).await.expect("search");
     let stream = music.stream(&tracks[0].id).await.expect("stream");
     let mut player = miketune_core::Player::new().expect("player");
     player.set_volume(0.0);
     player.load(stream);
-    for _ in 0..12 {
+    for _ in 0..40 {
         tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
         println!("pos {:.1}s dur {:?} events {:?}", player.position(), player.duration(), player.poll());
     }

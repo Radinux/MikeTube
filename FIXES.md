@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (Rust, user report): a song stopped after ~20 s and the next one started. At the edge of
+  a 512 KB downloaded range the reader gave GStreamer fewer bytes than asked, which the demuxer takes for the end
+  of the file. Reads now always return the full size asked (crossing into the next range), and the last 4 ranges
+  are kept since the demuxer often steps back a little
 - [x] MikeTune for Linux, native rewrite started (user request): Rust + iced in `linux/` (Wayland, Vulkan through
   wgpu). Search on YouTube Music, play from the results (next, previous, seek, volume, next song at the end), in
   frosted glass over the blurred cover of the playing song

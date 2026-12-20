@@ -126,32 +126,56 @@ impl Drop for Player {
 const CHUNK: u64 = 512 * 1024;
 
 /// Reads a stream by bounded byte ranges, from a position GStreamer can move (seeking). The demuxer
-/// asks for small pieces and jumps around: the last downloaded range is kept and served from first.
+/// asks for small pieces and jumps around (often a little backwards): the stream is cut into aligned
+/// [`CHUNK`]s and the last few downloaded are kept.
 struct RangeReader {
     http: ureq::Agent,
     stream: Stream,
     offset: u64,
-    /// The last range downloaded: where it starts, its bytes.
-    cache: Option<(u64, Vec<u8>)>,
+    /// Downloaded chunks (by index = offset / CHUNK), most recently used last.
+    cache: Vec<(u64, Vec<u8>)>,
 }
 
+/// Chunks kept in memory (2 MB).
+const CACHED_CHUNKS: usize = 4;
+
 impl RangeReader {
-    /// The next piece (at most `max` bytes), or `None` at the end.
-    fn next(&mut self, max: usize) -> Result<Option<Vec<u8>>, String> {
+    /// The next `want` bytes (fewer only at the end of the stream), or `None` at the end. A short piece
+    /// anywhere else would be taken for the end of the file by the demuxer.
+    fn next(&mut self, want: usize) -> Result<Option<Vec<u8>>, String> {
         if self.offset >= self.stream.size {
             return Ok(None);
         }
-        let cached = matches!(&self.cache, Some((start, bytes)) if self.offset >= *start && self.offset < *start + bytes.len() as u64);
-        if !cached {
-            let bytes = self.download(self.offset)?;
-            self.cache = Some((self.offset, bytes));
+        let want = (want.max(1) as u64).min(self.stream.size - self.offset) as usize;
+        let mut piece = Vec::with_capacity(want);
+        while piece.len() < want {
+            let index = self.offset / CHUNK;
+            let from = (self.offset - index * CHUNK) as usize;
+            let missing = want - piece.len();
+            let chunk = self.chunk(index)?;
+            if from >= chunk.len() {
+                return Err("short chunk".into());
+            }
+            let to = (from + missing).min(chunk.len());
+            piece.extend_from_slice(&chunk[from..to]);
+            self.offset += (to - from) as u64;
         }
-        let (start, bytes) = self.cache.as_ref().unwrap();
-        let from = (self.offset - start) as usize;
-        let to = (from + max.max(4096)).min(bytes.len());
-        let piece = bytes[from..to].to_vec();
-        self.offset += piece.len() as u64;
         Ok(Some(piece))
+    }
+
+    /// The chunk at `index`, downloaded if it isn't in the cache.
+    fn chunk(&mut self, index: u64) -> Result<&[u8], String> {
+        if let Some(position) = self.cache.iter().position(|(i, _)| *i == index) {
+            let entry = self.cache.remove(position);
+            self.cache.push(entry);
+        } else {
+            let bytes = self.download(index * CHUNK)?;
+            if self.cache.len() >= CACHED_CHUNKS {
+                self.cache.remove(0);
+            }
+            self.cache.push((index, bytes));
+        }
+        Ok(&self.cache.last().unwrap().1)
     }
 
     /// Downloads [`CHUNK`] bytes from `offset`. Retries a failed request twice.
@@ -204,7 +228,7 @@ fn feed(appsrc: &gst_app::AppSrc, stream: Stream) {
     appsrc.set_stream_type(gst_app::AppStreamType::RandomAccess);
     appsrc.set_size(stream.size as i64);
     appsrc.set_format(gst::Format::Bytes);
-    let reader = Arc::new(Mutex::new(RangeReader { http: agent_for(&stream.url), stream, offset: 0, cache: None }));
+    let reader = Arc::new(Mutex::new(RangeReader { http: agent_for(&stream.url), stream, offset: 0, cache: Vec::new() }));
     let seek_reader = reader.clone();
     appsrc.set_callbacks(
         gst_app::AppSrcCallbacks::builder()
