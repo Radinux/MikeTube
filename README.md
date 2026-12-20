@@ -71,7 +71,7 @@ window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`)
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) (with Node.js), which keeps up with YouTube's player changes. First
 So far: the Android app's wide layout (sidebar, player bar, open player) in frosted glass (the player bar tinted by the cover),
 search with suggestions, Home (For you, your mixes, recently played, your library), favorites and playlists (same
-file format as the Android app), album and artist pages, synced lyrics (YouTube Music, LRCLIB), song recognition from the microphone (into "Found
+file format as the Android app; add songs from suggestions, edit, sort), album and artist pages, synced lyrics (YouTube Music, LRCLIB), song recognition from the microphone (into "Found
 songs"), the desktop's media controls (MPRIS), and an optional YouTube account (the one of your web browser) synced
 both ways with your favorites, playlists and albums.
 

@@ -69,3 +69,93 @@ impl App {
         }
     }
 }
+
+/// Three little bars going up and down: "this plays" (Android's `PlayingBars`). Still while paused. They redraw
+/// themselves each frame (only themselves: the app isn't asked anything).
+pub fn playing_bars<'a>(moving: bool) -> Element<'a, Message> {
+    Element::new(Bars { moving, color: style::ROUX_CLAIR })
+}
+
+struct Bars {
+    moving: bool,
+    color: Color,
+}
+
+struct BarsState {
+    start: std::time::Instant,
+    now: std::time::Instant,
+}
+
+const PAUSED_BARS: [f32; 3] = [0.45, 0.8, 0.6];
+const BAR_PERIODS: [f32; 3] = [380.0, 520.0, 440.0];
+
+impl<Theme, Renderer: iced::advanced::Renderer> iced::advanced::Widget<Message, Theme, Renderer> for Bars {
+    fn size(&self) -> iced::Size<Length> {
+        iced::Size::new(Length::Fixed(16.0), Length::Fixed(14.0))
+    }
+
+    fn tag(&self) -> iced::advanced::widget::tree::Tag {
+        iced::advanced::widget::tree::Tag::of::<BarsState>()
+    }
+
+    fn state(&self) -> iced::advanced::widget::tree::State {
+        let now = std::time::Instant::now();
+        iced::advanced::widget::tree::State::new(BarsState { start: now, now })
+    }
+
+    fn layout(&mut self, _tree: &mut iced::advanced::widget::Tree, _renderer: &Renderer, limits: &iced::advanced::layout::Limits) -> iced::advanced::layout::Node {
+        iced::advanced::layout::Node::new(limits.resolve(Length::Fixed(16.0), Length::Fixed(14.0), iced::Size::new(16.0, 14.0)))
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut iced::advanced::widget::Tree,
+        event: &iced::Event,
+        _layout: iced::advanced::Layout<'_>,
+        _cursor: iced::advanced::mouse::Cursor,
+        _renderer: &Renderer,
+        _clipboard: &mut dyn iced::advanced::Clipboard,
+        shell: &mut iced::advanced::Shell<'_, Message>,
+        _viewport: &iced::Rectangle,
+    ) {
+        if let iced::Event::Window(iced::window::Event::RedrawRequested(now)) = event
+            && self.moving
+        {
+            tree.state.downcast_mut::<BarsState>().now = *now;
+            shell.request_redraw();
+        }
+    }
+
+    fn draw(
+        &self,
+        tree: &iced::advanced::widget::Tree,
+        renderer: &mut Renderer,
+        _theme: &Theme,
+        _style: &iced::advanced::renderer::Style,
+        layout: iced::advanced::Layout<'_>,
+        _cursor: iced::advanced::mouse::Cursor,
+        _viewport: &iced::Rectangle,
+    ) {
+        let state = tree.state.downcast_ref::<BarsState>();
+        let time = state.now.saturating_duration_since(state.start).as_secs_f32() * 1000.0;
+        let bounds = layout.bounds();
+        let w = bounds.width / 5.0;
+        for i in 0..3 {
+            let level = if self.moving {
+                let wave = ((time + i as f32 * 90.0) / BAR_PERIODS[i] * std::f32::consts::PI).sin();
+                0.25 + 0.75 * wave * wave
+            } else {
+                PAUSED_BARS[i]
+            };
+            let h = bounds.height * level;
+            renderer.fill_quad(
+                iced::advanced::renderer::Quad {
+                    bounds: iced::Rectangle { x: bounds.x + i as f32 * 2.0 * w, y: bounds.y + bounds.height - h, width: w, height: h },
+                    border: iced::Border { radius: (w / 2.0).into(), ..iced::Border::default() },
+                    ..iced::advanced::renderer::Quad::default()
+                },
+                self.color,
+            );
+        }
+    }
+}

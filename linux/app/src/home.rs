@@ -232,7 +232,11 @@ impl App {
             .color(if lit { style::ROUX_CLAIR } else { TEXTE })
             .line_height(1.15)
             .wrapping(text::Wrapping::WordOrGlyph);
-        button(row![art, container(label).padding([0, 10]).height(56).align_y(Alignment::Center).clip(true)].align_y(Alignment::Center))
+        let mut line = row![art, container(label).padding([0, 10]).height(56).width(Length::Fill).align_y(Alignment::Center).clip(true)].align_y(Alignment::Center);
+        if lit {
+            line = line.push(container(crate::widgets::playing_bars(self.playing())).padding(Padding { right: 10.0, ..Padding::ZERO }));
+        }
+        button(line)
             .on_press(on_press)
             .padding(0)
             .height(56)
@@ -249,6 +253,12 @@ impl App {
             .font(if lit { style::EXTRABOLD } else { style::BOLD })
             .color(style::alpha(if lit { style::ROUX_CLAIR } else { TEXTE }, opacity))
             .wrapping(text::Wrapping::None);
+        let art: Element<'a, Message> = if lit {
+            let bars = container(crate::widgets::playing_bars(self.playing())).center(32).style(style::filled(style::alpha(iced::Color::BLACK, 0.55 * opacity), 16.0));
+            iced::widget::stack![art, container(bars).padding(8).align_bottom(CARD)].into()
+        } else {
+            art
+        };
         let mut content = column![art, container(title).padding(Padding { top: 4.0, ..Padding::ZERO }).width(CARD).clip(true)].spacing(4);
         if !subtitle.is_empty() {
             content = content.push(container(text(subtitle).size(12).color(style::alpha(GRIS, opacity)).wrapping(text::Wrapping::None)).width(CARD).clip(true));
@@ -374,9 +384,18 @@ impl App {
             .padding([10, 20])
             .style(style::pill);
         let shuffle = symbol(icons::shuffle(), 44.0, 24.0, TEXTE, (!tracks.is_empty()).then(|| Message::ShuffleAll(list.clone())));
+        let editing = matches!(place, Place::Playlist(id) if self.tools.editing.as_ref() == Some(id));
         let mut actions = row![play_all, shuffle].spacing(10).align_y(Alignment::Center);
         match place {
-            Place::Playlist(id) => actions = actions.push(symbol(icons::more(), 44.0, 22.0, TEXTE, Some(Message::PlaylistMenu(id.clone())))),
+            Place::Playlist(_) if editing => {
+                actions = row![button(text(t.done).size(14).font(style::EXTRABOLD)).on_press(Message::Playlist(crate::playlist::Event::Done)).padding([10, 22]).style(style::pill)];
+            }
+            Place::Playlist(id) => {
+                if let Some(p) = library.playlist(id).filter(|p| p.items.len() > 1) {
+                    actions = actions.push(self.sort_button(id, p.sort.as_deref()));
+                }
+                actions = actions.push(symbol(icons::more(), 44.0, 22.0, TEXTE, Some(Message::PlaylistMenu(id.clone()))));
+            }
             Place::Album(id) | Place::Artist(id) if self.collections.get(id).is_some_and(|c| c.is_ok()) => {
                 let saved = library.has_album(id) || library.has_artist(id);
                 let label = row![
@@ -401,8 +420,16 @@ impl App {
             about = about.padding(Padding { left: 6.0, ..Padding::ZERO });
         }
         let header = row![cover, about].spacing(22).align_y(Alignment::End).padding(Padding { top: 24.0, left: 24.0, right: 24.0, bottom: 14.0 });
+        let mut header = column![header];
+        if let Place::Playlist(id) = place
+            && !editing
+        {
+            header = header.push(container(self.playlist_chips(id)).padding(Padding { left: 24.0, right: 24.0, bottom: 12.0, ..Padding::ZERO }));
+        }
 
-        let body: Element<'_, Message> = if tracks.is_empty() {
+        let body: Element<'_, Message> = if let (true, Place::Playlist(id)) = (editing, place) {
+            self.edit_rows(id)
+        } else if tracks.is_empty() {
             container(empty_cat(t.playlist_empty, t.playlist_empty_text)).height(260).into()
         } else {
             let playing_id = self.current().map(|c| c.id.as_str());
@@ -412,7 +439,15 @@ impl App {
                 .padding(Padding { top: 0.0, right: 14.0, bottom: 20.0, left: 14.0 })
                 .into()
         };
-        panel(scrollable(column![header, body]).style(style::scrollbar).height(Length::Fill).into())
+        let mut page = column![header, body];
+        if let Place::Playlist(id) = place
+            && !editing
+            && !tracks.is_empty()
+            && let Some(suggestions) = self.suggestions_section(id)
+        {
+            page = page.push(suggestions);
+        }
+        panel(scrollable(page).style(style::scrollbar).height(Length::Fill).into())
     }
 }
 

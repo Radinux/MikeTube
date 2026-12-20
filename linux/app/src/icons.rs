@@ -51,6 +51,12 @@ icons! {
     playlist_add = stroke("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M8 12h8 M12 8v8");
     listen = stroke("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21 M8.5 21h7");
     more = thick("M12 5.5h.01M12 12h.01M12 18.5h.01");
+    check = stroke("M5 12.5l4.5 4.5L19 7.5");
+    minus_circle = stroke("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M8 12h8");
+    chevron_up = stroke("M6 15l6-6 6 6");
+    chevron_left = stroke("M15 6l-6 6 6 6");
+    close = stroke("M6 6l12 12M18 6L6 18");
+    sort = stroke("M4 7h16 M4 12h11 M4 17h6");
     trash = stroke("M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3");
     pin = stroke("M9 4h6l-1 5 3 3v2H7v-2l3-3z M12 14v6");
     pencil = stroke("M4 20h4L19 9l-4-4L4 16v4z M13.5 6.5l4 4");

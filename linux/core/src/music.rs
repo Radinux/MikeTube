@@ -4,7 +4,7 @@ use rustypipe::client::RustyPipe;
 use rustypipe::model::{Thumbnail, TrackItem};
 
 /// A song as the app shows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Track {
     pub id: String,
     pub title: String,

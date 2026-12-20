@@ -90,6 +90,7 @@ impl App {
             Place::Home => self.home(),
             Place::Library => self.library_page(),
             Place::Account => self.account_page(),
+            Place::AddSongs(id) => self.add_page(id),
             place => self.list_page(place),
         }
     }
@@ -168,6 +169,7 @@ impl App {
             .spacing(3)
             .width(Length::Fill)
             .clip(true),
+            if playing { crate::widgets::playing_bars(self.playing()) } else { Space::new().width(0).into() },
             text(track.duration.map(|d| clock(d as f64)).unwrap_or_default()).size(13).color(GRIS),
         ]
         .spacing(14)

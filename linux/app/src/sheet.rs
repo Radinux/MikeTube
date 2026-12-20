@@ -42,6 +42,7 @@ impl App {
                 column![title(t.playlist_add), scrollable(list).style(style::scrollbar).height(Length::Shrink)].spacing(14).into()
             }
             Sheet::Finder(step) => self.finder(step),
+            Sheet::Sort(id) => self.sort_sheet(id),
             Sheet::Track { track, list } => {
                 let head = row![
                     self.art(track.thumbnail.as_deref(), 52.0, 12.0.into(), icons::music()),

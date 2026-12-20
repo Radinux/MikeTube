@@ -5,6 +5,7 @@
 mod account;
 mod backdrop;
 mod mosaic;
+mod playlist;
 mod bar;
 mod frame;
 mod home;
@@ -69,6 +70,8 @@ pub enum Place {
     /// An album or an artist of YouTube Music (its id).
     Album(String),
     Artist(String),
+    /// Adding songs to one of your playlists (its id).
+    AddSongs(String),
 }
 
 /// A list of songs a song is played from (it becomes the queue).
@@ -77,8 +80,10 @@ pub enum List {
     Results,
     Recent,
     Suggested,
-    /// The songs of a page: favorites, a playlist, a mix, an album, an artist.
+    /// The songs of a page: favorites, a playlist, a mix, an album, an artist, the Add page's songs.
     Page(Place),
+    /// The suggestions under a playlist (its id).
+    Suggestions(String),
 }
 
 /// The window in the middle: a new playlist, or adding the playing song to one.
@@ -91,6 +96,8 @@ pub enum Sheet {
     /// A playlist's options (`confirm`: "Delete" clicked once).
     PlaylistMenu { id: String, confirm: bool },
     Rename { id: String, name: String },
+    /// How a playlist is sorted.
+    Sort(String),
     Finder(Finder),
 }
 
@@ -209,6 +216,8 @@ struct App {
     account: account::Account,
     /// The library page's filter.
     shown: Shown,
+    /// The playlists' tools ([`playlist`]).
+    tools: playlist::Tools,
 }
 
 #[derive(Debug, Clone)]
@@ -264,6 +273,7 @@ enum Message {
     SaveCollection(String),
     /// The library page's filter.
     Show(Shown),
+    Playlist(playlist::Event),
     Mosaic(String, Option<Vec<u8>>),
     Lyrics(String, Option<Lyrics>),
     /// A lyrics line was clicked: there, in ms.
@@ -352,6 +362,7 @@ impl App {
             mpris: None,
             account: account::Account::default(),
             shown: Shown::All,
+            tools: playlist::Tools::default(),
         };
         if let Some(player) = &app.player {
             player.set_volume(app.volume as f64);
@@ -377,6 +388,12 @@ impl App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        let task = self.react(message);
+        self.refresh_order();
+        task
+    }
+
+    fn react(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Frame(action) => {
                 use iced::window;
@@ -577,6 +594,7 @@ impl App {
                 return self.library_images();
             }
             Message::Show(shown) => self.shown = shown,
+            Message::Playlist(event) => return self.playlist_event(event),
             Message::PlaylistMenu(id) => self.sheet = Some(Sheet::PlaylistMenu { id, confirm: false }),
             Message::Rename(id) => {
                 let name = self.library.playlist(&id).map(|p| p.name.clone()).unwrap_or_default();
@@ -1024,7 +1042,9 @@ impl App {
             List::Recent => Some(&self.library.recent),
             List::Suggested => Some(&self.suggestions.tracks),
             List::Page(Place::Favorites) => Some(&self.library.favorites),
-            List::Page(Place::Playlist(id)) => self.library.playlist(id).map(|p| p.items.as_slice()),
+            List::Page(Place::Playlist(id)) => self.ordered(id),
+            List::Page(Place::AddSongs(id)) => self.add_list(id),
+            List::Suggestions(id) => self.suggested(id),
             List::Page(Place::Mix(id)) => self.suggestions.mixes.iter().find(|m| &m.id == id).map(|m| m.tracks.as_slice()),
             List::Page(Place::Album(id) | Place::Artist(id)) => self.collections.get(id).and_then(|c| c.as_ref().ok()).map(|c| c.tracks.as_slice()),
             List::Page(_) => None,
@@ -1036,6 +1056,12 @@ impl App {
         match place {
             Place::Home => Task::batch([self.library_images(), self.suggest()]),
             Place::Library => self.library_images(),
+            Place::AddSongs(id) => self.open_add(id),
+            Place::Playlist(id) => {
+                let urls = self.tracks_of(&List::Page(place.clone())).map(|t| t.iter().filter_map(|t| t.thumbnail.clone()).collect()).unwrap_or_default();
+                let fetch = self.fetch(urls);
+                Task::batch([fetch, self.open_playlist(id)])
+            }
             Place::Album(id) | Place::Artist(id) => {
                 if self.collections.get(id).is_some_and(|c| c.is_ok()) {
                     return Task::none();

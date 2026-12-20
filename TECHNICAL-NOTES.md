@@ -2043,6 +2043,19 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `toggle_album` and `toggle_artist` (artists written back as `bibliotheque_musique` › `artistes`, the Android
   format); `Collection` carries an album's `playlist_id` and `artist_id` so a saved album keeps its
   `playlist?list=OLAK5uy_…` address (what the account's sync likes).
+- **Playing bars** (`widgets.rs`, `playing_bars`): a custom iced widget (feature `advanced`) that animates itself:
+  on `Event::Window(RedrawRequested(now))` it stores the time and calls `shell.request_redraw()` while the song
+  plays, so only the frames it needs are drawn (no app-wide timer). Heights follow `0.25 + 0.75·sin²` with three
+  periods (380/520/440 ms); paused, fixed heights.
+- **Playlist page tools** (`app/src/playlist.rs` = `MyPlaylistContent`, `AddSongsContent`, `EditSongsContent`,
+  `PlaylistSuggestions.kt`): the sort is `Playlist.sort` (`titre`/`artiste`/`album`, the Android ids; genre, BPM
+  and key need the phone's analysis, not here), applied by `library::sorted` (stable, lowercase) and cached per
+  playlist until `Library::revision()` changes (checked after each `update`), so lists, playback and the song menu
+  use the shown order. Suggestions: seeds = up to 3 songs picked from them (weights 3, 2.3, 1.6), the playlist's 2
+  first (1.2), 4 at random (1.0); each seed's radio (`music.radio`, kept per seed) votes for its songs, weighted
+  by rank; the 6 best not in the playlist. The Add page interleaves 3 random seeds' radios (40 songs) and searches
+  after 400 ms without typing (a request counter drops stale answers). Edit mode moves with arrows (no drag in
+  iced yet) and writes once per move.
 - **YouTube account** (`core/src/account.rs`, `app/src/account.rs`): sign-in reads the youtube.com cookies of the
   web browser through yt-dlp's `extract_cookies_from_browser` (it decrypts Chromium's store through the desktop
   keyring), run with the bundled yt-dlp venv's Python (`core/src/browser_cookies.py`, embedded with

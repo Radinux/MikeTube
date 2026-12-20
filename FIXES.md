@@ -4,6 +4,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the playlist page as on the phone. Add | Edit | Details under the header: Add opens a
+  page to search songs or pick among songs suggested from the playlist (✓ takes one back out); Edit removes songs
+  (⊖) and moves them (arrows); Details opens the playlist's menu (rename, pin, delete). A Sort button (my order,
+  A–Z, artist, album; saved with the playlist, the Android ids) and a Suggestions section under the songs, where
+  each song added with + steers the next ones. Added songs go on top, as on Android. The song playing shows
+  moving bars in the lists, the tiles and the cards (still while paused).
+
 - [x] MikeTune for Linux (user request: close the remaining gaps with the phone app): a song's menu (the ⋮ at the
   end of each row, or a right click): play next, add to queue, add to a playlist, start a mix, remove from the
   favorites or the playlist. A playlist's ⋮ button: rename, pin to top / unpin, delete (click twice). Album and

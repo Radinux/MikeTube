@@ -169,15 +169,34 @@ impl Library {
         id
     }
 
-    /// Adds a song at the end of a playlist (not twice). True if it was added.
+    /// Adds a song on top of a playlist, as the Android app does (not twice). True if it was added.
     pub fn add_to_playlist(&mut self, id: &str, track: &Track) -> bool {
         let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == id) else { return false };
         if playlist.items.iter().any(|t| t.id == track.id) {
             return false;
         }
-        playlist.items.push(track.clone());
+        playlist.items.insert(0, track.clone());
         self.save_playlists();
         true
+    }
+
+    /// How a playlist is shown: `None` its own order, else `titre`, `artiste` or `album` (the Android ids).
+    pub fn set_sort(&mut self, id: &str, sort: Option<&str>) {
+        if let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == id) {
+            playlist.sort = sort.map(str::to_string);
+            self.save_playlists();
+        }
+    }
+
+    /// Moves the song at `from` of a playlist to `to`.
+    pub fn move_track(&mut self, id: &str, from: usize, to: usize) {
+        let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == id) else { return };
+        if from >= playlist.items.len() || to >= playlist.items.len() || from == to {
+            return;
+        }
+        let track = playlist.items.remove(from);
+        playlist.items.insert(to, track);
+        self.save_playlists();
     }
 
     /// Takes a song out of a playlist. True if it was there.
@@ -438,9 +457,35 @@ pub fn new_id() -> String {
     format!("{}-{}-4{}-a{}-{}", &hex[0..8], &hex[8..12], &hex[13..16], &hex[17..20], &hex[20..32])
 }
 
+/// The songs of a playlist in the order it's shown (`sort`: the Android ids; unknown ones keep the order). Stable:
+/// equal ones keep the playlist's order.
+pub fn sorted(items: &[Track], sort: Option<&str>) -> Vec<Track> {
+    let mut out = items.to_vec();
+    let key = |s: &str| s.to_lowercase();
+    match sort {
+        Some("titre") => out.sort_by_cached_key(|t| key(&t.title)),
+        Some("artiste") => out.sort_by_cached_key(|t| (key(&t.artists), key(&t.title))),
+        // The album first (the ones without one at the end), its id apart two of the same name, then the artist
+        Some("album") => out.sort_by_cached_key(|t| (t.album.is_none(), t.album.as_deref().map(key), t.album_id.clone(), key(&t.artists))),
+        _ => {}
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sorts_like_android() {
+        let song = |title: &str, artists: &str, album: Option<&str>| Track { title: title.into(), artists: artists.into(), album: album.map(Into::into), ..Track::default() };
+        let items = [song("b", "Zed", None), song("A", "abba", Some("Y")), song("c", "Abba", Some("x"))];
+        let titles = |sort| sorted(&items, sort).iter().map(|t| t.title.clone()).collect::<Vec<_>>();
+        assert_eq!(titles(None), ["b", "A", "c"]);
+        assert_eq!(titles(Some("titre")), ["A", "b", "c"]);
+        assert_eq!(titles(Some("artiste")), ["A", "c", "b"]);
+        assert_eq!(titles(Some("album")), ["c", "A", "b"]);
+    }
 
     #[test]
     fn reads_and_writes_the_android_format() {
