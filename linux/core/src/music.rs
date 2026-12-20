@@ -95,7 +95,7 @@ pub struct Stream {
 
 /// The yt-dlp to run: `$MIKETUNE_YTDLP`, else the app's own copy (`<data>/yt-dlp`, set up by
 /// `linux/install.sh`), else (development builds) the one in `linux/target/tools/ytdlp`, else the PATH's.
-fn ytdlp() -> std::ffi::OsString {
+pub(crate) fn ytdlp() -> std::ffi::OsString {
     if let Some(path) = std::env::var_os("MIKETUNE_YTDLP") {
         return path;
     }
@@ -115,8 +115,13 @@ fn ytdlp() -> std::ffi::OsString {
 /// The YouTube Music client. Cheap to clone (shared inside).
 #[derive(Clone)]
 pub struct Music {
-    rp: RustyPipe,
+    pub(crate) rp: RustyPipe,
     pub(crate) http: reqwest::Client,
+    /// The YouTube account's cookies (empty: not signed in), for the signed calls ([`crate::account`]).
+    pub(crate) jar: std::sync::Arc<std::sync::RwLock<std::collections::BTreeMap<String, String>>>,
+    /// A second client for the account's lists, with its cookies and without storage: they're never written to
+    /// disk (the first one keeps its cache in a file).
+    pub(crate) signed_rp: std::sync::Arc<std::sync::RwLock<Option<RustyPipe>>>,
 }
 
 impl Music {
@@ -124,7 +129,7 @@ impl Music {
         let dir = crate::data_dir();
         let _ = std::fs::create_dir_all(&dir);
         let rp = RustyPipe::builder().storage_dir(dir).build().map_err(|e| e.to_string())?;
-        Ok(Music { rp, http: reqwest::Client::new() })
+        Ok(Music { rp, http: reqwest::Client::new(), jar: Default::default(), signed_rp: Default::default() })
     }
 
     /// Songs matching `query`, best first.

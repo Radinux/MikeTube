@@ -22,7 +22,7 @@ async fn main() {
     while pcm.len() < RATE * 52 {
         let Ok(sample) = sink.pull_sample() else { break };
         let map = sample.buffer().unwrap().map_readable().unwrap();
-        pcm.extend(map.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])));
+        pcm.extend(map.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)));
     }
     pipeline.set_state(gst::State::Null).unwrap();
     let extract = &pcm[(RATE * 40).min(pcm.len())..pcm.len().min(RATE * 52)];

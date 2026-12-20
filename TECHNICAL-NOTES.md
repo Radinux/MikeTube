@@ -2036,5 +2036,23 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   isomp4, libav, pipewire, pulse), Node from the node24 extension copied in `/app/node`, yt-dlp's self-contained
   zip app (includes `yt_dlp_ejs`, the JS solver; bump its URL + sha256 when YouTube breaks it); cargo builds with
   network allowed (local only; Flathub would need flatpak-cargo-generator sources).
+- **YouTube account** (`core/src/account.rs`, `app/src/account.rs`): sign-in reads the youtube.com cookies of the
+  web browser through yt-dlp's `extract_cookies_from_browser` (it decrypts Chromium's store through the desktop
+  keyring), run with the bundled yt-dlp venv's Python (`core/src/browser_cookies.py`, embedded with
+  `include_str!`): every Firefox-family and Chromium-family profile it finds (native and Flatpak paths), most
+  recently used first, the one used last time before; the first with `SAPISID`/`__Secure-3PAPISID` wins. Kept on
+  disk: `<data>/account.json` (source profile, name, handle, avatar) and `<data>/account_sync.json` (bases,
+  playlist links and names, erased and ignored ids, last full sync); the cookies stay in memory and are read again
+  at each launch. Signed calls: InnerTube with `SAPISIDHASH <s>_<sha1("s SAPISID origin")>` (WEB for
+  `account/account_menu`, `playlist/*`, `browse/edit_playlist`; WEB_REMIX for `like/*`), renewed cookies taken
+  from `Set-Cookie`. Reads (liked songs `LM`, playlists, saved albums) use rustypipe's authenticated queries on a
+  second `RustyPipe` built with `no_storage()`: the main client keeps its cache in a file, and
+  `user_auth_set_cookie` would write the cookie into it. The sync ports `AccountSync.kt` (`plan`/`next_base`,
+  `SAFE_REMOVALS`, playlist links, erased/ignored, `musical` = a quarter of ATV songs): it works on a snapshot of
+  the library and returns `Change`s that `Library::apply` makes. `Library::revision()` grows at each save of the
+  favorites, playlists or albums; the app sends when it moved and stayed still 8 s, and runs a full sync when 15
+  min have passed. Not in the Flatpak yet: the sandbox can't read the browser's profile, and its yt-dlp is a zip
+  app (no importable module).
 - Checks without the UI: `cargo run -p miketune-core --example probe -- "query"`, `--example play_probe` (plays
-  muted, prints the position, seeks), `--example library` (reads the library, builds "For you").
+  muted, prints the position, seeks), `--example library` (reads the library, builds "For you"), `--example
+  account` (signs in from the browser and counts the account's lists, changing nothing).

@@ -76,7 +76,6 @@ impl App {
 
     /// What the sidebar opened.
     pub fn page(&self) -> Element<'_, Message> {
-        let t = i18n::texts();
         match &self.place {
             Place::Search => {
                 let mut page = column![self.search_row()].spacing(12);
@@ -90,7 +89,7 @@ impl App {
             }
             Place::Home => self.home(),
             Place::Library => self.library_page(),
-            Place::Account => empty_cat(t.account, t.soon),
+            Place::Account => self.account_page(),
             place => self.list_page(place),
         }
     }

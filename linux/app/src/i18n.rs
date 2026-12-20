@@ -67,7 +67,19 @@ pub struct Texts {
     pub track: &'static str,
     pub tracks: &'static str,
     /// For what the Linux version doesn't have yet.
-    pub soon: &'static str,
+    pub yt_sign_in: &'static str,
+    pub yt_sign_in_text: &'static str,
+    pub yt_browser_text: &'static str,
+    pub yt_warning_text: &'static str,
+    pub yt_no_browser: &'static str,
+    pub yt_signing_in: &'static str,
+    pub yt_sign_out: &'static str,
+    pub yt_sync_now: &'static str,
+    pub yt_syncing: &'static str,
+    pub yt_synced: &'static str,
+    pub yt_never: &'static str,
+    pub yt_sync_failed: &'static str,
+    pub yt_account_note: &'static str,
 }
 
 const EN: Texts = Texts {
@@ -135,7 +147,19 @@ const EN: Texts = Texts {
     rediscover_text: "Songs you love, not played lately",
     track: "track",
     tracks: "tracks",
-    soon: "Coming soon to MikeTune for Linux",
+    yt_sign_in: "Sign in to YouTube",
+    yt_sign_in_text: "Sync your liked songs, playlists and albums with your account.",
+    yt_browser_text: "MikeTune uses the YouTube account of your web browser: sign in on youtube.com there first. Nothing is saved here, it's read again at each launch.",
+    yt_warning_text: "YouTube doesn't allow unofficial apps to use an account: YouTube may suspend or close it. It's at your own risk; a secondary account is safer.",
+    yt_no_browser: "No web browser is signed in to YouTube. Sign in on youtube.com, then try again.",
+    yt_signing_in: "Signing in…",
+    yt_sign_out: "Sign out",
+    yt_sync_now: "Sync now",
+    yt_syncing: "Syncing…",
+    yt_synced: "Synced at %s",
+    yt_never: "Not synced yet",
+    yt_sync_failed: "Sync failed: %s",
+    yt_account_note: "Playback stays anonymous: the account is only used for sync.",
 };
 
 const FR: Texts = Texts {
@@ -203,7 +227,19 @@ const FR: Texts = Texts {
     rediscover_text: "Des morceaux que tu aimes, pas écoutés depuis un moment",
     track: "titre",
     tracks: "titres",
-    soon: "Arrive bientôt dans MikeTune pour Linux",
+    yt_sign_in: "Se connecter à YouTube",
+    yt_sign_in_text: "Synchronise tes titres aimés, playlists et albums avec ton compte.",
+    yt_browser_text: "MikeTune utilise le compte YouTube de ton navigateur web : connecte-toi d'abord sur youtube.com. Rien n'est gardé ici, il est relu à chaque lancement.",
+    yt_warning_text: "YouTube n'autorise pas les applis non officielles à utiliser un compte : YouTube peut le suspendre ou le fermer. C'est à tes risques ; un compte secondaire est plus sûr.",
+    yt_no_browser: "Aucun navigateur web n'est connecté à YouTube. Connecte-toi sur youtube.com, puis réessaie.",
+    yt_signing_in: "Connexion…",
+    yt_sign_out: "Se déconnecter",
+    yt_sync_now: "Synchroniser",
+    yt_syncing: "Synchronisation…",
+    yt_synced: "Synchronisé à %s",
+    yt_never: "Pas encore synchronisé",
+    yt_sync_failed: "Synchro impossible : %s",
+    yt_account_note: "La lecture reste anonyme : le compte ne sert qu'à la synchro.",
 };
 
 pub fn texts() -> &'static Texts {
@@ -225,6 +261,16 @@ impl Texts {
             18..=22 => self.evening,
             _ => self.night,
         }
+    }
+}
+
+/// A time (ms since 1970) as "HH:MM", here.
+pub fn time_of_day(ms: u64) -> String {
+    let at = (ms / 1000) as libc::time_t;
+    // SAFETY: localtime_r only writes into the zeroed `tm` it's given
+    unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&at, &mut tm).is_null() { String::new() } else { format!("{:02}:{:02}", tm.tm_hour, tm.tm_min) }
     }
 }
 

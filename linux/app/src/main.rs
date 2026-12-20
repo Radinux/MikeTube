@@ -2,6 +2,7 @@
 //! The Android app's wide layout (tablets, computer): the sidebar, the player bar, and the open player in full
 //! window; in frosted glass over the blurred cover of the playing song.
 
+mod account;
 mod backdrop;
 mod mosaic;
 mod bar;
@@ -189,6 +190,8 @@ struct App {
     maximized: bool,
     /// Where the desktop's media controls get what plays (once their server runs).
     mpris: Option<mpris::Link>,
+    /// The YouTube account ([`account`]).
+    account: account::Account,
 }
 
 #[derive(Debug, Clone)]
@@ -254,6 +257,7 @@ enum Message {
     Window(iced::window::Id, iced::window::Event),
     Maximized(bool),
     Mpris(mpris::Event),
+    Account(account::Event),
 }
 
 impl App {
@@ -310,6 +314,7 @@ impl App {
             focused: true,
             maximized: false,
             mpris: None,
+            account: account::Account::default(),
         };
         if let Some(player) = &app.player {
             player.set_volume(app.volume as f64);
@@ -317,7 +322,7 @@ impl App {
         // The mosaics of playlists that don't exist any more are deleted
         let keys: Vec<String> = app.library.playlists.iter().map(|p| home::thumbs(&p.items)).filter(|u| u.len() == 4).map(|u| mosaic::key(&u)).collect();
         let prune = Task::perform(async move { tokio::task::spawn_blocking(move || mosaic::prune(&keys)).await }, |_| Message::Tick);
-        let start = Task::batch([app.suggest(), app.library_images(), prune]);
+        let start = Task::batch([app.suggest(), app.library_images(), prune, app.account_start()]);
         (app, start)
     }
 
@@ -433,6 +438,7 @@ impl App {
                     Err(e) => self.error = Some(e),
                 }
             }
+            Message::Account(event) => return self.account_event(event),
             Message::Thumbnail(url, Ok(bytes)) => {
                 self.thumbnails.insert(url, image::Handle::from_bytes(bytes));
                 return self.compose_mosaics();
@@ -1036,6 +1042,8 @@ impl App {
             iced::window::events().map(|(id, event)| Message::Window(id, event)),
             iced::keyboard::listen().map(Message::Key),
             Subscription::run(mpris::events).map(Message::Mpris),
+            // The account: what changed here is sent a little after, and all of it is read again every 15 min
+            iced::time::every(Duration::from_secs(2)).map(|_| Message::Account(account::Event::Tick)),
         ])
     }
 

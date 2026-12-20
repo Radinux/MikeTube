@@ -4,6 +4,14 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request): the YouTube account, as on Android. Signing in uses the account of the
+  user's web browser (its youtube.com cookies, read through the bundled yt-dlp, again at each launch: nothing
+  secret is written by MikeTune, only which browser profile and the account's name and picture). The Account page
+  shows the profile, the last sync, "Sync now" and "Sign out". The sync goes both ways like Android's: favorites ↔
+  liked songs, playlists ↔ the account's own playlists (linked by id, matched by name the first time, renames both
+  ways, deleted ones never imported again, video playlists left aside), saved albums ↔ the library's albums; a
+  three-way merge against the last sync's base, with the same guard (more than half of a list to remove at once:
+  nothing removed). Changes made here are sent 8 s after the last one; the account is read again every 15 min.
 - [x] MikeTune for Linux (user request): lyrics in the open player, as on Android: YouTube Music's own for the
   song first (synced line by line, from its Android client), else LRCLIB (closest length within 8 s, synced first,
   then without "feat.", then a free search). Synced lyrics follow the song (the playing line larger and bright,

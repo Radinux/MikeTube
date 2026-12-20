@@ -31,6 +31,9 @@ pub struct Album {
     pub thumbnail: Option<String>,
     /// YouTube Music's id (`MPREb_…`).
     pub id: Option<String>,
+    /// Its address (the album's playlist `…playlist?list=OLAK5uy_…` when known: saving it on the account likes it).
+    pub url: String,
+    pub artist_id: Option<String>,
 }
 
 /// An artist saved in the library.
@@ -51,6 +54,7 @@ pub struct Library {
     pub artists: Vec<Artist>,
     /// Saves happen in order on a thread of their own (a 140-song playlist doesn't hold the screen).
     writer: mpsc::Sender<(PathBuf, &'static str, String)>,
+    revision: std::sync::atomic::AtomicU64,
 }
 
 impl Library {
@@ -102,6 +106,8 @@ impl Library {
                 artist: text(&a["artist"]),
                 thumbnail: some_text(&a["thumbnail"]),
                 id: some_text(&a["albumId"]).or_else(|| text(&a["url"]).rsplit('/').next().filter(|id| id.starts_with("MPRE")).map(str::to_string)),
+                url: text(&a["url"]),
+                artist_id: some_text(&a["artistId"]),
             })
             .collect();
         let artists = list("bibliotheque_musique.json", "artistes")
@@ -120,6 +126,7 @@ impl Library {
             artists,
             dir: dir.to_path_buf(),
             writer,
+            revision: Default::default(),
         }
     }
 
@@ -202,12 +209,50 @@ impl Library {
         (id, true)
     }
 
+    /// Grows at each change of the favorites, playlists or albums (what the account's sync sends).
+    pub fn revision(&self) -> u64 {
+        self.revision.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn changed(&self) {
+        self.revision.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn save_favorites(&self) {
+        self.save_tracks("favoris.json", &self.favorites);
+    }
+
+    /// Writes the saved albums (`bibliotheque_musique` › `albums`, the Android format).
+    pub fn save_albums(&self) {
+        let list: Vec<Value> = self
+            .albums
+            .iter()
+            .map(|a| {
+                json!({
+                    "url": a.url,
+                    "title": a.title,
+                    "artist": a.artist,
+                    "thumbnail": a.thumbnail.clone().unwrap_or_default(),
+                    "count": -1,
+                    "albumId": a.id.clone().unwrap_or_default(),
+                    "artistId": a.artist_id.clone().unwrap_or_default(),
+                })
+            })
+            .collect();
+        self.changed();
+        let _ = self.writer.send((self.dir.join("bibliotheque_musique.json"), "albums", Value::Array(list).to_string()));
+    }
+
     fn save_tracks(&self, file: &str, tracks: &[Track]) {
+        if file == "favoris.json" {
+            self.changed();
+        }
         let value = Value::Array(tracks.iter().map(track_to_json).collect()).to_string();
         let _ = self.writer.send((self.dir.join(file), "liste", value));
     }
 
-    fn save_playlists(&self) {
+    pub(crate) fn save_playlists(&self) {
+        self.changed();
         let list: Vec<Value> = self
             .playlists
             .iter()
@@ -264,7 +309,7 @@ pub fn video_id(url: &str) -> Option<String> {
 }
 
 /// A song as the Android app writes it (`toTrackJson`).
-fn track_from_json(o: &Value) -> Option<Track> {
+pub fn track_from_json(o: &Value) -> Option<Track> {
     let thumbnail = some_text(&o["thumbnail"]);
     let duration = o["duration"].as_i64().filter(|d| *d > 0).map(|d| d as u32);
     Some(Track {
@@ -282,7 +327,7 @@ fn track_from_json(o: &Value) -> Option<Track> {
     })
 }
 
-fn track_to_json(track: &Track) -> Value {
+pub fn track_to_json(track: &Track) -> Value {
     let thumbnail = track.cover.as_deref().or(track.thumbnail.as_deref()).map(|t| sized(t, 544)).unwrap_or_default();
     let mut o = json!({
         "url": format!("https://www.youtube.com/watch?v={}", track.id),
@@ -302,7 +347,7 @@ fn track_to_json(track: &Track) -> Value {
 }
 
 /// A random id in the UUID shape (the Android app's playlist ids).
-fn new_id() -> String {
+pub fn new_id() -> String {
     use std::hash::{BuildHasher, Hasher};
     let mut bits = [0u64; 2];
     for (i, part) in bits.iter_mut().enumerate() {
