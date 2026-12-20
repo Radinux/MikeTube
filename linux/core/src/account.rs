@@ -251,7 +251,8 @@ impl Music {
         let user_syncid = chosen.and_then(|a| a.datasync.split_once("||")).map(|(first, second)| if second.is_empty() { first } else { second }.to_string());
         let cache = json!({ "auth_cookie": { "cookie": header, "session_index": who.auth_user, "channel_syncid": who.page_id, "user_syncid": user_syncid } });
         let storage = MemoryCache(std::sync::Mutex::new(Some(cache.to_string())));
-        let rp = rustypipe::client::RustyPipe::builder().storage(Box::new(storage)).build().map_err(|e| e.to_string())?;
+        // No error reports either: rustypipe writes them in the current folder, with the account's pages in them
+        let rp = rustypipe::client::RustyPipe::builder().storage(Box::new(storage)).no_reporter().build().map_err(|e| e.to_string())?;
         *self.signed_rp.write().map_err(|e| e.to_string())? = Some(rp);
         let saved = Saved { source, profile, account: chosen.map(|a| a.datasync.clone()).unwrap_or_default(), accounts };
         saved.store();
