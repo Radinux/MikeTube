@@ -92,8 +92,9 @@ pub enum Panel {
     About,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Repeat {
+    #[default]
     Off,
     All,
     One,
@@ -142,6 +143,8 @@ struct App {
     /// Albums and artists opened (by id), loaded from YouTube Music.
     collections: HashMap<String, Result<Collection, String>>,
     sheet: Option<Sheet>,
+    /// How far each Home shelf is scrolled sideways (its cards fade at the edges).
+    shelves: HashMap<&'static str, f32>,
     /// The window's width (the Home's tiles fit it).
     width: f32,
     /// The playing song's cover, its blurred copy and its color.
@@ -188,6 +191,8 @@ enum Message {
     /// Adds the song of the window to this playlist.
     AddTo(String),
     CloseSheet,
+    /// A Home shelf scrolled sideways (its name, its offset).
+    Shelf(&'static str, f32),
     Stream(u64, Result<Stream, String>),
     Toggle,
     Next,
@@ -242,6 +247,7 @@ impl App {
             suggesting: false,
             collections: HashMap::new(),
             sheet: None,
+            shelves: HashMap::new(),
             width: 1280.0,
             art: None,
             frame: frame::Look::load(),
@@ -289,6 +295,7 @@ impl App {
                 match event {
                     iced::window::Event::Focused => self.focused = true,
                     iced::window::Event::Unfocused => self.focused = false,
+                    iced::window::Event::Opened { size, .. } => self.width = size.width,
                     iced::window::Event::Resized(size) => {
                         self.width = size.width;
                         return iced::window::is_maximized(id).map(Message::Maximized);
@@ -305,6 +312,8 @@ impl App {
                     Command::Next => return self.update(Message::Next),
                     Command::Previous => return self.update(Message::Previous),
                     Command::Volume(volume) => return self.update(Message::Volume(volume as f32)),
+                    Command::Shuffle(shuffle) => self.shuffle = shuffle,
+                    Command::Loop(repeat) => self.repeat = repeat,
                     Command::Raise => return self.window.map(iced::window::gain_focus).unwrap_or_else(Task::none),
                     Command::Quit => return iced::exit(),
                     Command::Play | Command::Pause | Command::Stop => {
@@ -399,6 +408,9 @@ impl App {
                 }
             }
             Message::CloseSheet => self.sheet = None,
+            Message::Shelf(key, offset) => {
+                self.shelves.insert(key, offset);
+            }
             Message::Backdrop(request, Ok(bytes)) if request == self.request => {
                 self.art = backdrop::art(&bytes);
             }
@@ -550,6 +562,8 @@ impl App {
                         playing: player.is_playing(),
                         position: self.position,
                         volume: self.volume as f64,
+                        shuffle: self.shuffle,
+                        repeat: self.repeat,
                     });
                 }
                 for event in events {

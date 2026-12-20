@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user report): shuffle and repeat didn't work from the desktop's media controls. MPRIS
+  now publishes `Shuffle` and `LoopStatus` (Off ↔ None, One ↔ Track, All ↔ Playlist) and takes their changes.
+- [x] MikeTune for Linux (user request): no horizontal scrollbars on the Home shelves. iced can't fade a region,
+  so the cards fade one by one by where they are: a card whose center nears an edge gets fainter (down to 12 %)
+  while the shelf goes on that way, which tells there's more (`App::fade`, offsets from `on_scroll`).
 - [x] MikeTune for Linux (user report): scrolled covers and the scrollbar went over the glass panels' round
   corners. iced doesn't clip a container's content to its corners, so the scrolled list (Home, pages, search
   results, the open player's panel) now sits inset by `style::inset(radius)` (radius × (1 − 1/√2), rounded up),

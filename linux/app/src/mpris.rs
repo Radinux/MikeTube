@@ -8,7 +8,9 @@ use std::time::Instant;
 
 use iced::futures::SinkExt;
 use iced::futures::Stream;
-use mpris_server::{Metadata, PlaybackStatus, Player, Time, TrackId};
+use mpris_server::{LoopStatus, Metadata, PlaybackStatus, Player, Time, TrackId};
+
+use crate::Repeat;
 use tokio::sync::mpsc;
 
 /// The bus name ends with this: `org.mpris.MediaPlayer2.MikeTune` (the Flatpak owns it by name).
@@ -34,6 +36,8 @@ pub enum Command {
     /// Goes to this second.
     SetPosition(f64),
     Volume(f64),
+    Shuffle(bool),
+    Loop(Repeat),
     Raise,
     Quit,
 }
@@ -52,6 +56,8 @@ pub struct Snapshot {
     pub playing: bool,
     pub position: f64,
     pub volume: f64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
 }
 
 #[derive(Debug, Clone)]
@@ -127,9 +133,22 @@ fn serve(commands: mpsc::UnboundedSender<Command>, mut snapshots: mpsc::Unbounde
         player.connect_set_position(move |_, _, at| {
             let _ = tx.send(Command::SetPosition(at.as_micros() as f64 / 1e6));
         });
-        let tx = commands;
+        let tx = commands.clone();
         player.connect_set_volume(move |_, volume| {
             let _ = tx.send(Command::Volume(volume.clamp(0.0, 1.0)));
+        });
+        let tx = commands.clone();
+        player.connect_set_shuffle(move |_, shuffle| {
+            let _ = tx.send(Command::Shuffle(shuffle));
+        });
+        let tx = commands;
+        player.connect_set_loop_status(move |_, status| {
+            let repeat = match status {
+                LoopStatus::None => Repeat::Off,
+                LoopStatus::Track => Repeat::One,
+                LoopStatus::Playlist => Repeat::All,
+            };
+            let _ = tx.send(Command::Loop(repeat));
         });
         tokio::task::spawn_local(player.run());
 
@@ -147,6 +166,17 @@ fn serve(commands: mpsc::UnboundedSender<Command>, mut snapshots: mpsc::Unbounde
                     (_, false) => PlaybackStatus::Paused,
                 };
                 let _ = player.set_playback_status(status).await;
+            }
+            if now.shuffle != last.shuffle {
+                let _ = player.set_shuffle(now.shuffle).await;
+            }
+            if now.repeat != last.repeat {
+                let status = match now.repeat {
+                    Repeat::Off => LoopStatus::None,
+                    Repeat::One => LoopStatus::Track,
+                    Repeat::All => LoopStatus::Playlist,
+                };
+                let _ = player.set_loop_status(status).await;
             }
             if now.volume != last.volume {
                 let _ = player.set_volume(now.volume).await;

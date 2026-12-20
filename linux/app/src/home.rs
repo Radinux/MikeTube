@@ -15,6 +15,13 @@ use crate::{App, List, Message, Place, i18n, icons};
 
 /// The cards of the shelves.
 const CARD: f32 = 140.0;
+/// A shelf's side padding and the space between its cards; a card is CARD + 2 × 6 of button padding.
+const SHELF_PADDING: f32 = 14.0;
+const SHELF_SPACING: f32 = 2.0;
+const STRIDE: f32 = CARD + 12.0 + SHELF_SPACING;
+/// How far from the edge a card's center starts fading, and how faint it gets.
+const FADE: f32 = 150.0;
+const MIN_OPACITY: f32 = 0.12;
 const SIDEBAR: f32 = 236.0;
 
 /// The first 4 different pictures of a list (a playlist's mosaic), else fewer.
@@ -48,12 +55,23 @@ fn corners(top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) -
 impl App {
     /// A picture, or `glyph` on a warm tile while there's none (or it loads).
     pub fn art(&self, url: Option<&str>, size: f32, radius: Radius, glyph: svg::Handle) -> Element<'_, Message> {
+        self.art_faded(url, size, radius, glyph, 1.0)
+    }
+
+    /// [`App::art`] at `opacity` (the cards fading at a shelf's edge).
+    fn art_faded(&self, url: Option<&str>, size: f32, radius: Radius, glyph: svg::Handle, opacity: f32) -> Element<'_, Message> {
         match url.and_then(|u| self.thumbnails.get(u)) {
-            Some(handle) => image(handle.clone()).width(size).height(size).content_fit(iced::ContentFit::Cover).border_radius(style::image_corners(radius)).into(),
-            None => container(icon(glyph, size * 0.42, style::alpha(TEXTE, 0.7)))
+            Some(handle) => image(handle.clone())
+                .width(size)
+                .height(size)
+                .content_fit(iced::ContentFit::Cover)
+                .border_radius(style::image_corners(radius))
+                .opacity(opacity)
+                .into(),
+            None => container(icon(glyph, size * 0.42, style::alpha(TEXTE, 0.7 * opacity)))
                 .center(size)
                 .style(move |_| container::Style {
-                    background: Some(Background::Color(Color::from_rgb8(0x2B, 0x1A, 0x12))),
+                    background: Some(Background::Color(Color::from_rgba8(0x2B, 0x1A, 0x12, opacity))),
                     border: Border { radius, ..Border::default() },
                     ..container::Style::default()
                 })
@@ -63,12 +81,16 @@ impl App {
 
     /// A list's cover: the mosaic of its first 4 pictures, else its only one, else `glyph`.
     pub fn mosaic(&self, items: &[Track], size: f32, radius: f32, glyph: svg::Handle) -> Element<'_, Message> {
+        self.mosaic_faded(items, size, radius, glyph, 1.0)
+    }
+
+    fn mosaic_faded(&self, items: &[Track], size: f32, radius: f32, glyph: svg::Handle, opacity: f32) -> Element<'_, Message> {
         let urls = thumbs(items);
         if urls.len() < 4 {
-            return self.art(urls.first().copied(), size, radius.into(), glyph);
+            return self.art_faded(urls.first().copied(), size, radius.into(), glyph, opacity);
         }
         let half = size / 2.0;
-        let cell = |i: usize, r: Radius| self.art(Some(urls[i]), half, r, icons::music());
+        let cell = |i: usize, r: Radius| self.art_faded(Some(urls[i]), half, r, icons::music(), opacity);
         column![
             row![cell(0, corners(radius, 0.0, 0.0, 0.0)), cell(1, corners(0.0, radius, 0.0, 0.0))],
             row![cell(2, corners(0.0, 0.0, 0.0, radius)), cell(3, corners(0.0, 0.0, radius, 0.0))],
@@ -86,6 +108,22 @@ impl App {
         (self.width - SIDEBAR - 32.0).max(300.0)
     }
 
+    /// How visible the card `i` of a shelf is: the cards reaching an edge fade out while the shelf goes on that
+    /// way (to the right, or to the left once scrolled), telling there's more without a scrollbar.
+    fn fade(&self, shelf: &'static str, count: usize, i: usize) -> f32 {
+        let offset = self.shelves.get(shelf).copied().unwrap_or(0.0);
+        // The shelf's width: the page inside the glass panel's inset
+        let width = self.page_width() - 2.0 * style::inset(24.0);
+        let content = 2.0 * SHELF_PADDING + count as f32 * STRIDE - SHELF_SPACING;
+        let center = SHELF_PADDING + i as f32 * STRIDE + (CARD + 12.0) / 2.0 - offset;
+        let edge = |distance: f32| (distance / FADE).clamp(MIN_OPACITY, 1.0);
+        let more_right = ((content - offset - width) / 80.0).clamp(0.0, 1.0);
+        let more_left = (offset / 80.0).clamp(0.0, 1.0);
+        let right = 1.0 - (1.0 - edge(width - center)) * more_right;
+        let left = 1.0 - (1.0 - edge(center)) * more_left;
+        right.min(left)
+    }
+
     pub fn home(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let library = &self.library;
@@ -95,29 +133,41 @@ impl App {
 
         let suggested = &self.suggestions.tracks;
         if !suggested.is_empty() {
-            let cards = suggested.iter().enumerate().map(|(i, t)| self.card(self.art(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music()), &t.title, t.artists.clone(), false, false, Message::Play(List::Suggested, i)));
-            page = page.push(shelf(t.for_you, None, cards));
+            let n = suggested.len();
+            let cards = suggested.iter().enumerate().map(|(i, t)| {
+                let o = self.fade("for_you", n, i);
+                self.card(self.art_faded(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music(), o), &t.title, t.artists.clone(), false, false, o, Message::Play(List::Suggested, i))
+            });
+            page = page.push(shelf("for_you", t.for_you, None, cards));
         }
         let mixes = &self.suggestions.mixes;
         if !mixes.is_empty() {
-            let cards = mixes.iter().map(|m| {
+            let cards = mixes.iter().enumerate().map(|(i, m)| {
+                let o = self.fade("mixes", mixes.len(), i);
                 let place = Place::Mix(m.id.clone());
                 let lit = self.playing_from(&List::Page(place.clone()));
-                self.card(self.mosaic(&m.tracks, CARD, 12.0, icons::music()), mix_title(m), t.count(m.tracks.len()), lit, false, Message::Go(place))
+                self.card(self.mosaic_faded(&m.tracks, CARD, 12.0, icons::music(), o), mix_title(m), t.count(m.tracks.len()), lit, false, o, Message::Go(place))
             });
-            page = page.push(shelf(t.your_mixes, None, cards));
+            page = page.push(shelf("mixes", t.your_mixes, None, cards));
         }
         if !library.recent.is_empty() {
-            let cards = library.recent.iter().enumerate().map(|(i, t)| self.card(self.art(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music()), &t.title, t.artists.clone(), false, false, Message::Radio(List::Recent, i)));
-            page = page.push(shelf(t.recent, None, cards));
-        }
-        page = page.push(shelf(t.your_library, Some(Message::Go(Place::Library)), self.library_cards()));
-        if !library.favorites.is_empty() {
-            let cards = library.favorites.iter().enumerate().map(|(i, t)| {
-                let art = iced::widget::stack![self.art(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music()), container(favorite_badge()).align_right(CARD).padding(8)];
-                self.card(art.into(), &t.title, t.artists.clone(), false, false, Message::Play(List::Page(Place::Favorites), i))
+            let n = library.recent.len();
+            let cards = library.recent.iter().enumerate().map(|(i, t)| {
+                let o = self.fade("recent", n, i);
+                self.card(self.art_faded(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music(), o), &t.title, t.artists.clone(), false, false, o, Message::Radio(List::Recent, i))
             });
-            page = page.push(shelf(t.your_favorites, None, cards));
+            page = page.push(shelf("recent", t.recent, None, cards));
+        }
+        let n = self.library_count();
+        page = page.push(shelf("library", t.your_library, Some(Message::Go(Place::Library)), self.library_cards(|i| self.fade("library", n, i))));
+        if !library.favorites.is_empty() {
+            let n = library.favorites.len();
+            let cards = library.favorites.iter().enumerate().map(|(i, t)| {
+                let o = self.fade("favorites", n, i);
+                let art = iced::widget::stack![self.art_faded(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music(), o), container(favorite_badge(o)).align_right(CARD).padding(8)];
+                self.card(art.into(), &t.title, t.artists.clone(), false, false, o, Message::Play(List::Page(Place::Favorites), i))
+            });
+            page = page.push(shelf("favorites", t.your_favorites, None, cards));
         }
         panel(scrollable(page).style(style::scrollbar).height(Length::Fill).into())
     }
@@ -178,15 +228,16 @@ impl App {
     }
 
     /// A square card: its picture, title and subtitle (round for an artist).
-    fn card<'a>(&'a self, art: Element<'a, Message>, title: impl text::IntoFragment<'a>, subtitle: String, lit: bool, round: bool, on_press: Message) -> Element<'a, Message> {
+    #[allow(clippy::too_many_arguments)]
+    fn card<'a>(&'a self, art: Element<'a, Message>, title: impl text::IntoFragment<'a>, subtitle: String, lit: bool, round: bool, opacity: f32, on_press: Message) -> Element<'a, Message> {
         let title = text(title)
             .size(14)
             .font(if lit { style::EXTRABOLD } else { style::BOLD })
-            .color(if lit { style::ROUX_CLAIR } else { TEXTE })
+            .color(style::alpha(if lit { style::ROUX_CLAIR } else { TEXTE }, opacity))
             .wrapping(text::Wrapping::None);
         let mut content = column![art, container(title).padding(Padding { top: 4.0, ..Padding::ZERO }).width(CARD).clip(true)].spacing(4);
         if !subtitle.is_empty() {
-            content = content.push(container(text(subtitle).size(12).color(GRIS).wrapping(text::Wrapping::None)).width(CARD).clip(true));
+            content = content.push(container(text(subtitle).size(12).color(style::alpha(GRIS, opacity)).wrapping(text::Wrapping::None)).width(CARD).clip(true));
         }
         if round {
             content = content.align_x(Alignment::Center);
@@ -194,36 +245,49 @@ impl App {
         button(content).on_press(on_press).padding(6).style(style::card).into()
     }
 
-    /// New playlist, favorites, your playlists, saved albums and artists.
-    fn library_cards(&self) -> Vec<Element<'_, Message>> {
+    /// How many cards [`App::library_cards`] makes.
+    fn library_count(&self) -> usize {
+        let library = &self.library;
+        2 + library.playlists.len() + library.albums.len() + library.artists.len()
+    }
+
+    /// New playlist, favorites, your playlists, saved albums and artists (`fade`: the opacity of card `i`).
+    fn library_cards(&self, fade: impl Fn(usize) -> f32) -> Vec<Element<'_, Message>> {
         let t = i18n::texts();
         let library = &self.library;
-        let mut cards = vec![self.card(self.art(None, CARD, 12.0.into(), icons::plus()), t.new_playlist, String::new(), false, false, Message::NewPlaylist(None))];
+        let mut cards = Vec::with_capacity(self.library_count());
+        let o = fade(0);
+        cards.push(self.card(self.art_faded(None, CARD, 12.0.into(), icons::plus(), o), t.new_playlist, String::new(), false, false, o, Message::NewPlaylist(None)));
         let favorite_art = library.favorites.iter().find(|f| !f.live).and_then(|f| f.thumbnail.as_deref());
         let favorites = library.favorites.iter().filter(|f| !f.live).count();
+        let o = fade(1);
         cards.push(self.card(
-            self.art(favorite_art, CARD, 12.0.into(), icons::heart_filled()),
+            self.art_faded(favorite_art, CARD, 12.0.into(), icons::heart_filled(), o),
             t.favorites,
             t.count(favorites),
             self.playing_from(&List::Page(Place::Favorites)),
             false,
+            o,
             Message::Go(Place::Favorites),
         ));
         for playlist in &library.playlists {
+            let o = fade(cards.len());
             let place = Place::Playlist(playlist.id.clone());
             let lit = self.playing_from(&List::Page(place.clone()));
-            cards.push(self.card(self.mosaic(&playlist.items, CARD, 12.0, icons::music()), &playlist.name, t.count(playlist.items.len()), lit, false, Message::Go(place)));
+            cards.push(self.card(self.mosaic_faded(&playlist.items, CARD, 12.0, icons::music(), o), &playlist.name, t.count(playlist.items.len()), lit, false, o, Message::Go(place)));
         }
         for album in &library.albums {
+            let o = fade(cards.len());
             let url = album.thumbnail.as_deref().map(card_size);
-            let art = self.art(url.as_deref(), CARD, 12.0.into(), icons::album());
+            let art = self.art_faded(url.as_deref(), CARD, 12.0.into(), icons::album(), o);
             let on_press = album.id.clone().map(|id| Message::Go(Place::Album(id))).unwrap_or(Message::Go(Place::Library));
-            cards.push(self.card(art, &album.title, album.artist.clone(), false, false, on_press));
+            cards.push(self.card(art, &album.title, album.artist.clone(), false, false, o, on_press));
         }
         for artist in &library.artists {
-            let art = self.art(artist.avatar.as_deref(), CARD, (CARD / 2.0).into(), icons::person());
+            let o = fade(cards.len());
+            let art = self.art_faded(artist.avatar.as_deref(), CARD, (CARD / 2.0).into(), icons::person(), o);
             let on_press = artist.id.clone().map(|id| Message::Go(Place::Artist(id))).unwrap_or(Message::Go(Place::Library));
-            cards.push(self.card(art, &artist.name, t.artist.to_string(), false, true, on_press));
+            cards.push(self.card(art, &artist.name, t.artist.to_string(), false, true, o, on_press));
         }
         cards
     }
@@ -233,7 +297,7 @@ impl App {
         let t = i18n::texts();
         let columns = (((self.page_width() - 40.0) + 14.0) / (CARD + 12.0 + 14.0)).floor().max(1.0) as usize;
         let mut grid = Column::new().spacing(14).padding([0, 14]);
-        let mut cards = self.library_cards().into_iter().peekable();
+        let mut cards = self.library_cards(|_| 1.0).into_iter().peekable();
         while cards.peek().is_some() {
             let mut line = row![].spacing(14);
             for card in cards.by_ref().take(columns) {
@@ -322,8 +386,9 @@ fn panel(content: Element<'_, Message>) -> Element<'_, Message> {
     container(content).width(Length::Fill).height(Length::Fill).padding(style::inset(24.0)).style(style::glass(24.0)).into()
 }
 
-/// A shelf: its title (a "›" when it opens a page), then cards scrolled sideways.
-fn shelf<'a>(title: &'a str, more: Option<Message>, cards: impl IntoIterator<Item = Element<'a, Message>>) -> Element<'a, Message> {
+/// A shelf: its title (a "›" when it opens a page), then cards scrolled sideways (no scrollbar: the cards at the
+/// edges fade, see [`App::fade`]; the shelf remembers how far it's scrolled under `key`).
+fn shelf<'a>(key: &'static str, title: &'a str, more: Option<Message>, cards: impl IntoIterator<Item = Element<'a, Message>>) -> Element<'a, Message> {
     let heading: Element<'a, Message> = match more {
         Some(on_press) => button(row![text(title).size(20).font(style::EXTRABOLD).color(TEXTE), icon(icons::chevron_right(), 20.0, GRIS)].spacing(4).align_y(Alignment::Center))
             .on_press(on_press)
@@ -332,14 +397,14 @@ fn shelf<'a>(title: &'a str, more: Option<Message>, cards: impl IntoIterator<Ite
             .into(),
         None => container(text(title).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([0, 8]).into(),
     };
-    let cards = scrollable(row(cards).spacing(2).padding(Padding { left: 14.0, right: 14.0, bottom: 10.0, top: 0.0 }))
-        .direction(Direction::Horizontal(Scrollbar::new().width(4).scroller_width(4)))
-        .style(style::scrollbar);
+    let cards = scrollable(row(cards).spacing(SHELF_SPACING).padding(Padding { left: SHELF_PADDING, right: SHELF_PADDING, bottom: 4.0, top: 0.0 }))
+        .direction(Direction::Horizontal(Scrollbar::hidden()))
+        .on_scroll(move |viewport| Message::Shelf(key, viewport.absolute_offset().x));
     column![container(heading).padding([0, 12]), cards].spacing(6).into()
 }
 
-fn favorite_badge<'a>() -> Element<'a, Message> {
-    container(icon(icons::heart_filled(), 16.0, style::ROSE)).center(28).style(style::filled(style::alpha(Color::BLACK, 0.45), 14.0)).into()
+fn favorite_badge<'a>(opacity: f32) -> Element<'a, Message> {
+    container(icon(icons::heart_filled(), 16.0, style::alpha(style::ROSE, opacity))).center(28).style(style::filled(style::alpha(Color::BLACK, 0.45 * opacity), 14.0)).into()
 }
 
 pub fn mix_title(mix: &Mix) -> String {

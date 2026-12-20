@@ -1970,7 +1970,9 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Home** (`app/src/home.rs`) = `MusicHome.kt`: greeting by hour (`libc::localtime_r`), quick tiles (library,
   favorites, 3 pinned-first playlists, then recent songs; 2–4 a row from the window width), shelves For you / Your
   mixes / Recently played / Your library / Your favorites (horizontal scrollables: the wheel still scrolls the page,
-  Shift + wheel or a touchpad scrolls the shelf). A recent song plays with its radio (`Message::Radio`, like
+  Shift + wheel or a touchpad scrolls the shelf). No scrollbar: each card's opacity comes from its center's
+  distance to an edge (150 px ramp, 12 % minimum), weighted by how much is left that way, from the offset each
+  shelf reports through `on_scroll` and the width computed from the window (`Opened` / `Resized`). A recent song plays with its radio (`Message::Radio`, like
   `playMix`). Not ported: moods and live stations (the player can't play live streams yet). Playlist covers are
   the 2×2 mosaic of their first 4 different covers (each corner image rounded on its outer corner).
 - **For you** (`core/src/foryou.rs`), lighter than `MusicForYou.kt` (no listening journal or genres yet): seeds
@@ -2002,7 +2004,7 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   hands the app a `Link` (snapshot sender), then forwards the desktop's commands as messages. The app sends a
   full `Snapshot` each 250 ms tick; the thread diffs it (metadata when the song or its length changes, status,
   volume, position) and emits `Seeked` when the position jumps more than the clock explains. Track ids are
-  `/app/mikeneko/MikeTune/track/<request>`. The Flatpak owns the name with `--own-name`.
+  `/app/mikeneko/MikeTune/track/<request>`. `Shuffle` and `LoopStatus` go both ways (snapshot fields + `connect_set_*`). The Flatpak owns the name with `--own-name`.
 - **Install**: one id everywhere, `app.mikeneko.MikeTune` (Wayland app id set in `main.rs`, desktop file, icon).
   Native: `linux/install.sh` (binary in `~/.local/share/miketune-rs/bin`, its own yt-dlp venv in
   `~/.local/share/miketune-rs/yt-dlp`, upgraded at each install; removes the Compose prototype's menu entries).
