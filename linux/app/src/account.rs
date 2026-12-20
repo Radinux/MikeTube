@@ -230,7 +230,8 @@ impl App {
                 ]
                 .spacing(12)
                 .align_y(Alignment::Center);
-                column![card, text(t.yt_sign_in_text).size(14).color(TEXTE), buttons, text(t.yt_account_note).size(13).color(GRIS)].spacing(18).into()
+                let page = column![card, text(t.yt_sign_in_text).size(14).color(TEXTE), buttons, text(t.yt_account_note).size(13).color(GRIS)].spacing(18).max_width(620);
+                container(page).center_x(Length::Fill).into()
             }
             None => {
                 let mut page = column![
@@ -251,7 +252,8 @@ impl App {
                 container(page).center_x(Length::Fill).into()
             }
         };
-        let content = column![title, body].spacing(24).padding([28, 34]).max_width(720);
+        // The title on the left, as on the other pages; the rest in the middle of the panel
+        let content = column![title, body].spacing(24).padding([28, 34]).width(Length::Fill);
         container(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
             .width(Length::Fill)
             .height(Length::Fill)

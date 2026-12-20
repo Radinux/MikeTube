@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the Account page's content sits in the middle of the panel (it was centered in a
+  720 px column stuck to the left).
+
 - [x] MikeTune for Linux: the audio effects, as on the phone. An Effects tab in the open player (and a button in the
   player bar, lit when an effect plays): the same 17 presets with the same sound (the Android DSP ported to Rust).
   A click picks an effect for the song playing; the pin keeps it for every song. Changing effect during a song
