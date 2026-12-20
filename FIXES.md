@@ -4,9 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
-- [x] MikeTune for Linux (user request): a search field in the title bar, at the right before the window buttons
-  (260 px capsule in the bar's text color, like a libadwaita search entry). It shares the query with the Search
-  page; Enter shows the results there from anywhere (closing the open player). Ctrl+F focuses it.
+- [x] MikeTune for Linux (user request): a top bar over the sidebar and the page, with a round Home button and a
+  glass search capsule (48 px high, up to 560 px wide) in the middle. Enter shows the results in the Search page
+  from anywhere (closing the open player); Ctrl+F focuses it. The Search page lost its own field. (First tried in
+  the title bar; the user wanted it under it.)
 - [x] MikeTune for Linux (user request): thinner title bar, 36 px instead of libadwaita's 47 (buttons 8 px from
   the sides).
 - [x] MikeTune for Linux (user report): shuffle and repeat didn't work from the desktop's media controls. MPRIS

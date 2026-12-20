@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::SystemTime;
 
-use iced::widget::{button, column, container, mouse_area, row, space, stack, svg, text, text_input};
+use iced::widget::{button, column, container, mouse_area, row, space, stack, svg, text};
 use iced::window::Direction;
 use iced::{Alignment, Background, Border, Color, Element, Font, Length, border, font, mouse};
 
@@ -82,16 +82,14 @@ impl Look {
         modified() != self.modified
     }
 
-    /// The header bar: title in the middle, window buttons where the desktop puts them, `search` at the right end
-    /// (before the buttons when they're on the right).
-    pub fn header<'a, M: Clone + 'a>(&self, title: &'a str, focused: bool, maximized: bool, search: Element<'a, M>, on: impl Fn(Action) -> M) -> Element<'a, M> {
+    /// The header bar: title in the middle, window buttons where the desktop puts them.
+    pub fn header<'a, M: Clone + 'a>(&self, title: &'a str, focused: bool, maximized: bool, on: impl Fn(Action) -> M) -> Element<'a, M> {
         let fg = if focused { self.fg } else { Color { a: self.fg.a * 0.5, ..self.fg } };
         let bg = if focused { self.bg } else { self.backdrop };
         let buttons = |list: &[Control]| {
             row(list.iter().map(|&c| control(c, fg, maximized, on(Action::Control(c))))).spacing(10).align_y(Alignment::Center)
         };
-        let sides = row![buttons(&self.left), space::horizontal(), search, buttons(&self.right)]
-            .spacing(12)
+        let sides = row![buttons(&self.left), space::horizontal(), buttons(&self.right)]
             .height(Length::Fill)
             .align_y(Alignment::Center)
             .padding([0, 8]);
@@ -103,33 +101,6 @@ impl Look {
             ..container::Style::default()
         });
         mouse_area(bar).on_press(on(Action::Drag)).on_double_click(on(Action::ToggleMaximize)).on_right_press(on(Action::Menu)).into()
-    }
-
-    /// A search field for the header bar: a capsule in the bar's text color, like a libadwaita search entry.
-    pub fn search<'a, M: Clone + 'a>(&self, focused: bool, id: &'static str, placeholder: &'a str, value: &'a str, on_input: impl Fn(String) -> M + 'a, on_submit: M) -> Element<'a, M> {
-        let fg = if focused { self.fg } else { Color { a: self.fg.a * 0.5, ..self.fg } };
-        let field = text_input(placeholder, value).id(id).on_input(on_input).on_submit(on_submit).size(13).padding(0).style(move |_, _| {
-            text_input::Style {
-                background: Background::Color(Color::TRANSPARENT),
-                border: Border::default(),
-                icon: fg,
-                placeholder: Color { a: fg.a * 0.55, ..fg },
-                value: fg,
-                selection: Color { a: 0.35, ..fg },
-            }
-        });
-        let glass = svg(crate::icons::search()).width(15).height(15).style(move |_, _| svg::Style { color: Some(Color { a: fg.a * 0.7, ..fg }) });
-        container(row![glass, field].spacing(8).align_y(Alignment::Center))
-            .width(260)
-            .height(26)
-            .padding([0, 11])
-            .align_y(Alignment::Center)
-            .style(move |_| container::Style {
-                background: Some(Background::Color(Color { a: 0.1, ..fg })),
-                border: Border { radius: 13.0.into(), ..Border::default() },
-                ..container::Style::default()
-            })
-            .into()
     }
 
     /// A thin outline around the window (libadwaita draws one so dark windows stand out from dark ones behind).

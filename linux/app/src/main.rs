@@ -494,7 +494,8 @@ impl App {
                 }
             }
             Message::Key(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Character(c), modifiers, .. }) if modifiers.command() && c.as_str() == "f" => {
-                return iced::widget::operation::focus(HEADER_SEARCH);
+                self.player_open = false;
+                return iced::widget::operation::focus(SEARCH);
             }
             Message::Key(_) => {}
             Message::Stream(request, result) if request == self.request => match result {
@@ -763,11 +764,10 @@ impl App {
                 }).into(),
             };
             let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style { border: rounded, ..style::veil(theme) });
-            let layout = column![row![self.sidebar(), self.page()].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
+            let layout = column![self.top_bar(), row![self.sidebar(), self.page()].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
             stack![backdrop, veil, layout].into()
         };
-        let search = self.frame.search(self.focused, HEADER_SEARCH, i18n::texts().search, &self.query, Message::Query, Message::Search);
-        let window = column![self.frame.header("MikeTune", self.focused, self.maximized, search, Message::Frame), body];
+        let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];
         let mut layers = stack![window];
         if let Some(sheet) = &self.sheet {
             layers = layers.push(self.sheet(sheet));
@@ -780,8 +780,8 @@ impl App {
     }
 }
 
-/// The title bar's search field (Ctrl+F focuses it).
-const HEADER_SEARCH: &str = "header-search";
+/// The top bar's search field (Ctrl+F focuses it).
+pub const SEARCH: &str = "search";
 
 /// A number from 0 to `n - 1` (shuffle), from the clock's nanoseconds.
 fn random(n: usize) -> usize {

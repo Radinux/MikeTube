@@ -1967,6 +1967,8 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   short, album/artistId/albumId/musicType). The first launch copies the Compose prototype's files from
   `~/.local/share/MikeTune/prefs`. Saves go through one writer thread (in order, temp file + rename), so a
   250-song playlist never holds the screen. Covers: stored at 544 px, shown at 240 (`music::sized`).
+- **Top bar** (`pages.rs`, `top_bar`): Home disc + search capsule centered over the sidebar and the page (desktop
+  only, the phone has its search in the Home). Field id `search`, focused by Ctrl+F.
 - **Home** (`app/src/home.rs`) = `MusicHome.kt`: greeting by hour (`libc::localtime_r`), quick tiles (library,
   favorites, 3 pinned-first playlists, then recent songs; 2–4 a row from the window width), shelves For you / Your
   mixes / Recently played / Your library / Your favorites (horizontal scrollables: the wheel still scrolls the page,
@@ -1992,7 +1994,7 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Round panels don't clip**: a container's radius only shapes its background; a scrollable inside keeps its
   rectangle. Inset it by `style::inset(radius)` so the scrolled content and its bar stay inside the corners.
 - **Window frame** (`app/src/frame.rs`): `decorations: false` + `transparent: true`; the app draws a libadwaita-like
-  header bar with a search field at its right end (`Look::search`, id `header-search`, Ctrl+F) (36 px, thinner than libadwaita's 47 on request; 24 px round window buttons, 15 px corners, 1 px outline). Colors: `--headerbar-bg-color`,
+  header bar (36 px, thinner than libadwaita's 47 on request; 24 px round window buttons, 15 px corners, 1 px outline). Colors: `--headerbar-bg-color`,
   `--headerbar-fg-color`, `--headerbar-backdrop-color` declared on `:root` in the user's `gtk-4.0/gtk.css`
   (including `@media (prefers-color-scheme: …)` blocks; `var()`, `@define-color`, hex and `rgb()` resolved), else
   libadwaita's defaults. Color scheme and `button-layout` come from the settings portal through `gdbus` (same path

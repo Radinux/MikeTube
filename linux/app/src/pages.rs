@@ -78,7 +78,10 @@ impl App {
     pub fn page(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         match &self.place {
-            Place::Search => column![self.search_bar(), self.results_panel()].spacing(12).into(),
+            Place::Search => match &self.error {
+                Some(error) => column![text(error.clone()).size(13).color(style::ROUX_CLAIR), self.results_panel()].spacing(8).into(),
+                None => self.results_panel(),
+            },
             Place::Home => self.home(),
             Place::Library => self.library_page(),
             Place::Account => empty_cat(t.account, t.soon),
@@ -86,21 +89,26 @@ impl App {
         }
     }
 
-    fn search_bar(&self) -> Element<'_, Message> {
+    /// The bar over the sidebar and the page: the Home button and the search field, in the middle (Ctrl+F).
+    pub fn top_bar(&self) -> Element<'_, Message> {
         let t = i18n::texts();
+        let home = self.place == Place::Home;
+        let home = crate::widgets::disc(icons::home(), 48.0, 24.0, style::white(if home { 0.16 } else { 0.1 }), if home { style::ROUX_CLAIR } else { TEXTE }, Some(Message::Go(Place::Home)));
         let field = text_input(t.search, &self.query)
+            .id(crate::SEARCH)
             .on_input(Message::Query)
             .on_submit(Message::Search)
-            .size(17)
+            .size(16)
             .padding(4)
             .style(style::search);
-        let mut bar = column![container(row![icon(icons::search(), 20.0, GRIS), field].spacing(12).align_y(Alignment::Center))
-            .padding([12, 18])
-            .style(style::glass(26.0))];
-        if let Some(error) = &self.error {
-            bar = bar.push(text(error.clone()).size(13).color(style::ROUX_CLAIR)).spacing(8);
-        }
-        bar.into()
+        let search = container(row![icon(icons::search(), 21.0, GRIS), field].spacing(12).align_y(Alignment::Center))
+            .height(48)
+            .max_width(560)
+            .width(Length::Fill)
+            .padding([0, 18])
+            .align_y(Alignment::Center)
+            .style(style::glass(24.0));
+        row![space::horizontal(), home, search, space::horizontal()].spacing(10).align_y(Alignment::Center).into()
     }
 
     fn results_panel(&self) -> Element<'_, Message> {
