@@ -14,6 +14,16 @@ fn stroke(path: &str) -> Handle {
     )
 }
 
+/// Thicker strokes (the three dots of a menu).
+fn thick(path: &str) -> Handle {
+    Handle::from_memory(
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="{path}"/></svg>"#
+        )
+        .into_bytes(),
+    )
+}
+
 fn fill(path: &str) -> Handle {
     Handle::from_memory(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="white" d="{path}"/></svg>"#).into_bytes())
 }
@@ -40,6 +50,13 @@ icons! {
     chevron_right = stroke("M9 6l6 6-6 6");
     playlist_add = stroke("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M8 12h8 M12 8v8");
     listen = stroke("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21 M8.5 21h7");
+    more = thick("M12 5.5h.01M12 12h.01M12 18.5h.01");
+    trash = stroke("M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3");
+    pin = stroke("M9 4h6l-1 5 3 3v2H7v-2l3-3z M12 14v6");
+    pencil = stroke("M4 20h4L19 9l-4-4L4 16v4z M13.5 6.5l4 4");
+    mix = stroke("M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4z");
+    bookmark = stroke("M7.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v15.5l-6-4.2-6 4.2V5a1.5 1.5 0 0 1 1.5-1.5z");
+    bookmark_filled = fill("M7.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v15.5l-6-4.2-6 4.2V5a1.5 1.5 0 0 1 1.5-1.5z");
     heart_filled = fill("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z");
     expand = stroke("M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7");
     chevron_down = stroke("M6 9l6 6 6-6");

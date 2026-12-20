@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request: close the remaining gaps with the phone app): a song's menu (the ⋮ at the
+  end of each row, or a right click): play next, add to queue, add to a playlist, start a mix, remove from the
+  favorites or the playlist. A playlist's ⋮ button: rename, pin to top / unpin, delete (click twice). Album and
+  artist pages get the Save / Saved capsule (saved albums sync with the account). The library page has the
+  All / Playlists / Albums / Artists filters.
 - [x] MikeTune for Linux (user request): the YouTube account, as on Android. Signing in uses the account of the
   user's web browser (its youtube.com cookies, read through the bundled yt-dlp, again at each launch: nothing
   secret is written by MikeTune, only which browser profile and the account's name and picture). The Account page

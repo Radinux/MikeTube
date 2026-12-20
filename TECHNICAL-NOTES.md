@@ -2036,6 +2036,13 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   isomp4, libav, pipewire, pulse), Node from the node24 extension copied in `/app/node`, yt-dlp's self-contained
   zip app (includes `yt_dlp_ejs`, the JS solver; bump its URL + sha256 when YouTube breaks it); cargo builds with
   network allowed (local only; Flathub would need flatpak-cargo-generator sources).
+- **Menus** (`sheet.rs`): `Sheet::Track { track, list }` (the list says whether "Remove" applies: favorites or a
+  playlist), `Sheet::PlaylistMenu { id, confirm }` (Delete asks a second click), `Sheet::Rename`. `track_row`
+  takes an optional menu message, shown as a ⋮ button and bound to the right click (`mouse_area`); the queue panel
+  has none. `Library` gained `remove_from_playlist`, `rename_playlist`, `delete_playlist`, `toggle_pin`,
+  `toggle_album` and `toggle_artist` (artists written back as `bibliotheque_musique` › `artistes`, the Android
+  format); `Collection` carries an album's `playlist_id` and `artist_id` so a saved album keeps its
+  `playlist?list=OLAK5uy_…` address (what the account's sync likes).
 - **YouTube account** (`core/src/account.rs`, `app/src/account.rs`): sign-in reads the youtube.com cookies of the
   web browser through yt-dlp's `extract_cookies_from_browser` (it decrypts Chromium's store through the desktop
   keyring), run with the bundled yt-dlp venv's Python (`core/src/browser_cookies.py`, embedded with

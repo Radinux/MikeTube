@@ -180,6 +180,84 @@ impl Library {
         true
     }
 
+    /// Takes a song out of a playlist. True if it was there.
+    pub fn remove_from_playlist(&mut self, id: &str, track_id: &str) -> bool {
+        let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == id) else { return false };
+        let before = playlist.items.len();
+        playlist.items.retain(|t| t.id != track_id);
+        let removed = playlist.items.len() != before;
+        if removed {
+            self.save_playlists();
+        }
+        removed
+    }
+
+    pub fn rename_playlist(&mut self, id: &str, name: &str) {
+        let name = name.trim();
+        if name.is_empty() {
+            return;
+        }
+        if let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == id) {
+            playlist.name = name.to_string();
+            self.save_playlists();
+        }
+    }
+
+    pub fn delete_playlist(&mut self, id: &str) {
+        self.playlists.retain(|p| p.id != id);
+        self.save_playlists();
+    }
+
+    /// Pins the playlist on top of the lists, or unpins it.
+    pub fn toggle_pin(&mut self, id: &str) {
+        if let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == id) {
+            playlist.pinned = !playlist.pinned;
+            self.save_playlists();
+        }
+    }
+
+    pub fn has_album(&self, id: &str) -> bool {
+        self.albums.iter().any(|a| a.id.as_deref() == Some(id))
+    }
+
+    /// Saves the album first in the library, or takes it out. True if it's saved now.
+    pub fn toggle_album(&mut self, album: Album) -> bool {
+        let Some(id) = album.id.clone() else { return false };
+        let saved = !self.has_album(&id);
+        if saved {
+            self.albums.insert(0, album);
+        } else {
+            self.albums.retain(|a| a.id.as_deref() != Some(&id));
+        }
+        self.save_albums();
+        saved
+    }
+
+    pub fn has_artist(&self, id: &str) -> bool {
+        self.artists.iter().any(|a| a.id.as_deref() == Some(id))
+    }
+
+    /// Saves the artist first in the library, or takes them out. True if they're saved now.
+    pub fn toggle_artist(&mut self, artist: Artist) -> bool {
+        let Some(id) = artist.id.clone() else { return false };
+        let saved = !self.has_artist(&id);
+        if saved {
+            self.artists.insert(0, artist);
+        } else {
+            self.artists.retain(|a| a.id.as_deref() != Some(&id));
+        }
+        let list: Vec<Value> = self
+            .artists
+            .iter()
+            .map(|a| {
+                let id = a.id.clone().unwrap_or_default();
+                json!({ "name": a.name, "avatar": a.avatar.clone().unwrap_or_default(), "url": format!("https://www.youtube.com/channel/{id}"), "channelId": id, "subscribers": -1 })
+            })
+            .collect();
+        let _ = self.writer.send((self.dir.join("bibliotheque_musique.json"), "artistes", Value::Array(list).to_string()));
+        saved
+    }
+
     /// Pinned playlists first (the order stays otherwise), as the Android app shows them.
     pub fn pinned_first(&self) -> Vec<&Playlist> {
         let mut list: Vec<&Playlist> = self.playlists.iter().collect();

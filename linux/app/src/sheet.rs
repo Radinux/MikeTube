@@ -42,6 +42,81 @@ impl App {
                 column![title(t.playlist_add), scrollable(list).style(style::scrollbar).height(Length::Shrink)].spacing(14).into()
             }
             Sheet::Finder(step) => self.finder(step),
+            Sheet::Track { track, list } => {
+                let head = row![
+                    self.art(track.thumbnail.as_deref(), 52.0, 12.0.into(), icons::music()),
+                    column![
+                        text(track.title.as_str()).size(16).font(style::EXTRABOLD).color(TEXTE).wrapping(text::Wrapping::None),
+                        text(track.artists.as_str()).size(13).color(GRIS).wrapping(text::Wrapping::None),
+                    ]
+                    .spacing(2)
+                    .width(Length::Fill)
+                    .clip(true),
+                ]
+                .spacing(14)
+                .align_y(Alignment::Center);
+                let mut items = column![
+                    menu_row(icons::next(), t.play_next, Message::PlayNext(track.clone())),
+                    menu_row(icons::queue(), t.queue_add, Message::Enqueue(track.clone())),
+                    menu_row(icons::playlist_add(), t.playlist_add, Message::PickPlaylist(track.clone())),
+                ]
+                .spacing(2);
+                if !track.live {
+                    items = items.push(menu_row(icons::mix(), t.mix_start, Message::StartMix(track.clone())));
+                }
+                match list {
+                    crate::List::Page(crate::Place::Favorites) => items = items.push(menu_row(icons::trash(), t.favorites_remove, Message::RemoveTrack(list.clone(), track.id.clone()))),
+                    crate::List::Page(crate::Place::Playlist(_)) => items = items.push(menu_row(icons::trash(), t.playlist_remove_track, Message::RemoveTrack(list.clone(), track.id.clone()))),
+                    _ => {}
+                }
+                column![head, items].spacing(14).into()
+            }
+            Sheet::PlaylistMenu { id, confirm } => {
+                let Some(playlist) = self.library.playlist(id) else { return space().into() };
+                let head = row![
+                    self.mosaic(&playlist.items, 52.0, 12.0, icons::music()),
+                    column![
+                        text(playlist.name.as_str()).size(16).font(style::EXTRABOLD).color(TEXTE).wrapping(text::Wrapping::None),
+                        text(t.count(playlist.items.len())).size(13).color(GRIS),
+                    ]
+                    .spacing(2)
+                    .width(Length::Fill)
+                    .clip(true),
+                ]
+                .spacing(14)
+                .align_y(Alignment::Center);
+                let delete = button(
+                    row![icon(icons::trash(), 22.0, style::ROUX_CLAIR), text(if *confirm { t.confirm_again } else { t.playlist_delete }).size(15).font(style::BOLD).color(style::ROUX_CLAIR)]
+                        .spacing(16)
+                        .align_y(Alignment::Center),
+                )
+                .on_press(Message::DeletePlaylist(id.clone()))
+                .padding([12, 14])
+                .width(Length::Fill)
+                .style(style::item(false, 14.0));
+                let items = column![
+                    menu_row(icons::pencil(), t.playlist_rename, Message::Rename(id.clone())),
+                    menu_row(icons::pin(), if playlist.pinned { t.playlist_unpin } else { t.playlist_pin }, Message::Pin(id.clone())),
+                    delete,
+                ]
+                .spacing(2);
+                column![head, items].spacing(14).into()
+            }
+            Sheet::Rename { name, .. } => {
+                let field = text_input(t.playlist_name, name).id(NAME).on_input(Message::RenameText).on_submit(Message::ConfirmRename).size(16).padding([12, 16]).style(style::field);
+                let ok = button(text(t.playlist_rename).size(14).font(style::EXTRABOLD))
+                    .on_press_maybe((!name.trim().is_empty()).then_some(Message::ConfirmRename))
+                    .padding([10, 22])
+                    .style(style::pill);
+                let cancel = button(text(t.cancel).size(14).font(style::BOLD)).on_press(Message::CloseSheet).padding([10, 18]).style(style::capsule(false));
+                column![
+                    row![icon(icons::pencil(), 22.0, style::ROUX_CLAIR), text(t.playlist_rename).size(20).font(style::EXTRABOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center),
+                    field,
+                    row![space::horizontal(), cancel, ok].spacing(10)
+                ]
+                .spacing(18)
+                .into()
+            }
         };
         let card = container(content).width(420).max_height(560).padding(22).style(|_| container::Style {
             background: Some(Background::Color(Color::from_rgba8(0x1F, 0x1B, 0x18, 0.97))),
@@ -149,6 +224,16 @@ impl App {
             .style(style::item(false, 14.0))
             .into()
     }
+}
+
+/// A line of a menu: its symbol and what it does.
+fn menu_row(handle: iced::widget::svg::Handle, label: &str, on_press: Message) -> Element<'_, Message> {
+    button(row![icon(handle, 22.0, TEXTE), text(label).size(15).font(style::BOLD).color(TEXTE)].spacing(16).align_y(Alignment::Center))
+        .on_press(on_press)
+        .padding([12, 14])
+        .width(Length::Fill)
+        .style(style::item(false, 14.0))
+        .into()
 }
 
 fn heading(label: &str) -> Element<'_, Message> {

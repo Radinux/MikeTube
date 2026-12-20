@@ -164,7 +164,7 @@ impl App {
             (None, _) => empty_cat(t.pick, t.queue_empty),
             (Some(now), Panel::Lyrics) => self.lyrics_view(now),
             (Some(_), Panel::Queue) => {
-                let rows = self.queue.iter().enumerate().map(|(i, track)| self.track_row(track, self.index == Some(i), Message::Jump(i)));
+                let rows = self.queue.iter().enumerate().map(|(i, track)| self.track_row(track, self.index == Some(i), Message::Jump(i), None));
                 scrollable(column(rows).spacing(2).padding([12, 14])).style(style::scrollbar).height(Length::Fill).into()
             }
             (Some(now), Panel::About) => {

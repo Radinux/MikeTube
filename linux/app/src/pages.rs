@@ -142,14 +142,15 @@ impl App {
             empty_cat(if self.searched { t.no_results } else { t.pick }, if self.searched { "" } else { t.empty })
         } else {
             let playing_id = self.current().map(|c| c.id.as_str());
-            let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(track, playing_id == Some(track.id.as_str()), Message::Play(List::Results, i)));
+            let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(track, playing_id == Some(track.id.as_str()), Message::Play(List::Results, i), Some(Message::TrackMenu(List::Results, i))));
             scrollable(column(rows).spacing(2).padding([10, 14])).style(style::scrollbar).height(Length::Fill).into()
         };
         container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(24.0)).style(style::glass(24.0)).into()
     }
 
     /// A song in a list: cover, title, artist · album, duration.
-    pub fn track_row<'a>(&'a self, track: &'a Track, playing: bool, on_press: Message) -> Element<'a, Message> {
+    /// `menu`: the song's menu (the ⋮ button, or a right click).
+    pub fn track_row<'a>(&'a self, track: &'a Track, playing: bool, on_press: Message, menu: Option<Message>) -> Element<'a, Message> {
         let subtitle = match &track.album {
             Some(album) => format!("{} · {}", track.artists, album),
             None => track.artists.clone(),
@@ -168,10 +169,16 @@ impl App {
             .width(Length::Fill)
             .clip(true),
             text(track.duration.map(|d| clock(d as f64)).unwrap_or_default()).size(13).color(GRIS),
-            Space::new().width(4),
         ]
         .spacing(14)
         .align_y(Alignment::Center);
-        button(line).on_press(on_press).padding([7, 10]).width(Length::Fill).style(style::row(playing)).into()
+        let row_button = button(line).on_press(on_press).padding([7, 10]).width(Length::Fill).style(style::row(playing));
+        match menu {
+            Some(menu) => {
+                let dots = crate::widgets::symbol(icons::more(), 36.0, 20.0, GRIS, Some(menu.clone()));
+                iced::widget::mouse_area(row![row_button, dots].spacing(2).align_y(Alignment::Center)).on_right_press(menu).into()
+            }
+            None => row![row_button, Space::new().width(4)].into(),
+        }
     }
 }

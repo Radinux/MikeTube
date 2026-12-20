@@ -11,7 +11,7 @@ use miketune_core::{Track, music::sized};
 
 use crate::style::{self, GRIS, TEXTE};
 use crate::widgets::{empty_cat, icon, symbol};
-use crate::{App, List, Message, Place, i18n, icons};
+use crate::{App, List, Message, Place, Shown, i18n, icons};
 
 /// The cards of the shelves.
 const CARD: f32 = 140.0;
@@ -173,7 +173,7 @@ impl App {
             page = page.push(shelf("recent", t.recent, None, cards));
         }
         let n = self.library_count();
-        page = page.push(shelf("library", t.your_library, Some(Message::Go(Place::Library)), self.library_cards(|i| self.fade("library", n, i))));
+        page = page.push(shelf("library", t.your_library, Some(Message::Go(Place::Library)), self.library_cards(|i| self.fade("library", n, i), Shown::All)));
         if !library.favorites.is_empty() {
             let n = library.favorites.len();
             let cards = library.favorites.iter().enumerate().map(|(i, t)| {
@@ -266,10 +266,12 @@ impl App {
     }
 
     /// New playlist, favorites, your playlists, saved albums and artists (`fade`: the opacity of card `i`).
-    fn library_cards(&self, fade: impl Fn(usize) -> f32) -> Vec<Element<'_, Message>> {
+    fn library_cards(&self, fade: impl Fn(usize) -> f32, shown: Shown) -> Vec<Element<'_, Message>> {
         let t = i18n::texts();
         let library = &self.library;
         let mut cards = Vec::with_capacity(self.library_count());
+        let all = shown == Shown::All;
+        if all || shown == Shown::Playlists {
         let o = fade(0);
         cards.push(self.card(self.art_faded(None, CARD, 12.0.into(), icons::plus(), o), t.new_playlist, String::new(), false, false, o, Message::NewPlaylist(None)));
         let favorite_art = library.favorites.iter().find(|f| !f.live).and_then(|f| f.thumbnail.as_deref());
@@ -290,14 +292,17 @@ impl App {
             let lit = self.playing_from(&List::Page(place.clone()));
             cards.push(self.card(self.mosaic_faded(&playlist.items, CARD, 12.0, icons::music(), o), &playlist.name, t.count(playlist.items.len()), lit, false, o, Message::Go(place)));
         }
-        for album in &library.albums {
+        }
+        let albums = if all || shown == Shown::Albums { library.albums.as_slice() } else { &[] };
+        let artists = if all || shown == Shown::Artists { library.artists.as_slice() } else { &[] };
+        for album in albums {
             let o = fade(cards.len());
             let url = album.thumbnail.as_deref().map(card_size);
             let art = self.art_faded(url.as_deref(), CARD, 12.0.into(), icons::album(), o);
             let on_press = album.id.clone().map(|id| Message::Go(Place::Album(id))).unwrap_or(Message::Go(Place::Library));
             cards.push(self.card(art, &album.title, album.artist.clone(), false, false, o, on_press));
         }
-        for artist in &library.artists {
+        for artist in artists {
             let o = fade(cards.len());
             let art = self.art_faded(artist.avatar.as_deref(), CARD, (CARD / 2.0).into(), icons::person(), o);
             let on_press = artist.id.clone().map(|id| Message::Go(Place::Artist(id))).unwrap_or(Message::Go(Place::Library));
@@ -311,7 +316,7 @@ impl App {
         let t = i18n::texts();
         let columns = (((self.page_width() - 40.0) + 14.0) / (CARD + 12.0 + 14.0)).floor().max(1.0) as usize;
         let mut grid = Column::new().spacing(14).padding([0, 14]);
-        let mut cards = self.library_cards(|_| 1.0).into_iter().peekable();
+        let mut cards = self.library_cards(|_| 1.0, self.shown).into_iter().peekable();
         while cards.peek().is_some() {
             let mut line = row![].spacing(14);
             for card in cards.by_ref().take(columns) {
@@ -320,6 +325,12 @@ impl App {
             grid = grid.push(line);
         }
         let title = container(text(t.your_library).size(30).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]);
+        let chip = |shown: Shown, label: &'static str| {
+            let on = self.shown == shown;
+            button(text(label).size(14).font(if on { style::EXTRABOLD } else { style::BOLD })).on_press(Message::Show(shown)).padding([8, 18]).style(style::capsule(on))
+        };
+        let chips = row![chip(Shown::All, t.all), chip(Shown::Playlists, t.playlists), chip(Shown::Albums, t.albums), chip(Shown::Artists, t.artists)].spacing(8).padding([0, 20]);
+        let title = column![title, chips].spacing(14);
         panel(scrollable(column![title, grid].spacing(18).padding(Padding { top: 24.0, bottom: 28.0, ..Padding::ZERO })).style(style::scrollbar).height(Length::Fill).into())
     }
 
@@ -363,12 +374,27 @@ impl App {
             .padding([10, 20])
             .style(style::pill);
         let shuffle = symbol(icons::shuffle(), 44.0, 24.0, TEXTE, (!tracks.is_empty()).then(|| Message::ShuffleAll(list.clone())));
+        let mut actions = row![play_all, shuffle].spacing(10).align_y(Alignment::Center);
+        match place {
+            Place::Playlist(id) => actions = actions.push(symbol(icons::more(), 44.0, 22.0, TEXTE, Some(Message::PlaylistMenu(id.clone())))),
+            Place::Album(id) | Place::Artist(id) if self.collections.get(id).is_some_and(|c| c.is_ok()) => {
+                let saved = library.has_album(id) || library.has_artist(id);
+                let label = row![
+                    icon(if saved { icons::bookmark_filled() } else { icons::bookmark() }, 18.0, if saved { style::ROUX_CLAIR } else { TEXTE }),
+                    text(if saved { t.saved } else { t.save }).size(14).font(style::BOLD)
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center);
+                actions = actions.push(button(label).on_press(Message::SaveCollection(id.clone())).padding([10, 18]).style(style::capsule(saved)));
+            }
+            _ => {}
+        }
         let mut about = column![
             text(kind).size(13).font(style::EXTRABOLD).color(GRIS),
             text(title).size(30).font(style::EXTRABOLD).color(if self.playing_from(&list) { style::ROUX_CLAIR } else { TEXTE }),
             text(subtitle).size(14).color(GRIS),
             Space::new().height(8),
-            row![play_all, shuffle].spacing(10).align_y(Alignment::Center),
+            actions,
         ]
         .spacing(4);
         if round {
@@ -381,7 +407,7 @@ impl App {
         } else {
             let playing_id = self.current().map(|c| c.id.as_str());
             let here = self.from.as_ref() == Some(&list);
-            column(tracks.iter().enumerate().map(|(i, track)| self.track_row(track, here && playing_id == Some(track.id.as_str()), Message::Play(list.clone(), i))))
+            column(tracks.iter().enumerate().map(|(i, track)| self.track_row(track, here && playing_id == Some(track.id.as_str()), Message::Play(list.clone(), i), Some(Message::TrackMenu(list.clone(), i)))))
                 .spacing(2)
                 .padding(Padding { top: 0.0, right: 14.0, bottom: 20.0, left: 14.0 })
                 .into()

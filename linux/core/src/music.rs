@@ -80,6 +80,9 @@ pub struct Collection {
     pub subtitle: String,
     pub cover: Option<String>,
     pub tracks: Vec<Track>,
+    /// An album's playlist (`OLAK5uy_…`) and first artist, to save it in the library.
+    pub playlist_id: Option<String>,
+    pub artist_id: Option<String>,
 }
 
 /// An audio stream: its URL and its size in bytes (the server only answers bounded byte ranges).
@@ -191,7 +194,8 @@ impl Music {
             })
             .collect();
         let artists = album.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
-        Ok(Collection { title: album.name, subtitle: artists, cover: cover.as_deref().map(large), tracks })
+        let artist_id = album.artist_id.clone().or_else(|| album.artists.iter().find_map(|a| a.id.clone()));
+        Ok(Collection { title: album.name, subtitle: artists, cover: cover.as_deref().map(large), tracks, playlist_id: album.playlist_id, artist_id })
     }
 
     /// An artist: their name, picture and best songs.
@@ -199,7 +203,7 @@ impl Music {
         let artist = self.rp.query().music_artist(id, false).await.map_err(|e| e.to_string())?;
         let cover = artist.header_image.iter().max_by_key(|t| t.width).map(|t| t.url.clone());
         let tracks = artist.tracks.into_iter().map(Track::from).collect();
-        Ok(Collection { title: artist.name, subtitle: String::new(), cover, tracks })
+        Ok(Collection { title: artist.name, subtitle: String::new(), cover, tracks, playlist_id: None, artist_id: None })
     }
 
     /// Search suggestions while typing: the completed searches YouTube Music proposes.

@@ -86,6 +86,11 @@ pub enum List {
 pub enum Sheet {
     NewPlaylist { name: String, add: Option<Track> },
     AddTo(Track),
+    /// A song's menu (`list`: where it is, to take it out of a playlist or the favorites).
+    Track { track: Track, list: List },
+    /// A playlist's options (`confirm`: "Delete" clicked once).
+    PlaylistMenu { id: String, confirm: bool },
+    Rename { id: String, name: String },
     Finder(Finder),
 }
 
@@ -108,6 +113,16 @@ pub enum Panel {
     Lyrics,
     Queue,
     About,
+}
+
+/// What the library page shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Shown {
+    #[default]
+    All,
+    Playlists,
+    Albums,
+    Artists,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -192,6 +207,8 @@ struct App {
     mpris: Option<mpris::Link>,
     /// The YouTube account ([`account`]).
     account: account::Account,
+    /// The library page's filter.
+    shown: Shown,
 }
 
 #[derive(Debug, Clone)]
@@ -228,6 +245,25 @@ enum Message {
     /// Adds the song of the window to this playlist.
     AddTo(String),
     CloseSheet,
+    /// The menu of a song of a list.
+    TrackMenu(List, usize),
+    PlayNext(Track),
+    Enqueue(Track),
+    /// Opens the "add to a playlist" window for that song.
+    PickPlaylist(Track),
+    StartMix(Track),
+    /// Takes the song out of the favorites or the playlist (the list it's in).
+    RemoveTrack(List, String),
+    PlaylistMenu(String),
+    Rename(String),
+    RenameText(String),
+    ConfirmRename,
+    Pin(String),
+    DeletePlaylist(String),
+    /// Saves the open album or artist in the library, or takes it out (its id).
+    SaveCollection(String),
+    /// The library page's filter.
+    Show(Shown),
     Mosaic(String, Option<Vec<u8>>),
     Lyrics(String, Option<Lyrics>),
     /// A lyrics line was clicked: there, in ms.
@@ -315,6 +351,7 @@ impl App {
             maximized: false,
             mpris: None,
             account: account::Account::default(),
+            shown: Shown::All,
         };
         if let Some(player) = &app.player {
             player.set_volume(app.volume as f64);
@@ -488,10 +525,113 @@ impl App {
             }
             Message::AddToPlaylist => {
                 if let Some(track) = self.current().cloned() {
-                    self.sheet = Some(Sheet::AddTo(track));
-                    let urls = self.library.playlists.iter().flat_map(|p| home::thumbs(&p.items)).map(str::to_string).collect();
-                    return self.fetch(urls);
+                    return self.update(Message::PickPlaylist(track));
                 }
+            }
+            Message::PickPlaylist(track) => {
+                self.sheet = Some(Sheet::AddTo(track));
+                let urls = self.library.playlists.iter().flat_map(|p| home::thumbs(&p.items)).map(str::to_string).collect();
+                return self.fetch(urls);
+            }
+            Message::TrackMenu(list, i) => {
+                if let Some(track) = self.tracks_of(&list).and_then(|t| t.get(i)).cloned() {
+                    self.sheet = Some(Sheet::Track { track, list });
+                }
+            }
+            Message::PlayNext(track) => {
+                self.sheet = None;
+                match self.index {
+                    Some(i) => self.queue.insert(i + 1, track),
+                    None => {
+                        self.queue = vec![track];
+                        self.from = None;
+                        return self.start(0);
+                    }
+                }
+            }
+            Message::Enqueue(track) => {
+                self.sheet = None;
+                self.queue.push(track);
+                if self.index.is_none() {
+                    self.from = None;
+                    return self.start(self.queue.len() - 1);
+                }
+            }
+            Message::StartMix(track) => {
+                self.sheet = None;
+                return self.radio(track);
+            }
+            Message::RemoveTrack(list, id) => {
+                self.sheet = None;
+                match &list {
+                    List::Page(Place::Favorites) => {
+                        if let Some(track) = self.library.favorites.iter().find(|t| t.id == id).cloned() {
+                            self.library.toggle_favorite(&track);
+                        }
+                    }
+                    List::Page(Place::Playlist(playlist)) => {
+                        self.library.remove_from_playlist(playlist, &id);
+                    }
+                    _ => {}
+                }
+                return self.library_images();
+            }
+            Message::Show(shown) => self.shown = shown,
+            Message::PlaylistMenu(id) => self.sheet = Some(Sheet::PlaylistMenu { id, confirm: false }),
+            Message::Rename(id) => {
+                let name = self.library.playlist(&id).map(|p| p.name.clone()).unwrap_or_default();
+                self.sheet = Some(Sheet::Rename { id, name });
+                return Task::batch([iced::widget::operation::focus(sheet::NAME), iced::widget::operation::move_cursor_to_end(sheet::NAME)]);
+            }
+            Message::RenameText(text) => {
+                if let Some(Sheet::Rename { name, .. }) = &mut self.sheet {
+                    *name = text;
+                }
+            }
+            Message::ConfirmRename => {
+                if let Some(Sheet::Rename { id, name }) = self.sheet.take() {
+                    if name.trim().is_empty() {
+                        self.sheet = Some(Sheet::Rename { id, name });
+                    } else {
+                        self.library.rename_playlist(&id, &name);
+                    }
+                }
+            }
+            Message::Pin(id) => {
+                self.sheet = None;
+                self.library.toggle_pin(&id);
+            }
+            Message::DeletePlaylist(id) => match &mut self.sheet {
+                Some(Sheet::PlaylistMenu { confirm, .. }) if !*confirm => *confirm = true,
+                _ => {
+                    self.sheet = None;
+                    self.library.delete_playlist(&id);
+                    if self.place == Place::Playlist(id) {
+                        return self.update(Message::Go(Place::Library));
+                    }
+                }
+            },
+            Message::SaveCollection(id) => {
+                let Some(Ok(c)) = self.collections.get(&id) else { return Task::none() };
+                if id.starts_with("UC") {
+                    let artist = miketune_core::Artist { name: c.title.clone(), avatar: c.cover.clone(), id: Some(id) };
+                    self.library.toggle_artist(artist);
+                } else {
+                    let url = match &c.playlist_id {
+                        Some(list) => format!("https://www.youtube.com/playlist?list={list}"),
+                        None => format!("https://music.youtube.com/browse/{id}"),
+                    };
+                    let album = miketune_core::Album {
+                        title: c.title.clone(),
+                        artist: c.subtitle.clone(),
+                        thumbnail: c.cover.clone(),
+                        id: Some(id),
+                        url,
+                        artist_id: c.artist_id.clone(),
+                    };
+                    self.library.toggle_album(album);
+                }
+                return self.library_images();
             }
             Message::PlaylistName(text) => {
                 if let Some(Sheet::NewPlaylist { name, .. }) = &mut self.sheet {
