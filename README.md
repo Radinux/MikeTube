@@ -71,13 +71,18 @@ window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`)
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) (with Node.js), which keeps up with YouTube's player changes. First
 step: search, playing from the results, and the player bar, in frosted glass over the blurred cover.
 
+Two ways to install it, both under the id `app.mikeneko.MikeTune`:
+
 ```sh
 cd linux
-python3 -m venv target/tools/ytdlp && target/tools/ytdlp/bin/pip install "yt-dlp[default]"   # or a yt-dlp in the PATH
-cargo run -p miketune
+./install.sh          # native: builds it, gives it its own yt-dlp, adds MikeTune to the app menu
+flatpak-builder --user --install --force-clean --state-dir=target/flatpak/state \
+    target/flatpak/build flatpak/app.mikeneko.MikeTune.yml     # Flatpak: yt-dlp and Node.js bundled
 ```
 
-Needs GStreamer (`gstreamer`, `gst-plugins-good`, `gst-plugins-base`, `gst-libav`) and Node.js.
+The native build needs GStreamer (`gstreamer`, `gst-plugins-good`, `gst-plugins-base`, `gst-libav`), Python 3 and
+Node.js. For development, `cargo run -p miketune` uses a yt-dlp installed in `linux/target/tools/ytdlp`
+(`python3 -m venv target/tools/ytdlp && target/tools/ytdlp/bin/pip install "yt-dlp[default]"`).
 
 ### MikeTune for Linux, Compose prototype (paused)
 

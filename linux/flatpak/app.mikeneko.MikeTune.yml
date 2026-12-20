@@ -1,0 +1,57 @@
+# MikeTune for Linux as a Flatpak (local build):
+#   cd linux && flatpak-builder --user --install --force-clean --state-dir=target/flatpak/state \
+#       target/flatpak/build flatpak/app.mikeneko.MikeTune.yml
+id: app.mikeneko.MikeTune
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node24
+command: miketune
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --socket=pulseaudio
+  # yt-dlp (stream addresses) and Node.js (which runs YouTube's player script for it) are bundled
+  - --env=MIKETUNE_YTDLP=/app/bin/yt-dlp
+  - --env=PATH=/app/bin:/app/node/bin:/usr/bin
+modules:
+  - name: node
+    buildsystem: simple
+    build-commands:
+      - /usr/lib/sdk/node24/install.sh
+
+  # The self-contained yt-dlp (a Python zip app; Python is in the runtime), with its JavaScript solver
+  - name: yt-dlp
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 yt-dlp /app/bin/yt-dlp
+    sources:
+      - type: file
+        url: https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp
+        sha256: 64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf
+
+  - name: miketune
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      # Local build: cargo fetches the crates (Flathub would need them listed as sources instead)
+      build-args:
+        - --share=network
+      env:
+        CARGO_HOME: /run/build/miketune/cargo
+    build-commands:
+      - cargo build --release -p miketune
+      - install -Dm755 target/release/miketune /app/bin/miketune
+      - install -Dm644 app/assets/miketune.png /app/share/icons/hicolor/512x512/apps/app.mikeneko.MikeTune.png
+      - install -Dm644 flatpak/app.mikeneko.MikeTune.desktop /app/share/applications/app.mikeneko.MikeTune.desktop
+      - install -Dm644 flatpak/app.mikeneko.MikeTune.metainfo.xml /app/share/metainfo/app.mikeneko.MikeTune.metainfo.xml
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - target

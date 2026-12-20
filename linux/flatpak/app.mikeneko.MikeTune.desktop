@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MikeTune
+Comment=Music from YouTube Music
+Exec=miketune
+Icon=app.mikeneko.MikeTune
+Categories=Audio;Music;Player;AudioVideo;
+StartupWMClass=app.mikeneko.MikeTune
+Terminal=false

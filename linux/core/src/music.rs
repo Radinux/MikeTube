@@ -53,11 +53,15 @@ pub struct Stream {
     pub available_at: Option<u64>,
 }
 
-/// The yt-dlp to run: `$MIKETUNE_YTDLP`, else (development builds) the one installed in
-/// `linux/target/tools/ytdlp`, else the one in the PATH.
+/// The yt-dlp to run: `$MIKETUNE_YTDLP`, else the app's own copy (`<data>/yt-dlp`, set up by
+/// `linux/install.sh`), else (development builds) the one in `linux/target/tools/ytdlp`, else the PATH's.
 fn ytdlp() -> std::ffi::OsString {
     if let Some(path) = std::env::var_os("MIKETUNE_YTDLP") {
         return path;
+    }
+    let own = crate::data_dir().join("yt-dlp/bin/yt-dlp");
+    if own.exists() {
+        return own.into_os_string();
     }
     if cfg!(debug_assertions) {
         let dev = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/tools/ytdlp/bin/yt-dlp");

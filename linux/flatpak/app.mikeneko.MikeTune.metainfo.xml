@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.mikeneko.MikeTune</id>
+  <name>MikeTune</name>
+  <summary>Music from YouTube Music</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="app.mikeneko">
+    <name>Mikeneko</name>
+  </developer>
+  <description>
+    <p>MikeTune for Linux: search YouTube Music and listen, in a native window drawn with Vulkan.</p>
+  </description>
+  <url type="homepage">https://github.com/Radinux/MikeTune</url>
+  <launchable type="desktop-id">app.mikeneko.MikeTune.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-20"/>
+  </releases>
+</component>

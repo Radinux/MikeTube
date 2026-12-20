@@ -20,7 +20,13 @@ fn main() -> iced::Result {
         .title("MikeTune")
         .subscription(App::subscription)
         .theme(|_: &App| Theme::Dark)
-        .window_size(Size::new(1120.0, 740.0))
+        .window(iced::window::Settings {
+            size: Size::new(1120.0, 740.0),
+            min_size: Some(Size::new(720.0, 480.0)),
+            // The Wayland app id: the desktop matches it with app.mikeneko.MikeTune.desktop (name, icon in the dock)
+            platform_specific: iced::window::settings::PlatformSpecific { application_id: "app.mikeneko.MikeTune".into(), ..Default::default() },
+            ..iced::window::Settings::default()
+        })
         .antialiasing(true)
         .run()
 }

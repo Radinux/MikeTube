@@ -1955,5 +1955,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Look**: iced has no backdrop blur. The playing song's cover is shrunk to 96 px and blurred on the CPU
   (`backdrop.rs`), stretched under a dark veil; panels are translucent white with a light edge (`style::glass`).
   Liquid glass (shader) comes later.
+- **Install**: one id everywhere, `app.mikeneko.MikeTune` (Wayland app id set in `main.rs`, desktop file, icon).
+  Native: `linux/install.sh` (binary in `~/.local/share/miketune-rs/bin`, its own yt-dlp venv in
+  `~/.local/share/miketune-rs/yt-dlp`, upgraded at each install; removes the Compose prototype's menu entries).
+  Flatpak: `linux/flatpak/app.mikeneko.MikeTune.yml` on Freedesktop 26.08 (its GStreamer has opus, matroska,
+  isomp4, libav, pipewire, pulse), Node from the node24 extension copied in `/app/node`, yt-dlp's self-contained
+  zip app (includes `yt_dlp_ejs`, the JS solver; bump its URL + sha256 when YouTube breaks it); cargo builds with
+  network allowed (local only; Flathub would need flatpak-cargo-generator sources).
 - Checks without the UI: `cargo run -p miketune-core --example probe -- "query"`, `--example play_probe` (plays
   muted, prints the position, seeks).
