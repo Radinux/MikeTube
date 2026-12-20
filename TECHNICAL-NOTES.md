@@ -1973,6 +1973,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   top of the Search page (field id `search`, Ctrl+F). Typing moves to the Search page (focus + cursor to the end
   by id) and asks `Music::suggestions` (rustypipe `music_search_suggestion`) for each keystroke; an answer for an
   older text is dropped.
+- **Lyrics** (`core/src/lyrics.rs` = `Lyrics.kt` + `YTMusicLyrics.kt`, without Genius/translation/romaji/offset
+  yet): `next` → the `MPLYt…` browse id → `browse` with `ANDROID_MUSIC` (`timedLyricsData`), else `WEB_REMIX`
+  (`musicDescriptionShelfRenderer`). Raw InnerTube calls live in `core/src/innertube.rs` (same client versions as
+  Android; `hl`/`gl` from `$LANG`). The panel (`player.rs`, `lyrics_view`) puts half-panel margins above and
+  below the lines, so `snap_to(i / count)` centers line i; `follow_lyrics` runs on each tick (100 ms while the
+  lyrics show) and only scrolls when the line changes.
 - **Playlist mosaics** (`app/src/mosaic.rs`): key = the 4 first distinct thumbnail URLs joined by `\n`; file =
   FNV-1a of the key (stable across Rust versions) in `$XDG_CACHE_HOME/miketune-rs/mosaics`. `playlist_mosaics`
   looks each key up once (`mosaics_asked`); missing → `to_compose`, its 4 pictures fetched, composed off the UI

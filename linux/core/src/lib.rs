@@ -3,12 +3,15 @@
 //! No UI here, so the same code can later serve other front ends.
 
 pub mod foryou;
+pub mod innertube;
 pub mod library;
+pub mod lyrics;
 pub mod music;
 pub mod player;
 pub mod recognize;
 
 pub use library::{Album, Artist, Library, Playlist};
+pub use lyrics::{LyricLine, Lyrics};
 pub use music::{Collection, Music, Stream, Track};
 pub use player::{Player, PlayerEvent};
 pub use recognize::{Heard, Recognized};

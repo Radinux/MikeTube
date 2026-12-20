@@ -116,7 +116,7 @@ fn ytdlp() -> std::ffi::OsString {
 #[derive(Clone)]
 pub struct Music {
     rp: RustyPipe,
-    http: reqwest::Client,
+    pub(crate) http: reqwest::Client,
 }
 
 impl Music {

@@ -24,7 +24,7 @@ use std::time::Duration;
 use iced::widget::{column, container, image, row, space, stack};
 use iced::{Element, Length, Size, Subscription, Task, Theme};
 use miketune_core::foryou::{self, Suggestions};
-use miketune_core::{Collection, Heard, Library, Music, Player, PlayerEvent, Recognized, Stream, Track};
+use miketune_core::{Collection, Heard, Library, Lyrics, Music, Player, PlayerEvent, Recognized, Stream, Track};
 
 use style::TEXTE;
 
@@ -153,6 +153,11 @@ struct App {
     /// The playlists' mosaics made into one picture, by their 4 pictures ([`mosaic::key`]); `mosaics_asked`: looked
     /// for already; `to_compose`: not on disk, made once their 4 pictures are here.
     mosaics: HashMap<String, image::Handle>,
+    /// Lyrics by song id (`None`: none found); `lyrics_asked`: on the way or done; `lyric_line`: the synced line
+    /// the lyrics panel was last scrolled to.
+    lyrics: HashMap<String, Option<Lyrics>>,
+    lyrics_asked: HashSet<String>,
+    lyric_line: Option<usize>,
     mosaics_asked: HashSet<String>,
     to_compose: HashMap<String, Vec<String>>,
     /// The pictures asked for (not twice).
@@ -221,6 +226,9 @@ enum Message {
     AddTo(String),
     CloseSheet,
     Mosaic(String, Option<Vec<u8>>),
+    Lyrics(String, Option<Lyrics>),
+    /// A lyrics line was clicked: there, in ms.
+    SeekLine(u64),
     Recognize,
     Heard(Heard),
     Matched(Recognized, Result<Option<Track>, String>),
@@ -278,6 +286,9 @@ impl App {
             unmuted: 0.8,
             thumbnails: HashMap::new(),
             mosaics: HashMap::new(),
+            lyrics: HashMap::new(),
+            lyrics_asked: HashSet::new(),
+            lyric_line: None,
             mosaics_asked: HashSet::new(),
             to_compose: HashMap::new(),
             requested: HashSet::new(),
@@ -425,6 +436,15 @@ impl App {
             Message::Thumbnail(url, Ok(bytes)) => {
                 self.thumbnails.insert(url, image::Handle::from_bytes(bytes));
                 return self.compose_mosaics();
+            }
+            Message::Lyrics(id, lyrics) => {
+                self.lyrics.insert(id, lyrics.filter(|l| !l.is_empty()));
+                self.lyric_line = None;
+                return self.follow_lyrics();
+            }
+            Message::SeekLine(ms) => {
+                self.seek_to(ms as f64 / 1000.0);
+                return self.follow_lyrics();
             }
             Message::Mosaic(key, Some(bytes)) => {
                 self.mosaics.insert(key, image::Handle::from_bytes(bytes));
@@ -601,9 +621,15 @@ impl App {
                     self.panel = panel;
                 }
                 self.player_open = true;
+                self.lyric_line = None;
+                return self.follow_lyrics();
             }
             Message::ClosePlayer => self.player_open = false,
-            Message::Panel(panel) => self.panel = panel,
+            Message::Panel(panel) => {
+                self.panel = panel;
+                self.lyric_line = None;
+                return self.follow_lyrics();
+            }
             Message::Shuffle => self.shuffle = !self.shuffle,
             Message::Repeat => {
                 self.repeat = match self.repeat {
@@ -715,6 +741,7 @@ impl App {
                         repeat: self.repeat,
                     });
                 }
+                let follow = self.follow_lyrics();
                 for event in events {
                     match event {
                         PlayerEvent::Ended => return self.advance(true),
@@ -724,9 +751,30 @@ impl App {
                         }
                     }
                 }
+                return follow;
             }
         }
         Task::none()
+    }
+
+    /// Keeps the playing lyrics line in the middle of the lyrics panel (when it changes).
+    fn follow_lyrics(&mut self) -> Task<Message> {
+        if !self.player_open || self.panel != Panel::Lyrics {
+            self.lyric_line = None;
+            return Task::none();
+        }
+        let Some(Some(lyrics)) = self.current().and_then(|t| self.lyrics.get(&t.id)) else { return Task::none() };
+        if lyrics.synced.is_empty() {
+            return Task::none();
+        }
+        let line = lyrics.line_at((self.position * 1000.0) as u64);
+        if line == self.lyric_line {
+            return Task::none();
+        }
+        self.lyric_line = line;
+        // The lines sit between two blank margins of half a panel: the place of line i is about i / count
+        let y = line.map_or(0.0, |i| i as f32 / lyrics.synced.len().max(1) as f32);
+        iced::widget::operation::snap_to(player::LYRICS, iced::widget::scrollable::RelativeOffset { x: 0.0, y })
     }
 
     fn seek_to(&mut self, at: f64) {
@@ -750,6 +798,13 @@ impl App {
             player.stop();
         }
         let request = self.request;
+        self.lyric_line = None;
+        let lyrics = if self.lyrics_asked.insert(track.id.clone()) {
+            let (music, song, id) = (music.clone(), track.clone(), track.id.clone());
+            Task::perform(async move { music.lyrics(&song).await }, move |l| Message::Lyrics(id.clone(), l))
+        } else {
+            Task::none()
+        };
         let id = track.id.clone();
         let stream_music = music.clone();
         let stream = Task::perform(async move { stream_music.stream(&id).await }, move |r| Message::Stream(request, r));
@@ -757,7 +812,7 @@ impl App {
             Some(url) => Task::perform(async move { music.image(&url).await }, move |r| Message::Backdrop(request, r)),
             None => Task::none(),
         };
-        Task::batch([stream, cover])
+        Task::batch([stream, cover, lyrics])
     }
 
     /// Plays `track` then its radio.
@@ -976,7 +1031,8 @@ impl App {
 
     fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
-            iced::time::every(Duration::from_millis(250)).map(|_| Message::Tick),
+            // Faster while synced lyrics show: their line changes on time
+            iced::time::every(Duration::from_millis(if self.player_open && self.panel == Panel::Lyrics { 100 } else { 250 })).map(|_| Message::Tick),
             iced::window::events().map(|(id, event)| Message::Window(id, event)),
             iced::keyboard::listen().map(Message::Key),
             Subscription::run(mpris::events).map(Message::Mpris),

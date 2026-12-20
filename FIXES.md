@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request): lyrics in the open player, as on Android: YouTube Music's own for the
+  song first (synced line by line, from its Android client), else LRCLIB (closest length within 8 s, synced first,
+  then without "feat.", then a free search). Synced lyrics follow the song (the playing line larger and bright,
+  the sung ones dimmer, kept in the middle of the panel); a click on a line goes there. Plain text otherwise.
+  Fetched when a song starts, kept for the session.
 - [x] MikeTune for Linux (user request): playlist covers are cached. The 2×2 mosaic of the first 4 pictures is
   made once into one 480 px JPEG (`~/.cache/miketune-rs/mosaics/`), kept until those 4 pictures change; at the
   next launch it is read from disk and only each playlist's first picture is downloaded (sidebar, tiles).

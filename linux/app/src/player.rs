@@ -1,12 +1,19 @@
 //! The open player (Android's `WidePlayer`): the cover and the controls on the left, lyrics / queue / about always
 //! visible on the right, over a background that goes from the cover's color down to the night.
 
-use iced::widget::{button, column, container, image, responsive, row, scrollable, slider, space, stack, text};
+use iced::widget::{Space, button, column, container, image, responsive, row, scrollable, slider, space, stack, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector};
 
 use crate::style::{self, BRUME, GRIS, NUIT, TEXTE};
 use crate::widgets::{disc, empty_cat, icon, symbol, toggle};
+use miketune_core::Track;
+
 use crate::{App, Message, Panel, Repeat, clock, i18n, icons};
+
+/// The lyrics panel (scrolled to the playing line).
+pub const LYRICS: &str = "lyrics";
+/// The blank above the first line and below the last one: about half the panel, so any line can be in the middle.
+const LYRICS_MARGIN: f32 = 240.0;
 
 impl App {
     pub fn full_player(&self, rounded: Border) -> Element<'_, Message> {
@@ -103,6 +110,41 @@ impl App {
         left.push(transport).height(Length::Fill).align_x(Alignment::Center)
     }
 
+    /// The lyrics: synced (the playing line large and bright, the sung ones dimmer; a click goes there) or plain.
+    fn lyrics_view(&self, now: &Track) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let lyrics = match self.lyrics.get(&now.id) {
+            None => return container(text(t.lyrics_loading).size(15).color(GRIS)).center(Length::Fill).into(),
+            Some(None) => return empty_cat(t.lyrics_none, t.lyrics_none_text),
+            Some(Some(lyrics)) => lyrics,
+        };
+        if lyrics.synced.is_empty() {
+            let body = match &lyrics.plain {
+                Some(plain) => plain.as_str(),
+                None => return empty_cat(t.instrumental, ""),
+            };
+            return scrollable(container(text(body).size(19).font(style::BOLD).color(TEXTE).line_height(1.5)).padding([24, 28]).width(Length::Fill))
+                .style(style::scrollbar)
+                .height(Length::Fill)
+                .into();
+        }
+        let playing = lyrics.line_at((self.position * 1000.0) as u64);
+        let mut lines = column![Space::new().height(LYRICS_MARGIN)].spacing(4).padding([0, 14]);
+        for (i, line) in lyrics.synced.iter().enumerate() {
+            let active = Some(i) == playing;
+            let color = match playing {
+                Some(p) if i == p => TEXTE,
+                Some(p) if i < p => style::alpha(TEXTE, 0.45),
+                _ => style::alpha(TEXTE, 0.75),
+            };
+            let words = if line.text.is_empty() { "♪" } else { line.text.as_str() };
+            let label = text(words).size(if active { 26 } else { 21 }).font(if active { style::EXTRABOLD } else { style::BOLD }).color(color).line_height(1.3);
+            lines = lines.push(button(label).on_press(Message::SeekLine(line.ms)).padding([8, 14]).width(Length::Fill).style(style::item(false, 14.0)));
+        }
+        lines = lines.push(Space::new().height(LYRICS_MARGIN));
+        scrollable(lines).id(LYRICS).style(style::scrollbar).height(Length::Fill).into()
+    }
+
     /// Lyrics, queue or about, always visible.
     fn player_right(&self) -> iced::widget::Column<'_, Message> {
         let t = i18n::texts();
@@ -120,7 +162,7 @@ impl App {
         let inner: Element<'_, Message> = match (self.current(), self.panel) {
             // Nothing playing: the cat, not an endless loading
             (None, _) => empty_cat(t.pick, t.queue_empty),
-            (Some(_), Panel::Lyrics) => empty_cat(t.lyrics_none, t.soon),
+            (Some(now), Panel::Lyrics) => self.lyrics_view(now),
             (Some(_), Panel::Queue) => {
                 let rows = self.queue.iter().enumerate().map(|(i, track)| self.track_row(track, self.index == Some(i), Message::Jump(i)));
                 scrollable(column(rows).spacing(2).padding([12, 14])).style(style::scrollbar).height(Length::Fill).into()
