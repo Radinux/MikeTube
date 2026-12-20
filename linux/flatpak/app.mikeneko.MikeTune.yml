@@ -16,6 +16,8 @@ finish-args:
   - --socket=fallback-x11
   - --device=dri
   - --socket=pulseaudio
+  # The GTK 4 theme (its colors paint the window frame)
+  - --filesystem=xdg-config/gtk-4.0:ro
   # yt-dlp (stream addresses) and Node.js (which runs YouTube's player script for it) are bundled
   - --env=MIKETUNE_YTDLP=/app/bin/yt-dlp
   - --env=PATH=/app/bin:/app/node/bin:/usr/bin

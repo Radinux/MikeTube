@@ -2,6 +2,7 @@
 //! First step: search, a queue from the results, and the player bar, in frosted glass.
 
 mod backdrop;
+mod frame;
 mod i18n;
 mod icons;
 mod style;
@@ -23,6 +24,9 @@ fn main() -> iced::Result {
         .window(iced::window::Settings {
             size: Size::new(1120.0, 740.0),
             min_size: Some(Size::new(720.0, 480.0)),
+            // The app draws its own frame in the GTK theme's colors (see frame.rs); transparent for the round corners
+            decorations: false,
+            transparent: true,
             // The Wayland app id: the desktop matches it with app.mikeneko.MikeTune.desktop (name, icon in the dock)
             platform_specific: iced::window::settings::PlatformSpecific { application_id: "app.mikeneko.MikeTune".into(), ..Default::default() },
             ..iced::window::Settings::default()
@@ -55,6 +59,10 @@ struct App {
     volume: f32,
     thumbnails: HashMap<String, image::Handle>,
     backdrop: Option<image::Handle>,
+    frame: frame::Look,
+    window: Option<iced::window::Id>,
+    focused: bool,
+    maximized: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -73,6 +81,9 @@ enum Message {
     Release,
     Volume(f32),
     Tick,
+    Frame(frame::Action),
+    Window(iced::window::Id, iced::window::Event),
+    Maximized(bool),
 }
 
 impl App {
@@ -98,6 +109,10 @@ impl App {
             volume: 0.8,
             thumbnails: HashMap::new(),
             backdrop: None,
+            frame: frame::Look::load(),
+            window: None,
+            focused: true,
+            maximized: false,
         };
         if let Some(player) = &app.player {
             player.set_volume(app.volume as f64);
@@ -111,6 +126,28 @@ impl App {
 
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
+            Message::Frame(action) => {
+                use iced::window;
+                let Some(id) = self.window else { return Task::none() };
+                return match action {
+                    frame::Action::Drag => window::drag(id),
+                    frame::Action::ToggleMaximize | frame::Action::Control(frame::Control::Maximize) => window::toggle_maximize(id),
+                    frame::Action::Menu => window::show_system_menu(id),
+                    frame::Action::Resize(direction) => window::drag_resize(id, direction),
+                    frame::Action::Control(frame::Control::Minimize) => window::minimize(id, true),
+                    frame::Action::Control(frame::Control::Close) => iced::exit(),
+                };
+            }
+            Message::Window(id, event) => {
+                self.window = Some(id);
+                match event {
+                    iced::window::Event::Focused => self.focused = true,
+                    iced::window::Event::Unfocused => self.focused = false,
+                    iced::window::Event::Resized(_) => return iced::window::is_maximized(id).map(Message::Maximized),
+                    _ => {}
+                }
+            }
+            Message::Maximized(maximized) => self.maximized = maximized,
             Message::Query(query) => self.query = query,
             Message::Search => {
                 let query = self.query.trim().to_string();
@@ -193,6 +230,9 @@ impl App {
                 }
             }
             Message::Tick => {
+                if self.frame.stale() {
+                    self.frame = frame::Look::load();
+                }
                 let Some(player) = &mut self.player else { return Task::none() };
                 let events = player.poll();
                 self.position = player.position();
@@ -255,14 +295,23 @@ impl App {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        iced::time::every(Duration::from_millis(250)).map(|_| Message::Tick)
+        Subscription::batch([
+            iced::time::every(Duration::from_millis(250)).map(|_| Message::Tick),
+            iced::window::events().map(|(id, event)| Message::Window(id, event)),
+        ])
     }
 
     fn view(&self) -> Element<'_, Message> {
+        let radius = if self.maximized { 0.0 } else { frame::RADIUS };
         let content = column![self.search_bar(), self.results_panel(), self.player_bar()].spacing(16).padding(22);
         let backdrop: Element<'_, Message> = match &self.backdrop {
-            Some(handle) => image(handle.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Cover).into(),
-            None => container(space()).width(Length::Fill).height(Length::Fill).style(|_| container::Style {
+            Some(handle) => image(handle.clone())
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .content_fit(iced::ContentFit::Cover)
+                .border_radius(iced::border::bottom(radius))
+                .into(),
+            None => container(space()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
                 background: Some(iced::Background::Gradient(
                     iced::gradient::Linear::new(iced::Radians(2.4))
                         .add_stop(0.0, iced::Color::from_rgb8(0x3A, 0x26, 0x18))
@@ -270,10 +319,20 @@ impl App {
                         .add_stop(1.0, iced::Color::from_rgb8(0x26, 0x24, 0x23))
                         .into(),
                 )),
+                border: iced::Border { radius: iced::border::bottom(radius), ..iced::Border::default() },
                 ..container::Style::default()
             }).into(),
         };
-        stack![backdrop, container(space()).width(Length::Fill).height(Length::Fill).style(style::veil), content].into()
+        let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style {
+            border: iced::Border { radius: iced::border::bottom(radius), ..iced::Border::default() },
+            ..style::veil(theme)
+        });
+        let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), stack![backdrop, veil, content]];
+        let mut layers = stack![window, self.frame.outline(self.maximized)];
+        if !self.maximized {
+            layers = layers.push(frame::edges(Message::Frame));
+        }
+        layers.into()
     }
 
     fn search_bar(&self) -> Element<'_, Message> {

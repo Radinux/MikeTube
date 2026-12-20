@@ -1955,6 +1955,14 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Look**: iced has no backdrop blur. The playing song's cover is shrunk to 96 px and blurred on the CPU
   (`backdrop.rs`), stretched under a dark veil; panels are translucent white with a light edge (`style::glass`).
   Liquid glass (shader) comes later.
+- **Window frame** (`app/src/frame.rs`): `decorations: false` + `transparent: true`; the app draws a libadwaita-like
+  header bar (47 px, 24 px round window buttons, 15 px corners, 1 px outline). Colors: `--headerbar-bg-color`,
+  `--headerbar-fg-color`, `--headerbar-backdrop-color` declared on `:root` in the user's `gtk-4.0/gtk.css`
+  (including `@media (prefers-color-scheme: …)` blocks; `var()`, `@define-color`, hex and `rgb()` resolved), else
+  libadwaita's defaults. Color scheme and `button-layout` come from the settings portal through `gdbus` (same path
+  natively and in the Flatpak, which gets `--filesystem=xdg-config/gtk-4.0:ro`). The file's mtime is checked on
+  each tick, so a theme regenerated from the wallpaper repaints the bar. No shadow: winit can't set the window
+  geometry, so a shadow margin would count as part of the window.
 - **Install**: one id everywhere, `app.mikeneko.MikeTune` (Wayland app id set in `main.rs`, desktop file, icon).
   Native: `linux/install.sh` (binary in `~/.local/share/miketune-rs/bin`, its own yt-dlp venv in
   `~/.local/share/miketune-rs/yt-dlp`, upgraded at each install; removes the Compose prototype's menu entries).

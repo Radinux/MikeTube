@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (Rust, user request): the window frame follows the GTK theme. GNOME draws no frame on
+  Wayland and winit's fallback ignores the theme, so the app draws its own header bar: libadwaita's
+  `--headerbar-*` colors (or `@define-color headerbar_*`) from `~/.config/gtk-4.0/gtk.css`, light or dark as the
+  desktop's color scheme says, the window buttons in the desktop's `button-layout`, rounded corners, a dimmed bar
+  when unfocused, drag / double-click / right-click on the bar, resize edges. Reloaded when the stylesheet changes.
+- [x] MikeTune for Linux: native install script and Flatpak, both as `app.mikeneko.MikeTune`.
 - [x] MikeTune for Linux (Rust, user report): a song stopped after ~20 s and the next one started. At the edge of
   a 512 KB downloaded range the reader gave GStreamer fewer bytes than asked, which the demuxer takes for the end
   of the file. Reads now always return the full size asked (crossing into the next range), and the last 4 ranges
