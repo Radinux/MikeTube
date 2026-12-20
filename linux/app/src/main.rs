@@ -22,6 +22,8 @@ fn main() -> iced::Result {
         .title("MikeTune")
         .subscription(App::subscription)
         .theme(|_: &App| Theme::Dark)
+        // A see-through window background: what's outside the rounded corners stays transparent
+        .style(|_: &App, _: &Theme| iced::theme::Style { background_color: iced::Color::TRANSPARENT, text_color: TEXTE })
         .window(iced::window::Settings {
             size: Size::new(1120.0, 740.0),
             min_size: Some(Size::new(720.0, 480.0)),

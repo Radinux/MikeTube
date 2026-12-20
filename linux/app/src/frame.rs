@@ -88,7 +88,10 @@ impl Look {
         let buttons = |list: &[Control]| {
             row(list.iter().map(|&c| control(c, fg, maximized, on(Action::Control(c))))).spacing(10).align_y(Alignment::Center)
         };
-        let sides = row![buttons(&self.left), space::horizontal(), buttons(&self.right)].align_y(Alignment::Center).padding([0, 11]);
+        let sides = row![buttons(&self.left), space::horizontal(), buttons(&self.right)]
+            .height(Length::Fill)
+            .align_y(Alignment::Center)
+            .padding([0, 11]);
         let title = container(text(title).size(14.7).font(Font { weight: font::Weight::Bold, ..Font::DEFAULT }).color(fg)).center(Length::Fill);
         let radius = if maximized { 0.0 } else { RADIUS };
         let bar = container(stack![title, sides].height(Length::Fill)).height(HEIGHT).width(Length::Fill).style(move |_| container::Style {
