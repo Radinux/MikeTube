@@ -4,6 +4,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (Rust, user request): Home and the library, ported from `MusicHome.kt`. Greeting, quick
+  tiles, For you (songs and mixes from the radios of your last songs and favorites), Recently played (a song plays
+  again with its radio), Your library (new playlist, favorites, playlists with their mosaic cover, saved albums and
+  artists) and Your favorites. Favorites, playlists and recently played use the Android app's file format; the
+  Compose prototype's data is copied over on first launch. Pages for favorites, a playlist, a mix, an album or an
+  artist (Play all, shuffle). The sidebar lists the playlists, its "+" makes a new one; the open player gets the
+  heart and "Add to a playlist".
 - [x] MikeTune for Linux (user report): the cover was blurry in the open player. Search results only list small
   covers; YouTube Music's image servers give any size asked in the address, so the player's cover is asked at
   1200 × 1200 (`music::large`, the Android app's `YTMusic.large` asks 544 for phones).

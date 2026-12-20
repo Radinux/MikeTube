@@ -16,6 +16,13 @@ pub struct Track {
     pub thumbnail: Option<String>,
     /// The largest cover, for the player and the blurred background.
     pub cover: Option<String>,
+    /// YouTube Music's ids, kept with the song in favorites and playlists (as the Android app does).
+    pub album_id: Option<String>,
+    pub artist_id: Option<String>,
+    /// `MUSIC_VIDEO_TYPE_ATV` for an official audio track.
+    pub music_type: Option<String>,
+    /// A live stream (a radio station saved on the phone): not playable here yet.
+    pub live: bool,
 }
 
 impl From<TrackItem> for Track {
@@ -27,7 +34,11 @@ impl From<TrackItem> for Track {
             id: item.id,
             title: item.name,
             artists,
+            album_id: item.album.as_ref().map(|a| a.id.clone()),
             album: item.album.map(|a| a.name),
+            artist_id: item.artist_id.or_else(|| item.artists.iter().find_map(|a| a.id.clone())),
+            music_type: matches!(item.track_type, rustypipe::model::TrackType::Track).then(|| "MUSIC_VIDEO_TYPE_ATV".to_string()),
+            live: false,
             duration: item.duration,
         }
     }
@@ -36,6 +47,11 @@ impl From<TrackItem> for Track {
 /// The cover in large: YouTube Music's image servers give any size asked in the address (`=w120-h120…`),
 /// the search only lists small ones. 1200 px: sharp on the open player of a large screen.
 pub fn large(url: &str) -> String {
+    sized(url, 1200)
+}
+
+/// The cover at `px` pixels (YouTube Music's image servers; other addresses stay as they are).
+pub fn sized(url: &str, px: u32) -> String {
     let google = url.contains("googleusercontent.com/") || url.contains("ggpht.com/");
     let Some(start) = url.rfind("=w").filter(|_| google) else { return url.to_string() };
     let rest = &url[start + 2..];
@@ -45,7 +61,7 @@ pub fn large(url: &str) -> String {
     if width == 0 || height == 0 {
         return url.to_string();
     }
-    format!("{}=w1200-h1200{}", &url[..start], &after[height..])
+    format!("{}=w{px}-h{px}{}", &url[..start], &after[height..])
 }
 
 /// The smallest thumbnail at least `min` pixels wide, else the largest one.
@@ -55,6 +71,15 @@ fn pick(thumbnails: &[Thumbnail], min: u32) -> Option<&Thumbnail> {
         .filter(|t| t.width >= min)
         .min_by_key(|t| t.width)
         .or_else(|| thumbnails.iter().max_by_key(|t| t.width))
+}
+
+/// A list of songs with its header: an album, an artist's best songs.
+#[derive(Debug, Clone)]
+pub struct Collection {
+    pub title: String,
+    pub subtitle: String,
+    pub cover: Option<String>,
+    pub tracks: Vec<Track>,
 }
 
 /// An audio stream: its URL and its size in bytes (the server only answers bounded byte ranges).
@@ -134,6 +159,42 @@ impl Music {
         let user_agent = info["http_headers"]["User-Agent"].as_str().unwrap_or("Mozilla/5.0").to_string();
         let available_at = info["available_at"].as_u64();
         Ok(Stream { url, size, user_agent, available_at })
+    }
+
+    /// A song's radio (YouTube Music's endless mix that starts from it), the song itself first.
+    pub async fn radio(&self, id: &str) -> Result<Vec<Track>, String> {
+        let radio = self.rp.query().music_radio_track(id).await.map_err(|e| e.to_string())?;
+        Ok(radio.items.into_iter().map(Track::from).collect())
+    }
+
+    /// An album: its name, artist, cover and songs (they get the album's cover, the list gives none).
+    pub async fn album(&self, id: &str) -> Result<Collection, String> {
+        let album = self.rp.query().music_album(id).await.map_err(|e| e.to_string())?;
+        let cover = album.cover.iter().max_by_key(|t| t.width).map(|t| t.url.clone());
+        let tracks = album
+            .tracks
+            .into_iter()
+            .map(|item| {
+                let mut track = Track::from(item);
+                if track.thumbnail.is_none() {
+                    track.thumbnail = cover.as_deref().map(|c| sized(c, 240));
+                    track.cover = cover.as_deref().map(large);
+                }
+                track.album.get_or_insert_with(|| album.name.clone());
+                track.album_id.get_or_insert_with(|| album.id.clone());
+                track
+            })
+            .collect();
+        let artists = album.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
+        Ok(Collection { title: album.name, subtitle: artists, cover: cover.as_deref().map(large), tracks })
+    }
+
+    /// An artist: their name, picture and best songs.
+    pub async fn artist(&self, id: &str) -> Result<Collection, String> {
+        let artist = self.rp.query().music_artist(id, false).await.map_err(|e| e.to_string())?;
+        let cover = artist.header_image.iter().max_by_key(|t| t.width).map(|t| t.url.clone());
+        let tracks = artist.tracks.into_iter().map(Track::from).collect();
+        Ok(Collection { title: artist.name, subtitle: String::new(), cover, tracks })
     }
 
     /// Downloads an image (covers).

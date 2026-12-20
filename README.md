@@ -69,7 +69,9 @@ MikeTune for Linux is being rewritten in Rust in `linux/`: an [iced](https://ice
 window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`): YouTube Music search through
 [rustypipe](https://codeberg.org/ThetaDev/rustypipe), playback through GStreamer. Stream addresses come from
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) (with Node.js), which keeps up with YouTube's player changes. First
-step: search, playing from the results, and the player bar, in frosted glass over the blurred cover.
+So far: the Android app's wide layout (sidebar, player bar, open player) in frosted glass over the blurred cover,
+search, Home (For you, your mixes, recently played, your library), favorites and playlists (same file format as
+the Android app), album and artist pages, and the desktop's media controls (MPRIS).
 
 Two ways to install it, both under the id `app.mikeneko.MikeTune`:
 

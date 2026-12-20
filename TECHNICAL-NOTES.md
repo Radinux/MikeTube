@@ -1960,6 +1960,29 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `MkIcons`' paths (`icons.rs`), the mascot is `ic_mikeneko.xml` converted to `assets/mascot.svg`, the font is the
   app's M PLUS Rounded (`assets/fonts`; each weight is its own family name, see `style.rs`). `backdrop::art` decodes a
   cover once: picture, blurred copy, dominant color (port of `CoverColor.kt`).
+- **Library** (`core/src/library.rs`): the Android app's files and format, in `~/.local/share/miketune-rs/prefs`:
+  `favoris.json`, `playlists.json`, `musique_recente.json` (30 songs), `bibliotheque_musique.json` (saved albums
+  and artists, read only for now). Each file is a SharedPreferences-like object whose values are JSON text
+  (`{"liste":{"t":"s","v":"[…]"}}`), songs written as `toTrackJson` (url, title, channel, thumbnail, live, duration,
+  short, album/artistId/albumId/musicType). The first launch copies the Compose prototype's files from
+  `~/.local/share/MikeTune/prefs`. Saves go through one writer thread (in order, temp file + rename), so a
+  250-song playlist never holds the screen. Covers: stored at 544 px, shown at 240 (`music::sized`).
+- **Home** (`app/src/home.rs`) = `MusicHome.kt`: greeting by hour (`libc::localtime_r`), quick tiles (library,
+  favorites, 3 pinned-first playlists, then recent songs; 2–4 a row from the window width), shelves For you / Your
+  mixes / Recently played / Your library / Your favorites (horizontal scrollables: the wheel still scrolls the page,
+  Shift + wheel or a touchpad scrolls the shelf). A recent song plays with its radio (`Message::Radio`, like
+  `playMix`). Not ported: moods and live stations (the player can't play live streams yet). Playlist covers are
+  the 2×2 mosaic of their first 4 different covers (each corner image rounded on its outer corner).
+- **For you** (`core/src/foryou.rs`), lighter than `MusicForYou.kt` (no listening journal or genres yet): seeds
+  = the last 3 songs played then the newest favorites (5 max), one `music_radio_track` each (spawned together,
+  ~1.7 s); songs ranked by how many radios give them and how high, minus what you have, 2 per artist; an artist
+  mix for each of the first 3 seeds; "Rediscover" = playlist and favorite songs not played lately, a stable
+  order per day. Asked again when the seeds change (on opening Home).
+- **List pages**: favorites, a playlist, a mix, an album (`music_album`) or an artist (`music_artist`, top songs)
+  share one page (header with the cover, Play all, shuffle; then the rows). `Message::Play(List, i)` names the
+  list rather than carrying its songs, so the rows don't clone a playlist each frame. The open player has the
+  heart and "Add to a playlist" (`sheet.rs`: a centered window over a dim veil, `opaque` so clicks don't go
+  through; Esc closes it first).
 - **Window frame** (`app/src/frame.rs`): `decorations: false` + `transparent: true`; the app draws a libadwaita-like
   header bar (47 px, 24 px round window buttons, 15 px corners, 1 px outline). Colors: `--headerbar-bg-color`,
   `--headerbar-fg-color`, `--headerbar-backdrop-color` declared on `:root` in the user's `gtk-4.0/gtk.css`
@@ -1982,4 +2005,4 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   zip app (includes `yt_dlp_ejs`, the JS solver; bump its URL + sha256 when YouTube breaks it); cargo builds with
   network allowed (local only; Flathub would need flatpak-cargo-generator sources).
 - Checks without the UI: `cargo run -p miketune-core --example probe -- "query"`, `--example play_probe` (plays
-  muted, prints the position, seeks).
+  muted, prints the position, seeks), `--example library` (reads the library, builds "For you").

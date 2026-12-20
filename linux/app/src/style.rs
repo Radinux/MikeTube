@@ -119,6 +119,37 @@ pub fn disc(fill: Color) -> impl Fn(&Theme, button::Status) -> button::Style {
     }
 }
 
+/// A card of the Home's shelves: nothing at rest, a faint veil under the pointer.
+pub fn card(_: &Theme, status: button::Status) -> button::Style {
+    button::Style {
+        background: hovered(status).then_some(Background::Color(white(0.06))),
+        text_color: TEXTE,
+        border: Border { radius: 16.0.into(), ..Border::default() },
+        ..button::Style::default()
+    }
+}
+
+/// A quick access tile of the Home (Android's `Coussin` surface, see-through over the glass).
+pub fn tile(_: &Theme, status: button::Status) -> button::Style {
+    let coussin = Color::from_rgba8(0x1F, 0x1B, 0x18, 0.72);
+    button::Style {
+        background: Some(Background::Color(if hovered(status) { mix(coussin, Color::WHITE, 0.08) } else { coussin })),
+        text_color: TEXTE,
+        border: Border { radius: 10.0.into(), ..Border::default() },
+        ..button::Style::default()
+    }
+}
+
+/// The light filled button ("Play all", "Create").
+pub fn pill(_: &Theme, status: button::Status) -> button::Style {
+    button::Style {
+        background: Some(Background::Color(if hovered(status) { mix(CREME, ROUX_CLAIR, 0.25) } else { CREME })),
+        text_color: ENCRE,
+        border: Border { radius: 100.0.into(), ..Border::default() },
+        ..button::Style::default()
+    }
+}
+
 /// The tabs of the open player's right side: filled orange when chosen, tonal otherwise.
 pub fn capsule(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_, status| {
@@ -182,4 +213,17 @@ pub fn scrollbar(theme: &Theme, status: scrollable::Status) -> scrollable::Style
     style.vertical_rail = rail;
     style.horizontal_rail = rail;
     style
+}
+
+/// A text field on its own (the playlist name): a tonal capsule, its edge orange while typing.
+pub fn field(_: &Theme, status: text_input::Status) -> text_input::Style {
+    let focused = matches!(status, text_input::Status::Focused { .. });
+    text_input::Style {
+        background: Background::Color(white(0.08)),
+        border: Border { width: 1.5, radius: 16.0.into(), color: if focused { ROUX_CLAIR } else { white(0.12) } },
+        icon: GRIS,
+        placeholder: GRIS,
+        value: TEXTE,
+        selection: Color { a: 0.45, ..ROUX },
+    }
 }

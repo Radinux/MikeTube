@@ -6,7 +6,7 @@ use miketune_core::Track;
 
 use crate::style::{self, GRIS, TEXTE};
 use crate::widgets::{empty_cat, icon};
-use crate::{App, Message, Place, clock, i18n, icons};
+use crate::{App, List, Message, Place, clock, i18n, icons};
 
 /// Width of the sidebar.
 const SIDEBAR_WIDTH: f32 = 236.0;
@@ -37,15 +37,19 @@ impl App {
         let divider = container(container(space()).width(Length::Fill).height(1).style(style::filled(style::white(0.1), 0.0))).padding(12);
         let playlists = row![
             text(t.playlists).size(13).font(style::EXTRABOLD).color(GRIS).width(Length::Fill),
-            // Playlists come with the library (not ported yet)
-            button(container(icon(icons::plus(), 20.0, style::white(0.35))).center(Length::Fill)).width(34).height(34).padding(0).style(style::bare),
+            button(container(icon(icons::plus(), 20.0, TEXTE)).center(Length::Fill)).on_press(Message::NewPlaylist(None)).width(34).height(34).padding(0).style(style::bare),
         ]
         .align_y(Alignment::Center)
         .padding(Padding { left: 12.0, bottom: 4.0, ..Padding::ZERO });
-        let heart = container(icon(icons::heart_filled(), 18.0, style::ROSE)).center(36).style(style::filled(style::white(0.1), 9.0));
-        let list = scrollable(column![self.side_item(heart.into(), t.favorites, self.place == Place::Favorites, Message::Go(Place::Favorites))])
-            .style(style::scrollbar)
-            .height(Length::Fill);
+        let favorite_art = self.library.favorites.iter().find(|f| !f.live).and_then(|f| f.thumbnail.as_deref());
+        let heart = self.art(favorite_art, 36.0, 9.0.into(), icons::heart_filled());
+        let mut items = column![self.side_item(heart, t.favorites, self.place == Place::Favorites, Message::Go(Place::Favorites))];
+        for playlist in self.library.pinned_first() {
+            let place = Place::Playlist(playlist.id.clone());
+            let cover = self.art(crate::home::thumbs(&playlist.items).first().copied(), 36.0, 9.0.into(), icons::music());
+            items = items.push(self.side_item(cover, &playlist.name, self.place == place, Message::Go(place)));
+        }
+        let list = scrollable(items).style(style::scrollbar).height(Length::Fill);
 
         container(column![header, tabs, divider, playlists, list])
             .width(SIDEBAR_WIDTH)
@@ -62,7 +66,7 @@ impl App {
             .font(if selected { style::EXTRABOLD } else { style::BOLD })
             .color(if selected { style::ROUX_CLAIR } else { TEXTE })
             .wrapping(text::Wrapping::None);
-        button(row![leading, label].spacing(12).align_y(Alignment::Center))
+        button(row![leading, container(label).width(Length::Fill).clip(true)].spacing(12).align_y(Alignment::Center))
             .on_press(on_press)
             .padding([5, 8])
             .width(Length::Fill)
@@ -73,12 +77,12 @@ impl App {
     /// What the sidebar opened.
     pub fn page(&self) -> Element<'_, Message> {
         let t = i18n::texts();
-        match self.place {
+        match &self.place {
             Place::Search => column![self.search_bar(), self.results_panel()].spacing(12).into(),
-            Place::Home => empty_cat(t.home, t.soon),
-            Place::Library => empty_cat(t.library, t.soon),
+            Place::Home => self.home(),
+            Place::Library => self.library_page(),
             Place::Account => empty_cat(t.account, t.soon),
-            Place::Favorites => empty_cat(t.favorites, t.soon),
+            place => self.list_page(place),
         }
     }
 
@@ -107,7 +111,7 @@ impl App {
             empty_cat(if self.searched { t.no_results } else { t.pick }, if self.searched { "" } else { t.empty })
         } else {
             let playing_id = self.current().map(|c| c.id.as_str());
-            let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(track, playing_id == Some(track.id.as_str()), Message::Play(i)));
+            let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(track, playing_id == Some(track.id.as_str()), Message::Play(List::Results, i)));
             scrollable(column(rows).spacing(2).padding([10, 14])).style(style::scrollbar).height(Length::Fill).into()
         };
         container(inner).width(Length::Fill).height(Length::Fill).style(style::glass(24.0)).into()
@@ -130,7 +134,8 @@ impl App {
                 text(subtitle).size(13).color(GRIS).wrapping(text::Wrapping::None),
             ]
             .spacing(3)
-            .width(Length::Fill),
+            .width(Length::Fill)
+            .clip(true),
             text(track.duration.map(|d| clock(d as f64)).unwrap_or_default()).size(13).color(GRIS),
             Space::new().width(4),
         ]

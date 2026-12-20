@@ -5,20 +5,23 @@
 mod backdrop;
 mod bar;
 mod frame;
+mod home;
 mod i18n;
 mod icons;
 mod mpris;
 mod pages;
 mod player;
+mod sheet;
 mod style;
 mod widgets;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use iced::widget::{column, container, image, row, space, stack};
 use iced::{Element, Length, Size, Subscription, Task, Theme};
-use miketune_core::{Music, Player, PlayerEvent, Stream, Track};
+use miketune_core::foryou::{self, Suggestions};
+use miketune_core::{Collection, Library, Music, Player, PlayerEvent, Stream, Track};
 
 use style::TEXTE;
 
@@ -47,14 +50,38 @@ fn main() -> iced::Result {
     app.run()
 }
 
-/// Where the sidebar leads (its tabs, then the favorites and playlists below them).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Where the sidebar leads (its tabs, then the favorites and playlists below them), and the pages Home opens.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
     Home,
     Search,
     Library,
     Account,
     Favorites,
+    /// One of your playlists (its id).
+    Playlist(String),
+    /// A mix of "For you" (its id).
+    Mix(String),
+    /// An album or an artist of YouTube Music (its id).
+    Album(String),
+    Artist(String),
+}
+
+/// A list of songs a song is played from (it becomes the queue).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum List {
+    Results,
+    Recent,
+    Suggested,
+    /// The songs of a page: favorites, a playlist, a mix, an album, an artist.
+    Page(Place),
+}
+
+/// The window in the middle: a new playlist, or adding the playing song to one.
+#[derive(Debug, Clone)]
+pub enum Sheet {
+    NewPlaylist { name: String, add: Option<Track> },
+    AddTo(Track),
 }
 
 /// What the right side of the open player shows.
@@ -89,6 +116,8 @@ struct App {
     /// What plays: the results list it was started from, and the place in it.
     queue: Vec<Track>,
     index: Option<usize>,
+    /// The list the queue was made from (its card or tile is lit).
+    from: Option<List>,
     shuffle: bool,
     repeat: Repeat,
     /// Waiting for the stream of the current song (yt-dlp, then the server's few seconds).
@@ -103,6 +132,18 @@ struct App {
     /// The level the speaker button gives back after muting.
     unmuted: f32,
     thumbnails: HashMap<String, image::Handle>,
+    /// The pictures asked for (not twice).
+    requested: HashSet<String>,
+    library: Library,
+    /// "For you", and the seeds it was made from.
+    suggestions: Suggestions,
+    suggested_for: Option<String>,
+    suggesting: bool,
+    /// Albums and artists opened (by id), loaded from YouTube Music.
+    collections: HashMap<String, Result<Collection, String>>,
+    sheet: Option<Sheet>,
+    /// The window's width (the Home's tiles fit it).
+    width: f32,
     /// The playing song's cover, its blurred copy and its color.
     art: Option<backdrop::Art>,
     frame: frame::Look,
@@ -124,10 +165,29 @@ enum Message {
     Results(Result<Vec<Track>, String>),
     Thumbnail(String, Result<Vec<u8>, String>),
     Backdrop(u64, Result<Vec<u8>, String>),
-    /// A song of the search results (they become the queue).
-    Play(usize),
+    /// A song of a list (the list becomes the queue).
+    Play(List, usize),
+    /// The radio of a song of a list (a recently played song plays again with its mix).
+    Radio(List, usize),
+    /// The radio's songs, after the song it started from (its id).
+    RadioTracks(String, Result<Vec<Track>, String>),
+    /// A whole list, in a random order.
+    ShuffleAll(List),
     /// A song of the queue.
     Jump(usize),
+    /// The playing song in or out of the favorites.
+    Favorite,
+    Suggested(String, Suggestions),
+    Collection(String, Result<Collection, String>),
+    /// Opens the new playlist window (adding that song to it once made).
+    NewPlaylist(Option<Track>),
+    /// Opens the "add to a playlist" window for the playing song.
+    AddToPlaylist,
+    PlaylistName(String),
+    CreatePlaylist,
+    /// Adds the song of the window to this playlist.
+    AddTo(String),
+    CloseSheet,
     Stream(u64, Result<Stream, String>),
     Toggle,
     Next,
@@ -151,11 +211,11 @@ impl App {
         let mut error = None;
         let music = Music::new().map_err(|e| error = Some(e)).ok();
         let player = Player::new().map_err(|e| error = Some(e)).ok();
-        let app = App {
+        let mut app = App {
             music,
             player,
             error,
-            place: Place::Search,
+            place: Place::Home,
             player_open: false,
             panel: Panel::Queue,
             query: String::new(),
@@ -164,6 +224,7 @@ impl App {
             results: Vec::new(),
             queue: Vec::new(),
             index: None,
+            from: None,
             shuffle: false,
             repeat: Repeat::Off,
             loading: false,
@@ -174,6 +235,14 @@ impl App {
             volume: 0.8,
             unmuted: 0.8,
             thumbnails: HashMap::new(),
+            requested: HashSet::new(),
+            library: Library::open(),
+            suggestions: Suggestions::default(),
+            suggested_for: None,
+            suggesting: false,
+            collections: HashMap::new(),
+            sheet: None,
+            width: 1280.0,
             art: None,
             frame: frame::Look::load(),
             window: None,
@@ -184,7 +253,8 @@ impl App {
         if let Some(player) = &app.player {
             player.set_volume(app.volume as f64);
         }
-        (app, Task::none())
+        let start = Task::batch([app.suggest(), app.fetch(app.home_images())]);
+        (app, start)
     }
 
     fn current(&self) -> Option<&Track> {
@@ -219,7 +289,10 @@ impl App {
                 match event {
                     iced::window::Event::Focused => self.focused = true,
                     iced::window::Event::Unfocused => self.focused = false,
-                    iced::window::Event::Resized(_) => return iced::window::is_maximized(id).map(Message::Maximized),
+                    iced::window::Event::Resized(size) => {
+                        self.width = size.width;
+                        return iced::window::is_maximized(id).map(Message::Maximized);
+                    }
                     _ => {}
                 }
             }
@@ -260,7 +333,7 @@ impl App {
                 match result {
                     Ok(tracks) => {
                         self.results = tracks;
-                        return self.load_thumbnails();
+                        return self.fetch(self.results.iter().filter_map(|t| t.thumbnail.clone()).collect());
                     }
                     Err(e) => self.error = Some(e),
                 }
@@ -269,16 +342,109 @@ impl App {
                 self.thumbnails.insert(url, image::Handle::from_bytes(bytes));
             }
             Message::Thumbnail(_, Err(_)) => {}
+            Message::Suggested(key, suggestions) => {
+                self.suggesting = false;
+                self.suggested_for = Some(key);
+                self.suggestions = suggestions;
+                let urls = self.suggestions.tracks.iter().chain(self.suggestions.mixes.iter().flat_map(|m| m.tracks.iter().take(8))).filter_map(|t| t.thumbnail.clone()).collect();
+                return Task::batch([self.fetch(urls), self.suggest()]);
+            }
+            Message::Collection(id, result) => {
+                let urls = match &result {
+                    Ok(c) => c.tracks.iter().filter_map(|t| t.thumbnail.clone()).chain(c.cover.as_deref().map(home::header_size)).collect(),
+                    Err(_) => Vec::new(),
+                };
+                self.collections.insert(id, result);
+                return self.fetch(urls);
+            }
+            Message::Favorite => {
+                if let Some(track) = self.current().cloned() {
+                    self.library.toggle_favorite(&track);
+                }
+            }
+            Message::NewPlaylist(add) => {
+                self.sheet = Some(Sheet::NewPlaylist { name: String::new(), add });
+                return iced::widget::operation::focus(sheet::NAME);
+            }
+            Message::AddToPlaylist => {
+                if let Some(track) = self.current().cloned() {
+                    self.sheet = Some(Sheet::AddTo(track));
+                    let urls = self.library.playlists.iter().flat_map(|p| home::thumbs(&p.items)).map(str::to_string).collect();
+                    return self.fetch(urls);
+                }
+            }
+            Message::PlaylistName(text) => {
+                if let Some(Sheet::NewPlaylist { name, .. }) = &mut self.sheet {
+                    *name = text;
+                }
+            }
+            Message::CreatePlaylist => {
+                if let Some(Sheet::NewPlaylist { name, add }) = self.sheet.take() {
+                    if name.trim().is_empty() {
+                        self.sheet = Some(Sheet::NewPlaylist { name, add });
+                        return Task::none();
+                    }
+                    let id = self.library.create_playlist(&name);
+                    match add {
+                        Some(track) => {
+                            self.library.add_to_playlist(&id, &track);
+                        }
+                        None => return self.update(Message::Go(Place::Playlist(id))),
+                    }
+                }
+            }
+            Message::AddTo(id) => {
+                if let Some(Sheet::AddTo(track)) = self.sheet.take() {
+                    self.library.add_to_playlist(&id, &track);
+                }
+            }
+            Message::CloseSheet => self.sheet = None,
             Message::Backdrop(request, Ok(bytes)) if request == self.request => {
                 self.art = backdrop::art(&bytes);
             }
             Message::Backdrop(..) => {}
-            Message::Play(i) => {
-                self.queue = self.results.clone();
+            Message::Play(list, i) => {
+                let Some(tracks) = self.tracks_of(&list) else { return Task::none() };
+                // The live streams are left out: the place of the song moves with them
+                let skipped = tracks.iter().take(i).filter(|t| t.live).count();
+                self.queue = tracks.iter().filter(|t| !t.live).cloned().collect();
+                self.from = Some(list);
+                return self.start(i.saturating_sub(skipped));
+            }
+            Message::Radio(list, i) => {
+                let Some(track) = self.tracks_of(&list).and_then(|t| t.get(i)).cloned() else { return Task::none() };
+                let Some(music) = self.music.clone() else { return Task::none() };
+                self.queue = vec![track.clone()];
+                self.from = None;
+                let id = track.id.clone();
+                let radio = Task::perform(async move { music.radio(&id).await }, move |r| Message::RadioTracks(track.id.clone(), r));
+                return Task::batch([self.start(0), radio]);
+            }
+            Message::RadioTracks(seed, Ok(tracks)) => {
+                // Still the queue that radio was asked for
+                if self.from.is_none() && self.queue.first().is_some_and(|t| t.id == seed) {
+                    self.queue.extend(tracks.into_iter().filter(|t| t.id != seed && !t.live));
+                    return self.fetch(self.queue.iter().filter_map(|t| t.thumbnail.clone()).collect());
+                }
+            }
+            Message::RadioTracks(_, Err(e)) => self.error = Some(e),
+            Message::ShuffleAll(list) => {
+                let Some(tracks) = self.tracks_of(&list) else { return Task::none() };
+                self.queue = tracks.iter().filter(|t| !t.live).cloned().collect();
+                if self.queue.is_empty() {
+                    return Task::none();
+                }
+                self.shuffle = true;
+                self.from = Some(list);
+                let i = random(self.queue.len());
                 return self.start(i);
             }
             Message::Jump(i) => return self.start(i),
-            Message::Go(place) => self.place = place,
+            Message::Go(place) => {
+                self.player_open = false;
+                self.place = place.clone();
+                return self.open(&place);
+            }
             Message::OpenPlayer(panel) => {
                 if let Some(panel) = panel {
                     self.panel = panel;
@@ -308,13 +474,18 @@ impl App {
                 return self.update(Message::Volume(volume));
             }
             Message::Key(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape), .. }) => {
-                self.player_open = false;
+                if self.sheet.take().is_none() {
+                    self.player_open = false;
+                }
             }
             Message::Key(_) => {}
             Message::Stream(request, result) if request == self.request => match result {
                 Ok(stream) => {
                     if let Some(player) = &mut self.player {
                         player.load(stream);
+                    }
+                    if let Some(track) = self.current().cloned() {
+                        self.library.played(&track);
                     }
                 }
                 Err(e) => {
@@ -426,19 +597,90 @@ impl App {
         Task::batch([stream, cover])
     }
 
-    fn load_thumbnails(&self) -> Task<Message> {
+    /// Downloads the pictures not asked for yet (covers of lists, cards, the sidebar).
+    fn fetch(&mut self, urls: Vec<String>) -> Task<Message> {
         let Some(music) = self.music.clone() else { return Task::none() };
-        Task::batch(
-            self.results
-                .iter()
-                .filter_map(|t| t.thumbnail.clone())
-                .filter(|url| !self.thumbnails.contains_key(url))
-                .map(|url| {
-                    let music = music.clone();
-                    let key = url.clone();
-                    Task::perform(async move { music.image(&url).await }, move |r| Message::Thumbnail(key.clone(), r))
-                }),
-        )
+        let fresh: Vec<String> = urls.into_iter().filter(|url| self.requested.insert(url.clone())).collect();
+        Task::batch(fresh.into_iter().map(|url| {
+            let music = music.clone();
+            let key = url.clone();
+            Task::perform(async move { music.image(&url).await }, move |r| Message::Thumbnail(key.clone(), r))
+        }))
+    }
+
+    /// The songs of a list, as they are now.
+    fn tracks_of(&self, list: &List) -> Option<&[Track]> {
+        match list {
+            List::Results => Some(&self.results),
+            List::Recent => Some(&self.library.recent),
+            List::Suggested => Some(&self.suggestions.tracks),
+            List::Page(Place::Favorites) => Some(&self.library.favorites),
+            List::Page(Place::Playlist(id)) => self.library.playlist(id).map(|p| p.items.as_slice()),
+            List::Page(Place::Mix(id)) => self.suggestions.mixes.iter().find(|m| &m.id == id).map(|m| m.tracks.as_slice()),
+            List::Page(Place::Album(id) | Place::Artist(id)) => self.collections.get(id).and_then(|c| c.as_ref().ok()).map(|c| c.tracks.as_slice()),
+            List::Page(_) => None,
+        }
+    }
+
+    /// What opening a place needs: its pictures, an album or artist from YouTube Music, fresh suggestions.
+    fn open(&mut self, place: &Place) -> Task<Message> {
+        match place {
+            Place::Home => {
+                let urls = self.home_images();
+                Task::batch([self.fetch(urls), self.suggest()])
+            }
+            Place::Library => {
+                let urls = self.home_images();
+                self.fetch(urls)
+            }
+            Place::Album(id) | Place::Artist(id) => {
+                if self.collections.get(id).is_some_and(|c| c.is_ok()) {
+                    return Task::none();
+                }
+                self.collections.remove(id);
+                let Some(music) = self.music.clone() else { return Task::none() };
+                let id = id.clone();
+                let album = matches!(place, Place::Album(_));
+                Task::perform(
+                    async move {
+                        let result = if album { music.album(&id).await } else { music.artist(&id).await };
+                        (id, result)
+                    },
+                    |(id, result)| Message::Collection(id, result),
+                )
+            }
+            _ => {
+                let urls = self.tracks_of(&List::Page(place.clone())).map(|t| t.iter().filter_map(|t| t.thumbnail.clone()).collect()).unwrap_or_default();
+                self.fetch(urls)
+            }
+        }
+    }
+
+    /// The pictures of the Home and the library: favorites, playlists, recently played, saved albums and artists.
+    fn home_images(&self) -> Vec<String> {
+        let library = &self.library;
+        let mut urls: Vec<String> = library.favorites.iter().chain(library.recent.iter()).filter_map(|t| t.thumbnail.clone()).collect();
+        urls.extend(library.playlists.iter().flat_map(|p| home::thumbs(&p.items)).map(str::to_string));
+        urls.extend(library.albums.iter().filter_map(|a| a.thumbnail.as_deref()).map(home::card_size));
+        urls.extend(library.artists.iter().filter_map(|a| a.avatar.clone()));
+        urls
+    }
+
+    /// Asks for "For you" again when its seeds changed (one request at a time).
+    fn suggest(&mut self) -> Task<Message> {
+        let seeds = foryou::seeds(&self.library.recent, &self.library.favorites);
+        let key = foryou::key(&seeds);
+        let Some(music) = self.music.clone() else { return Task::none() };
+        if self.suggesting || seeds.is_empty() || self.suggested_for.as_deref() == Some(key.as_str()) {
+            return Task::none();
+        }
+        self.suggesting = true;
+        let library = &self.library;
+        let known: HashSet<String> =
+            library.favorites.iter().chain(library.recent.iter()).chain(library.playlists.iter().flat_map(|p| p.items.iter())).map(|t| t.id.clone()).collect();
+        let loved: Vec<Track> = library.playlists.iter().flat_map(|p| p.items.iter()).chain(library.favorites.iter()).cloned().collect();
+        let recent: HashSet<String> = library.recent.iter().map(|t| t.id.clone()).collect();
+        Task::perform(async move { foryou::suggest(&music, seeds, known, loved, recent).await }, move |s| Message::Suggested(key.clone(), s))
     }
 
     /// The next song: by the button, or because one ended (then "repeat one" plays it again). Shuffle picks any
@@ -454,8 +696,7 @@ impl App {
         }
         let n = self.queue.len();
         let next = if self.shuffle && n > 1 {
-            let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
-            (i + 1 + nanos as usize % (n - 1)) % n
+            (i + 1 + random(n - 1)) % n
         } else if i + 1 < n {
             i + 1
         } else if self.repeat == Repeat::All {
@@ -506,12 +747,22 @@ impl App {
             stack![backdrop, veil, layout].into()
         };
         let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];
-        let mut layers = stack![window, self.frame.outline(self.maximized)];
+        let mut layers = stack![window];
+        if let Some(sheet) = &self.sheet {
+            layers = layers.push(self.sheet(sheet));
+        }
+        layers = layers.push(self.frame.outline(self.maximized));
         if !self.maximized {
             layers = layers.push(frame::edges(Message::Frame));
         }
         layers.into()
     }
+}
+
+/// A number from 0 to `n - 1` (shuffle), from the clock's nanoseconds.
+fn random(n: usize) -> usize {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
+    nanos as usize % n.max(1)
 }
 
 /// 3:07, 1:02:45.

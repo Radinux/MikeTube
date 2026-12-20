@@ -59,6 +59,16 @@ impl App {
             text(now.map(|n| n.artists.as_str()).unwrap_or("")).size(15).color(BRUME).wrapping(text::Wrapping::None),
         ]
         .width(Length::Fill);
+        // Add to a playlist, and the heart (as on Android, next to the title)
+        let liked = now.is_some_and(|n| self.library.is_favorite(&n.id));
+        let tonal = style::mix(base, Color::WHITE, 0.1);
+        let title = row![
+            title,
+            disc(icons::playlist_add(), 44.0, 22.0, tonal, TEXTE, now.map(|_| Message::AddToPlaylist)),
+            disc(if liked { icons::heart_filled() } else { icons::heart() }, 44.0, 22.0, tonal, if liked { style::ROSE } else { Color::WHITE }, now.map(|_| Message::Favorite)),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center);
 
         let at = self.dragging.unwrap_or(self.position);
         let length = self.duration.max(at).max(1.0);

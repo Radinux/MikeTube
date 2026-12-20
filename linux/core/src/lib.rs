@@ -1,10 +1,14 @@
-//! MikeTune's engine for Linux: YouTube Music access ([`music`]) and playback ([`player`]).
+//! MikeTune's engine for Linux: YouTube Music access ([`music`]), playback ([`player`]) and what you keep
+//! ([`library`]: favorites, playlists, recently played).
 //! No UI here, so the same code can later serve other front ends.
 
+pub mod foryou;
+pub mod library;
 pub mod music;
 pub mod player;
 
-pub use music::{Music, Stream, Track};
+pub use library::{Album, Artist, Library, Playlist};
+pub use music::{Collection, Music, Stream, Track};
 pub use player::{Player, PlayerEvent};
 
 /// Where MikeTune for Linux keeps its data (`$XDG_DATA_HOME/miketune-rs`, else `~/.local/share/miketune-rs`).

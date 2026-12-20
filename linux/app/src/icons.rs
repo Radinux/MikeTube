@@ -35,6 +35,10 @@ icons! {
     library = stroke("M5 4.5v15M9.5 4.5v15M14 5.5l5 13.5");
     person = stroke("M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M4.5 20.5a7.5 7.5 0 0 1 15 0");
     plus = stroke("M12 5v14M5 12h14");
+    heart = stroke("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z");
+    album = stroke("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 10a2 2 0 1 1 0 4a2 2 0 1 1 0-4z");
+    chevron_right = stroke("M9 6l6 6-6 6");
+    playlist_add = stroke("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M8 12h8 M12 8v8");
     heart_filled = fill("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z");
     expand = stroke("M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7");
     chevron_down = stroke("M6 9l6 6 6-6");

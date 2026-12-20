@@ -1,0 +1,359 @@
+//! The Home (Android's `MusicHome`): hello, the quick access tiles, then the shelves (for you, your mixes,
+//! recently played, your library, your favorites). Also the library page and the pages of a list of songs
+//! (favorites, a playlist, a mix, an album, an artist).
+
+use iced::border::Radius;
+use iced::widget::scrollable::{Direction, Scrollbar};
+use iced::widget::{Column, Space, button, column, container, image, row, scrollable, svg, text};
+use iced::{Alignment, Background, Border, Color, Element, Length, Padding};
+use miketune_core::foryou::{Mix, MixKind};
+use miketune_core::{Track, music::sized};
+
+use crate::style::{self, GRIS, TEXTE};
+use crate::widgets::{empty_cat, icon, symbol};
+use crate::{App, List, Message, Place, i18n, icons};
+
+/// The cards of the shelves.
+const CARD: f32 = 140.0;
+const SIDEBAR: f32 = 236.0;
+
+/// The first 4 different pictures of a list (a playlist's mosaic), else fewer.
+pub fn thumbs(items: &[Track]) -> Vec<&str> {
+    let mut picked: Vec<&str> = Vec::with_capacity(4);
+    for url in items.iter().filter_map(|t| t.thumbnail.as_deref()) {
+        if !picked.contains(&url) {
+            picked.push(url);
+            if picked.len() == 4 {
+                break;
+            }
+        }
+    }
+    picked
+}
+
+/// A saved album's picture at the size of a card.
+pub fn card_size(url: &str) -> String {
+    sized(url, 288)
+}
+
+/// The picture at the top of an album's or artist's page.
+pub fn header_size(url: &str) -> String {
+    sized(url, 480)
+}
+
+fn corners(top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) -> Radius {
+    Radius { top_left, top_right, bottom_right, bottom_left }
+}
+
+impl App {
+    /// A picture, or `glyph` on a warm tile while there's none (or it loads).
+    pub fn art(&self, url: Option<&str>, size: f32, radius: Radius, glyph: svg::Handle) -> Element<'_, Message> {
+        match url.and_then(|u| self.thumbnails.get(u)) {
+            Some(handle) => image(handle.clone()).width(size).height(size).content_fit(iced::ContentFit::Cover).border_radius(radius).into(),
+            None => container(icon(glyph, size * 0.42, style::alpha(TEXTE, 0.7)))
+                .center(size)
+                .style(move |_| container::Style {
+                    background: Some(Background::Color(Color::from_rgb8(0x2B, 0x1A, 0x12))),
+                    border: Border { radius, ..Border::default() },
+                    ..container::Style::default()
+                })
+                .into(),
+        }
+    }
+
+    /// A list's cover: the mosaic of its first 4 pictures, else its only one, else `glyph`.
+    pub fn mosaic(&self, items: &[Track], size: f32, radius: f32, glyph: svg::Handle) -> Element<'_, Message> {
+        let urls = thumbs(items);
+        if urls.len() < 4 {
+            return self.art(urls.first().copied(), size, radius.into(), glyph);
+        }
+        let half = size / 2.0;
+        let cell = |i: usize, r: Radius| self.art(Some(urls[i]), half, r, icons::music());
+        column![
+            row![cell(0, corners(radius, 0.0, 0.0, 0.0)), cell(1, corners(0.0, radius, 0.0, 0.0))],
+            row![cell(2, corners(0.0, 0.0, 0.0, radius)), cell(3, corners(0.0, 0.0, radius, 0.0))],
+        ]
+        .into()
+    }
+
+    /// Where the queue comes from is lit (title in orange), as the Android app's little bars.
+    fn playing_from(&self, list: &List) -> bool {
+        self.from.as_ref() == Some(list) && self.current().is_some()
+    }
+
+    /// The width the page has (the window minus the sidebar and the margins).
+    fn page_width(&self) -> f32 {
+        (self.width - SIDEBAR - 32.0).max(300.0)
+    }
+
+    pub fn home(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let library = &self.library;
+        let mut page = Column::new().spacing(22).padding(Padding { top: 24.0, bottom: 28.0, ..Padding::ZERO });
+        page = page.push(container(text(t.greeting(i18n::hour())).size(30).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]));
+        page = page.push(self.quick_tiles());
+
+        let suggested = &self.suggestions.tracks;
+        if !suggested.is_empty() {
+            let cards = suggested.iter().enumerate().map(|(i, t)| self.card(self.art(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music()), &t.title, t.artists.clone(), false, false, Message::Play(List::Suggested, i)));
+            page = page.push(shelf(t.for_you, None, cards));
+        }
+        let mixes = &self.suggestions.mixes;
+        if !mixes.is_empty() {
+            let cards = mixes.iter().map(|m| {
+                let place = Place::Mix(m.id.clone());
+                let lit = self.playing_from(&List::Page(place.clone()));
+                self.card(self.mosaic(&m.tracks, CARD, 12.0, icons::music()), mix_title(m), t.count(m.tracks.len()), lit, false, Message::Go(place))
+            });
+            page = page.push(shelf(t.your_mixes, None, cards));
+        }
+        if !library.recent.is_empty() {
+            let cards = library.recent.iter().enumerate().map(|(i, t)| self.card(self.art(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music()), &t.title, t.artists.clone(), false, false, Message::Radio(List::Recent, i)));
+            page = page.push(shelf(t.recent, None, cards));
+        }
+        page = page.push(shelf(t.your_library, Some(Message::Go(Place::Library)), self.library_cards()));
+        if !library.favorites.is_empty() {
+            let cards = library.favorites.iter().enumerate().map(|(i, t)| {
+                let art = iced::widget::stack![self.art(t.thumbnail.as_deref(), CARD, 12.0.into(), icons::music()), container(favorite_badge()).align_right(CARD).padding(8)];
+                self.card(art.into(), &t.title, t.artists.clone(), false, false, Message::Play(List::Page(Place::Favorites), i))
+            });
+            page = page.push(shelf(t.your_favorites, None, cards));
+        }
+        panel(scrollable(page).style(style::scrollbar).height(Length::Fill).into())
+    }
+
+    /// Your library, then your playlists, then your last songs: 6 tiles at most, 2 to 4 a row.
+    fn quick_tiles(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let library = &self.library;
+        let favorite_art = library.favorites.iter().find(|f| !f.live).and_then(|f| f.thumbnail.as_deref());
+        let mut tiles: Vec<Element<'_, Message>> = vec![
+            self.tile(self.art(None, 56.0, left(), icons::library()), t.your_library, false, Message::Go(Place::Library)),
+            self.tile(self.art(favorite_art, 56.0, left(), icons::heart_filled()), t.favorites, self.playing_from(&List::Page(Place::Favorites)), Message::Go(Place::Favorites)),
+        ];
+        for playlist in library.pinned_first().into_iter().take(3) {
+            let place = Place::Playlist(playlist.id.clone());
+            let lit = self.playing_from(&List::Page(place.clone()));
+            tiles.push(self.tile(self.mosaic_left(&playlist.items), &playlist.name, lit, Message::Go(place)));
+        }
+        let room = 6usize.saturating_sub(tiles.len());
+        for (i, track) in library.recent.iter().enumerate().take(room) {
+            tiles.push(self.tile(self.art(track.thumbnail.as_deref(), 56.0, left(), icons::music()), &track.title, false, Message::Radio(List::Recent, i)));
+        }
+        let columns = ((self.page_width() - 40.0) / 170.0).floor().clamp(2.0, 4.0) as usize;
+        let mut rows = Column::new().spacing(8).padding([0, 20]);
+        let mut tiles = tiles.into_iter().peekable();
+        while tiles.peek().is_some() {
+            let mut line = row![].spacing(8);
+            for _ in 0..columns {
+                line = line.push(match tiles.next() {
+                    Some(tile) => tile,
+                    None => Space::new().width(Length::Fill).into(),
+                });
+            }
+            rows = rows.push(line);
+        }
+        rows.into()
+    }
+
+    /// A playlist's picture on a tile: one picture with its left corners round (no mosaic this small).
+    fn mosaic_left(&self, items: &[Track]) -> Element<'_, Message> {
+        self.art(thumbs(items).first().copied(), 56.0, left(), icons::music())
+    }
+
+    fn tile<'a>(&'a self, art: Element<'a, Message>, title: &'a str, lit: bool, on_press: Message) -> Element<'a, Message> {
+        let label = text(title)
+            .size(13)
+            .font(style::EXTRABOLD)
+            .color(if lit { style::ROUX_CLAIR } else { TEXTE })
+            .line_height(1.15)
+            .wrapping(text::Wrapping::WordOrGlyph);
+        button(row![art, container(label).padding([0, 10]).height(56).align_y(Alignment::Center).clip(true)].align_y(Alignment::Center))
+            .on_press(on_press)
+            .padding(0)
+            .height(56)
+            .width(Length::Fill)
+            .style(style::tile)
+            .into()
+    }
+
+    /// A square card: its picture, title and subtitle (round for an artist).
+    fn card<'a>(&'a self, art: Element<'a, Message>, title: impl text::IntoFragment<'a>, subtitle: String, lit: bool, round: bool, on_press: Message) -> Element<'a, Message> {
+        let title = text(title)
+            .size(14)
+            .font(if lit { style::EXTRABOLD } else { style::BOLD })
+            .color(if lit { style::ROUX_CLAIR } else { TEXTE })
+            .wrapping(text::Wrapping::None);
+        let mut content = column![art, container(title).padding(Padding { top: 4.0, ..Padding::ZERO }).width(CARD).clip(true)].spacing(4);
+        if !subtitle.is_empty() {
+            content = content.push(container(text(subtitle).size(12).color(GRIS).wrapping(text::Wrapping::None)).width(CARD).clip(true));
+        }
+        if round {
+            content = content.align_x(Alignment::Center);
+        }
+        button(content).on_press(on_press).padding(6).style(style::card).into()
+    }
+
+    /// New playlist, favorites, your playlists, saved albums and artists.
+    fn library_cards(&self) -> Vec<Element<'_, Message>> {
+        let t = i18n::texts();
+        let library = &self.library;
+        let mut cards = vec![self.card(self.art(None, CARD, 12.0.into(), icons::plus()), t.new_playlist, String::new(), false, false, Message::NewPlaylist(None))];
+        let favorite_art = library.favorites.iter().find(|f| !f.live).and_then(|f| f.thumbnail.as_deref());
+        let favorites = library.favorites.iter().filter(|f| !f.live).count();
+        cards.push(self.card(
+            self.art(favorite_art, CARD, 12.0.into(), icons::heart_filled()),
+            t.favorites,
+            t.count(favorites),
+            self.playing_from(&List::Page(Place::Favorites)),
+            false,
+            Message::Go(Place::Favorites),
+        ));
+        for playlist in &library.playlists {
+            let place = Place::Playlist(playlist.id.clone());
+            let lit = self.playing_from(&List::Page(place.clone()));
+            cards.push(self.card(self.mosaic(&playlist.items, CARD, 12.0, icons::music()), &playlist.name, t.count(playlist.items.len()), lit, false, Message::Go(place)));
+        }
+        for album in &library.albums {
+            let url = album.thumbnail.as_deref().map(card_size);
+            let art = self.art(url.as_deref(), CARD, 12.0.into(), icons::album());
+            let on_press = album.id.clone().map(|id| Message::Go(Place::Album(id))).unwrap_or(Message::Go(Place::Library));
+            cards.push(self.card(art, &album.title, album.artist.clone(), false, false, on_press));
+        }
+        for artist in &library.artists {
+            let art = self.art(artist.avatar.as_deref(), CARD, (CARD / 2.0).into(), icons::person());
+            let on_press = artist.id.clone().map(|id| Message::Go(Place::Artist(id))).unwrap_or(Message::Go(Place::Library));
+            cards.push(self.card(art, &artist.name, t.artist.to_string(), false, true, on_press));
+        }
+        cards
+    }
+
+    /// Everything you keep, in a grid.
+    pub fn library_page(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let columns = (((self.page_width() - 40.0) + 14.0) / (CARD + 12.0 + 14.0)).floor().max(1.0) as usize;
+        let mut grid = Column::new().spacing(14).padding([0, 14]);
+        let mut cards = self.library_cards().into_iter().peekable();
+        while cards.peek().is_some() {
+            let mut line = row![].spacing(14);
+            for card in cards.by_ref().take(columns) {
+                line = line.push(card);
+            }
+            grid = grid.push(line);
+        }
+        let title = container(text(t.your_library).size(30).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]);
+        panel(scrollable(column![title, grid].spacing(18).padding(Padding { top: 24.0, bottom: 28.0, ..Padding::ZERO })).style(style::scrollbar).height(Length::Fill).into())
+    }
+
+    /// A list of songs with its header: favorites, a playlist, a mix, an album, an artist.
+    pub fn list_page(&self, place: &Place) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let list = List::Page(place.clone());
+        let library = &self.library;
+        let (kind, title, subtitle, cover, round): (&str, String, String, Element<'_, Message>, bool) = match place {
+            Place::Favorites => {
+                let art = library.favorites.iter().find(|f| !f.live).and_then(|f| f.thumbnail.as_deref());
+                (t.playlist, t.favorites.to_string(), t.count(library.favorites.len()), self.art(art, 168.0, 18.0.into(), icons::heart_filled()), false)
+            }
+            Place::Playlist(id) => match library.playlist(id) {
+                Some(p) => (t.playlist, p.name.clone(), t.count(p.items.len()), self.mosaic(&p.items, 168.0, 18.0, icons::music()), false),
+                None => return panel(empty_cat(t.playlist_empty, "")),
+            },
+            Place::Mix(id) => match self.suggestions.mixes.iter().find(|m| &m.id == id) {
+                Some(m) => (t.playlist, mix_title(m), mix_text(m), self.mosaic(&m.tracks, 168.0, 18.0, icons::music()), false),
+                None => return panel(empty_cat(t.your_mixes, t.loading)),
+            },
+            Place::Album(id) | Place::Artist(id) => {
+                let artist = matches!(place, Place::Artist(_));
+                match self.collections.get(id) {
+                    None => return panel(container(text(t.loading).size(15).color(GRIS)).center(Length::Fill).into()),
+                    Some(Err(e)) => return panel(empty_cat(t.no_results, e)),
+                    Some(Ok(c)) => {
+                        let url = c.cover.as_deref().map(header_size);
+                        let radius = if artist { 84.0 } else { 18.0 };
+                        let art = self.art(url.as_deref(), 168.0, radius.into(), if artist { icons::person() } else { icons::album() });
+                        let subtitle = if artist { t.count(c.tracks.len()) } else { format!("{} · {}", c.subtitle, t.count(c.tracks.len())) };
+                        (if artist { t.artist } else { t.album }, c.title.clone(), subtitle, art, artist)
+                    }
+                }
+            }
+            _ => return panel(empty_cat(t.pick, "")),
+        };
+        let tracks = self.tracks_of(&list).unwrap_or_default();
+        let play_all = button(row![icon(icons::play(), 18.0, style::ENCRE), text(t.play_all).size(14).font(style::EXTRABOLD)].spacing(8).align_y(Alignment::Center))
+            .on_press_maybe((!tracks.is_empty()).then(|| Message::Play(list.clone(), 0)))
+            .padding([10, 20])
+            .style(style::pill);
+        let shuffle = symbol(icons::shuffle(), 44.0, 24.0, TEXTE, (!tracks.is_empty()).then(|| Message::ShuffleAll(list.clone())));
+        let mut about = column![
+            text(kind).size(13).font(style::EXTRABOLD).color(GRIS),
+            text(title).size(30).font(style::EXTRABOLD).color(if self.playing_from(&list) { style::ROUX_CLAIR } else { TEXTE }),
+            text(subtitle).size(14).color(GRIS),
+            Space::new().height(8),
+            row![play_all, shuffle].spacing(10).align_y(Alignment::Center),
+        ]
+        .spacing(4);
+        if round {
+            about = about.padding(Padding { left: 6.0, ..Padding::ZERO });
+        }
+        let header = row![cover, about].spacing(22).align_y(Alignment::End).padding(Padding { top: 24.0, left: 24.0, right: 24.0, bottom: 14.0 });
+
+        let body: Element<'_, Message> = if tracks.is_empty() {
+            container(empty_cat(t.playlist_empty, t.playlist_empty_text)).height(260).into()
+        } else {
+            let playing_id = self.current().map(|c| c.id.as_str());
+            let here = self.from.as_ref() == Some(&list);
+            column(tracks.iter().enumerate().map(|(i, track)| self.track_row(track, here && playing_id == Some(track.id.as_str()), Message::Play(list.clone(), i))))
+                .spacing(2)
+                .padding(Padding { top: 0.0, right: 14.0, bottom: 20.0, left: 14.0 })
+                .into()
+        };
+        panel(scrollable(column![header, body]).style(style::scrollbar).height(Length::Fill).into())
+    }
+}
+
+/// The left corners of a quick tile's picture.
+fn left() -> Radius {
+    corners(10.0, 0.0, 0.0, 10.0)
+}
+
+/// A page on glass.
+fn panel(content: Element<'_, Message>) -> Element<'_, Message> {
+    container(content).width(Length::Fill).height(Length::Fill).style(style::glass(24.0)).into()
+}
+
+/// A shelf: its title (a "›" when it opens a page), then cards scrolled sideways.
+fn shelf<'a>(title: &'a str, more: Option<Message>, cards: impl IntoIterator<Item = Element<'a, Message>>) -> Element<'a, Message> {
+    let heading: Element<'a, Message> = match more {
+        Some(on_press) => button(row![text(title).size(20).font(style::EXTRABOLD).color(TEXTE), icon(icons::chevron_right(), 20.0, GRIS)].spacing(4).align_y(Alignment::Center))
+            .on_press(on_press)
+            .padding([2, 8])
+            .style(style::card)
+            .into(),
+        None => container(text(title).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([0, 8]).into(),
+    };
+    let cards = scrollable(row(cards).spacing(2).padding(Padding { left: 14.0, right: 14.0, bottom: 10.0, top: 0.0 }))
+        .direction(Direction::Horizontal(Scrollbar::new().width(4).scroller_width(4)))
+        .style(style::scrollbar);
+    column![container(heading).padding([0, 12]), cards].spacing(6).into()
+}
+
+fn favorite_badge<'a>() -> Element<'a, Message> {
+    container(icon(icons::heart_filled(), 16.0, style::ROSE)).center(28).style(style::filled(style::alpha(Color::BLACK, 0.45), 14.0)).into()
+}
+
+pub fn mix_title(mix: &Mix) -> String {
+    let t = i18n::texts();
+    match &mix.kind {
+        MixKind::Artist(artist) => t.mix_of.replace("%s", artist),
+        MixKind::Rediscover => t.rediscover.to_string(),
+    }
+}
+
+fn mix_text(mix: &Mix) -> String {
+    let t = i18n::texts();
+    match &mix.kind {
+        MixKind::Artist(artist) => t.mix_of_text.replace("%s", artist),
+        MixKind::Rediscover => t.rediscover_text.to_string(),
+    }
+}
