@@ -23,7 +23,7 @@ impl From<TrackItem> for Track {
         let artists = item.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
         Track {
             thumbnail: pick(&item.cover, 120).map(|t| t.url.clone()),
-            cover: item.cover.iter().max_by_key(|t| t.width).map(|t| t.url.clone()),
+            cover: item.cover.iter().max_by_key(|t| t.width).map(|t| large(&t.url)),
             id: item.id,
             title: item.name,
             artists,
@@ -31,6 +31,21 @@ impl From<TrackItem> for Track {
             duration: item.duration,
         }
     }
+}
+
+/// The cover in large: YouTube Music's image servers give any size asked in the address (`=w120-h120…`),
+/// the search only lists small ones. 1200 px: sharp on the open player of a large screen.
+pub fn large(url: &str) -> String {
+    let google = url.contains("googleusercontent.com/") || url.contains("ggpht.com/");
+    let Some(start) = url.rfind("=w").filter(|_| google) else { return url.to_string() };
+    let rest = &url[start + 2..];
+    let width = rest.chars().take_while(char::is_ascii_digit).count();
+    let Some(after) = rest[width..].strip_prefix("-h") else { return url.to_string() };
+    let height = after.chars().take_while(char::is_ascii_digit).count();
+    if width == 0 || height == 0 {
+        return url.to_string();
+    }
+    format!("{}=w1200-h1200{}", &url[..start], &after[height..])
 }
 
 /// The smallest thumbnail at least `min` pixels wide, else the largest one.
@@ -126,5 +141,17 @@ impl Music {
         let response = self.http.get(url).send().await.map_err(|e| e.to_string())?;
         let bytes = response.error_for_status().map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
         Ok(bytes.to_vec())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn large_covers() {
+        assert_eq!(
+            super::large("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"),
+            "https://lh3.googleusercontent.com/abc=w1200-h1200-l90-rj"
+        );
+        assert_eq!(super::large("https://i.ytimg.com/vi/x/hqdefault.jpg"), "https://i.ytimg.com/vi/x/hqdefault.jpg");
     }
 }

@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user report): the cover was blurry in the open player. Search results only list small
+  covers; YouTube Music's image servers give any size asked in the address, so the player's cover is asked at
+  1200 × 1200 (`music::large`, the Android app's `YTMusic.large` asks 544 for phones).
 - [x] MikeTune for Linux (Rust, user request): the Android app's wide layout, ported to iced. Glass sidebar (mascot
   and name, Home / Search / Library / Account, then Favorites and playlists), player bar (song, shuffle / previous /
   play / next / repeat with the progress under them, lyrics, queue, volume with mute, open), and the open player in

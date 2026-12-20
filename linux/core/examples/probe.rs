@@ -6,7 +6,7 @@ async fn main() {
     let music = miketune_core::Music::new().expect("client");
     let tracks = music.search(&query).await.expect("search");
     for t in tracks.iter().take(5) {
-        println!("{} — {} [{:?}s] cover={}", t.title, t.artists, t.duration, t.cover.is_some());
+        println!("{} — {} [{:?}s] cover={}", t.title, t.artists, t.duration, t.cover.as_deref().unwrap_or("-"));
     }
     if let Some(first) = tracks.first() {
         match music.stream(&first.id).await.map(|s| s.url) {
