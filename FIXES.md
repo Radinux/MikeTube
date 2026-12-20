@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: signing in asks which account first when several (with a YouTube channel) are signed in
+  the web browser, instead of taking the browser's default one. An account kept from before this asks once too.
+
 - [x] MikeTune for Linux: with several Google accounts signed in the web browser, "Change account" on the Account
   page lists them (picture, name, @handle) and picks one; it was always the browser's first. The choice is kept.
   The library here becomes the new account's (emptied, then filled by the sync), so one account's lists never go

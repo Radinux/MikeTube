@@ -21,6 +21,12 @@ pub enum Event {
     /// `quiet`: the sign-in at launch (with the profile used last time).
     SignedIn { quiet: bool, result: Result<Option<Saved>, String> },
     SignOut,
+    /// The browser's accounts read (before signing in: one to pick when there are several).
+    Found(Result<Option<(String, Vec<Identity>)>, String>),
+    /// Signs in as this account (`datasyncId`), picked in the list.
+    Pick(String),
+    /// The list left without picking.
+    CancelPick,
     /// Shows or hides the browser's other accounts.
     Choose,
     /// Use this account (its `datasyncId`; the first click asks to confirm).
@@ -49,6 +55,8 @@ pub struct Account {
     chosen: String,
     accounts: Vec<Identity>,
     choosing: bool,
+    /// Signing in: the accounts are shown to pick one.
+    picking: bool,
     /// The account waiting for the second click.
     switch_to: Option<String>,
     signing: bool,
@@ -88,6 +96,10 @@ impl App {
         self.account.last_full = account::last_sync();
         self.account.next_full = self.account.last_full + FULL_EVERY;
         self.account.source = saved.source;
+        // Signed in before accounts could be picked: asked now (one account: signed in at once, as before)
+        if saved.account.is_empty() {
+            return self.account_event(Event::SignIn);
+        }
         self.account.chosen = saved.account;
         let avatar = saved.profile.avatar.clone();
         self.account.profile = Some(saved.profile);
@@ -102,13 +114,64 @@ impl App {
         Task::perform(async move { music.sign_in(source, chosen).await }, move |result| Message::Account(Event::SignedIn { quiet, result }))
     }
 
+    /// Signs in as the account picked (empty: the browser's default one) with the cookies just read.
+    fn use_account(&mut self, datasync: String) -> Task {
+        let Some(music) = self.music.clone() else { return Task::none() };
+        self.account.signing = true;
+        let (source, accounts) = (self.account.source.clone(), self.account.accounts.clone());
+        Task::perform(async move { music.use_account(source, accounts, &datasync).await.map(Some) }, |result| {
+            Message::Account(Event::SignedIn { quiet: false, result })
+        })
+    }
+
     fn signed_in(&self) -> bool {
         self.music.as_ref().is_some_and(|m| m.signed_in())
     }
 
     pub fn account_event(&mut self, event: Event) -> Task {
         match event {
-            Event::SignIn => return self.sign_in(false),
+            Event::SignIn => {
+                let Some(music) = self.music.clone() else { return Task::none() };
+                self.account.signing = true;
+                self.account.no_browser = false;
+                self.account.status = Status::Idle;
+                let source = self.account.source.clone();
+                return Task::perform(async move { music.browser_accounts(source).await }, |found| Message::Account(Event::Found(found)));
+            }
+            Event::Found(found) => match found {
+                Ok(Some((source, accounts))) => {
+                    self.account.source = source;
+                    let photos: Vec<String> = accounts.iter().filter_map(|a| a.photo.clone()).collect();
+                    // Several accounts YouTube gives the lists of: the user picks one
+                    if accounts.iter().filter(|a| a.has_channel).count() > 1 {
+                        self.account.signing = false;
+                        self.account.picking = true;
+                        self.account.accounts = accounts;
+                        return self.fetch(photos);
+                    }
+                    self.account.accounts = accounts;
+                    return self.use_account(String::new());
+                }
+                Ok(None) => {
+                    self.account.signing = false;
+                    self.account.no_browser = true;
+                }
+                Err(e) => {
+                    self.account.signing = false;
+                    self.account.status = Status::Failed(e);
+                }
+            },
+            Event::Pick(datasync) => {
+                self.account.picking = false;
+                return self.use_account(datasync);
+            }
+            Event::CancelPick => {
+                self.account.picking = false;
+                self.account.accounts.clear();
+                if let Some(music) = self.music.clone() {
+                    return Task::perform(async move { music.sign_out().await }, |_| Message::Tick);
+                }
+            }
             Event::SignedIn { quiet, result } => {
                 self.account.signing = false;
                 match result {
@@ -280,6 +343,41 @@ impl App {
         self.suggest()
     }
 
+    /// An account's picture and words, in the lists.
+    fn identity_line<'a>(&'a self, identity: &'a Identity, words: iced::widget::Column<'a, Message>) -> iced::widget::Row<'a, Message> {
+        row![self.art(identity.photo.as_deref(), 40.0, 20.0.into(), icons::person()), words].spacing(14).align_y(Alignment::Center)
+    }
+
+    /// Before signing in: which of the browser's accounts (one click signs in).
+    fn picker(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let mut list = column![].spacing(4).width(Length::Fill);
+        for identity in &self.account.accounts {
+            let dim = if identity.has_channel { 1.0 } else { 0.45 };
+            let mut words = column![text(identity.name.as_str()).size(15).font(style::BOLD).color(TEXTE.scale_alpha(dim))].spacing(2).width(Length::Fill);
+            if let Some(by) = &identity.byline {
+                words = words.push(text(by.as_str()).size(13).color(GRIS.scale_alpha(dim)));
+            }
+            if !identity.has_channel {
+                words = words.push(text(t.yt_no_channel).size(13).color(style::ROUX_CLAIR.scale_alpha(dim)));
+            }
+            let on = identity.has_channel.then(|| Message::Account(Event::Pick(identity.datasync.clone())));
+            list = list.push(button(self.identity_line(identity, words)).on_press_maybe(on).padding([8, 12]).width(Length::Fill).style(style::item(false, 14.0)));
+        }
+        let cancel = button(text(t.cancel).size(14).font(style::BOLD).color(TEXTE)).on_press(Message::Account(Event::CancelPick)).padding([9, 18]).style(style::capsule(false));
+        column![
+            crate::widgets::disc(icons::person(), 96.0, 44.0, style::white(0.1), TEXTE, None),
+            text(t.yt_pick).size(22).font(style::EXTRABOLD).color(TEXTE),
+            text(t.yt_pick_text).size(14).color(GRIS).center(),
+            list,
+            cancel,
+        ]
+        .spacing(12)
+        .align_x(Alignment::Center)
+        .max_width(460)
+        .into()
+    }
+
     /// The browser's other accounts: "Change account", then one line each (the one in use checked).
     fn switcher(&self) -> Element<'_, Message> {
         let t = i18n::texts();
@@ -311,7 +409,7 @@ impl App {
             if let Some(note) = note {
                 words = words.push(text(note).size(13).color(style::ROUX_CLAIR.scale_alpha(dim)));
             }
-            let mut line = row![self.art(identity.photo.as_deref(), 40.0, 20.0.into(), icons::person()), words].spacing(14).align_y(Alignment::Center);
+            let mut line = self.identity_line(identity, words);
             if current {
                 line = line.push(text("✓").size(18).font(style::EXTRABOLD).color(style::ROUX_CLAIR));
             } else if asking {
@@ -393,6 +491,7 @@ impl App {
                 let page = page.push(text(t.yt_account_note).size(13).color(GRIS));
                 container(page).center_x(Length::Fill).into()
             }
+            None if self.account.picking => container(self.picker()).center_x(Length::Fill).into(),
             None => {
                 let mut page = column![
                     crate::widgets::disc(icons::person(), 96.0, 44.0, style::white(0.1), TEXTE, None),
@@ -406,6 +505,9 @@ impl App {
                 .max_width(460);
                 if self.account.no_browser {
                     page = page.push(text(t.yt_no_browser).size(14).font(style::BOLD).color(style::ROUX_CLAIR).center());
+                }
+                if let Status::Failed(e) = &self.account.status {
+                    page = page.push(text(e.as_str()).size(13).color(style::ROUX_CLAIR).center());
                 }
                 let signing = self.account.signing;
                 page = page.push(space().height(4)).push(pill(if signing { t.yt_signing_in } else { t.yt_sign_in }, (!signing).then_some(Message::Account(Event::SignIn))));

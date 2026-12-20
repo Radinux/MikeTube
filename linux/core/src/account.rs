@@ -218,23 +218,28 @@ fn authorization(sapisid: &str, origin: &str, seconds: u64) -> String {
 pub const SIGNED_OUT: &str = "signed out";
 
 impl Music {
+    /// Signed in for good: an account chosen and its client ready (cookies read alone aren't enough: the
+    /// account may still have to be picked).
     pub fn signed_in(&self) -> bool {
-        self.jar.read().map(|j| sapisid(&j).is_some()).unwrap_or(false)
+        self.signed_rp.read().map(|rp| rp.is_some()).unwrap_or(false) && self.jar.read().map(|j| sapisid(&j).is_some()).unwrap_or(false)
     }
 
-    /// Signs in with the browser's cookies (`preferred`: the profile used last time), as `account` (a
-    /// `datasyncId`; empty or gone: the browser's default account). `Ok(None)`: no browser is signed in to
-    /// YouTube. Blocking parts run off the async threads.
-    pub async fn sign_in(&self, preferred: String, account: String) -> Result<Option<Saved>, String> {
+    /// Reads the browser's cookies (`preferred`: the profile used last time) and the accounts signed in there,
+    /// to pick one before signing in ([`Music::use_account`]). `Ok(None)`: no browser is signed in to YouTube.
+    /// Unreadable list (offline, a changed page): empty, the browser's default account is used.
+    pub async fn browser_accounts(&self, preferred: String) -> Result<Option<(String, Vec<Identity>)>, String> {
+        self.sign_out().await;
         let found = tokio::task::spawn_blocking(move || browser_cookies(&preferred)).await.map_err(|e| e.to_string())??;
-        let Some((source, cookies)) = found else {
-            self.sign_out().await;
-            return Ok(None);
-        };
+        let Some((source, cookies)) = found else { return Ok(None) };
         let header = cookies.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ");
         *self.jar.write().map_err(|e| e.to_string())? = cookies;
-        // The browser's accounts; unread (an old page, offline…): its default one, as before
-        let accounts = self.identities(&header).await.unwrap_or_default();
+        Ok(Some((source, self.identities(&header).await.unwrap_or_default())))
+    }
+
+    /// Signs in as `account` (a `datasyncId`; empty or gone: the browser's default one) with the cookies read by
+    /// [`Music::browser_accounts`].
+    pub async fn use_account(&self, source: String, accounts: Vec<Identity>, account: &str) -> Result<Saved, String> {
+        let header = self.jar.read().map_err(|e| e.to_string())?.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ");
         let chosen = accounts
             .iter()
             .find(|a| !account.is_empty() && a.datasync == account)
@@ -246,8 +251,7 @@ impl Music {
         let menu = self.signed("account/account_menu", json!({}), false).await?;
         let profile = parse_profile(&menu).ok_or(SIGNED_OUT)?;
         // rustypipe reads the account's lists with the same cookies and account, in a client that keeps nothing
-        // on disk
-        // datasyncId: "gaia||" (the Google account's channel) or "page||gaia" (a brand account's)
+        // on disk. datasyncId: "gaia||" (the Google account's channel) or "page||gaia" (a brand account's)
         let user_syncid = chosen.and_then(|a| a.datasync.split_once("||")).map(|(first, second)| if second.is_empty() { first } else { second }.to_string());
         let cache = json!({ "auth_cookie": { "cookie": header, "session_index": who.auth_user, "channel_syncid": who.page_id, "user_syncid": user_syncid } });
         let storage = MemoryCache(std::sync::Mutex::new(Some(cache.to_string())));
@@ -256,7 +260,13 @@ impl Music {
         *self.signed_rp.write().map_err(|e| e.to_string())? = Some(rp);
         let saved = Saved { source, profile, account: chosen.map(|a| a.datasync.clone()).unwrap_or_default(), accounts };
         saved.store();
-        Ok(Some(saved))
+        Ok(saved)
+    }
+
+    /// Both steps at once, as `account` (at launch: the account chosen last time).
+    pub async fn sign_in(&self, preferred: String, account: String) -> Result<Option<Saved>, String> {
+        let Some((source, accounts)) = self.browser_accounts(preferred).await? else { return Ok(None) };
+        self.use_account(source, accounts, &account).await.map(Some)
     }
 
     /// The accounts signed in the browser (its "Switch account" list).

@@ -2087,7 +2087,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `auth_cookie` (cookie, `session_index`, `channel_syncid`, `user_syncid`), nothing on disk. `account.json` keeps
   the `datasyncId` (an id, not a secret). Switching empties the synced lists + `account_sync.json` (a first merge
   with nothing) and is refused while a sync runs or a change waits; ticks don't sync while signing in. Without a
-  channel (`hasChannel: false`), the library browse fails in rustypipe ("missing field contents").
+  channel (`hasChannel: false`), the library browse fails in rustypipe ("missing field contents"). Signing in is
+  two steps: `browser_accounts` (cookies + the list, nothing signed yet: `signed_in()` also needs the account's
+  rustypipe client) then `use_account`; the app shows the list in between when more than one account has a channel.
+  `sign_in` does both with the kept `datasyncId` (launch); a kept account without one is asked again.
 - **Erasing data** (`app/src/account.rs` › `clear`, `Library::clear_history` / `clear_all`): two clicks (the first
   arms the button). "All" also deletes `account_sync.json` (`account::forget_sync`): with the sync's bases kept, the
   empty library would read as "everything was removed" and be sent to the account; without them the next sync is a
