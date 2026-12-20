@@ -904,26 +904,18 @@ impl App {
         let body: Element<'_, Message> = if self.player_open {
             self.full_player(rounded)
         } else {
-            // The backdrop: the blurred cover, or a warm gradient before any song
-            let backdrop: Element<'_, Message> = match &self.art {
-                Some(art) => image(art.blurred.clone())
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .content_fit(iced::ContentFit::Cover)
-                    .border_radius(style::image_corners(iced::border::bottom(radius)))
-                    .into(),
-                None => container(space()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
-                    background: Some(iced::Background::Gradient(
-                        iced::gradient::Linear::new(iced::Radians(2.4))
-                            .add_stop(0.0, style::ROUX_NUIT)
-                            .add_stop(0.55, style::NUIT)
-                            .add_stop(1.0, iced::Color::from_rgb8(0x26, 0x24, 0x23))
-                            .into(),
-                    )),
-                    border: rounded,
-                    ..container::Style::default()
-                }).into(),
-            };
+            // The backdrop: the theme's warm gradient (the cover's colors stay in the player bar and the open player)
+            let backdrop: Element<'_, Message> = container(space()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
+                background: Some(iced::Background::Gradient(
+                    iced::gradient::Linear::new(iced::Radians(2.4))
+                        .add_stop(0.0, style::ROUX_NUIT)
+                        .add_stop(0.55, style::NUIT)
+                        .add_stop(1.0, iced::Color::from_rgb8(0x26, 0x24, 0x23))
+                        .into(),
+                )),
+                border: rounded,
+                ..container::Style::default()
+            }).into();
             let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style { border: rounded, ..style::veil(theme) });
             let layout = column![row![self.sidebar(), self.page()].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
             stack![backdrop, veil, layout].into()

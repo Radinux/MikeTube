@@ -1,21 +1,18 @@
-//! The playing song's cover, made once per song on the CPU: the picture itself, a small heavily blurred copy
-//! for the backdrop behind the glass (iced has no backdrop blur), and its color (Android's `rememberCoverColor`).
+//! The playing song's cover, made once per song on the CPU: the picture itself and its color (Android's
+//! `rememberCoverColor`), which tints the player bar.
 
 use iced::Color;
 use iced::widget::image::Handle;
 
 pub struct Art {
     pub cover: Handle,
-    pub blurred: Handle,
     pub color: Color,
 }
 
 pub fn art(bytes: &[u8]) -> Option<Art> {
     let picture = image::load_from_memory(bytes).ok()?;
-    let small = picture.resize_to_fill(96, 96, image::imageops::FilterType::Triangle).to_rgba8();
     let color = dominant(&picture.resize_to_fill(48, 48, image::imageops::FilterType::Triangle).to_rgb8());
-    let soft = image::imageops::blur(&small, 9.0);
-    Some(Art { cover: Handle::from_bytes(bytes.to_vec()), blurred: Handle::from_rgba(soft.width(), soft.height(), soft.into_raw()), color })
+    Some(Art { cover: Handle::from_bytes(bytes.to_vec()), color })
 }
 
 /// The hue that dominates among the clear colors (black, white and greys count little), then darkened:

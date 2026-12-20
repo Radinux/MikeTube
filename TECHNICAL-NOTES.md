@@ -1952,8 +1952,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   family. TV-client URLs answer 403 until `available_at` (≈ 5 s after yt-dlp gives them): the reader waits.
   Bytes go to `playbin` through `appsrc://` in random-access mode; the demuxer jumps around in 4 KB pieces, so the
   last downloaded range is cached.
-- **Look**: iced has no backdrop blur. The playing song's cover is shrunk to 96 px and blurred on the CPU
-  (`backdrop.rs`), stretched under a dark veil; panels are translucent white with a light edge (`style::glass`).
+- **Look**: the window behind the panels is the theme's warm gradient under a dark veil; panels are translucent
+  white with a light edge (`style::glass`). The cover's color (`backdrop.rs`, Android's `rememberCoverColor`)
+  tints only the player bar (60 %) and the open player (the blurred cover behind the whole window was dropped at
+  the user's request).
   Liquid glass (shader) comes later.
 - **Layout** = Android's `WideLayout.kt` (sidebar 236 px radius 30, player bar 80 px radius 28, open player
   46/54 split): `pages.rs` (sidebar + pages), `bar.rs`, `player.rs`, shared pieces in `widgets.rs`. Icons are

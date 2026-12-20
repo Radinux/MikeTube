@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux (user request): the cover's colors stay in the player bar (tinted at 60 %) and the open
+  player; the window behind the panels keeps the theme's warm gradient instead of the blurred cover.
 - [x] MikeTune for Linux (user request): song recognition, as on Android. A microphone button beside the search
   field opens a window that listens up to 13 s (GStreamer `autoaudiosrc`, 16 kHz mono), sends the fingerprint at
   4, 7, 10 and 13 s and stops at the first answer; the music pauses while listening and starts again on close.

@@ -74,7 +74,7 @@ impl App {
             .height(HEIGHT)
             .width(Length::Fill)
             .center_y(HEIGHT)
-            .style(style::tinted(28.0, style::alpha(self.cover_color(), 0.5)))
+            .style(style::tinted(28.0, style::alpha(self.cover_color(), 0.6)))
             .into()
     }
 
