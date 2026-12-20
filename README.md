@@ -75,7 +75,10 @@ file format as the Android app; add songs from suggestions, edit, sort), album a
 songs"), moods with live radios, the phone's 17 audio effects (Slowed + Reverb, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), and an optional YouTube account (the one of your web browser) synced
 both ways with your favorites, playlists and albums.
 
-Two ways to install it, both under the id `app.mikeneko.MikeTune`:
+Ready-made Flatpak: `MikeTune-linux-<version>.flatpak` in the MikeTune releases (tags `linux-v…`), installed with
+`flatpak install --user MikeTune-linux-<version>.flatpak` (the Freedesktop runtime comes from Flathub).
+
+Or build it, two ways, both under the id `app.mikeneko.MikeTune`:
 
 ```sh
 cd linux
