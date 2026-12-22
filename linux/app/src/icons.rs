@@ -89,7 +89,7 @@ icons! {
     heart_filled = fill("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z");
     expand = stroke("M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7");
     chevron_down = stroke("M6 9l6 6 6-6");
-    settings = stroke("M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2v3 M12 19v3 M4.93 4.93l2.12 2.12 M16.95 16.95l2.12 2.12 M2 12h3 M19 12h3 M4.93 19.07l2.12-2.12 M16.95 7.05l2.12-2.12");
+    settings = stroke("M4 7h9M17 7h3M4 17h3M11 17h9 M15 5a2 2 0 1 1 0 4a2 2 0 1 1 0-4z M9 15a2 2 0 1 1 0 4a2 2 0 1 1 0-4z");
     export = stroke("M12 15V3 M7 8l5-5 5 5 M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6");
     chevron_wide = wide("M3 4l29 8 29-8");
     notch = notch_shape("M0 0H124Q112 0 112 12V16.5Q112 30 98.5 30H25.5Q12 30 12 16.5V12Q12 0 0 0Z");

@@ -4,6 +4,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the settings icon is now the same sliders as in MikeTube.
 - [x] MikeTube on TV: freezes when opening the comments or the quick settings. Android ran the app uncompiled on the TV
   (its own code had no compile profile; it has one now, used once the TV has been idle after the install), each comment's HTML was
   converted while drawing, and the whole player was redrawn 4 times a second for the time bar. Not measured on a TV yet.
