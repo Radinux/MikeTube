@@ -15,6 +15,7 @@ mod icons;
 mod mpris;
 mod pages;
 mod player;
+mod settings;
 mod sheet;
 mod style;
 mod widgets;
@@ -67,6 +68,7 @@ pub enum Place {
     Search,
     Library,
     Account,
+    Settings,
     Favorites,
     /// One of your playlists (its id).
     Playlist(String),
@@ -201,6 +203,10 @@ struct App {
     offline_synced: std::time::Instant,
     /// The last export (of the list at that place).
     exporting: Option<(Place, std::sync::Arc<miketune_core::export::Exporting>)>,
+    /// The settings, the Settings page's tab, and "delete the downloads" waiting for its second click.
+    settings: miketune_core::settings::Settings,
+    settings_tab: settings::Tab,
+    downloads_confirm: bool,
     /// Streams resolved ahead (the next song, while this one plays), by song id, with when they were given out;
     /// `prefetching`: on the way; `awaiting`: the song started while its stream was on the way.
     streams: HashMap<String, (Stream, std::time::Instant)>,
@@ -337,6 +343,7 @@ enum Message {
     Prefetched(String, Result<Stream, String>),
     /// The ⤓ button of a list page: download it, or stop keeping it.
     Download(Place),
+    Setting(settings::Change),
     /// Copies of a list's downloaded songs in a folder: asks which (the list's name for its subfolder), then goes.
     Export(Place, String),
     ExportTo(Place, Option<std::path::PathBuf>),
@@ -413,6 +420,9 @@ impl App {
             offline: Offline::open(),
             offline_synced: std::time::Instant::now() - Duration::from_secs(60),
             exporting: None,
+            settings: miketune_core::settings::Settings::load(),
+            settings_tab: settings::Tab::default(),
+            downloads_confirm: false,
             streams: HashMap::new(),
             prefetching: HashSet::new(),
             awaiting: None,
@@ -687,6 +697,7 @@ impl App {
                 self.offline.keep(&key, tracks, on);
                 self.sync_downloads();
             }
+            Message::Setting(change) => self.change_setting(change),
             Message::Export(place, name) => {
                 let title = i18n::texts().export_pick.to_string();
                 return Task::perform(

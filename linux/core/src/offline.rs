@@ -185,6 +185,25 @@ impl Offline {
         Some(Progress { title: track.title.clone(), done: *done, left: inner.queue.len() + 1, resting: false })
     }
 
+    /// How many songs are downloaded, and their weight in bytes.
+    pub fn usage(&self) -> (usize, u64) {
+        let inner = self.inner.lock().unwrap();
+        (inner.songs.len(), inner.songs.values().map(|s| s.size).sum())
+    }
+
+    /// Deletes every downloaded song, and no list stays downloaded.
+    pub fn clear(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.lists.clear();
+        inner.queue.clear();
+        inner.bare.clear();
+        let songs = std::mem::take(&mut inner.songs);
+        for (id, song) in &songs {
+            self.remove_files(id, song);
+        }
+        self.save(&inner);
+    }
+
     /// A downloaded song's sound file.
     pub(crate) fn file(&self, id: &str) -> Option<PathBuf> {
         let inner = self.inner.lock().unwrap();
@@ -313,7 +332,7 @@ impl Offline {
                     }
                 }
             };
-            let result = runtime.block_on(music.stream(&track.id)).and_then(|stream| self.download(&track, stream));
+            let result = runtime.block_on(music.stream_at(&track.id, crate::settings::download_quality())).and_then(|stream| self.download(&track, stream));
             if result.is_ok() {
                 self.keep_extras(&track, &music, &runtime);
             }

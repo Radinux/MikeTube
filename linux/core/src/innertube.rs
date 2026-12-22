@@ -8,14 +8,14 @@ pub const MUSIC_VERSION: &str = "1.20241127.01.00";
 const ANDROID_VERSION: &str = "7.27.52";
 const WEB_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
 
-/// The interface's language and country (`fr`, `FR`), from `$LANG`.
+/// The interface's language and country (`fr`, `FR`): the settings', else from `$LANG`.
 pub fn locale() -> (String, String) {
     let lang = std::env::var("LC_ALL").ok().filter(|l| !l.is_empty()).or_else(|| std::env::var("LANG").ok()).unwrap_or_default();
     let code = lang.split('.').next().unwrap_or_default();
     let mut parts = code.split('_');
     let hl = parts.next().filter(|p| p.len() == 2).unwrap_or("en").to_string();
     let gl = parts.next().filter(|p| p.len() == 2).unwrap_or("US").to_string();
-    (hl, gl)
+    (crate::settings::language().unwrap_or(hl), crate::settings::region().unwrap_or(gl))
 }
 
 /// The `context` of a request: the YouTube Music web client, or its Android app (`android`).

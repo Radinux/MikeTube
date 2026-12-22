@@ -458,7 +458,7 @@ impl Music {
             Some(id) => id,
             None => {
                 let id = album.id.as_deref().ok_or("album without id")?;
-                self.rp.query().music_album(id).await.map_err(|e| e.to_string())?.playlist_id.ok_or("album without playlist")?
+                self.query().music_album(id).await.map_err(|e| e.to_string())?.playlist_id.ok_or("album without playlist")?
             }
         };
         self.like(json!({ "playlistId": playlist }), on).await

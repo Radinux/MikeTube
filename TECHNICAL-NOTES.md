@@ -2127,6 +2127,13 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   removed, so a second request sends only the lines of another alphabet joined by " ¶ " (kept through it) and cuts
   the answer there. Nothing shown when the lyrics are already in the app's language (`same_language`). Genius's
   human translations (Android 4.2.3) aren't ported. Button kept in `paroles.json` › `traduire`.
+- **Settings** (`core/src/settings.rs`, page `app/src/settings.rs`): `reglages.json` (`langue`, `region`,
+  `qualite`, `qualite_telechargements`), held in statics so `innertube::locale()` (InnerTube `hl`/`gl`),
+  `Music::query()` (rustypipe `lang`/`country`, which defaulted to en/US before) and `i18n::language()` read
+  them without passing state around; a change applies to the next request and the UI redraws in the new
+  language at once. Quality = yt-dlp's `-f`: High `bestaudio` (Opus 251 ~130–160 kb/s), Normal
+  `bestaudio[abr<=96]` (Opus 250 ~65 kb/s), Low `249/worstaudio` (Opus ~50 kb/s); `stream_at` takes it, the
+  offline worker uses the download quality. A region change clears `suggested_for` so Home asks again.
 - **Export** (`core/src/export.rs`): folder from `rfd` (desktop portal, so the Flatpak gets a writable document
   path), subfolder named after the list. Opus: WebM → Ogg with `matroskademux ! opusparse ! oggmux` (no
   re-encoding; WebM can't carry the tags players read), AAC: the `.m4a` copied. Tags written with `lofty`

@@ -208,9 +208,22 @@ impl Music {
         Ok(Music { rp, http: reqwest::Client::new(), jar: Default::default(), signed_rp: Default::default(), who: Default::default() })
     }
 
+    /// A query in the language and region of the settings (else the system's).
+    pub(crate) fn query(&self) -> rustypipe::client::RustyPipeQuery {
+        let (hl, gl) = crate::innertube::locale();
+        let mut query = self.rp.query();
+        if let Ok(lang) = hl.parse::<rustypipe::param::Language>() {
+            query = query.lang(lang);
+        }
+        if let Ok(country) = gl.parse::<rustypipe::param::Country>() {
+            query = query.country(country);
+        }
+        query
+    }
+
     /// Songs matching `query`, best first.
     pub async fn search(&self, query: &str) -> Result<Vec<Track>, String> {
-        let result = self.rp.query().music_search_tracks(query).await.map_err(|e| e.to_string())?;
+        let result = self.query().music_search_tracks(query).await.map_err(|e| e.to_string())?;
         Ok(result.items.items.into_iter().map(Track::from).collect())
     }
 
@@ -223,9 +236,14 @@ impl Music {
     /// First without YouTube's player script (`player_skip=js`, no HLS manifest): about 2 s instead of 3.5, and the
     /// stream is served at once instead of a few seconds later. Else (YouTube changed something) the full way.
     pub async fn stream(&self, id: &str) -> Result<Stream, String> {
+        self.stream_at(id, crate::settings::quality()).await
+    }
+
+    /// The stream of a track at `quality` (the settings' one for listening or for downloads).
+    pub async fn stream_at(&self, id: &str, quality: crate::settings::Quality) -> Result<Stream, String> {
         let run = |quick: bool| {
             let mut command = tokio::process::Command::new(ytdlp());
-            command.args(["--js-runtimes", "node", "--no-playlist", "--no-warnings", "-f", "bestaudio", "-j"]);
+            command.args(["--js-runtimes", "node", "--no-playlist", "--no-warnings", "-f", quality.format(), "-j"]);
             if quick {
                 command.args(["--extractor-args", "youtube:skip=hls;player_skip=js"]);
             }
@@ -273,7 +291,7 @@ impl Music {
 
     /// The live radios of a mood ([`MOODS`]): the ones really live first, else whatever the search gives.
     pub async fn lives(&self, query: &str) -> Result<Vec<Track>, String> {
-        let found = self.rp.query().search::<rustypipe::model::VideoItem, _>(query).await.map_err(|e| e.to_string())?;
+        let found = self.query().search::<rustypipe::model::VideoItem, _>(query).await.map_err(|e| e.to_string())?;
         let all: Vec<Track> = found.items.items.into_iter().filter(|v| !v.is_short && !v.is_upcoming).map(Track::from).collect();
         let live: Vec<Track> = all.iter().filter(|t| t.live).cloned().collect();
         Ok(if live.is_empty() { all } else { live })
@@ -281,13 +299,13 @@ impl Music {
 
     /// A song's radio (YouTube Music's endless mix that starts from it), the song itself first.
     pub async fn radio(&self, id: &str) -> Result<Vec<Track>, String> {
-        let radio = self.rp.query().music_radio_track(id).await.map_err(|e| e.to_string())?;
+        let radio = self.query().music_radio_track(id).await.map_err(|e| e.to_string())?;
         Ok(radio.items.into_iter().map(Track::from).collect())
     }
 
     /// An album: its name, artist, cover and songs (they get the album's cover, the list gives none).
     pub async fn album(&self, id: &str) -> Result<Collection, String> {
-        let album = self.rp.query().music_album(id).await.map_err(|e| e.to_string())?;
+        let album = self.query().music_album(id).await.map_err(|e| e.to_string())?;
         let cover = album.cover.iter().max_by_key(|t| t.width).map(|t| t.url.clone());
         let tracks = album
             .tracks
@@ -310,7 +328,7 @@ impl Music {
 
     /// An artist: their name, picture and best songs.
     pub async fn artist(&self, id: &str) -> Result<Collection, String> {
-        let artist = self.rp.query().music_artist(id, false).await.map_err(|e| e.to_string())?;
+        let artist = self.query().music_artist(id, false).await.map_err(|e| e.to_string())?;
         let cover = artist.header_image.iter().max_by_key(|t| t.width).map(|t| t.url.clone());
         let tracks = artist.tracks.into_iter().map(Track::from).collect();
         Ok(Collection { title: artist.name, subtitle: String::new(), cover, tracks, playlist_id: None, artist_id: None })
@@ -318,7 +336,7 @@ impl Music {
 
     /// Search suggestions while typing: the completed searches YouTube Music proposes.
     pub async fn suggestions(&self, query: &str) -> Result<Vec<String>, String> {
-        let suggestion = self.rp.query().music_search_suggestion(query).await.map_err(|e| e.to_string())?;
+        let suggestion = self.query().music_search_suggestion(query).await.map_err(|e| e.to_string())?;
         Ok(suggestion.terms)
     }
 

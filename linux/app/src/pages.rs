@@ -33,6 +33,7 @@ impl App {
             tab(Place::Search, icons::search(), t.search_tab),
             tab(Place::Library, icons::library(), t.library),
             tab(Place::Account, icons::person(), t.account),
+            tab(Place::Settings, icons::settings(), t.settings),
         ];
         let divider = container(container(space()).width(Length::Fill).height(1).style(style::filled(style::white(0.1), 0.0))).padding(12);
         let playlists = row![
@@ -90,6 +91,7 @@ impl App {
             Place::Home => self.home(),
             Place::Library => self.library_page(),
             Place::Account => self.account_page(),
+            Place::Settings => self.settings_page(),
             Place::AddSongs(id) => self.add_page(id),
             place => self.list_page(place),
         }

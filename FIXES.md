@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: a Settings page (sidebar), as on Android where it makes sense on a computer: General
+  (app language, YouTube Music region, lyrics translation), Music (sound quality when listening and for
+  downloads, downloads' size on disk and deleting them all) and About (version, source code, MikeTube, credits).
 - [x] MikeTune for Linux: « Export » on a downloaded list copies its songs into a folder picked with the desktop's
   folder dialog, one file per song named "Artist - Title" with title, artist, album, cover and lyrics inside (plus
   a `.lrc` file for synced lyrics), for other players.
