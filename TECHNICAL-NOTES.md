@@ -1803,6 +1803,9 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `YouTubeAccount.completeSignIn` + `AccountSync.syncNow`. The phone never stores those cookies: a fresh
   session per device, because two devices sharing one cookie jar end up invalidating each other when Google
   rotates `__Secure-*PSIDTS`. Desktop: `LocalSync` and `YouTubeAccountUi` have twins, so nothing changes there.
+- `TvPreview` (4.3.1): in `TvVideoCard`, after 5 s of focus, 15 s of the video (counted from the first frame). Its own
+  short-lived `ExoPlayer`, audio track disabled, ≤ 480p, no cache, no history; the stream is looked up from 3 s on.
+  Only composed while the app is resumed and `PlayerHolder` neither plays nor loads. Off in the player's Up next.
 - Cast to the TV (4.3.0, a session): `TvRoot` calls `LocalSync.showTv` while it is on screen (4.3.1; mDNS attribute
   `tv=1`, read into `Peer.tv`), linked or not. On the phone `Cast.watchTvs` browses while a cast button is shown, even
   without any link, and `Cast.tvs` lists every TV seen as `CastDevice(mikeTube = true)` (tube only,

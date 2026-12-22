@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -83,7 +84,14 @@ fun Modifier.tvFocus(focused: Boolean, shape: RoundedCornerShape, scale: Float =
  * l'écran laquelle est sous le focus (pour l'en-tête qui la présente en grand).
  */
 @Composable
-fun TvVideoCard(video: VideoItem, modifier: Modifier = Modifier.width(Tv.CARD), onFocus: (VideoItem) -> Unit = {}, onClick: () -> Unit) {
+fun TvVideoCard(
+    video: VideoItem,
+    modifier: Modifier = Modifier.width(Tv.CARD),
+    onFocus: (VideoItem) -> Unit = {},
+    /** L'aperçu après 5 s sous le focus ([TvPreview]) ; pas sous le lecteur, qui a déjà sa vidéo. */
+    preview: Boolean = true,
+    onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     Column(
@@ -96,6 +104,7 @@ fun TvVideoCard(video: VideoItem, modifier: Modifier = Modifier.width(Tv.CARD), 
     ) {
         Box(Modifier.fillMaxWidth().tvFocus(focused, shape)) {
             VideoThumbnail(video, Modifier.fillMaxWidth(), corner = 14.dp)
+            if (preview) TvPreview(video, focused, Modifier.matchParentSize().clip(shape))
         }
         Spacer(Modifier.height(8.dp))
         Text(

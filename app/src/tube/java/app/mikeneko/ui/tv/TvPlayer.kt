@@ -336,7 +336,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
                             items(upNext.take(20), key = { it.url }) { video ->
-                                TvVideoCard(video, Modifier.width(250.dp)) {
+                                TvVideoCard(video, Modifier.width(250.dp), preview = false) {
                                     controls = false
                                     onOpen(video)
                                 }

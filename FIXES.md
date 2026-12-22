@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV: staying 5 seconds on a video plays a silent 15-second preview of it in its card (Home,
+  Subscriptions, Library, Search). Nothing goes to the history, and nothing plays while another video does.
 - [x] MikeTube on TV: a 25 fps video switched the whole TV from 4K at 60 Hz to 4K at 25 Hz. The app picked the lowest
   matching mode, which phones don't have but TVs do, and ignored the TV's own setting. It now leaves the TV's mode
   alone, unless « match content frame rate » is set to « always » in the TV's settings; then never under 50 Hz.

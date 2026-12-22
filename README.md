@@ -115,7 +115,8 @@ account sign-in, song recognition) are not there yet.
 - **MikeTube on TV** (Android TV, Google TV): install the same APK, it appears in the TV launcher with an interface
   made for the remote. A side rail (Search, Home, Subscriptions, Library, Account, Settings), rows of videos under
   a big preview of the one you're on, search by keyboard or voice, and a full-screen player: OK to pause, left /
-  right to skip 10 seconds, up / down for the controls, captions, quality and Up next. Shorts aren't on TV yet.
+  right to skip 10 seconds, up / down for the controls, captions, quality and Up next. Stay 5 seconds on a video for a silent 15-second preview (4.3.1).
+  Shorts aren't on TV yet.
 - **Direct cast to MikeTube on TV** (4.3.1): with MikeTube open on the TV, tap the cast button on the phone and pick
   the TV; the first time, type the code it shows. It plays the video itself, at its own quality; the phone becomes the remote (play/pause, seek, next,
   speed, volume keys) and follows what you pick with the TV's remote. Both need MikeTube 4.3.1.
