@@ -119,6 +119,8 @@
     <string name="pip_move_right">Mover el minirreproductor a la derecha</string>
     <string name="pip_show_controls">Mostrar los controles del minirreproductor</string>
     <string name="play">Reproducir</string>
+    <string name="audio_language">Idioma del audio</string>
+    <string name="audio_original">%1$s (original)</string>
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="player_minimize">Minimizar el reproductor</string>
     <string name="playing_now">Sonando</string>

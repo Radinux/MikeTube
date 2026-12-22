@@ -31,4 +31,6 @@
     <string name="tv_speed">Velocidad</string>
     <string name="tv_speed_normal">Normal</string>
     <string name="tv_cast_code">%1$s quiere enviar vídeos aquí. Código:</string>
+    <string name="tv_on">Activado</string>
+    <string name="tv_off">Desactivado</string>
 </resources>

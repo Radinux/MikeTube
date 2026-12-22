@@ -42,6 +42,8 @@ object PlayerHolder {
     val audioDetails = MutableStateFlow<AudioDetails?>(null)
     val videoAspect = MutableStateFlow(0f)
     val captionTracks = MutableStateFlow<List<CaptionTrack>>(emptyList())
+    val audioLanguages = MutableStateFlow<List<AudioLanguage>>(emptyList())
+    val audioLanguage = MutableStateFlow<AudioLanguage?>(null)
     val caption = MutableStateFlow<CaptionTrack?>(null)
     val speed = MutableStateFlow(1f)
     val loop = MutableStateFlow(false)
@@ -256,6 +258,7 @@ object PlayerHolder {
 
     fun setQuality(height: Int?) { quality.value = height }
     fun setCaption(track: CaptionTrack?) { caption.value = track }
+    fun setAudioLanguage(language: AudioLanguage) { audioLanguage.value = language.takeIf { !it.original } }
     fun setAudioPreset(preset: AudioPreset) { audioPreset.value = preset; AudioEffects.preset = preset }
     fun keepAudioPreset(preset: AudioPreset) { keptPreset.value = preset }
     fun setSpeed(value: Float) { speed.value = value }

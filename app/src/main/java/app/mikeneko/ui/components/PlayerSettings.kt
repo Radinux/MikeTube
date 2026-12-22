@@ -228,6 +228,7 @@ fun PlayerSettingsSheet(backdrop: Backdrop, audioOnly: Boolean = false) {
                             SettingsPage.Qualite -> QualityPage(::back)
                             SettingsPage.Vitesse -> SpeedPage(::back)
                             SettingsPage.SousTitres -> CaptionsPage(::back)
+                            SettingsPage.Langue -> AudioLanguagePage(::back)
                             SettingsPage.Minuteur -> TimerPage(::back)
                             SettingsPage.Effets -> EffectsPage(::back)
                         }
@@ -250,6 +251,8 @@ private fun MenuPage(audioOnly: Boolean) {
     val speed by PlayerHolder.speed.collectAsState()
     val tracks by PlayerHolder.captionTracks.collectAsState()
     val caption by PlayerHolder.caption.collectAsState()
+    val languages by PlayerHolder.audioLanguages.collectAsState()
+    val language by PlayerHolder.audioLanguage.collectAsState()
     val loop by PlayerHolder.loop.collectAsState()
     val ambient by PlayerHolder.ambient.collectAsState()
     val stable by PlayerHolder.stableVolume.collectAsState()
@@ -265,6 +268,9 @@ private fun MenuPage(audioOnly: Boolean) {
     }
     if (!live) {
         NavRow(MkIcons.Speed, stringResource(R.string.playback_speed), speedLabel(speed)) { go(SettingsPage.Vitesse) }
+    }
+    if (video && languages.isNotEmpty()) {
+        NavRow(MkIcons.Globe, stringResource(R.string.audio_language), (language ?: languages.first()).label) { go(SettingsPage.Langue) }
     }
     if (video && !live) {
         NavRow(
@@ -388,6 +394,14 @@ private fun CaptionsPage(onBack: () -> Unit) {
     PageHeader(stringResource(R.string.subtitles), onBack)
     OptionRow(stringResource(R.string.off_plural), null, caption == null) { PlayerHolder.setCaption(null) }
     tracks.forEach { t -> OptionRow(t.label, null, caption?.id == t.id) { PlayerHolder.setCaption(t) } }
+}
+
+@Composable
+private fun AudioLanguagePage(onBack: () -> Unit) {
+    val languages by PlayerHolder.audioLanguages.collectAsState()
+    val language by PlayerHolder.audioLanguage.collectAsState()
+    PageHeader(stringResource(R.string.audio_language), onBack)
+    languages.forEach { l -> OptionRow(l.label, null, if (language == null) l.original else l == language) { PlayerHolder.setAudioLanguage(l) } }
 }
 
 @Composable

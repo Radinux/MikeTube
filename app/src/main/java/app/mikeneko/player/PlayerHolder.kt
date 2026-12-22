@@ -196,6 +196,12 @@ object PlayerHolder {
     /** Largeur / hauteur de la vidéo en cours (0 : inconnue), pour placer la lueur dans les bandes noires du plein écran (3.0.2). */
     val videoAspect = MutableStateFlow(0f)
     val captionTracks = MutableStateFlow<List<CaptionTrack>>(emptyList())
+
+    /** Les langues du son de la vidéo (4.3.1 ; vide : une seule), et le doublage choisi (null = l'origine). */
+    val audioLanguages = MutableStateFlow<List<AudioLanguage>>(emptyList())
+    val audioLanguage = MutableStateFlow<AudioLanguage?>(null)
+    /** Le doublage choisi, avec sa vidéo : gardé si elle se recharge après une erreur. */
+    private var wantedDub: Pair<String?, String>? = null
     val caption = MutableStateFlow<CaptionTrack?>(null)
     val speed = MutableStateFlow(1f)
     val loop = MutableStateFlow(false)
@@ -407,8 +413,14 @@ object PlayerHolder {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    // Une seule relance automatique par lecture ; ensuite, le bouton lecture relance
-                    if (retriedTicket != ticket) retry(automatic = true)
+                    // YouTube refuse parfois un flux un instant (403) : jusqu'à 3 relances automatiques, de plus en plus
+                    // espacées (4.3.1 ; une seule avant, et la vidéo restait arrêtée) ; ensuite, le bouton lecture relance
+                    val wait = autoRetries.next(android.os.SystemClock.elapsedRealtime()) ?: return
+                    val failed = ticket
+                    scope.launch {
+                        delay(wait)
+                        if (failed == ticket) retry(automatic = true)
+                    }
                 }
 
                 override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -651,6 +663,8 @@ object PlayerHolder {
             if (playingShort) ShortsPreload.remember(info)
             val tracks = if (audioOnly || live) emptyList() else MediaSources.captions(info)
             captionTracks.value = tracks
+            audioLanguages.value = if (audioOnly || live) emptyList() else MediaSources.audioLanguages(info)
+            audioLanguage.value = wantedDub?.takeIf { it.first == videoIdOf(info.url) }?.let { (_, id) -> audioLanguages.value.find { it.id == id } }
             caption.value = captionLanguage?.let { pickCaption(tracks, listOf(it)) }
             qualities.value = if (audioOnly || live) emptyList() else MediaSources.qualities(info)
             loop.value = playingShort
@@ -663,6 +677,7 @@ object PlayerHolder {
                 cache = if (live) null else OfflineCache.cache(context, audioOnly),
                 audioQuality = AppSettings.musicQuality(context),
                 track = track,
+                audioTrack = audioLanguage.value?.id,
             )
             playingQuality.value = built.height
             videoFps.value = built.fps
@@ -1398,6 +1413,8 @@ object PlayerHolder {
         val p = get(context)
         info = null
         captionTracks.value = emptyList()
+        audioLanguages.value = emptyList()
+        audioLanguage.value = null
         caption.value = null
         qualities.value = emptyList()
         loop.value = playingShort
@@ -1445,6 +1462,8 @@ object PlayerHolder {
         val p = get(context)
         info = null
         captionTracks.value = emptyList()
+        audioLanguages.value = emptyList()
+        audioLanguage.value = null
         caption.value = null
         qualities.value = emptyList()
         loop.value = false
@@ -1692,8 +1711,8 @@ object PlayerHolder {
         prefetchMix()
     }
 
-    /** La lecture (numéro [ticket]) déjà relancée une fois après une erreur. */
-    private var retriedTicket = -1
+    /** Les relances automatiques après une erreur de lecture. */
+    private val autoRetries = AutoRetries()
 
     /**
      * La lecture a échoué (« Source error » : flux expiré, réseau coupé, fichier gardé qui ne
@@ -1719,7 +1738,6 @@ object PlayerHolder {
         // Joué depuis la sauvegarde de lecture (info gardée) : on l'oublie, elle a pu causer l'erreur
         if (info != null) runCatching { OfflineCache.forgetPlayed(context, now.audioOnly, now.videoId) }
         launchPlayback {
-            retriedTicket = ticket + 1 // le numéro que [play] va prendre
             play(context, now.url, now.audioOnly, rememberPrevious = false, startAtMs = position, autoPlay = autoPlay, short = short)
         }
     }
@@ -1800,6 +1818,8 @@ object PlayerHolder {
         info = null
         qualities.value = emptyList()
         captionTracks.value = emptyList()
+        audioLanguages.value = emptyList()
+        audioLanguage.value = null
         caption.value = null
         settingsPage.value = null
         watcher?.cancel()
@@ -1886,6 +1906,15 @@ object PlayerHolder {
         prefs?.edit()?.putInt("qualite", height ?: 0)?.apply()
         val p = player ?: return
         if (nowPlaying.value?.live == true) applyVideoSizeLimit(p, live = true) else rebuild()
+    }
+
+    /** Un doublage pour la vidéo en cours ; l'original revient à la suivante. */
+    fun setAudioLanguage(language: AudioLanguage) {
+        val wanted = language.takeIf { !it.original }
+        if (audioLanguage.value == wanted) return
+        audioLanguage.value = wanted
+        wantedDub = wanted?.let { w -> nowPlaying.value?.let { videoIdOf(it.url) to w.id } }
+        rebuild()
     }
 
     fun setCaption(track: CaptionTrack?) {
@@ -2099,6 +2128,7 @@ object PlayerHolder {
                 current, now.audioOnly, quality.value, caption.value, cache,
                 audioQuality = appContext?.let { AppSettings.musicQuality(it) } ?: AudioQuality.High,
                 track = if (now.audioOnly && !now.live) canonicalTrack(now.url) else null,
+                audioTrack = audioLanguage.value?.id,
             )
         }.getOrNull() ?: return
         val position = p.currentPosition

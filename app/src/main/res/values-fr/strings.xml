@@ -119,6 +119,8 @@
     <string name="pip_move_right">Déplacer le mini-lecteur à droite</string>
     <string name="pip_show_controls">Afficher les commandes du mini-lecteur</string>
     <string name="play">Lecture</string>
+    <string name="audio_language">Langue du son</string>
+    <string name="audio_original">%1$s (original)</string>
     <string name="playback_speed">Vitesse de lecture</string>
     <string name="player_minimize">Réduire le lecteur</string>
     <string name="playing_now">En cours</string>

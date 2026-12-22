@@ -61,7 +61,16 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.derivedStateOf
@@ -92,6 +101,7 @@ import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.Loading
 import app.mikeneko.ui.components.VideoSurface
 import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.ui.screens.PlaybackProgress
 import app.mikeneko.ui.screens.rememberPlaybackProgress
 import app.mikeneko.ui.theme.Pelage
 import kotlinx.coroutines.delay
@@ -273,9 +283,9 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                     .background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)))
                     .padding(horizontal = SIDE, vertical = Tv.SAFE_V),
             ) {
-                TimeLine(progress.position, progress.duration)
+                TimeLine(progress)
                 Spacer(Modifier.height(8.dp))
-                ProgressTrack(progress.position, progress.duration, progress.buffered, focused = false)
+                ProgressTrack(progress, focused = false)
             }
         }
 
@@ -316,9 +326,9 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                 val lift by animateDpAsState(if (rowFocused || upNext.isEmpty()) 0.dp else UP_NEXT_HIDDEN, label = "suite")
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().offset(y = lift).padding(bottom = Tv.SAFE_V)) {
                     Column(Modifier.padding(horizontal = SIDE)) {
-                        TimeLine(progress.position, progress.duration)
+                        TimeLine(progress)
                         Spacer(Modifier.height(8.dp))
-                        SeekBar(progress.position, progress.duration, progress.buffered, onUp = { controls = false })
+                        SeekBar(progress, onUp = { controls = false })
                         Spacer(Modifier.height(18.dp))
                         ControlsRow(
                             video = current,
@@ -528,11 +538,12 @@ private fun ChannelButton(avatar: String?, name: String, onClick: () -> Unit) {
 
 /** Un panneau : son titre, puis une liste qu'on parcourt à la télécommande (chaque ligne prend le focus). */
 @Composable
-private fun PanelList(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun PanelList(title: String, list: LazyListState = rememberLazyListState(), content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
         Text(title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = Pelage.Creme, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
         LazyColumn(
             Modifier.fillMaxSize().focusRestorer(),
+            state = list,
             contentPadding = PaddingValues(start = 14.dp, end = 24.dp, top = 6.dp, bottom = Tv.SAFE_V),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content,
@@ -586,7 +597,20 @@ private fun DescriptionPanel(video: NowPlaying) {
 private fun CommentsPanel(url: String) {
     LaunchedEffect(url) { Comments.load(url) }
     val state by Comments.state.collectAsState()
-    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Le HTML des commentaires se lit hors de l'affichage, et la liste n'arrive qu'une fois le panneau en place (4.3.1) :
+    // les deux ensemble figeaient la TV à l'ouverture
+    val texts = remember(url) { mutableStateMapOf<String, String>() }
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(PANEL_SETTLE_MS)
+        settled = true
+    }
+    LaunchedEffect(state.items) {
+        val missing = state.items.filter { it.id !in texts }
+        texts.putAll(withContext(Dispatchers.Default) { missing.associate { it.id to plain(it.text, it.html) } })
+    }
+    val shown = if (settled) state.items.filter { it.id in texts } else emptyList()
+    val list = rememberLazyListState()
     val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 4 } }
     LaunchedEffect(nearEnd, state.items.size) { if (nearEnd && state.next != null && !state.loadingMore) Comments.loadMore() }
     Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
@@ -594,7 +618,7 @@ private fun CommentsPanel(url: String) {
         Text(stringResource(R.string.comments) + count, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = Pelage.Creme, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
         when {
             state.disabled -> FocusText(Modifier.padding(horizontal = 14.dp)) { Text(stringResource(R.string.comments_disabled_video), color = Pelage.Gris, fontSize = 14.sp) }
-            state.items.isEmpty() && (state.loading || state.url != url) -> Loading(Modifier.fillMaxWidth().padding(top = 30.dp))
+            shown.isEmpty() && (state.loading || state.url != url || state.items.isNotEmpty()) -> Loading(Modifier.fillMaxWidth().padding(top = 30.dp))
             state.items.isEmpty() -> FocusText(Modifier.padding(horizontal = 14.dp)) {
                 Text(stringResource(if (state.error != null) R.string.comments_error else R.string.comments_empty), color = Pelage.Gris, fontSize = 14.sp)
             }
@@ -604,7 +628,7 @@ private fun CommentsPanel(url: String) {
                 contentPadding = PaddingValues(start = 14.dp, end = 24.dp, top = 6.dp, bottom = Tv.SAFE_V),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                items(state.items, key = { it.id }) { comment ->
+                items(shown, key = { it.id }, contentType = { 0 }) { comment ->
                     FocusText {
                         Row {
                             Box(Modifier.size(32.dp).clip(CircleShape).background(Pelage.Bord), contentAlignment = Alignment.Center) {
@@ -619,7 +643,7 @@ private fun CommentsPanel(url: String) {
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                 )
-                                Text(plain(comment.text, comment.html), color = Pelage.Texte, fontSize = 14.sp, lineHeight = 19.sp)
+                                Text(texts[comment.id].orEmpty(), color = Pelage.Texte, fontSize = 14.sp, lineHeight = 19.sp)
                                 if (comment.likes > 0) Text("👍 " + formatCount(comment.likes.toLong()), Modifier.padding(top = 2.dp), color = Pelage.Gris, fontSize = 12.sp)
                             }
                         }
@@ -631,43 +655,157 @@ private fun CommentsPanel(url: String) {
     }
 }
 
-/** Les réglages de la vidéo : la qualité, la vitesse. */
+private enum class QuickPage { Menu, Quality, Audio, Captions, Speed }
+
+/**
+ * Les réglages rapides (4.3.1, refaits) : une ligne par réglage avec sa valeur, chacune ouvre sa liste. Retour ramène au
+ * menu, sur la ligne d'où l'on vient.
+ */
 @Composable
 private fun SettingsPanel() {
-    val context = LocalContext.current
-    val qualities by PlayerHolder.qualities.collectAsState()
-    val quality by PlayerHolder.quality.collectAsState()
-    val playingHeight by PlayerHolder.playingQuality.collectAsState()
-    val speed by PlayerHolder.speed.collectAsState()
-    PanelList(stringResource(R.string.settings)) {
-        item(key = "qualite") { PanelHeader(stringResource(R.string.quality)) }
-        val choices = listOf<Int?>(null) + qualities.sortedDescending()
-        items(choices.size) { i ->
-            val q = choices[i]
-            val label = q?.let { "${it}p" }
-                ?: if (playingHeight > 0) context.getString(R.string.quality_auto_with, playingHeight) else context.getString(R.string.quality_auto)
-            ChoiceLine(label, selected = q == quality) { PlayerHolder.setQuality(q) }
+    var page by remember { mutableStateOf(QuickPage.Menu) }
+    var from by remember { mutableStateOf(QuickPage.Quality) }
+    val target = remember { FocusRequester() }
+    BackHandler(enabled = page != QuickPage.Menu) { page = QuickPage.Menu }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(page) {
+        if (first) { // à l'ouverture, le panneau s'en occupe
+            first = false
+            return@LaunchedEffect
         }
-        item(key = "vitesse") { PanelHeader(stringResource(R.string.tv_speed)) }
-        items(SPEEDS.size) { i ->
-            val v = SPEEDS[i]
-            ChoiceLine(if (v == 1f) stringResource(R.string.tv_speed_normal) else "${v}×".replace(".0×", "×"), selected = v == speed) { PlayerHolder.setSpeed(v) }
+        // La ligne à sélectionner n'existe qu'une fois la nouvelle liste affichée
+        repeat(20) {
+            if (runCatching { target.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            delay(16)
+        }
+    }
+    key(page) {
+        when (page) {
+            QuickPage.Menu -> QuickMenu(from, target) {
+                from = it
+                page = it
+            }
+            QuickPage.Quality -> {
+                val qualities by PlayerHolder.qualities.collectAsState()
+                val quality by PlayerHolder.quality.collectAsState()
+                val playing by PlayerHolder.playingQuality.collectAsState()
+                val choices = listOf<Int?>(null) + qualities.sortedDescending()
+                ChoiceList(stringResource(R.string.quality), choices, { it == quality || (it != null && quality !in choices && it == playing) }, target, { qualityText(it, playing) }) { PlayerHolder.setQuality(it) }
+            }
+            QuickPage.Audio -> {
+                val languages by PlayerHolder.audioLanguages.collectAsState()
+                val language by PlayerHolder.audioLanguage.collectAsState()
+                ChoiceList(stringResource(R.string.audio_language), languages, { if (language == null) it.original else it == language }, target, { it.label }) { PlayerHolder.setAudioLanguage(it) }
+            }
+            QuickPage.Captions -> {
+                val tracks by PlayerHolder.captionTracks.collectAsState()
+                val caption by PlayerHolder.caption.collectAsState()
+                ChoiceList(stringResource(R.string.subtitles), listOf(null) + tracks, { it?.id == caption?.id }, target, { it?.label ?: stringResource(R.string.off_plural) }) { PlayerHolder.setCaption(it) }
+            }
+            QuickPage.Speed -> {
+                val speed by PlayerHolder.speed.collectAsState()
+                ChoiceList(stringResource(R.string.playback_speed), SPEEDS, { it == speed }, target, { speedText(it) }) { PlayerHolder.setSpeed(it) }
+            }
         }
     }
 }
 
 @Composable
-private fun PanelHeader(text: String) {
-    Text(text.uppercase(), Modifier.padding(start = 10.dp, top = 14.dp, bottom = 4.dp), color = Pelage.Gris, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+private fun QuickMenu(from: QuickPage, target: FocusRequester, onPage: (QuickPage) -> Unit) {
+    val qualities by PlayerHolder.qualities.collectAsState()
+    val quality by PlayerHolder.quality.collectAsState()
+    val playing by PlayerHolder.playingQuality.collectAsState()
+    val languages by PlayerHolder.audioLanguages.collectAsState()
+    val language by PlayerHolder.audioLanguage.collectAsState()
+    val tracks by PlayerHolder.captionTracks.collectAsState()
+    val caption by PlayerHolder.caption.collectAsState()
+    val speed by PlayerHolder.speed.collectAsState()
+    val autoplay by PlayerHolder.autoplay.collectAsState()
+    val loop by PlayerHolder.loop.collectAsState()
+    val on = stringResource(R.string.tv_on)
+    val off = stringResource(R.string.tv_off)
+    fun Modifier.target(page: QuickPage) = if (page == from) focusRequester(target) else this
+
+    PanelList(stringResource(R.string.settings)) {
+        if (qualities.isNotEmpty()) item(key = "qualite") {
+            QuickLine(MkIcons.Quality, stringResource(R.string.quality), qualityText(quality?.takeIf { it in qualities || playing <= 0 } ?: playing.takeIf { quality != null }, playing), Modifier.target(QuickPage.Quality)) { onPage(QuickPage.Quality) }
+        }
+        if (languages.isNotEmpty()) item(key = "langue") {
+            QuickLine(MkIcons.Globe, stringResource(R.string.audio_language), (language ?: languages.first()).label, Modifier.target(QuickPage.Audio)) { onPage(QuickPage.Audio) }
+        }
+        if (tracks.isNotEmpty()) item(key = "sous-titres") {
+            QuickLine(MkIcons.Captions, stringResource(R.string.subtitles), caption?.label ?: stringResource(R.string.off_plural), Modifier.target(QuickPage.Captions)) { onPage(QuickPage.Captions) }
+        }
+        item(key = "vitesse") {
+            QuickLine(MkIcons.Speed, stringResource(R.string.playback_speed), speedText(speed), Modifier.target(QuickPage.Speed)) { onPage(QuickPage.Speed) }
+        }
+        item(key = "suite") {
+            QuickLine(MkIcons.Next, stringResource(R.string.autoplay), if (autoplay) on else off, opens = false) { PlayerHolder.setAutoplay(!autoplay) }
+        }
+        item(key = "boucle") {
+            QuickLine(MkIcons.Loop, stringResource(R.string.loop), if (loop) on else off, opens = false) { PlayerHolder.setLoop(!loop) }
+        }
+    }
+}
+
+/** La liste d'un réglage, ouverte sur le choix en cours. */
+@Composable
+private fun <T> ChoiceList(
+    title: String,
+    choices: List<T>,
+    selected: (T) -> Boolean,
+    target: FocusRequester,
+    label: @Composable (T) -> String,
+    onPick: (T) -> Unit,
+) {
+    val start = remember { choices.indexOfFirst(selected).coerceAtLeast(0) }
+    PanelList(title, rememberLazyListState((start - 2).coerceAtLeast(0))) {
+        items(choices.size) { i ->
+            ChoiceLine(label(choices[i]), selected(choices[i]), if (i == start) Modifier.focusRequester(target) else Modifier) { onPick(choices[i]) }
+        }
+    }
+}
+
+@Composable
+private fun qualityText(quality: Int?, playing: Int): String = when {
+    quality != null -> "${quality}p"
+    playing > 0 -> stringResource(R.string.quality_auto_with, playing)
+    else -> stringResource(R.string.quality_auto)
+}
+
+@Composable
+private fun speedText(speed: Float): String = if (speed == 1f) stringResource(R.string.tv_speed_normal) else "${speed}×".replace(".0×", "×")
+
+/** Une ligne des réglages rapides : son icône, son nom, sa valeur dessous ; une flèche si elle ouvre une liste. */
+@Composable
+private fun QuickLine(icon: ImageVector, title: String, value: String, modifier: Modifier = Modifier, opens: Boolean = true, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .background(if (focused) Pelage.Creme else Color.Transparent, RoundedCornerShape(22.dp))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (focused) Pelage.Encre else Pelage.Texte, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(title, color = if (focused) Pelage.Encre else Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(value, color = if (focused) Pelage.Encre.copy(alpha = 0.7f) else Pelage.Gris, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (opens) Icon(MkIcons.ChevronRight, null, tint = if (focused) Pelage.Encre else Pelage.Gris, modifier = Modifier.size(18.dp))
+    }
 }
 
 /** Un choix d'une liste : coché quand c'est lui. */
 @Composable
-private fun ChoiceLine(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceLine(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(22.dp)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(46.dp)
             .onFocusChanged { focused = it.isFocused }
@@ -683,7 +821,9 @@ private fun ChoiceLine(text: String, selected: Boolean, onClick: () -> Unit) {
 
 /** Le temps écoulé et la durée, au-dessus de la barre. */
 @Composable
-private fun TimeLine(position: Long, duration: Long) {
+private fun TimeLine(progress: PlaybackProgress) {
+    val position = progress.position
+    val duration = progress.duration
     Row(Modifier.fillMaxWidth()) {
         Text(formatClock(position), color = Pelage.Creme, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
@@ -696,7 +836,7 @@ private fun TimeLine(position: Long, duration: Long) {
  * les commandes (rien au-dessus d'elle à part la vidéo).
  */
 @Composable
-private fun SeekBar(position: Long, duration: Long, buffered: Long, onUp: () -> Unit) {
+private fun SeekBar(progress: PlaybackProgress, onUp: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier
@@ -717,23 +857,24 @@ private fun SeekBar(position: Long, duration: Long, buffered: Long, onUp: () -> 
             .focusable(),
         contentAlignment = Alignment.Center,
     ) {
-        ProgressTrack(position, duration, buffered, focused)
+        ProgressTrack(progress, focused)
     }
 }
 
+/** Lue au moment de dessiner : la barre avance sans recomposer quoi que ce soit (4.3.1). */
 @Composable
-private fun ProgressTrack(position: Long, duration: Long, buffered: Long, focused: Boolean) {
-    val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val loaded = if (duration > 0) (buffered.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val shape = RoundedCornerShape(3.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(if (focused) 8.dp else 4.dp)
-            .background(Color.White.copy(alpha = 0.25f), shape),
-    ) {
-        Box(Modifier.fillMaxWidth(loaded).fillMaxHeight().background(Color.White.copy(alpha = 0.35f), shape))
-        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Pelage.Roux, shape))
+private fun ProgressTrack(progress: PlaybackProgress, focused: Boolean) {
+    val accent = Pelage.Roux
+    Canvas(Modifier.fillMaxWidth().height(if (focused) 8.dp else 4.dp)) {
+        val duration = progress.duration
+        val round = CornerRadius(3.dp.toPx())
+        fun bar(value: Long, color: Color) {
+            val fraction = if (duration > 0) (value.toFloat() / duration).coerceIn(0f, 1f) else 0f
+            drawRoundRect(color, size = Size(size.width * fraction, size.height), cornerRadius = round)
+        }
+        drawRoundRect(Color.White.copy(alpha = 0.25f), cornerRadius = round)
+        bar(progress.buffered, Color.White.copy(alpha = 0.35f))
+        bar(progress.position, accent)
     }
 }
 
@@ -745,3 +886,5 @@ private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 private const val SEEK_MS = 10_000L
 private const val HIDE_AFTER_MS = 5_000L
 private const val PEEK_MS = 1_800L
+/** Le temps que le panneau finisse de glisser. */
+private const val PANEL_SETTLE_MS = 260L

@@ -119,6 +119,8 @@
     <string name="pip_move_right">Move mini player to the right</string>
     <string name="pip_show_controls">Show mini player controls</string>
     <string name="play">Play</string>
+    <string name="audio_language">Audio language</string>
+    <string name="audio_original">%1$s (original)</string>
     <string name="playback_speed">Playback speed</string>
     <string name="player_minimize">Minimize player</string>
     <string name="playing_now">Playing</string>

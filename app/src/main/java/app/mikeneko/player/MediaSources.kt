@@ -27,6 +27,7 @@ import app.mikeneko.data.VideoItem
 import app.mikeneko.data.cleanArtist
 import app.mikeneko.data.NewPipeDownloader
 import app.mikeneko.settings.AppLocale
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.AudioStream
@@ -46,6 +47,9 @@ data class CaptionTrack(
     internal val url: String,
     internal val mimeType: String,
 )
+
+/** Une piste audio d'une vidéo doublée (4.3.1) : la langue d'origine, ou un doublage. */
+data class AudioLanguage(val id: String, val label: String, val original: Boolean)
 
 /** Transforme un StreamInfo de NewPipe en source jouable par ExoPlayer. */
 @OptIn(UnstableApi::class)
@@ -117,6 +121,25 @@ object MediaSources {
                 )
             }
 
+    /** Les langues du son : l'origine d'abord. Vide s'il n'y a pas le choix. */
+    fun audioLanguages(info: StreamInfo): List<AudioLanguage> {
+        val shown = Locale.forLanguageTag(AppLocale.language())
+        return info.audioStreams
+            .filter { it.isUrl && it.audioTrackId != null }
+            .distinctBy { it.audioTrackId }
+            .map { stream ->
+                val original = stream.audioTrackType == AudioTrackType.ORIGINAL
+                // L'audiodescription garde le nom de YouTube : la langue seule la confondrait avec le doublage
+                val name = stream.audioLocale?.takeIf { stream.audioTrackType != AudioTrackType.DESCRIPTIVE }?.let { Locale.forLanguageTag(it.toString().replace('_', '-')).getDisplayName(shown) }
+                    ?: stream.audioTrackName ?: stream.audioTrackId!!
+                val label = name.replaceFirstChar { it.uppercase() }
+                AudioLanguage(stream.audioTrackId!!, if (original) AppLocale.string(R.string.audio_original, label) else label, original)
+            }
+            .sortedWith(compareByDescending<AudioLanguage> { it.original }.thenBy { it.label })
+            .takeIf { it.size > 1 }
+            .orEmpty()
+    }
+
     /**
      * @param maxHeight qualité voulue (la meilleure en dessous si elle n'existe pas) ; null = Auto.
      * @param caption sous-titres à charger avec la vidéo ; null = aucun.
@@ -134,6 +157,8 @@ object MediaSources {
         audioQuality: AudioQuality = AudioQuality.High,
         /** Le morceau tel qu'il est dans la file (4.0.0) : ses infos passent avant celles de la vidéo. */
         track: VideoItem? = null,
+        /** Le doublage choisi ([AudioLanguage.id]) ; null = la langue d'origine. */
+        audioTrack: String? = null,
     ): Built {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(NewPipeDownloader.USER_AGENT)
@@ -164,9 +189,11 @@ object MediaSources {
         val plain = ChunkedDataSource.Factory(http)
         val chunked = if (cache != null) OfflineCache.factory(cache, plain) else plain
         val progressive = ProgressiveMediaSource.Factory(chunked)
-        val audio = bestAudio(info.audioStreams, if (audioOnly) audioQuality else AudioQuality.High)
+        val dubs = if (audioTrack == null) emptyList() else info.audioStreams.filter { it.audioTrackId == audioTrack }
+        val audio = bestAudio(dubs.ifEmpty { info.audioStreams }, if (audioOnly) audioQuality else AudioQuality.High)
         fun keyOf(kind: Char, stream: Stream) = if (cache != null) cacheKey(info, kind, stream) else null
-        val audioKey = audio?.let { keyOf('a', it) }
+        // Un doublage a le même itag que l'original : hors du cache, pour ne jamais prendre l'un pour l'autre
+        val audioKey = if (dubs.isEmpty()) audio?.let { keyOf('a', it) } else null
 
         if (audioOnly && audio != null) {
             return Built(progressive.createMediaSource(item(audio.content, key = audioKey)), 0, audioKey, audioQuality = audioQuality)
@@ -177,7 +204,7 @@ object MediaSources {
         val videoOnly = audio?.let { bestVideo(playableVideoOnly(info), limit) }
 
         val (videoUri, height, needsAudio) = when {
-            videoOnly != null && videoOnly.shortSide > (muxed?.shortSide ?: 0) -> Triple(videoOnly.content, videoOnly.shortSide, true)
+            videoOnly != null && (dubs.isNotEmpty() || videoOnly.shortSide > (muxed?.shortSide ?: 0)) -> Triple(videoOnly.content, videoOnly.shortSide, true)
             muxed != null -> Triple(muxed.content, muxed.shortSide, false)
             else -> error(AppLocale.string(R.string.no_playable_stream))
         }
@@ -209,7 +236,7 @@ object MediaSources {
 
         val source = if (needsAudio && audio != null) {
             val audioItem = MediaItem.Builder().setUri(audio.content).apply { if (audioKey != null) setCustomCacheKey(audioKey) }.build()
-            MergingMediaSource(video, progressive.createMediaSource(audioItem))
+            MergingMediaSource(video, (if (dubs.isEmpty()) progressive else ProgressiveMediaSource.Factory(plain)).createMediaSource(audioItem))
         } else {
             video
         }

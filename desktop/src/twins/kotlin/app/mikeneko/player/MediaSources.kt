@@ -5,6 +5,9 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
 
+/** Jumeau Linux : une langue du son d'une vidéo doublée. */
+data class AudioLanguage(val id: String, val label: String, val original: Boolean)
+
 /** Jumeau Linux : une piste de sous-titres (pour l'API du lecteur), et le choix du son d'un fichier. */
 data class CaptionTrack(
     val id: String,

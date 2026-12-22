@@ -119,6 +119,8 @@
     <string name="pip_move_right">ミニプレーヤーを右へ移動</string>
     <string name="pip_show_controls">ミニプレーヤーの操作ボタンを表示</string>
     <string name="play">再生</string>
+    <string name="audio_language">音声の言語</string>
+    <string name="audio_original">%1$s（オリジナル）</string>
     <string name="playback_speed">再生速度</string>
     <string name="player_minimize">プレーヤーを最小化</string>
     <string name="playing_now">再生中</string>

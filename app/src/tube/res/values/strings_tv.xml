@@ -32,4 +32,6 @@
     <string name="tv_speed">Speed</string>
     <string name="tv_speed_normal">Normal</string>
     <string name="tv_cast_code">%1$s wants to cast here. Code to type:</string>
+    <string name="tv_on">On</string>
+    <string name="tv_off">Off</string>
 </resources>

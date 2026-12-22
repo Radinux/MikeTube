@@ -31,4 +31,6 @@
     <string name="tv_speed">Vitesse</string>
     <string name="tv_speed_normal">Normale</string>
     <string name="tv_cast_code">%1$s veut caster ici. Code à taper :</string>
+    <string name="tv_on">Activé</string>
+    <string name="tv_off">Désactivé</string>
 </resources>

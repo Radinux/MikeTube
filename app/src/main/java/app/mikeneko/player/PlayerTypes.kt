@@ -43,7 +43,7 @@ data class NowPlaying(
 )
 
 /** Les pages du menu de réglages du lecteur (null = menu fermé). */
-enum class SettingsPage { Menu, Qualite, Vitesse, SousTitres, Minuteur, Effets }
+enum class SettingsPage { Menu, Qualite, Vitesse, SousTitres, Langue, Minuteur, Effets }
 
 /** Minuteur de veille : arrêter la lecture après un délai, ou à la fin de la vidéo. */
 sealed interface SleepTimer {

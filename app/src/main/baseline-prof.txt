@@ -1,0 +1,5 @@
+# What Android compiles ahead of time once the app is installed from an APK (4.3.1): without it the app's own
+# screens run interpreted, and a TV's slow processor froze the first time each panel opened.
+# The libraries bring their own rules.
+HSPLapp/mikeneko/**->**(**)**
+Lapp/mikeneko/**;

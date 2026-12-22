@@ -1803,6 +1803,14 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `YouTubeAccount.completeSignIn` + `AccountSync.syncNow`. The phone never stores those cookies: a fresh
   session per device, because two devices sharing one cookie jar end up invalidating each other when Google
   rotates `__Secure-*PSIDTS`. Desktop: `LocalSync` and `YouTubeAccountUi` have twins, so nothing changes there.
+- Audio languages (4.3.1): `MediaSources.audioLanguages` (streams grouped by `audioTrackId`; empty when there is only one),
+  `PlayerHolder.audioLanguages` / `audioLanguage` (null = original) / `setAudioLanguage`. A dub has the same itag as the
+  original, so it is read outside the cache. `wantedDub` keeps the choice when the same video reloads after an error.
+- `AutoRetries` (4.3.1): playback errors restart after 0, 2 then 5 s, at most 3 times until a minute passes without one.
+- TV panels (4.3.1): `PlaybackProgress` is only read inside `TimeLine` and while drawing `ProgressTrack`, never in `TvPlayer`;
+  comments' HTML is converted on `Dispatchers.Default` and the list is composed once the panel has slid in.
+  `app/src/main/baseline-prof.txt` covers all of `app.mikeneko`: installed from an APK the app is only `verify`
+  (`dumpsys package dexopt`), then `speed-profile` after the device's idle optimization.
 - `TvPreview` (4.3.1): in `TvVideoCard`, after 5 s of focus, 15 s of the video (counted from the first frame). Its own
   short-lived `ExoPlayer`, audio track disabled, ≤ 480p, no cache, no history; the stream is looked up from 3 s on.
   Only composed while the app is resumed and `PlayerHolder` neither plays nor loads. Off in the player's Up next.

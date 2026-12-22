@@ -4,6 +4,14 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV: freezes when opening the comments or the quick settings. Android ran the app uncompiled on the TV
+  (its own code had no compile profile; it has one now, used once the TV has been idle after the install), each comment's HTML was
+  converted while drawing, and the whole player was redrawn 4 times a second for the time bar. Not measured on a TV yet.
+- [x] MikeTube on TV: quick settings redone as a short menu (quality, audio language, subtitles, speed, autoplay, loop),
+  each with its current value and its own list. Back returns to the menu.
+- [x] MikeTube, phone and TV: choose the audio language of a dubbed video, and on TV the subtitle language too.
+- [x] A video or song that YouTube refuses for a moment (error 403) is restarted up to 3 times a minute, instead of once and
+  then staying stopped.
 - [x] MikeTube on TV: staying 5 seconds on a video plays a silent 15-second preview of it in its card (Home,
   Subscriptions, Library, Search). Nothing goes to the history, and nothing plays while another video does.
 - [x] MikeTube on TV: a 25 fps video switched the whole TV from 4K at 60 Hz to 4K at 25 Hz. The app picked the lowest
