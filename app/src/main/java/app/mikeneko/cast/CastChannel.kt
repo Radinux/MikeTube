@@ -7,6 +7,7 @@ import java.net.InetSocketAddress
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
@@ -107,6 +108,12 @@ class CastChannel(private val host: String, private val port: Int, private val o
     private lateinit var output: OutputStream
     private val ids = AtomicInteger(1)
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
+    /**
+     * Les écritures vers l'appareil, une à une sur un fil à elles (4.5.0) : lecture/pause/position partaient
+     * du fil principal (un bouton, la notification), où Android interdit le réseau ; l'écriture échouait et
+     * la connexion se fermait aussitôt (« déconnecté » à la première pause ou au morceau suivant).
+     */
+    private val writer = Executors.newSingleThreadExecutor { Thread(it, "cast-écriture").apply { isDaemon = true } }
     @Volatile var open = false
         private set
 
@@ -134,13 +141,15 @@ class CastChannel(private val host: String, private val port: Int, private val o
     fun send(destination: String, namespace: String, payload: JSONObject, source: String = SENDER) {
         if (!open) return
         val bytes = CastMessage.encode(CastMessage.Message(source, destination, namespace, payload.toString()))
-        synchronized(this) {
-            runCatching {
-                val header = byteArrayOf((bytes.size ushr 24).toByte(), (bytes.size ushr 16).toByte(), (bytes.size ushr 8).toByte(), bytes.size.toByte())
-                output.write(header)
-                output.write(bytes)
-                output.flush()
-            }.onFailure { close() }
+        runCatching {
+            writer.execute {
+                runCatching {
+                    val header = byteArrayOf((bytes.size ushr 24).toByte(), (bytes.size ushr 16).toByte(), (bytes.size ushr 8).toByte(), bytes.size.toByte())
+                    output.write(header)
+                    output.write(bytes)
+                    output.flush()
+                }.onFailure { close() }
+            }
         }
     }
 
@@ -163,7 +172,9 @@ class CastChannel(private val host: String, private val port: Int, private val o
     fun close() {
         if (!open) return
         open = false
-        runCatching { socket.close() }
+        // Fermée après les écritures en attente (le STOP d'une déconnexion part bien), et pas sur le fil principal
+        runCatching { writer.execute { runCatching { socket.close() } } }.onFailure { runCatching { socket.close() } }
+        writer.shutdown()
         pending.values.forEach { it.completeExceptionally(IllegalStateException("connexion fermée")) }
         pending.clear()
         onClosed()

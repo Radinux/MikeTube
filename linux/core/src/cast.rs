@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -94,15 +94,24 @@ struct Server {
     port: u16,
     served: Arc<Mutex<Option<(String, Stream)>>>,
     closed: Arc<AtomicBool>,
+    /// Connections the device made so far (none after a load: something stops it from reaching us).
+    hits: Arc<AtomicUsize>,
 }
+
+/// The port the device fetches the songs from, the one to open in a firewall (another one if it's taken).
+pub const PORT: u16 = 47100;
+
+/// The error when the device never came for the song: most likely a firewall on this computer.
+pub const UNREACHABLE: &str = "the device can't reach this computer";
 
 impl Server {
     fn start() -> Option<Server> {
-        let listener = TcpListener::bind("0.0.0.0:0").ok()?;
+        let listener = TcpListener::bind(("0.0.0.0", PORT)).or_else(|_| TcpListener::bind("0.0.0.0:0")).ok()?;
         let port = listener.local_addr().ok()?.port();
         let served: Arc<Mutex<Option<(String, Stream)>>> = Arc::default();
         let closed: Arc<AtomicBool> = Arc::default();
-        let (shared, over) = (served.clone(), closed.clone());
+        let hits: Arc<AtomicUsize> = Arc::default();
+        let (shared, over, count) = (served.clone(), closed.clone(), hits.clone());
         std::thread::spawn(move || {
             for connection in listener.incoming() {
                 // The session is over: the server goes with it
@@ -110,13 +119,17 @@ impl Server {
                     break;
                 }
                 let Ok(connection) = connection else { continue };
+                count.fetch_add(1, Ordering::Relaxed);
+                if logging() {
+                    eprintln!("⇐ connection from {:?}", connection.peer_addr());
+                }
                 let served = shared.lock().unwrap().clone();
                 std::thread::spawn(move || {
                     let _ = serve(connection, served);
                 });
             }
         });
-        Some(Server { port, served, closed })
+        Some(Server { port, served, closed, hits })
     }
 
     /// Serves `stream` (in place of the one before) and gives its address as the device sees it.
@@ -169,6 +182,9 @@ fn serve(mut connection: TcpStream, served: Option<(String, Stream)>) -> std::io
         head.push(byte[0]);
     }
     let head = String::from_utf8_lossy(&head);
+    if logging() {
+        eprintln!("⇐ http {}", head.lines().filter(|l| l.starts_with("GET") || l.starts_with("HEAD") || l.starts_with("OPTIONS") || l.to_lowercase().starts_with("range")).collect::<Vec<_>>().join(" | "));
+    }
     let mut lines = head.lines();
     let mut first = lines.next().unwrap_or_default().split_whitespace();
     let (method, path) = (first.next().unwrap_or_default(), first.next().unwrap_or_default());
@@ -361,7 +377,16 @@ fn open(device: &CastDevice) -> Result<Link, String> {
     Ok(link)
 }
 
+/// `MIKETUNE_CAST_LOG=1`: what goes to and comes from the device, on stderr.
+fn logging() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("MIKETUNE_CAST_LOG").is_some())
+}
+
 fn send(link: &mut Link, destination: &str, namespace: &str, payload: &Value) -> std::io::Result<()> {
+    if logging() && payload["type"] != "PING" && payload["type"] != "PONG" {
+        eprintln!("→ {destination} {} {payload}", namespace.rsplit('.').next().unwrap_or(namespace));
+    }
     let bytes = encode(destination, namespace, &payload.to_string());
     let mut frame = (bytes.len() as u32).to_be_bytes().to_vec();
     frame.extend_from_slice(&bytes);
@@ -399,6 +424,8 @@ struct Status {
     duration: Option<f64>,
     ended: bool,
     error: Option<String>,
+    /// The device's own volume (0 to 1), as last told.
+    device_volume: Option<f64>,
 }
 
 enum Command {
@@ -419,10 +446,12 @@ pub struct Session {
 impl Session {
     pub fn start(device: CastDevice) -> Session {
         let (commands, receiver) = mpsc::channel();
-        let status = Arc::new(Mutex::new(Status { phase: Phase::Connecting, playing: false, position: 0.0, at: Instant::now(), duration: None, ended: false, error: None }));
+        let status = Arc::new(Mutex::new(Status { phase: Phase::Connecting, playing: false, position: 0.0, at: Instant::now(), duration: None, ended: false, error: None, device_volume: None }));
+        let server = Server::start();
+        let hits = server.as_ref().map(|s| s.hits.clone()).unwrap_or_default();
         let (target, shared) = (device.clone(), status.clone());
         std::thread::spawn(move || {
-            let result = run(&target, &receiver, &shared);
+            let result = run(&target, &receiver, &shared, &hits);
             let mut status = shared.lock().unwrap();
             match result {
                 Err(e) if status.phase != Phase::Closed => status.phase = Phase::Failed(e),
@@ -433,7 +462,7 @@ impl Session {
                 }
             }
         });
-        Session { device, commands, status, server: Server::start() }
+        Session { device, commands, status, server }
     }
 
     /// Plays `stream` on the device from `start` seconds.
@@ -491,6 +520,11 @@ impl Session {
     }
 
     /// The device's own volume, from 0 to 1.
+    /// The device's volume (0 to 1), once it has told it.
+    pub fn device_volume(&self) -> Option<f64> {
+        self.status.lock().unwrap().device_volume
+    }
+
     pub fn set_volume(&self, level: f64) {
         let _ = self.commands.send(Command::Volume(level.clamp(0.0, 1.0)));
     }
@@ -522,7 +556,7 @@ fn position(status: &Status) -> f64 {
 
 /// The connection, on its own thread: connects and launches the receiver, then reads the device's messages and
 /// sends the commands, until the session is dropped or the device goes.
-fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>) -> Result<(), String> {
+fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>, hits: &AtomicUsize) -> Result<(), String> {
     let mut link = open(device)?;
     let io = |e: std::io::Error| e.to_string();
     send(&mut link, RECEIVER, NS_CONNECTION, &json!({ "type": "CONNECT" })).map_err(io)?;
@@ -537,6 +571,8 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
     let mut wanted: Option<bool> = None;
     let mut pending: Vec<Command> = Vec::new();
     let mut beat = Instant::now();
+    // A song sent from here: when, and the device's connections then (it should come for the song soon after)
+    let mut fetch: Option<(Instant, usize)> = None;
     let mut buffer: Vec<u8> = Vec::new();
     let mut chunk = [0u8; 16 * 1024];
     loop {
@@ -559,9 +595,16 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
             let Some(message) = decode(&frame) else { continue };
             let payload: Value = serde_json::from_str(&message.payload).unwrap_or(Value::Null);
             let kind = payload["type"].as_str().unwrap_or_default();
+            if logging() && kind != "PING" && kind != "PONG" {
+                let text = payload.to_string();
+                eprintln!("← {} {} {}", message.source, message.namespace.rsplit('.').next().unwrap_or_default(), &text[..text.floor_char_boundary(600)]);
+            }
             match (message.namespace.as_str(), kind) {
                 (NS_HEARTBEAT, "PING") => send(&mut link, &message.source, NS_HEARTBEAT, &json!({ "type": "PONG" })).map_err(io)?,
                 (NS_RECEIVER, "RECEIVER_STATUS") => {
+                    if let Some(level) = payload["status"]["volume"]["level"].as_f64() {
+                        status.lock().unwrap().device_volume = Some(level);
+                    }
                     let apps = payload["status"]["applications"].as_array().cloned().unwrap_or_default();
                     let ours = apps.iter().find(|a| a["appId"] == DEFAULT_RECEIVER && app_session.as_ref().is_none_or(|s| a["sessionId"] == s.as_str()));
                     match (ours, &transport) {
@@ -632,6 +675,16 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
         if transport.is_none() && started.elapsed() > Duration::from_secs(20) {
             return Err("the device didn't answer".into());
         }
+        if let Some((at, before)) = fetch {
+            if hits.load(Ordering::Relaxed) > before {
+                fetch = None;
+            } else if at.elapsed() > Duration::from_secs(12) {
+                fetch = None;
+                let mut st = status.lock().unwrap();
+                st.playing = false;
+                st.error = Some(UNREACHABLE.into());
+            }
+        }
 
         // What the app asks (kept until the receiver is up)
         loop {
@@ -655,6 +708,9 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
                 };
                 match command {
                     Command::Load { media, start, autoplay } => {
+                        if media["streamType"] != "LIVE" {
+                            fetch = Some((Instant::now(), hits.load(Ordering::Relaxed)));
+                        }
                         floor = media_session + 1;
                         media_session = 0;
                         wanted = None;
@@ -701,5 +757,47 @@ mod tests {
         assert_eq!(message.source, SENDER);
         assert_eq!(message.namespace, NS_RECEIVER);
         assert_eq!(message.payload, r#"{"type":"GET_STATUS"}"#);
+    }
+}
+
+#[cfg(test)]
+mod serving {
+    use super::*;
+
+    /// Serves a real stream on the loopback and reads ranges like the device does (needs the network).
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn serves_ranges() {
+        let stream = crate::Music::new().unwrap().stream("lTRiuFIWV54").await.unwrap();
+        let server = Server::start().unwrap();
+        let url = server.publish(&stream, "127.0.0.1".parse().unwrap()).unwrap();
+        eprintln!("size {}", stream.size);
+        for range in ["bytes=0-", "bytes=524288-", "bytes=524288-", "bytes=2000000-"] {
+            let url = url.clone();
+            let range = range.to_string();
+            let (status, got, took) = tokio::task::spawn_blocking(move || {
+                let t = Instant::now();
+                let mut response = ureq::get(&url).header("Range", &range).call().unwrap();
+                let status = response.status().as_u16();
+                let mut reader = response.body_mut().as_reader();
+                let mut buffer = vec![0u8; 3 * 1024 * 1024];
+                let mut got = 0;
+                // like the device: reads about 1.5 MB, then hangs up
+                while got < 1_500_000 {
+                    match reader.read(&mut buffer[got..]) {
+                        Ok(0) => break,
+                        Ok(n) => got += n,
+                        Err(e) => {
+                            eprintln!("read error {e}");
+                            break;
+                        }
+                    }
+                }
+                (status, got, t.elapsed())
+            })
+            .await
+            .unwrap();
+            eprintln!("{status}, {got} bytes in {took:?}");
+        }
     }
 }

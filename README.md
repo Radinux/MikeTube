@@ -75,6 +75,9 @@ file format as the Android app; add songs from suggestions, edit, sort), album a
 songs"), moods with live radios, lyrics translation, sound outputs (Bluetooth included) and Cast, downloads (playlists, favorites, albums), the phone's 17 audio effects (Slowed + Reverb, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), and an optional YouTube account (the one of your web browser) synced
 both ways with your favorites, playlists and albums.
 
+Cast: the device fetches the song from the computer on TCP port 47100. If a firewall is on, open that port (with
+ufw: `sudo ufw allow 47100/tcp`).
+
 Ready-made Flatpak: `MikeTune-linux-<version>.flatpak` in the MikeTune releases (tags `linux-v…`), installed with
 `flatpak install --user MikeTune-linux-<version>.flatpak` (the Freedesktop runtime comes from Flathub).
 

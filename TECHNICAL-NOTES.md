@@ -2127,6 +2127,13 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   removed, so a second request sends only the lines of another alphabet joined by " ¶ " (kept through it) and cuts
   the answer there. Nothing shown when the lyrics are already in the app's language (`same_language`). Genius's
   human translations (Android 4.2.3) aren't ported. Button kept in `paroles.json` › `traduire`.
+- **Cast reachability**: the HTTP server listens on `cast::PORT` (47100, another free port if taken) so a firewall
+  rule can name it, and counts the device's connections; a non-live LOAD with no new connection within 12 s sets
+  `cast::UNREACHABLE`, shown by the app with the port. `MIKETUNE_CAST_LOG=1` prints the CASTV2 messages (not the
+  heartbeats) and the HTTP requests on stderr. The ignored test `cast::serving::serves_ranges` reads ranges from
+  the server on the loopback. On Android, `CastChannel.send` queues its writes on a single writer thread (they
+  came from the main thread for play/pause/seek: `NetworkOnMainThreadException`, caught, closing the channel);
+  `close()` closes the socket on that thread after the queued writes, so a disconnection's STOP still goes out.
 - **Listening journal** (`core/src/journal.rs`): Android's `ListeningJournal` / `ListeningStats` rules (outcome
   thresholds, top 10, skipped = 2+ skips, bars of 28 days / 26 weeks / up to 36 months, local time via chrono).
   `journal/ecoutes.log` appended per listen (`at;id;ms;c|p|s`), trimmed to the newest 20 000;

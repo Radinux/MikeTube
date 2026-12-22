@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] Cast cut off at the first pause or song change (Android, MikeTune and MikeTube): play / pause / seek were
+  written to the device from the main thread, where Android forbids the network; the write failed and the
+  connection closed. Writes now go through their own thread.
+- [x] MikeTune for Linux: Cast never really played behind a firewall (the device couldn't fetch the song from the
+  computer, while the app looked like it was playing). The song is now served on a fixed port, TCP 47100, and if
+  the device doesn't come for it within 12 s the app says so, with the port to open (`sudo ufw allow 47100/tcp`).
 - [x] MikeTune for Linux: listening stats (Settings › Stats, as on Android): a journal of each song heard (time
   really played, heard through / partly / skipped), over 4 weeks, 6 months or all time: listening time with a
   chart per day / week / month and per hour, top artists, top songs, most skipped. Erasing the history empties

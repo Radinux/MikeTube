@@ -1199,7 +1199,11 @@ impl App {
                         PlayerEvent::Ended => return self.advance(true),
                         PlayerEvent::Error(e) => {
                             self.loading = false;
-                            self.error = Some(e);
+                            self.error = Some(if e == miketune_core::cast::UNREACHABLE {
+                                i18n::texts().cast_unreachable.replace("%s", &miketune_core::cast::PORT.to_string())
+                            } else {
+                                e
+                            });
                         }
                         PlayerEvent::CastLost => {
                             self.error = Some(i18n::texts().cast_lost.to_string());
