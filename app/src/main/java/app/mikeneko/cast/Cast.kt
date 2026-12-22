@@ -39,7 +39,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Un appareil Cast du réseau : Chromecast, télé, enceinte ([audioOnly] : pas d'écran). */
-data class CastDevice(val id: String, val name: String, val model: String, val host: String, val port: Int, val audioOnly: Boolean, /** MikeTube sur une TV liée (4.3.0) : il lit la vidéo lui-même, voir [TvRemote]. */ val mikeTube: Boolean = false)
+data class CastDevice(val id: String, val name: String, val model: String, val host: String, val port: Int, val audioOnly: Boolean, /** MikeTube sur une TV liée (4.3.0) : il lit la vidéo lui-même, voir [TvRemote]. */ val mikeTube: Boolean = false, /** Cette TV connaît déjà ce téléphone (sinon : un code à taper, [Cast.pair]). */ val linked: Boolean = true)
 
 /**
  * Le Chromecast (3.4.0), sans les services Google : comme VLC, Mikeneko trouve les appareils sur le Wi-Fi,
@@ -73,10 +73,13 @@ object Cast {
 
     // ---- MikeTube sur une TV liée (4.3.0) ----
 
-    /** Les TV liées où MikeTube est ouvert en ce moment (rien dans MikeTune). */
-    val tvs: StateFlow<List<CastDevice>> = combine(LocalSync.peers, LocalSync.links) { peers, links ->
-        if (!Flavor.TV_REMOTE) emptyList()
-        else LocalSync.linkedTvs(peers, links).map { CastDevice(it.id, it.name, "MikeTube", it.host, it.port, audioOnly = false, mikeTube = true) }
+    /** Les TV du réseau où MikeTube est ouvert en ce moment (rien dans MikeTune). */
+    val tvs: StateFlow<List<CastDevice>> = combine(LocalSync.peers, LocalSync.links, LocalSync.castLinks) { peers, links, castLinks ->
+        if (!Flavor.TV_REMOTE) return@combine emptyList()
+        peers.filter { it.tv }.distinctBy { it.id }.map { tv ->
+            val linked = (links + castLinks).any { it.id == tv.id }
+            CastDevice(tv.id, tv.name, "MikeTube", tv.host.substringBefore('%').let { h -> if (h.startsWith("fe80")) tv.host else h }, tv.port, audioOnly = false, mikeTube = true, linked = linked)
+        }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     @Volatile private var tv: TvRemote? = null
@@ -245,6 +248,24 @@ object Cast {
         cleanUp()
         if (wasActive) PlayerHolder.castStopped(if (resumeLocally) at else null)
     }
+
+    /** Un écran montre les TV ([on]) ou ne les montre plus. */
+    fun watchTvs(context: Context, on: Boolean) {
+        if (Flavor.TV_REMOTE) LocalSync.watchTvs(context, on)
+    }
+
+    enum class Pairing { Ok, WrongCode, Unreachable }
+
+    /** Première fois avec cette TV : elle affiche un code. Faux si elle ne répond pas. */
+    suspend fun askCode(context: Context, device: CastDevice): Boolean = LocalSync.askTvCode(context, device.host, device.port)
+
+    /** Le code affiché par la TV : bon, on y caste. */
+    suspend fun pair(context: Context, device: CastDevice, code: String): Pairing =
+        when (LocalSync.pairTv(context, device.host, device.port, code)) {
+            LocalSync.PairResult.Ok -> Pairing.Ok.also { connect(context, device.copy(linked = true)) }
+            LocalSync.PairResult.WrongPin -> Pairing.WrongCode
+            LocalSync.PairResult.Network -> Pairing.Unreachable
+        }
 
     /** Commande MikeTube sur la TV [device] : ce qui joue ici y continue ; rien ici, le téléphone suit ce qu'elle joue. */
     private fun connectTv(app: Context, device: CastDevice) {

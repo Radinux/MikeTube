@@ -73,6 +73,8 @@ object LocalSync {
     /** Deux appareils liés ensemble : pas plus d'une synchro toutes les 5 min, et une toutes les 15 min. */
     private const val MIN_GAP_MS = 5 * 60_000L
     private const val PERIOD_MS = 15 * 60_000L
+    /** Une TV dont l'appli est gelée accepte la connexion sans jamais répondre : on n'attend pas une minute. */
+    private const val TV_TIMEOUT_MS = 6_000
 
     /** Un Mikeneko trouvé sur le réseau. [waitingPin] : il affiche un PIN en ce moment. [tv] : MikeTube sur une TV (4.2.0). */
     data class Peer(val id: String, val name: String, val host: String, val port: Int, val waitingPin: Boolean, val tv: Boolean = false)
@@ -132,6 +134,22 @@ object LocalSync {
     /** Cet appareil est une TV (MikeTube, ui/tv) : il le dit dans son annonce, les téléphones liés peuvent lui envoyer des vidéos. */
     @Volatile private var isTv = false
 
+    /** Cette TV montre MikeTube en ce moment (4.3.1) : elle ne s'annonce que là (gelée derrière une autre appli, elle ne répondrait pas). */
+    @Volatile private var tvShown = false
+    /** Combien d'écrans du téléphone cherchent une TV (le bouton cast, le sélecteur). */
+    private var tvWatchers = 0
+
+    private val _castLinks = MutableStateFlow<List<Link>>(emptyList())
+    /** Liés pour le cast seulement (4.3.1, le code tapé une fois) : rien n'est synchronisé avec eux. */
+    val castLinks: StateFlow<List<Link>> = _castLinks.asStateFlow()
+
+    /** Un téléphone demande à caster pour la première fois : le code que la TV montre, et son nom. */
+    data class CastPin(val code: String, val from: String)
+    private val _castPin = MutableStateFlow<CastPin?>(null)
+    val castPin: StateFlow<CastPin?> = _castPin.asStateFlow()
+    private var castPinJob: Job? = null
+    private var castPinTries = 0
+
     private val _castRequests = kotlinx.coroutines.flow.MutableSharedFlow<CastRequest>(extraBufferCapacity = 4)
     /** Les vidéos envoyées ici par un téléphone lié (la TV les lance). */
     val castRequests: kotlinx.coroutines.flow.SharedFlow<CastRequest> = _castRequests
@@ -149,7 +167,9 @@ object LocalSync {
 
     /** Le nom de cet appareil, montré à l'autre : le pseudo du profil (2.18.0), sinon le modèle du téléphone. */
     fun deviceName(): String =
-        ProfileStore.profile.value.pseudo.takeIf { it.isNotBlank() }
+        // Une TV : son nom à elle (« Salon »…), pas le pseudo, le même que sur le téléphone
+        appContext?.takeIf { isTv }?.let { android.provider.Settings.Global.getString(it.contentResolver, android.provider.Settings.Global.DEVICE_NAME) }?.takeIf { it.isNotBlank() }
+            ?: ProfileStore.profile.value.pseudo.takeIf { it.isNotBlank() }
             ?: Build.MODEL?.takeIf { it.isNotBlank() } ?: "Mikeneko"
 
     private fun loadLinks(context: Context) {
@@ -160,6 +180,17 @@ object LocalSync {
                 Link(o.getString("id"), o.optString("nom"), o.getString("secret"), o.optLong("derniere"), o.optString("hote").ifEmpty { null }, o.optInt("port"))
             }
         }.getOrDefault(emptyList())
+        _castLinks.value = runCatching {
+            val array = JSONArray(prefs(context).getString("liens_cast", "[]"))
+            (0 until array.length()).map { array.getJSONObject(it) }.map { Link(it.getString("id"), it.optString("nom"), it.getString("secret"), 0L) }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun saveCastLinks(context: Context, list: List<Link>) = synchronized(this) {
+        _castLinks.value = list
+        val array = JSONArray()
+        list.forEach { array.put(JSONObject().put("id", it.id).put("nom", it.name).put("secret", it.secret)) }
+        prefs(context).edit().putString("liens_cast", array.toString()).apply()
     }
 
     private fun saveLinks(context: Context, list: List<Link>) {
@@ -236,7 +267,7 @@ object LocalSync {
 
     /** Ouvre ou ferme la porte, l'annonce et la recherche selon ce qui en a besoin. */
     private fun refresh(context: Context) {
-        val needed = _links.value.isNotEmpty() || screenOpen
+        val needed = _links.value.isNotEmpty() || screenOpen || tvShown
         if (needed) {
             openDoor(context)
             announce(context)
@@ -245,7 +276,8 @@ object LocalSync {
         } else {
             loopJob?.cancel()
             loopJob = null
-            stopBrowsing(context)
+            // Sans rien de lié, le téléphone cherche quand même les TV pour le bouton cast
+            if (tvWatchers > 0) browse(context) else stopBrowsing(context)
             unannounce(context)
             closeDoor()
         }
@@ -288,16 +320,60 @@ object LocalSync {
 
     // ------------------------------------------------------------------ envoyer une vidéo à la TV (4.2.0)
 
-    /** La TV se déclare (TvRoot) : son annonce le dit, et elle reçoit les vidéos des téléphones liés. */
-    fun announceAsTv(context: Context) {
-        if (isTv) return
+    /** MikeTube est affiché sur cette TV ([shown], TvRoot) ou ne l'est plus : les téléphones la voient seulement alors. */
+    fun showTv(context: Context, shown: Boolean) {
+        val app = context.applicationContext
+        appContext = app
         isTv = true
-        if (server != null) announce(context.applicationContext)
+        tvShown = shown
+        refresh(app)
     }
 
-    /** Les TV liées présentes sur le réseau en ce moment. */
-    fun linkedTvs(peers: List<Peer>, links: List<Link>): List<Peer> =
-        peers.filter { peer -> peer.tv && links.any { it.id == peer.id } }.distinctBy { it.id }
+    /** Un écran du téléphone montre les TV où MikeTube est ouvert ([on]), ou ne les montre plus. */
+    fun watchTvs(context: Context, on: Boolean) {
+        tvWatchers = (tvWatchers + if (on) 1 else -1).coerceAtLeast(0)
+        val app = context.applicationContext
+        if (on) browse(app) else refresh(app)
+    }
+
+    /** Lié (synchro ou cast seulement) : le secret à utiliser avec la TV [id]. */
+    private fun castLink(id: String): Link? =
+        _links.value.firstOrNull { it.id == id } ?: _castLinks.value.firstOrNull { it.id == id }
+
+    enum class PairResult { Ok, WrongPin, Network }
+
+    /** Première fois avec cette TV (4.3.1) : elle affiche un code. Faux si elle ne répond pas. */
+    suspend fun askTvCode(context: Context, host: String, port: Int): Boolean = runCatching {
+        connect(context, host, port, TV_TIMEOUT_MS) { exchange(context.applicationContext, it, asHost = false, mode = Mode.AskCode) }
+    }.getOrElse { Outcome.Error } == Outcome.Played
+
+    /** Le code affiché par la TV, tapé ici : les deux gardent un secret, pour le cast seulement (aucune donnée échangée). */
+    suspend fun pairTv(context: Context, host: String, port: Int, code: String): PairResult {
+        val outcome = runCatching {
+            connect(context, host, port, TV_TIMEOUT_MS) { exchange(context.applicationContext, it, asHost = false, mode = Mode.PairTv(code)) }
+        }.getOrElse { Outcome.Error }
+        return when (outcome) {
+            Outcome.Played -> PairResult.Ok
+            Outcome.WrongPin -> PairResult.WrongPin
+            else -> PairResult.Network
+        }
+    }
+
+    /** La TV montre un code (2 min au plus) à [from], qui veut caster. */
+    private fun showCastPin(from: String) {
+        castPinTries = 0
+        _castPin.value = CastPin(newPin(), from.take(40))
+        castPinJob?.cancel()
+        castPinJob = scope.launch {
+            delay(120_000)
+            _castPin.value = null
+        }
+    }
+
+    fun hideCastPin() {
+        castPinJob?.cancel()
+        _castPin.value = null
+    }
 
     /** Une conversation chiffrée avec un appareil lié, ouverte tant que dure la session (4.3.0). */
     interface Pipe {
@@ -314,11 +390,16 @@ object LocalSync {
      */
     suspend fun openRemote(context: Context, id: String, host: String, port: Int, block: suspend (Pipe) -> Unit) {
         val app = context.applicationContext
-        val link = _links.value.firstOrNull { it.id == id } ?: return
+        val link = castLink(id) ?: return
         val seen = _peers.value.firstOrNull { it.id == id }
         val at = (seen?.host ?: host) to (seen?.port ?: port)
         try {
-            connect(app, at.first, at.second) { exchange(app, it, asHost = false, mode = Mode.Remote(link, block), via = at) }
+            val outcome = connect(app, at.first, at.second, TV_TIMEOUT_MS) { exchange(app, it, asHost = false, mode = Mode.Remote(link, block), via = at) }
+            // La TV ne nous connaît plus (réinstallée…) : le prochain essai redemandera un code
+            if (outcome == Outcome.Unknown) {
+                saveCastLinks(app, _castLinks.value.filterNot { it.id == id })
+                if (_links.value.any { it.id == id }) forget(app, id)
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -501,6 +582,8 @@ object LocalSync {
         val port = server?.localPort ?: return
         val manager = nsd(context) ?: return
         registration?.let { runCatching { manager.unregisterService(it) } }
+        registration = null
+        if (isTv && !tvShown) return
         val id = deviceId(context)
         val info = NsdServiceInfo().apply {
             serviceName = "mikeneko-" + id.take(8)
@@ -612,6 +695,9 @@ object LocalSync {
         /** [account] : les cookies YouTube à donner à une TV qui les attend (sinon null). */
         data class Pin(val code: String, val account: String? = null) : Mode
         data class Linked(val link: Link) : Mode
+        /** Demander à la TV d'afficher un code, puis le lui donner (4.3.1) : liés pour le cast seulement. */
+        data object AskCode : Mode
+        data class PairTv(val code: String) : Mode
         /** On coupe la synchro : on le dit à l'autre, sans rien échanger. */
         data class Goodbye(val link: Link) : Mode
         /** Commander la TV liée (4.3.0) : une session, sans sauvegardes. */
@@ -628,11 +714,11 @@ object LocalSync {
         data object Error : Outcome
     }
 
-    private suspend fun <T> connect(context: Context, host: String, port: Int, block: suspend (Socket) -> T): T =
+    private suspend fun <T> connect(context: Context, host: String, port: Int, timeoutMs: Int = 60_000, block: suspend (Socket) -> T): T =
         withContext(Dispatchers.IO) {
             Socket().use { socket ->
-                socket.connect(InetSocketAddress(host, port), 8_000)
-                socket.soTimeout = 60_000
+                socket.connect(InetSocketAddress(host, port), minOf(8_000, timeoutMs))
+                socket.soTimeout = timeoutMs
                 block(socket)
             }
         }
@@ -703,8 +789,19 @@ object LocalSync {
                     secretInput = "pin|" + (pin ?: run { channel.send("non".toByteArray()); return Outcome.Error })
                     byPin = true
                 }
+                // Un téléphone veut caster (4.3.1) : le code s'affiche ici, il reviendra avec
+                "demande" -> {
+                    if (!tvShown) return Outcome.Error
+                    showCastPin(peer.name)
+                    channel.send("ok".toByteArray())
+                    return Outcome.Played
+                }
+                "codecast" -> {
+                    secretInput = "cast|" + (_castPin.value?.code ?: run { channel.send("non".toByteArray()); return Outcome.Error })
+                    byPin = false
+                }
                 "lien", "lecture", "telecommande" -> {
-                    val link = _links.value.firstOrNull { it.id == peer.id }
+                    val link = (if (peer.mode == "telecommande") castLink(peer.id) else _links.value.firstOrNull { it.id == peer.id })
                         ?: run { channel.send("inconnu".toByteArray()); return Outcome.Error }
                     secretInput = "lien|" + link.secret
                     byPin = false
@@ -715,11 +812,16 @@ object LocalSync {
             val kind = when (mode) {
                 is Mode.Pin -> "pin"
                 is Mode.Remote -> "telecommande"
+                is Mode.AskCode -> "demande"
+                is Mode.PairTv -> "codecast"
                 else -> "lien"
             }
             channel.send(hello(kind, me, mine))
             peer = parse(channel.receive()) ?: return Outcome.Error
+            if (mode is Mode.AskCode) return if (String(channel.receive()) == "ok") Outcome.Played else Outcome.Error
             secretInput = when (mode) {
+                is Mode.PairTv -> "cast|" + mode.code
+                is Mode.AskCode -> return Outcome.Error
                 is Mode.Pin -> "pin|" + mode.code
                 is Mode.Linked -> "lien|" + mode.link.secret
                 is Mode.Goodbye -> "lien|" + mode.link.secret
@@ -740,6 +842,8 @@ object LocalSync {
         if (asHost) {
             val proof = crypto.open(channel.receive())
             if (proof == null || String(proof) != "preuve") {
+                // Trop d'essais : le code disparaît, il faut en redemander un
+                if (peer.mode == "codecast" && ++castPinTries >= MAX_TRIES) hideCastPin()
                 channel.send("non".toByteArray())
                 return if (byPin) Outcome.WrongPin else Outcome.Error
             }
@@ -749,7 +853,15 @@ object LocalSync {
             channel.send(crypto.seal("preuve".toByteArray()))
             val answer = channel.receive()
             if (String(answer) == "inconnu") return Outcome.Unknown
-            if (crypto.open(answer)?.let(::String) != "ok") return if (byPin) Outcome.WrongPin else Outcome.Error
+            if (crypto.open(answer)?.let(::String) != "ok") return if (byPin || mode is Mode.PairTv) Outcome.WrongPin else Outcome.Error
+        }
+
+        // Le bon code : un secret commun, pour le cast seulement
+        if (mode is Mode.PairTv || (asHost && peer.mode == "codecast")) {
+            val secret = Base64.encodeToString(hkdf(shared, salt, "mikeneko-cast|$secretInput".toByteArray(), 32), Base64.NO_WRAP)
+            saveCastLinks(context, _castLinks.value.filterNot { it.id == peer.id } + Link(peer.id, peer.name, secret, 0L))
+            if (asHost) hideCastPin()
+            return Outcome.Played
         }
 
         // Commander la TV (4.3.0) : elle dit qu'elle est prête, puis la conversation dure le temps du cast

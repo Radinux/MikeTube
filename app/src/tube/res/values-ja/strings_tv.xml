@@ -30,4 +30,5 @@
     <string name="tv_unsubscribed">%1$s の登録を解除しました</string>
     <string name="tv_speed">再生速度</string>
     <string name="tv_speed_normal">標準</string>
+    <string name="tv_cast_code">%1$s がキャストしようとしています。コード：</string>
 </resources>

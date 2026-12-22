@@ -133,12 +133,16 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         playerOpen = false
     }
 
+    // MikeTube à l'écran : les téléphones du réseau voient cette TV ; derrière une autre appli, plus (4.3.1)
+    androidx.lifecycle.compose.LifecycleStartEffect(Unit) {
+        LocalSync.showTv(context, true)
+        onStopOrDispose { LocalSync.showTv(context, false) }
+    }
     // Les téléphones liés voient cette TV, lui envoient des vidéos et la commandent (TvReceiver)
     LaunchedEffect(Unit) {
         app.mikeneko.cast.TvReceiver.stops.collect { if (playerOpen) closePlayer() }
     }
     LaunchedEffect(Unit) {
-        LocalSync.announceAsTv(context)
         LocalSync.castRequests.collect { request ->
             channelOverPlayer = null
             PlayerHolder.videoPlaylist.value = request.list
@@ -348,6 +352,23 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                         }
                     }
                 }
+            }
+        }
+
+        // Un téléphone veut caster pour la première fois : son code, par-dessus tout (la vidéo continue)
+        val castPin by LocalSync.castPin.collectAsState()
+        castPin?.let { asked ->
+            BackHandler { LocalSync.hideCastPin() }
+            Column(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(horizontal = Tv.SAFE_H, vertical = Tv.SAFE_V)
+                    .background(Pelage.Coussin, RoundedCornerShape(28.dp))
+                    .padding(horizontal = 28.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(R.string.tv_cast_code, asked.from), color = Pelage.Texte, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(asked.code.chunked(3).joinToString(" "), color = Pelage.RouxClair, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }

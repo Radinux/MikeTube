@@ -21,11 +21,16 @@ import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
 
 /**
- * Le rond cast à côté de la loupe : visible quand MikeTube est ouvert sur une TV liée (ou pendant un cast),
+ * Le rond cast à côté de la loupe : visible quand MikeTube est ouvert sur une TV du réseau (ou pendant un cast),
  * orange quand les vidéos partent ailleurs que sur ce téléphone. Il ouvre [CastPicker].
  */
 @Composable
 fun TvCastButton(backdrop: Backdrop, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        Cast.watchTvs(context, true)
+        onDispose { Cast.watchTvs(context, false) }
+    }
     val tvs by Cast.tvs.collectAsState()
     val session by Cast.session.collectAsState()
     var open by remember { mutableStateOf(false) }

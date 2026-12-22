@@ -855,6 +855,9 @@
     <string name="cast_connecting">%1$s に接続中…</string>
     <string name="cast_connect_failed">%1$s に接続できませんでした</string>
     <string name="cast_tv_failed">%1$s に接続できませんでした。MikeTube は開いていて最新ですか？</string>
+    <string name="cast_tv_code">%1$s に表示されたコードを入力してください</string>
+    <string name="cast_tv_wrong_code">コードが違います。もう一度お試しください</string>
+    <string name="cast_tv_hint">MikeTube で再生するには、テレビで MikeTube を開いてください。ここに表示されます。</string>
     <string name="cast_volume_keys">音量はテレビ側で調整されます。スマートフォンの音量キーを使ってください。</string>
     <string name="cast_playing_on">%1$s で再生中</string>
     <string name="cast_volume">音量</string>

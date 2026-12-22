@@ -30,4 +30,5 @@
     <string name="tv_unsubscribed">Désabonné de %1$s</string>
     <string name="tv_speed">Vitesse</string>
     <string name="tv_speed_normal">Normale</string>
+    <string name="tv_cast_code">%1$s veut caster ici. Code à taper :</string>
 </resources>

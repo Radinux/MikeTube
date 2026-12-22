@@ -876,6 +876,9 @@
     <string name="cast_connecting">Connexion à %1$s…</string>
     <string name="cast_connect_failed">Impossible de se connecter à %1$s</string>
     <string name="cast_tv_failed">Impossible de joindre %1$s. MikeTube y est-il ouvert et à jour ?</string>
+    <string name="cast_tv_code">Tape le code affiché sur %1$s</string>
+    <string name="cast_tv_wrong_code">Mauvais code, réessaie</string>
+    <string name="cast_tv_hint">Pour lire dans MikeTube, ouvre-le sur la TV : elle apparaît ici.</string>
     <string name="cast_volume_keys">Le volume se règle sur la télé : utilise les touches de volume du téléphone.</string>
     <string name="cast_playing_on">Lecture sur %1$s</string>
     <string name="cast_volume">Volume</string>

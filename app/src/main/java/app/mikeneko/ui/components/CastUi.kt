@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -136,14 +137,22 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val found by Cast.devices.collectAsState()
     val tvs by Cast.tvs.collectAsState()
-    val devices = tvs + found // MikeTube sur une TV liée d'abord (4.3.0)
+    // MikeTube sur une TV d'abord (4.3.0) ; cette même TV par Google n'est pas proposée en plus (4.3.1) : elle
+    // ouvrirait le lecteur de Google au lieu de MikeTube
+    val devices = tvs + found.filter { google -> tvs.none { it.host == google.host || it.name == google.name } }
+    /** La TV choisie qui ne connaît pas encore ce téléphone : elle affiche un code, à taper ici. */
+    var pairing by remember { mutableStateOf<app.mikeneko.cast.CastDevice?>(null) }
     val volumeFixed by Cast.volumeFixed.collectAsState()
     val session by Cast.session.collectAsState()
     val volume by Cast.volume.collectAsState()
     val now by PlayerHolder.nowPlaying.collectAsState()
     DisposableEffect(Unit) {
         Cast.startDiscovery(context)
-        onDispose { Cast.stopDiscovery(context) }
+        Cast.watchTvs(context, true)
+        onDispose {
+            Cast.stopDiscovery(context)
+            Cast.watchTvs(context, false)
+        }
     }
     AnimatedAlertDialog(
         onDismissRequest = onDismiss,
@@ -178,7 +187,9 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                     }
                     Text(stringResource(R.string.devices_wifi), Modifier.padding(top = 10.dp, start = 6.dp), color = Pelage.Gris, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                 }
+                pairing?.let { tv -> TvCode(tv, onPaired = { pairing = null }) }
                 when {
+                    pairing != null -> Unit
                     current != null && current.phase == Cast.Phase.Connected -> {
                         Text(stringResource(R.string.cast_playing_on, current.device.name), color = Pelage.RouxClair, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         if (volumeFixed) Text(stringResource(R.string.cast_volume_keys), color = Pelage.Gris, fontSize = 13.sp)
@@ -205,7 +216,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                             Text(stringResource(R.string.cast_searching), Modifier.padding(start = 10.dp), color = Pelage.Gris, fontSize = 14.sp)
                         }
                 }
-                if (current?.phase != Cast.Phase.Connected) {
+                if (current?.phase != Cast.Phase.Connected && pairing == null) {
                     devices.forEach { device ->
                         val video = now?.audioOnly == false
                         Row(
@@ -214,7 +225,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                                 .heightIn(min = 52.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable(role = Role.Button) {
-                                    Cast.connect(context, device)
+                                    if (device.linked) Cast.connect(context, device) else pairing = device
                                 }
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -230,6 +241,9 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                             }
                         }
                     }
+                    if (app.mikeneko.Flavor.TV_REMOTE && tvs.isEmpty()) {
+                        Text(stringResource(R.string.cast_tv_hint), Modifier.padding(top = 8.dp), color = Pelage.Gris, fontSize = 13.sp)
+                    }
                 }
             }
         },
@@ -243,6 +257,47 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
             }
         },
     )
+}
+
+/** Première fois avec cette TV (4.3.1) : elle affiche un code à 6 chiffres, à taper ici ; le 6e lance le cast. */
+@Composable
+private fun TvCode(tv: app.mikeneko.cast.CastDevice, onPaired: () -> Unit) {
+    val context = LocalContext.current
+    var code by remember { mutableStateOf("") }
+    var ready by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<Int?>(null) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(tv.id) {
+        ready = Cast.askCode(context, tv)
+        if (ready) runCatching { focus.requestFocus() } else problem = R.string.cast_tv_failed
+    }
+    androidx.compose.runtime.LaunchedEffect(code) {
+        if (code.length < 6) return@LaunchedEffect
+        when (Cast.pair(context, tv, code)) {
+            Cast.Pairing.Ok -> onPaired()
+            Cast.Pairing.WrongCode -> { problem = R.string.cast_tv_wrong_code; code = "" }
+            Cast.Pairing.Unreachable -> { problem = R.string.cast_tv_failed; code = "" }
+        }
+    }
+    Text(stringResource(R.string.cast_tv_code, tv.name), color = Pelage.Texte, fontSize = 14.sp)
+    if (ready) {
+        androidx.compose.material3.OutlinedTextField(
+            value = code,
+            onValueChange = { typed ->
+                if (code.length < 6) {
+                    code = typed.filter(Char::isDigit).take(6)
+                    if (code.isNotEmpty()) problem = null
+                }
+            },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Pelage.Texte, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 6.sp),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).focusRequester(focus),
+        )
+    }
+    val message = problem
+    if (message != null) Text(stringResource(message, tv.name), color = Color(0xFFFF8A80), fontSize = 13.sp)
+    else if (!ready || code.length == 6) CircularProgressIndicator(Modifier.padding(top = 8.dp).size(18.dp), strokeWidth = 2.dp, color = Pelage.Roux)
 }
 
 /**
