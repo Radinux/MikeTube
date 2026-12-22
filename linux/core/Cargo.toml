@@ -22,3 +22,4 @@ sha1_smol = "1"
 # Cast: the devices found on the network (mDNS), and their encrypted connection (TLS)
 mdns-sd = "0.23"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+lofty = "0.26"

@@ -185,6 +185,12 @@ impl Offline {
         Some(Progress { title: track.title.clone(), done: *done, left: inner.queue.len() + 1, resting: false })
     }
 
+    /// A downloaded song's sound file.
+    pub(crate) fn file(&self, id: &str) -> Option<PathBuf> {
+        let inner = self.inner.lock().unwrap();
+        Some(self.dir.join(&inner.songs.get(id)?.file))
+    }
+
     /// A downloaded song's cover (the image's bytes).
     pub fn cover(&self, id: &str) -> Option<Vec<u8>> {
         self.has(id).then(|| std::fs::read(self.dir.join(format!("{id}.cover"))).ok()).flatten()

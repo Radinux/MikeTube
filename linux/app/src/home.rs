@@ -444,7 +444,24 @@ impl App {
             let glyph = if kept { icons::downloaded() } else { icons::download() };
             let content = row![icon(glyph, 18.0, if kept { style::ROUX_CLAIR } else { TEXTE }), text(label).size(14).font(style::BOLD)].spacing(8).align_y(Alignment::Center);
             let button = button(content).on_press(Message::Download(place.clone())).padding([10, 18]).style(style::capsule(kept));
+            // ⇪: copies of the downloaded songs in a folder, for other players
+            let mut exported = None;
+            if have > 0 {
+                let ongoing = self.exporting.as_ref().filter(|(p, _)| p == place).map(|(_, e)| e.clone());
+                let (label, message) = match &ongoing {
+                    Some(e) if e.finished.load(std::sync::atomic::Ordering::Relaxed) => (t.exported.to_string(), Message::OpenFolder(e.folder.clone())),
+                    Some(e) => (format!("{} / {}", e.done.load(std::sync::atomic::Ordering::Relaxed), e.total), Message::OpenFolder(e.folder.clone())),
+                    None => (t.export.to_string(), Message::Export(place.clone(), title.clone())),
+                };
+                let content = row![icon(icons::export(), 18.0, TEXTE), text(label).size(14).font(style::BOLD)].spacing(8).align_y(Alignment::Center);
+                let export = iced::widget::button(content).on_press(message).padding([10, 18]).style(style::capsule(false));
+                let hint = if ongoing.is_some() { t.export_open } else { t.export_hint };
+                exported = Some(iced::widget::tooltip(export, container(text(hint).size(12).color(TEXTE)).padding([6, 10]).style(style::filled(style::ENCRE, 10.0)), iced::widget::tooltip::Position::Bottom));
+            }
             actions = actions.push(iced::widget::tooltip(button, container(text(hint).size(12).color(TEXTE)).padding([6, 10]).style(style::filled(style::ENCRE, 10.0)), iced::widget::tooltip::Position::Bottom));
+            if let Some(export) = exported {
+                actions = actions.push(export);
+            }
         }
         let mut about = column![
             text(kind).size(13).font(style::EXTRABOLD).color(GRIS),

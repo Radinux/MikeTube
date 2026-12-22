@@ -199,6 +199,8 @@ struct App {
     /// Downloads (synced with the library every few seconds).
     offline: Offline,
     offline_synced: std::time::Instant,
+    /// The last export (of the list at that place).
+    exporting: Option<(Place, std::sync::Arc<miketune_core::export::Exporting>)>,
     /// Streams resolved ahead (the next song, while this one plays), by song id, with when they were given out;
     /// `prefetching`: on the way; `awaiting`: the song started while its stream was on the way.
     streams: HashMap<String, (Stream, std::time::Instant)>,
@@ -335,6 +337,10 @@ enum Message {
     Prefetched(String, Result<Stream, String>),
     /// The ⤓ button of a list page: download it, or stop keeping it.
     Download(Place),
+    /// Copies of a list's downloaded songs in a folder: asks which (the list's name for its subfolder), then goes.
+    Export(Place, String),
+    ExportTo(Place, Option<std::path::PathBuf>),
+    OpenFolder(std::path::PathBuf),
     /// A lyrics line was clicked: there, in ms.
     SeekLine(u64),
     Recognize,
@@ -406,6 +412,7 @@ impl App {
             translating: HashSet::new(),
             offline: Offline::open(),
             offline_synced: std::time::Instant::now() - Duration::from_secs(60),
+            exporting: None,
             streams: HashMap::new(),
             prefetching: HashSet::new(),
             awaiting: None,
@@ -679,6 +686,24 @@ impl App {
                 let on = !self.offline.kept(&key);
                 self.offline.keep(&key, tracks, on);
                 self.sync_downloads();
+            }
+            Message::Export(place, name) => {
+                let title = i18n::texts().export_pick.to_string();
+                return Task::perform(
+                    async move {
+                        let folder = rfd::AsyncFileDialog::new().set_title(title).pick_folder().await;
+                        folder.map(|f| f.path().join(export_folder_name(&name)))
+                    },
+                    move |folder| Message::ExportTo(place.clone(), folder),
+                );
+            }
+            Message::ExportTo(place, Some(folder)) => {
+                let tracks = self.tracks_of(&List::Page(place.clone())).map(|t| t.to_vec()).unwrap_or_default();
+                self.exporting = Some((place, self.offline.export(tracks, folder)));
+            }
+            Message::ExportTo(_, None) => {}
+            Message::OpenFolder(folder) => {
+                let _ = std::process::Command::new("xdg-open").arg(folder).spawn();
             }
             Message::Translated(id, translation) => {
                 self.translating.remove(&id);
@@ -1629,6 +1654,13 @@ impl App {
         }
         layers.into()
     }
+}
+
+/// A list's name as a folder name (no slashes, not hidden).
+fn export_folder_name(name: &str) -> String {
+    let clean: String = name.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() { '_' } else { c }).collect();
+    let clean = clean.trim().trim_start_matches('.').to_string();
+    if clean.is_empty() { "MikeTune".into() } else { clean }
 }
 
 /// The search field (Ctrl+F focuses it).

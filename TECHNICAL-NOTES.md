@@ -2127,6 +2127,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   removed, so a second request sends only the lines of another alphabet joined by " ¶ " (kept through it) and cuts
   the answer there. Nothing shown when the lyrics are already in the app's language (`same_language`). Genius's
   human translations (Android 4.2.3) aren't ported. Button kept in `paroles.json` › `traduire`.
+- **Export** (`core/src/export.rs`): folder from `rfd` (desktop portal, so the Flatpak gets a writable document
+  path), subfolder named after the list. Opus: WebM → Ogg with `matroskademux ! opusparse ! oggmux` (no
+  re-encoding; WebM can't carry the tags players read), AAC: the `.m4a` copied. Tags written with `lofty`
+  (Vorbis comments / MP4 ilst): title, artist, album, front cover, lyrics (LRC text when synced). Written as a
+  hidden `.<name>.part.<ext>` (lofty picks the format from the extension), renamed when tagged; existing files
+  skipped.
 - **"Not a bot" check** (`core/src/music.rs` › `blocked`): yt-dlp's "Sign in to confirm you're not a bot" comes
   when a network asks for many player responses in a short time (seen after ~300 downloads with 1 s pauses; gone
   by itself the next day). `stream` then skips its second (full) run; the offline worker puts the song back

@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: « Export » on a downloaded list copies its songs into a folder picked with the desktop's
+  folder dialog, one file per song named "Artist - Title" with title, artist, album, cover and lyrics inside (plus
+  a `.lrc` file for synced lyrics), for other players.
 - [x] MikeTune for Linux: when YouTube asks to prove we're not a robot (too many songs asked from one network), a
   clear message instead of yt-dlp's text, no second try that would ask again, and downloads rest half an hour
   ("paused" on the button); downloads now wait 8 to 20 s between two songs. Each downloaded song also keeps its
