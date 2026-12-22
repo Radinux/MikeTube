@@ -873,6 +873,8 @@
     <string name="cast_searching">Buscando dispositivos en la wifi…</string>
     <string name="cast_connecting">Conectando con %1$s…</string>
     <string name="cast_connect_failed">No se pudo conectar con %1$s</string>
+    <string name="cast_tv_failed">No se pudo contactar con %1$s. ¿Está MikeTube abierto y actualizado?</string>
+    <string name="cast_volume_keys">El volumen se ajusta en la tele: usa las teclas de volumen del teléfono.</string>
     <string name="cast_playing_on">Sonando en %1$s</string>
     <string name="cast_volume">Volumen</string>
     <string name="cast_stop">Dejar de enviar</string>

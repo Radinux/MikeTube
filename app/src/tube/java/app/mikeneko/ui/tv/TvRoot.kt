@@ -109,9 +109,14 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
 
     fun play(url: String, startAtMs: Long = 0L) {
         playerOpen = true
+        app.mikeneko.cast.TvReceiver.opening(url) // les téléphones qui commandent la TV suivent
         scope.launch {
             runCatching { PlayerHolder.play(context, url, audioOnly = false, startAtMs = startAtMs) }
-                .onFailure { Toast.makeText(context, context.getString(R.string.error_play_video, it.message.orEmpty()), Toast.LENGTH_SHORT).show() }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    app.mikeneko.cast.TvReceiver.failed()
+                    Toast.makeText(context, context.getString(R.string.error_play_video, it.message.orEmpty()), Toast.LENGTH_SHORT).show()
+                }
         }
     }
 
@@ -128,12 +133,16 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         playerOpen = false
     }
 
-    // Les téléphones liés voient cette TV et peuvent lui envoyer une vidéo (bouton cast de MikeTube)
+    // Les téléphones liés voient cette TV, lui envoient des vidéos et la commandent (TvReceiver)
+    LaunchedEffect(Unit) {
+        app.mikeneko.cast.TvReceiver.stops.collect { if (playerOpen) closePlayer() }
+    }
     LaunchedEffect(Unit) {
         LocalSync.announceAsTv(context)
         LocalSync.castRequests.collect { request ->
-            PlayerHolder.videoPlaylist.value = emptyList()
-            PlayerHolder.videoPlaylistTitle.value = null
+            channelOverPlayer = null
+            PlayerHolder.videoPlaylist.value = request.list
+            PlayerHolder.videoPlaylistTitle.value = request.listTitle
             play(request.url, request.positionMs)
         }
     }

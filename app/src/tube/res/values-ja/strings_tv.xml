@@ -19,10 +19,6 @@
     <string name="tv_sign_in_pin">コード %1$s</string>
     <string name="tv_sign_in_no_network">ネットワークがありません。テレビをスマートフォンと同じネットワークに接続してください。</string>
     <string name="tv_sign_in_retry">新しいコード</string>
-    <string name="tv_cast">再生するデバイス</string>
-    <string name="tv_cast_this_phone">このスマートフォン</string>
-    <string name="tv_cast_sent">%1$s で再生中</string>
-    <string name="tv_cast_failed">%1$s に接続できませんでした。MikeTube は開いていますか？</string>
     <string name="tv_all_channels">すべてのチャンネル</string>
     <string name="tv_open_channel">チャンネルページ</string>
     <string name="tv_not_signed_in">YouTube に未ログイン</string>

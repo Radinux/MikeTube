@@ -159,8 +159,6 @@ fun MikenekoRoot(
     }
 
     fun openVideo(url: String, startAtMs: Long = 0L) {
-        // Une TV choisie avec le bouton cast (4.2.0) : la vidéo part sur elle
-        if (app.mikeneko.ui.components.TvCast.sendIfCasting(context, scope, url, startAtMs)) return
         if (route != Route.Lecteur) beforePlayer = route
         route = Route.Lecteur
         // Un short s'ouvre dans le lecteur Shorts (plein écran, en boucle, glisser pour le suivant)

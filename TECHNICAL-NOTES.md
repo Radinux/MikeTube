@@ -1800,12 +1800,23 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `YouTubeAccount.completeSignIn` + `AccountSync.syncNow`. The phone never stores those cookies: a fresh
   session per device, because two devices sharing one cookie jar end up invalidating each other when Google
   rotates `__Secure-*PSIDTS`. Desktop: `LocalSync` and `YouTubeAccountUi` have twins, so nothing changes there.
-- Cast to the TV: `TvRoot` calls `LocalSync.announceAsTv` (mDNS attribute `tv=1`, read into `Peer.tv`) and
-  collects `LocalSync.castRequests`. The phone (`ui/components/TvCast.kt`, tube) shows `TvCastButton` next to the
-  home loupe when `LocalSync.linkedTvs(peers, links)` isn't empty; `TvCast.target` set → `MikenekoRoot.openVideo`
-  hands the url to `LocalSync.castTo`. Wire: hello mode `lecture`, the usual ECDH + link-secret proof, then one
-  sealed `{"url","pos"}` and a sealed `ok` (no backups, `lastSync` untouched). The TV only accepts it when it
-  announced itself as a TV and the url is https. The TV app must be running (its door only opens with the app).
+- Cast to the TV (4.3.0, a session): `TvRoot` calls `LocalSync.announceAsTv` (mDNS attribute `tv=1`, read into
+  `Peer.tv`). On the phone `Cast.tvs` lists the linked TVs as `CastDevice(mikeTube = true)` (tube only,
+  `Flavor.TV_REMOTE`), first in `CastPicker`; `Cast` routes its commands to `TvRemote` instead of the CASTV2
+  channel, so `PlayerHolder`, the player page, the notification and the volume keys need nothing special.
+  - Wire: hello mode `telecommande`, the usual ECDH + link-secret proof, then `LocalSync.Pipe`: sealed JSON both ways
+    for as long as the cast lasts. The TV starts with `{"pret":true}` (an older one closes: "open and up to date?").
+    Phone → TV: `lire` (url, pos, n, playlist), `reprendre`, `pause`, `aller`, `vitesse`, `volume`, `cran` (one volume
+    step, works with HDMI-controlled sound), `stop`, `ping` after 4 s of silence. TV → phone (`TvReceiver.state`): at
+    once on a change (looked at every 200 ms), else every second. 15 s of silence closes; `TvRemote` retries 6 times,
+    the TV keeps playing meanwhile.
+  - `n` numbers the `lire`s and comes back in the state: a state with an older number is about the previous video.
+    `TvReceiver.pending` announces the asked video while it loads. After a command the phone ignores the TV's
+    position / pause for 700 ms.
+  - Another video on the TV (autoplay, remote control): `PlayerHolder.followTv` opens its page on the phone, paused.
+    The TV chains videos itself (`castFinished` isn't used) and skips sponsors with its own settings.
+  - Hello mode `lecture` (one sealed `{"url","pos"}`) is still answered, for phones before 4.3.0. The MikeTube app
+    must be open on the TV: its door only opens with the app.
 - `TvRoot` provides `LocalIndication = TvIndication` (fill + cream outline on focus): every `clickable` that uses
   the default indication (Account, Settings rows and chips) shows focus without changing its code. Material
   buttons that hard-code `ripple()` (dialog `TextButton`s) still only get the faint veil.

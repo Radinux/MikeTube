@@ -46,6 +46,9 @@ object Flavor {
     /** Les mix (radio d'un morceau, « Pour toi ») viennent de YouTube Music, en morceaux officiels (4.2.5). */
     const val MUSIC_RADIO = true
 
+    /** MikeTube sur une TV se commande depuis MikeTube, pas d'ici. */
+    const val TV_REMOTE = false
+
     /** La taille du vinyle, la même que dans drawable/splash_icon.xml (160 dp sur 288). */
     val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(160f)
 

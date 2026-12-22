@@ -37,6 +37,9 @@ object Flavor {
     /** Les mix viennent de YouTube (des vidéos), pas de la radio de YouTube Music. */
     const val MUSIC_RADIO = false
 
+    /** Commander MikeTube sur une TV liée (4.3.0). */
+    const val TV_REMOTE = true
+
     val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(110f)
 
     /** Le tuto de MikeTube : les vidéos (la musique est dans MikeTune). */

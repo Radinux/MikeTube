@@ -873,6 +873,8 @@
     <string name="cast_searching">Looking for devices on the Wi‑Fi…</string>
     <string name="cast_connecting">Connecting to %1$s…</string>
     <string name="cast_connect_failed">Couldn\'t connect to %1$s</string>
+    <string name="cast_tv_failed">Couldn\'t reach %1$s. Is MikeTube open and up to date on it?</string>
+    <string name="cast_volume_keys">The volume is set on the TV itself: use this phone\'s volume keys.</string>
     <string name="cast_playing_on">Playing on %1$s</string>
     <string name="cast_volume">Volume</string>
     <string name="cast_stop">Stop casting</string>

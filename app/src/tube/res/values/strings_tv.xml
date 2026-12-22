@@ -20,10 +20,6 @@
     <string name="tv_sign_in_pin">Code %1$s</string>
     <string name="tv_sign_in_no_network">No network. Connect the TV to the same network as your phone.</string>
     <string name="tv_sign_in_retry">New code</string>
-    <string name="tv_cast">Play on</string>
-    <string name="tv_cast_this_phone">This phone</string>
-    <string name="tv_cast_sent">Playing on %1$s</string>
-    <string name="tv_cast_failed">Couldn\'t reach %1$s. Is MikeTube open on it?</string>
     <string name="tv_all_channels">All channels</string>
     <string name="tv_open_channel">Channel page</string>
     <string name="tv_not_signed_in">Not signed in to YouTube</string>

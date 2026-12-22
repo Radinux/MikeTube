@@ -10,9 +10,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import app.mikeneko.Flavor
 import app.mikeneko.data.LocalMusic
+import app.mikeneko.data.LocalSync
 import app.mikeneko.data.NewPipeDownloader
 import app.mikeneko.data.YouTubeRepository
+import app.mikeneko.data.sameTrack
 import app.mikeneko.player.ChunkedDataSource
 import app.mikeneko.player.MediaSources
 import app.mikeneko.player.NowPlaying
@@ -25,15 +28,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Un appareil Cast du réseau : Chromecast, télé, enceinte ([audioOnly] : pas d'écran). */
-data class CastDevice(val id: String, val name: String, val model: String, val host: String, val port: Int, val audioOnly: Boolean)
+data class CastDevice(val id: String, val name: String, val model: String, val host: String, val port: Int, val audioOnly: Boolean, /** MikeTube sur une TV liée (4.3.0) : il lit la vidéo lui-même, voir [TvRemote]. */ val mikeTube: Boolean = false)
 
 /**
  * Le Chromecast (3.4.0), sans les services Google : comme VLC, Mikeneko trouve les appareils sur le Wi-Fi,
@@ -64,6 +70,25 @@ object Cast {
     val active: Boolean get() = _session.value?.phase == Phase.Connected
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // ---- MikeTube sur une TV liée (4.3.0) ----
+
+    /** Les TV liées où MikeTube est ouvert en ce moment (rien dans MikeTune). */
+    val tvs: StateFlow<List<CastDevice>> = combine(LocalSync.peers, LocalSync.links) { peers, links ->
+        if (!Flavor.TV_REMOTE) emptyList()
+        else LocalSync.linkedTvs(peers, links).map { CastDevice(it.id, it.name, "MikeTube", it.host, it.port, audioOnly = false, mikeTube = true) }
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    @Volatile private var tv: TvRemote? = null
+    /** Le son se règle sur la télé ou l'ampli : pas de niveau à montrer, seulement les touches de volume. */
+    val volumeFixed = MutableStateFlow(false)
+    /** On commande MikeTube sur une TV. */
+    val onTv: Boolean get() = active && tv != null
+    /** Le numéro du dernier « lire » : un état qui ne le porte pas encore parle de la vidéo d'avant. */
+    @Volatile private var tvNumber = 0L
+    private var tvSent = 0L
+    /** Juste après une commande, la position et la pause de la TV sont encore celles d'avant : ignorées. */
+    @Volatile private var tvQuietUntil = 0L
     private var channel: CastChannel? = null
     private var transportId: String? = null
     private var appSessionId: String? = null
@@ -164,6 +189,10 @@ object Cast {
         appContext = app
         disconnect(resumeLocally = false)
         _session.value = Session(device, Phase.Connecting)
+        if (device.mikeTube) {
+            connectTv(app, device)
+            return
+        }
         scope.launch {
             try {
                 val c = CastChannel(device.host, device.port, ::onMessage) { onClosed(device) }
@@ -176,9 +205,11 @@ object Cast {
                 appSessionId = app0.optString("sessionId")
                 c.send(transportId!!, CastMessage.NS_CONNECTION, JSONObject().put("type", "CONNECT"))
                 readVolume(status)
+                // (lue avant : une fois la session ouverte, [PlayerHolder.progress] donne celle de l'appareil)
+                val at = withContext(Dispatchers.Main) { PlayerHolder.progress().first }
                 _session.value = Session(device, Phase.Connected)
                 PlayerHolder.castStarted()
-                PlayerHolder.nowPlaying.value?.let { load(app, it, PlayerHolder.progress().first) }
+                PlayerHolder.nowPlaying.value?.let { load(app, it, at) }
                 poll(c)
             } catch (e: Exception) {
                 channel?.close()
@@ -192,6 +223,15 @@ object Cast {
 
     /** Ferme la session ; [resumeLocally] : le téléphone reprend à l'endroit où en était l'appareil (en pause). */
     fun disconnect(resumeLocally: Boolean = true) {
+        tv?.let { remote ->
+            val at = progress().first
+            val wasActive = active
+            tv = null
+            remote.close()
+            cleanUp()
+            if (wasActive) PlayerHolder.castStopped(if (resumeLocally) at else null)
+            return
+        }
         val c = channel ?: run {
             if (_session.value?.phase == Phase.Connected) _session.value = null
             return
@@ -204,6 +244,90 @@ object Cast {
         c.close()
         cleanUp()
         if (wasActive) PlayerHolder.castStopped(if (resumeLocally) at else null)
+    }
+
+    /** Commande MikeTube sur la TV [device] : ce qui joue ici y continue ; rien ici, le téléphone suit ce qu'elle joue. */
+    private fun connectTv(app: Context, device: CastDevice) {
+        lateinit var remote: TvRemote
+        remote = TvRemote(
+            app, device,
+            onOpen = { first ->
+                withContext(Dispatchers.Main) {
+                    if (tv !== remote) return@withContext
+                    tvNumber = 0 // (la TV compte par session)
+                    if (!first) return@withContext
+                    val at = PlayerHolder.progress().first
+                    _session.value = Session(device, Phase.Connected)
+                    PlayerHolder.castStarted()
+                    PlayerHolder.nowPlaying.value?.takeIf { !it.isShort }?.let { load(app, it, at) }
+                }
+            },
+            onState = { state -> if (tv === remote) onTvState(state) },
+            onEnd = { opened ->
+                scope.launch(Dispatchers.Main) {
+                    if (tv !== remote) return@launch
+                    tv = null
+                    if (opened) {
+                        val at = progress().first
+                        cleanUp()
+                        PlayerHolder.castStopped(at)
+                        PlayerHolder.castLost(device.name)
+                    } else {
+                        val failed = Session(device, Phase.Connecting, error = true)
+                        _session.value = failed
+                        delay(4_000)
+                        if (_session.value === failed) _session.value = null
+                    }
+                }
+            },
+        )
+        tv = remote
+        remote.start(scope)
+    }
+
+    /** L'état de la TV, au moins une fois par seconde. */
+    private fun onTvState(state: JSONObject) {
+        if (state.optLong("n") < tvNumber) return // elle n'a pas encore reçu la dernière vidéo demandée
+        val now = SystemClock.elapsedRealtime()
+        val level = state.optDouble("vol", -1.0)
+        volumeFixed.value = level < 0
+        if (level >= 0 && now - volumeSetAt > 1_000) volume.value = level.toFloat()
+        if (state.optBoolean("erreur")) PlayerHolder.castFailed()
+
+        val url = state.optString("url")
+        if (url.isEmpty()) {
+            // Le lecteur a été fermé sur la TV : « lecture » y renverra la vidéo
+            anchor()
+            loadedUrl = null
+            playing = false
+            PlayerHolder.castState(false)
+            return
+        }
+        if (!sameTrack(url, loadedUrl)) {
+            // La TV est passée à autre chose (la suivante, ou un choix à la télécommande) : le téléphone la suit,
+            // sauf s'il est justement en train d'ouvrir une vidéo pour elle
+            val here = PlayerHolder.nowPlaying.value
+            if (PlayerHolder.loading.value) return
+            loadedUrl = url
+            if (here?.isShort != true && !sameTrack(here?.url, url)) PlayerHolder.followTv(url)
+        }
+        duration = state.optLong("dur")
+        if (now < tvQuietUntil) return
+        position = state.optLong("pos")
+        positionAt = now
+        rate = if (state.optBoolean("avance")) state.optDouble("vit", 1.0).toFloat() else 0f
+        playing = state.optBoolean("joue")
+        PlayerHolder.castState(playing)
+    }
+
+    private fun tvCommand(name: String, extra: JSONObject.() -> Unit = {}) {
+        tvQuietUntil = SystemClock.elapsedRealtime() + 700
+        tv?.send(name, extra)
+    }
+
+    /** La vitesse choisie sur le téléphone. */
+    fun setSpeed(speed: Float) {
+        if (onTv) tvCommand("vitesse") { put("v", speed.toDouble()) }
     }
 
     /** La session s'est fermée sans qu'on le demande (lecteur fermé sur l'appareil, Wi-Fi coupé…) : on le dit. */
@@ -246,6 +370,10 @@ object Cast {
         wanted = null
         loadedUrl = null
         playing = false
+        position = 0
+        duration = 0
+        rate = 1f
+        volumeFixed.value = false
         _session.value = null
         CastServer.stop()
     }
@@ -254,6 +382,24 @@ object Cast {
 
     /** Envoie [now] à l'appareil, à [startMs]. Appelé à la connexion et à chaque nouveau morceau / vidéo. */
     fun load(context: Context, now: NowPlaying, startMs: Long = 0L) {
+        if (tv != null) {
+            loadedUrl = now.url
+            position = startMs
+            positionAt = SystemClock.elapsedRealtime()
+            duration = 0
+            rate = 0f
+            playing = true
+            PlayerHolder.castState(true)
+            val number = ++tvSent
+            tvNumber = number
+            val list = PlayerHolder.videoPlaylist.value.takeIf { items -> items.any { sameTrack(it.url, now.url) } }.orEmpty()
+            tvCommand("lire") {
+                put("url", now.url).put("pos", startMs).put("n", number)
+                TvReceiver.writeList(this, list)
+                if (list.isNotEmpty()) put("titre", PlayerHolder.videoPlaylistTitle.value ?: "")
+            }
+            return
+        }
         val c = channel ?: return
         val transport = transportId ?: return
         loadJob?.cancel()
@@ -369,6 +515,13 @@ object Cast {
         anchor()
         playing = play
         PlayerHolder.castState(play)
+        if (tv != null) {
+            val now = PlayerHolder.nowPlaying.value
+            val app = appContext
+            if (play && loadedUrl == null && now != null && app != null) load(app, now, position)
+            else tvCommand(if (play) "reprendre" else "pause")
+            return
+        }
         if (mediaSessionId == 0) wanted = play // le média charge encore : appliqué à son premier statut
         else media(if (play) "PLAY" else "PAUSE")
     }
@@ -378,11 +531,18 @@ object Cast {
     fun seek(positionMs: Long) {
         position = positionMs.coerceAtLeast(0)
         positionAt = SystemClock.elapsedRealtime()
+        if (tv != null) {
+            tvCommand("aller") { put("pos", positionMs.coerceAtLeast(0)) }
+            return
+        }
         media("SEEK") { put("currentTime", positionMs / 1000.0) }
     }
 
     /** Le volume de l'appareil : [delta] en plus ou en moins (touches de volume du téléphone). */
-    fun adjustVolume(delta: Float) = setVolume(volume.value + delta)
+    fun adjustVolume(delta: Float) {
+        // Un cran sur la TV : c'est elle (ou la télé, l'ampli) qui sait de combien
+        tv?.let { it.send("cran") { put("d", if (delta > 0) 1 else -1) } } ?: setVolume(volume.value + delta)
+    }
 
     /**
      * Le volume de l'appareil (0 à 1). 3.6.0 : envoyé au plus toutes les 150 ms (le curseur en envoyait
@@ -390,7 +550,7 @@ object Cast {
      * faisaient sauter le curseur en arrière).
      */
     fun setVolume(level: Float) {
-        if (channel == null) return
+        if (channel == null && tv == null) return
         volume.value = level.coerceIn(0f, 1f)
         volumeSetAt = SystemClock.elapsedRealtime()
         if (volumeJob?.isActive == true) return
@@ -399,8 +559,11 @@ object Cast {
             while (true) {
                 val target = volume.value
                 if (target == sent) break
-                val c = channel ?: break
-                c.send(CastChannel.RECEIVER, CastMessage.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", target.toDouble())).put("requestId", c.nextId()))
+                val remote = tv
+                val c = channel
+                if (remote != null) remote.send("volume") { put("v", target.toDouble()) }
+                else if (c == null) break
+                else c.send(CastChannel.RECEIVER, CastMessage.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", target.toDouble())).put("requestId", c.nextId()))
                 sent = target
                 delay(150)
             }

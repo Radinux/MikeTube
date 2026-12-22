@@ -78,7 +78,14 @@ object LocalSync {
     data class Peer(val id: String, val name: String, val host: String, val port: Int, val waitingPin: Boolean, val tv: Boolean = false)
 
     /** Une vidéo envoyée par un appareil lié (4.2.0) : la TV la lance, à [positionMs]. */
-    data class CastRequest(val url: String, val positionMs: Long, val from: String)
+    data class CastRequest(
+        val url: String,
+        val positionMs: Long,
+        val from: String,
+        /** La playlist du téléphone (4.3.0) : la TV l'enchaîne. */
+        val list: List<VideoItem> = emptyList(),
+        val listTitle: String? = null,
+    )
 
     /**
      * Un appareil lié. [lastSync] : la dernière synchro réussie (ms), 0 si jamais. [host] / [port] : où on
@@ -292,17 +299,43 @@ object LocalSync {
     fun linkedTvs(peers: List<Peer>, links: List<Link>): List<Peer> =
         peers.filter { peer -> peer.tv && links.any { it.id == peer.id } }.distinctBy { it.id }
 
+    /** Une conversation chiffrée avec un appareil lié, ouverte tant que dure la session (4.3.0). */
+    interface Pipe {
+        /** Envoie un message (jamais depuis le fil principal). */
+        fun send(message: JSONObject)
+        /** Attend le message suivant ; une exception quand la conversation est finie. */
+        fun receive(): JSONObject
+        fun close()
+    }
+
     /**
-     * Envoie [url] à la TV liée [tv], qui la lance à [positionMs]. Un échange court sur la porte de la synchro,
-     * chiffré par le secret du lien (pas de sauvegardes). Renvoie vrai si la TV l'a reçue.
+     * Ouvre une session de télécommande avec la TV liée [id] ([app.mikeneko.cast.TvReceiver] lui répond) et la
+     * donne à [block], jusqu'à ce qu'il finisse. Là où la découverte voit la TV maintenant, sinon à [host].
      */
-    suspend fun castTo(context: Context, tv: Peer, url: String, positionMs: Long = 0L): Boolean {
+    suspend fun openRemote(context: Context, id: String, host: String, port: Int, block: suspend (Pipe) -> Unit) {
         val app = context.applicationContext
-        val link = _links.value.firstOrNull { it.id == tv.id } ?: return false
-        val command = JSONObject().put("url", url).put("pos", positionMs).toString()
-        val outcome = runCatching { connect(app, tv.host, tv.port) { exchange(app, it, asHost = false, mode = Mode.Play(link, command), via = tv.host to tv.port) } }
-            .getOrElse { Outcome.Error }
-        return outcome == Outcome.Played
+        val link = _links.value.firstOrNull { it.id == id } ?: return
+        val seen = _peers.value.firstOrNull { it.id == id }
+        val at = (seen?.host ?: host) to (seen?.port ?: port)
+        try {
+            connect(app, at.first, at.second) { exchange(app, it, asHost = false, mode = Mode.Remote(link, block), via = at) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // (injoignable, ou coupée : celui qui l'a ouverte voit que [block] n'a pas commencé, ou a fini)
+        }
+    }
+
+    /** Une vidéo à lancer sur cette TV ([castRequests]). */
+    fun requestCast(request: CastRequest) {
+        _castRequests.tryEmit(request)
+    }
+
+    private fun pipe(socket: Socket, channel: Channel, crypto: Crypto) = object : Pipe {
+        // Le compteur du chiffrement et l'écriture vont ensemble : un message à la fois
+        @Synchronized override fun send(message: JSONObject) = channel.send(crypto.seal(message.toString().toByteArray()))
+        override fun receive() = JSONObject(String(crypto.open(channel.receive()) ?: error("message illisible")))
+        override fun close() { runCatching { socket.close() } }
     }
 
     // ------------------------------------------------------------------ connecter une TV (4.2.0)
@@ -581,8 +614,8 @@ object LocalSync {
         data class Linked(val link: Link) : Mode
         /** On coupe la synchro : on le dit à l'autre, sans rien échanger. */
         data class Goodbye(val link: Link) : Mode
-        /** Une vidéo pour la TV liée (4.2.0) : [command] = {"url", "pos"}, sans sauvegardes. */
-        data class Play(val link: Link, val command: String) : Mode
+        /** Commander la TV liée (4.3.0) : une session, sans sauvegardes. */
+        data class Remote(val link: Link, val block: suspend (Pipe) -> Unit) : Mode
     }
 
     private sealed interface Outcome {
@@ -670,7 +703,7 @@ object LocalSync {
                     secretInput = "pin|" + (pin ?: run { channel.send("non".toByteArray()); return Outcome.Error })
                     byPin = true
                 }
-                "lien", "lecture" -> {
+                "lien", "lecture", "telecommande" -> {
                     val link = _links.value.firstOrNull { it.id == peer.id }
                         ?: run { channel.send("inconnu".toByteArray()); return Outcome.Error }
                     secretInput = "lien|" + link.secret
@@ -681,7 +714,7 @@ object LocalSync {
         } else {
             val kind = when (mode) {
                 is Mode.Pin -> "pin"
-                is Mode.Play -> "lecture"
+                is Mode.Remote -> "telecommande"
                 else -> "lien"
             }
             channel.send(hello(kind, me, mine))
@@ -690,7 +723,7 @@ object LocalSync {
                 is Mode.Pin -> "pin|" + mode.code
                 is Mode.Linked -> "lien|" + mode.link.secret
                 is Mode.Goodbye -> "lien|" + mode.link.secret
-                is Mode.Play -> "lien|" + mode.link.secret
+                is Mode.Remote -> "lien|" + mode.link.secret
                 null -> return Outcome.Error
             }
             byPin = mode is Mode.Pin
@@ -719,11 +752,23 @@ object LocalSync {
             if (crypto.open(answer)?.let(::String) != "ok") return if (byPin) Outcome.WrongPin else Outcome.Error
         }
 
-        // Une vidéo pour la TV : la commande, un accusé de réception, et c'est tout
-        if (mode is Mode.Play) {
-            channel.send(crypto.seal(mode.command.toByteArray()))
-            return if (crypto.open(channel.receive())?.let(::String) == "ok") Outcome.Played else Outcome.Error
+        // Commander la TV (4.3.0) : elle dit qu'elle est prête, puis la conversation dure le temps du cast
+        if (mode is Mode.Remote || (asHost && peer.mode == "telecommande")) {
+            val pipe = pipe(socket, channel, crypto)
+            // Chacun parle au moins toutes les 4 s : 15 s de silence, l'autre n'est plus là
+            socket.soTimeout = 15_000
+            socket.tcpNoDelay = true
+            if (mode is Mode.Remote) {
+                if (!pipe.receive().optBoolean("pret")) return Outcome.Error
+                mode.block(pipe)
+            } else {
+                pipe.send(JSONObject().put("pret", isTv))
+                if (!isTv) return Outcome.Error
+                app.mikeneko.cast.TvReceiver.serve(context, peer.name, pipe)
+            }
+            return Outcome.Played
         }
+        // Une vidéo envoyée par un MikeTube d'avant la 4.3.0 : la commande, un accusé de réception, et c'est tout
         if (asHost && peer.mode == "lecture") {
             val command = crypto.open(channel.receive())?.let { JSONObject(String(it)) } ?: return Outcome.Error
             val url = command.optString("url").takeIf { isTv && it.startsWith("https://") } ?: run {

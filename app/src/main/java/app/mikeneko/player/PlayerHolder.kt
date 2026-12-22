@@ -291,7 +291,14 @@ object PlayerHolder {
                 val now = nowPlaying.value
                 if (url != null && now != null && app.mikeneko.cast.Cast.active && url != app.mikeneko.cast.Cast.loadedUrl) {
                     player?.pause()
-                    app.mikeneko.cast.Cast.load(context.applicationContext, now)
+                    val cast = app.mikeneko.cast.Cast
+                    if (cast.onTv) {
+                        // (déjà sur la TV, sous une autre écriture de la même adresse : le téléphone la suit)
+                        // Sinon elle part d'où elle devait partir ici (lien avec un horodatage, reprise)
+                        if (!sameTrack(url, cast.loadedUrl)) cast.load(context.applicationContext, now, if (now.live) 0L else player?.currentPosition ?: 0L)
+                    } else {
+                        cast.load(context.applicationContext, now)
+                    }
                 }
             }
         }
@@ -339,7 +346,9 @@ object PlayerHolder {
                     // écouteurs…) part vers l'appareil
                     if (playWhenReady && app.mikeneko.cast.Cast.active) {
                         created.pause()
-                        if (app.mikeneko.cast.Cast.loadedUrl == nowPlaying.value?.url) app.mikeneko.cast.Cast.play()
+                        // (une vidéo s'ouvre pour la TV : ne pas y relancer celle d'avant en attendant)
+                        val opening = app.mikeneko.cast.Cast.onTv && loading.value
+                        if (!opening && app.mikeneko.cast.Cast.loadedUrl == nowPlaying.value?.url) app.mikeneko.cast.Cast.play()
                         return
                     }
                     if (playWhenReady) VideoFrames.forgetPausedFrame()
@@ -940,6 +949,14 @@ object PlayerHolder {
             if (atMs != null && now != null && !now.live) player?.seekTo(atMs)
             isPlaying.value = false
             playRequested.value = false
+        }
+    }
+
+    /** La TV commandée par ce téléphone est passée à [url] (4.3.0) : sa fiche s'ouvre ici, sans lecture. */
+    fun followTv(url: String) {
+        scope.launch {
+            val context = appContext ?: return@launch
+            runCatching { play(context, url, audioOnly = false, autoPlay = false) }
         }
     }
 
@@ -2009,6 +2026,7 @@ object PlayerHolder {
 
     fun setSpeed(value: Float) {
         speed.value = value
+        app.mikeneko.cast.Cast.setSpeed(value)
         if (nowPlaying.value?.live != true) player?.let { applySpeed(it, value) }
     }
 
@@ -2121,7 +2139,8 @@ object PlayerHolder {
             while (isActive) {
                 val p = player
                 val segments = nowPlaying.value?.segments.orEmpty()
-                if (p != null && autoSkip.value && isPlaying.value && segments.isNotEmpty()) {
+                // (MikeTube sur la TV passe lui-même les segments, selon ses réglages)
+                if (p != null && autoSkip.value && isPlaying.value && !app.mikeneko.cast.Cast.onTv && segments.isNotEmpty()) {
                     val position = progress().first
                     segments.firstOrNull { it.category in AppSettings.skipCategories.value && position >= it.startMs && position < it.endMs - 500 }
                         ?.let { segment ->

@@ -5,13 +5,18 @@ import app.mikeneko.player.NowPlaying
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class CastDevice(val id: String, val name: String, val model: String, val host: String, val port: Int, val audioOnly: Boolean)
+data class CastDevice(val id: String, val name: String, val model: String, val host: String, val port: Int, val audioOnly: Boolean, val mikeTube: Boolean = false)
 
 /** Jumeau Linux : pas de cast depuis l'ordinateur (aucun appareil trouvé). */
 object Cast {
     enum class Phase { Connecting, Connected }
     data class Session(val device: CastDevice, val phase: Phase, val error: Boolean = false)
     val devices: StateFlow<List<CastDevice>> = MutableStateFlow(emptyList())
+    val tvs: StateFlow<List<CastDevice>> = MutableStateFlow(emptyList())
+    val volumeFixed: StateFlow<Boolean> = MutableStateFlow(false)
+    val onTv: Boolean get() = false
+    val loadedUrl: String? = null
+    fun setSpeed(speed: Float) = Unit
     val session: StateFlow<Session?> = MutableStateFlow(null)
     val volume = MutableStateFlow(1f)
     val active: Boolean get() = false

@@ -134,7 +134,10 @@ private fun DeviceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, nam
 @Composable
 fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val devices by Cast.devices.collectAsState()
+    val found by Cast.devices.collectAsState()
+    val tvs by Cast.tvs.collectAsState()
+    val devices = tvs + found // MikeTube sur une TV liée d'abord (4.3.0)
+    val volumeFixed by Cast.volumeFixed.collectAsState()
     val session by Cast.session.collectAsState()
     val volume by Cast.volume.collectAsState()
     val now by PlayerHolder.nowPlaying.collectAsState()
@@ -178,7 +181,8 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                 when {
                     current != null && current.phase == Cast.Phase.Connected -> {
                         Text(stringResource(R.string.cast_playing_on, current.device.name), color = Pelage.RouxClair, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (volumeFixed) Text(stringResource(R.string.cast_volume_keys), color = Pelage.Gris, fontSize = 13.sp)
+                        else Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(MkIcons.Speaker, stringResource(R.string.cast_volume), tint = Pelage.Texte, modifier = Modifier.size(20.dp))
                             Slider(
                                 value = volume,
@@ -189,7 +193,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                         }
                     }
                     current != null && current.error ->
-                        Text(stringResource(R.string.cast_connect_failed, current.device.name), color = Color(0xFFFF8A80), fontSize = 14.sp)
+                        Text(stringResource(if (current.device.mikeTube) R.string.cast_tv_failed else R.string.cast_connect_failed, current.device.name), color = Color(0xFFFF8A80), fontSize = 14.sp)
                     current != null ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Pelage.Roux)

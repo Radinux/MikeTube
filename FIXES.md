@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube 4.3.0: direct cast between MikeTube on the phone and MikeTube on a linked TV. The TV shows up first in
+  the cast picker, plays the video itself and stays connected: the phone shows its position and drives play / pause,
+  seek, next, speed and volume; it follows what is picked with the TV's remote, sends its playlist along, and
+  reconnects by itself after a network cut. (Before: only the video's address was sent.) Not tried on devices yet.
+- [x] Cast to a Chromecast: the video in progress continues from where the phone was, not from the start.
 - [x] Cast cut off at the first pause or song change (Android, MikeTune and MikeTube): play / pause / seek were
   written to the device from the main thread, where Android forbids the network; the write failed and the
   connection closed. Writes now go through their own thread.

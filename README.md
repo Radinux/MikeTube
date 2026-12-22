@@ -116,6 +116,9 @@ account sign-in, song recognition) are not there yet.
   made for the remote. A side rail (Search, Home, Subscriptions, Library, Account, Settings), rows of videos under
   a big preview of the one you're on, search by keyboard or voice, and a full-screen player: OK to pause, left /
   right to skip 10 seconds, up / down for the controls, captions, quality and Up next. Shorts aren't on TV yet.
+- **Direct cast to MikeTube on TV** (4.3.0): with MikeTube open on a linked TV, tap the cast button on the phone and
+  pick the TV. It plays the video itself, at its own quality; the phone becomes the remote (play/pause, seek, next,
+  speed, volume keys) and follows what you pick with the TV's remote. Both need MikeTube 4.3.0.
 - **Sign in on TV with a QR code**: the TV's Account tab shows a code; on your phone, Settings › Sync › Connect a
   TV scans it and you sign in there, with the phone's keyboard. The TV gets its own session (and its library
   syncs with the phone's from then on).
