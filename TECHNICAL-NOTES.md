@@ -2127,6 +2127,15 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   removed, so a second request sends only the lines of another alphabet joined by " ¶ " (kept through it) and cuts
   the answer there. Nothing shown when the lyrics are already in the app's language (`same_language`). Genius's
   human translations (Android 4.2.3) aren't ported. Button kept in `paroles.json` › `traduire`.
+- **"Not a bot" check** (`core/src/music.rs` › `blocked`): yt-dlp's "Sign in to confirm you're not a bot" comes
+  when a network asks for many player responses in a short time (seen after ~300 downloads with 1 s pauses; gone
+  by itself the next day). `stream` then skips its second (full) run; the offline worker puts the song back
+  first and rests 30 min (`Progress::resting`), and waits 8–20 s between songs (yt-dlp's docs put the guest
+  limit around 300 videos an hour). Account cookies are not handed to yt-dlp: it would write them to a file.
+- **Downloaded covers and lyrics** (`core/src/offline.rs`): `<id>.cover` (the bytes `Music::image` gets) and
+  `<id>.lyrics.json` (`{"synced": [[ms, text]…], "plain", "instrumental"}` or `null`), written after the sound;
+  the lyrics file marks them done, and songs without it are completed first (no stream asked, 1 s apart).
+  `App::start` takes both from there. The sound is kept as YouTube serves it (Opus/WebM or AAC/M4A): no MP3.
 - **Movements** (`app/src/motion.rs`): `iced::animation::Animation<bool>` per movement (player, page, panel,
   sheet, lyrics), started in `App::update` by comparing the state before and after `react` (player open, place,
   panel, kind of sheet), so no call site has to know. `window::frames()` is subscribed only while one moves

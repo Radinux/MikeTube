@@ -16,7 +16,7 @@ pub mod recognize;
 
 pub use library::{Album, Artist, Library, Playlist};
 pub use lyrics::{LyricLine, Lyrics, Translation};
-pub use music::{Collection, Music, Stream, Track};
+pub use music::{Collection, Music, Stream, Track, blocked};
 pub use player::{Player, PlayerEvent};
 pub use recognize::{Heard, Recognized};
 

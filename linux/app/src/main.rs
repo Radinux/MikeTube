@@ -1058,7 +1058,7 @@ impl App {
                 }
                 Err(e) => {
                     self.loading = false;
-                    self.error = Some(e);
+                    self.error = Some(if miketune_core::blocked(&e) { i18n::texts().youtube_blocked.to_string() } else { e });
                 }
             },
             Message::Stream(..) => {}
@@ -1222,6 +1222,11 @@ impl App {
         }
         let request = self.request;
         self.lyric_line = None;
+        // A downloaded song: its lyrics and cover from the disk
+        if let Some(saved) = self.offline.lyrics(&track.id) {
+            self.lyrics_asked.insert(track.id.clone());
+            self.lyrics.insert(track.id.clone(), saved.filter(|l| !l.is_empty()));
+        }
         let lyrics = if !track.live && self.lyrics_asked.insert(track.id.clone()) {
             let (music, song, id) = (music.clone(), track.clone(), track.id.clone());
             Task::perform(async move { music.lyrics(&song).await }, move |l| Message::Lyrics(id.clone(), l))
@@ -1231,7 +1236,9 @@ impl App {
         self.awaiting = None;
         self.next_pick = None;
         let stream = self.fetch_stream();
+        let saved = self.offline.cover(&track.id);
         let cover = match track.cover.or(track.thumbnail) {
+            _ if saved.is_some() => Task::done(Message::Backdrop(request, Ok(saved.unwrap_or_default()))),
             Some(url) => Task::perform(async move { music.image(&url).await }, move |r| Message::Backdrop(request, r)),
             None => Task::none(),
         };

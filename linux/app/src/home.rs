@@ -430,17 +430,21 @@ impl App {
         if let Some(key) = key.filter(|_| !tracks.is_empty()) {
             let kept = self.offline.kept(&key);
             let have = self.offline.count(tracks);
+            let resting = self.offline.progress().is_some_and(|p| p.resting);
             let label = if !kept {
                 t.download.to_string()
             } else if have >= tracks.iter().filter(|t| !t.live).count() {
                 t.downloaded.to_string()
+            } else if resting {
+                format!("{have} / {} · {}", tracks.len(), t.download_resting)
             } else {
                 format!("{have} / {}", tracks.len())
             };
+            let hint = if kept && resting { t.download_resting_hint } else { t.download_hint };
             let glyph = if kept { icons::downloaded() } else { icons::download() };
             let content = row![icon(glyph, 18.0, if kept { style::ROUX_CLAIR } else { TEXTE }), text(label).size(14).font(style::BOLD)].spacing(8).align_y(Alignment::Center);
             let button = button(content).on_press(Message::Download(place.clone())).padding([10, 18]).style(style::capsule(kept));
-            actions = actions.push(iced::widget::tooltip(button, container(text(t.download_hint).size(12).color(TEXTE)).padding([6, 10]).style(style::filled(style::ENCRE, 10.0)), iced::widget::tooltip::Position::Bottom));
+            actions = actions.push(iced::widget::tooltip(button, container(text(hint).size(12).color(TEXTE)).padding([6, 10]).style(style::filled(style::ENCRE, 10.0)), iced::widget::tooltip::Position::Bottom));
         }
         let mut about = column![
             text(kind).size(13).font(style::EXTRABOLD).color(GRIS),

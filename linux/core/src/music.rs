@@ -161,6 +161,12 @@ impl From<rustypipe::model::VideoItem> for Track {
     }
 }
 
+/// Whether YouTube refused a stream to check that we're not a bot: too many songs asked from this network in a
+/// short time (it lifts after a while, up to about an hour).
+pub fn blocked(error: &str) -> bool {
+    error.contains("not a bot") || error.contains("Sign in to confirm")
+}
+
 /// The yt-dlp to run: `$MIKETUNE_YTDLP`, else the app's own copy (`<data>/yt-dlp`, set up by
 /// `linux/install.sh`), else (development builds) the one in `linux/target/tools/ytdlp`, else the PATH's.
 pub(crate) fn ytdlp() -> std::ffi::OsString {
@@ -226,7 +232,8 @@ impl Music {
             command.arg(format!("https://music.youtube.com/watch?v={id}")).output()
         };
         let mut output = run(true).await.map_err(|e| format!("yt-dlp: {e}"))?;
-        if !output.status.success() {
+        // YouTube checking for a bot (too many songs from this network lately): the full way would only ask again
+        if !output.status.success() && !blocked(&String::from_utf8_lossy(&output.stderr)) {
             output = run(false).await.map_err(|e| format!("yt-dlp: {e}"))?;
         }
         if !output.status.success() {

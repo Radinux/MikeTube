@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: when YouTube asks to prove we're not a robot (too many songs asked from one network), a
+  clear message instead of yt-dlp's text, no second try that would ask again, and downloads rest half an hour
+  ("paused" on the button); downloads now wait 8 to 20 s between two songs. Each downloaded song also keeps its
+  cover and lyrics (fetched for the songs downloaded before), so they show without network.
 - [x] MikeTune for Linux: the open player is lowered by Android's notch (a long flat arrow in a notch of the
   cover's color, top center) instead of a round button; movements: the player slides up from the player bar and
   back down, pages and the player's panels rise into place, centered windows grow in over a darkening veil, and
