@@ -165,6 +165,21 @@ pub struct Texts {
     pub settings_sister_text: &'static str,
     pub settings_credits: &'static str,
     pub settings_open: &'static str,
+    pub settings_stats: &'static str,
+    pub stats_4w: &'static str,
+    pub stats_6m: &'static str,
+    pub stats_all: &'static str,
+    pub stats_time: &'static str,
+    pub stats_summary: &'static str,
+    pub stats_per_day: &'static str,
+    pub stats_per_week: &'static str,
+    pub stats_per_month: &'static str,
+    pub stats_hours: &'static str,
+    pub stats_top_artists: &'static str,
+    pub stats_top_tracks: &'static str,
+    pub stats_skipped: &'static str,
+    pub stats_empty: &'static str,
+    pub stats_since: &'static str,
     pub play_next: &'static str,
     pub queue_add: &'static str,
     pub mix_start: &'static str,
@@ -284,7 +299,7 @@ const EN: Texts = Texts {
     data: "Data",
     clear: "Erase",
     clear_history: "Erase the history",
-    clear_history_text: "“Recently played” empties and “For you” starts over. Your favorites and playlists stay.",
+    clear_history_text: "“Recently played” and your listening stats empty, and “For you” starts over. Your favorites and playlists stay.",
     history_cleared: "History erased",
     clear_all: "Erase all data",
     clear_all_text: "Favorites, playlists, saved albums and artists, history: on this computer. Your YouTube account isn’t touched (signed in, its lists come back at the next sync).",
@@ -355,6 +370,21 @@ const EN: Texts = Texts {
     settings_sister_text: "The sister app for videos, on Android",
     settings_credits: "Thanks to",
     settings_open: "Open",
+    settings_stats: "Stats",
+    stats_4w: "4 weeks",
+    stats_6m: "6 months",
+    stats_all: "All time",
+    stats_time: "Listening time",
+    stats_summary: "%1 songs · %2 artists",
+    stats_per_day: "Per day",
+    stats_per_week: "Per week",
+    stats_per_month: "Per month",
+    stats_hours: "Time of day",
+    stats_top_artists: "Top artists",
+    stats_top_tracks: "Top songs",
+    stats_skipped: "Most skipped",
+    stats_empty: "Listen to some music: your stats will show up here.",
+    stats_since: "Since %s",
     play_next: "Play next",
     queue_add: "Add to queue",
     mix_start: "Start a mix from this track",
@@ -474,7 +504,7 @@ const FR: Texts = Texts {
     data: "Données",
     clear: "Effacer",
     clear_history: "Effacer l’historique",
-    clear_history_text: "« Écoutés récemment » se vide et « Pour toi » repart de zéro. Tes favoris et playlists restent.",
+    clear_history_text: "« Écoutés récemment » et tes statistiques se vident, et « Pour toi » repart de zéro. Tes favoris et playlists restent.",
     history_cleared: "Historique effacé",
     clear_all: "Effacer toutes les données",
     clear_all_text: "Favoris, playlists, albums et artistes sauvegardés, historique : sur cet ordinateur. Ton compte YouTube n’est pas touché (connecté, ses listes reviennent à la prochaine synchro).",
@@ -545,6 +575,21 @@ const FR: Texts = Texts {
     settings_sister_text: "L'appli sœur pour les vidéos, sur Android",
     settings_credits: "Merci à",
     settings_open: "Ouvrir",
+    settings_stats: "Stats",
+    stats_4w: "4 semaines",
+    stats_6m: "6 mois",
+    stats_all: "Depuis toujours",
+    stats_time: "Temps d'écoute",
+    stats_summary: "%1 morceaux · %2 artistes",
+    stats_per_day: "Par jour",
+    stats_per_week: "Par semaine",
+    stats_per_month: "Par mois",
+    stats_hours: "Heures de la journée",
+    stats_top_artists: "Artistes préférés",
+    stats_top_tracks: "Morceaux préférés",
+    stats_skipped: "Les plus zappés",
+    stats_empty: "Écoute un peu de musique : tes statistiques apparaîtront ici.",
+    stats_since: "Depuis le %s",
     play_next: "Lire ensuite",
     queue_add: "Ajouter à la file",
     mix_start: "Lancer un mix à partir de ce morceau",
@@ -585,6 +630,26 @@ pub fn language() -> &'static str {
     }
     let lang = std::env::var("LC_ALL").ok().filter(|v| !v.is_empty()).or_else(|| std::env::var("LANG").ok()).unwrap_or_default();
     if lang.starts_with("fr") { "fr" } else { "en" }
+}
+
+/// A time listened: "45 min", "3 h", "3 h 05".
+pub fn duration(minutes: u64) -> String {
+    if minutes < 60 {
+        format!("{minutes} min")
+    } else if minutes.is_multiple_of(60) {
+        format!("{} h", minutes / 60)
+    } else {
+        format!("{} h {:02}", minutes / 60, minutes % 60)
+    }
+}
+
+/// A day: "3 déc. 2026" / "Dec 3, 2026".
+pub fn date(day: miketune_core::journal::NaiveDate) -> String {
+    use miketune_core::journal::Datelike;
+    const FR_MONTHS: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+    const EN_MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let month = day.month0() as usize;
+    if language() == "fr" { format!("{} {} {}", day.day(), FR_MONTHS[month], day.year()) } else { format!("{} {}, {}", EN_MONTHS[month], day.day(), day.year()) }
 }
 
 /// A weight on the disk: "1.4 Go", "820 Mo" (French) / "1.4 GB", "820 MB".
@@ -646,6 +711,22 @@ impl Texts {
     /// "12 tracks", "1 titre".
     pub fn count(&self, n: usize) -> String {
         format!("{n} {}", if n == 1 { self.track } else { self.tracks })
+    }
+
+    /// "3 plays" / "3 écoutes".
+    pub fn plays(&self, n: usize) -> String {
+        let french = std::ptr::eq(self, &FR);
+        match (french, n) {
+            (true, 1) => "1 écoute".into(),
+            (true, _) => format!("{n} écoutes"),
+            (false, 1) => "1 play".into(),
+            (false, _) => format!("{n} plays"),
+        }
+    }
+
+    /// "3 skips" / "zappé 3 fois".
+    pub fn skips(&self, n: usize) -> String {
+        if std::ptr::eq(self, &FR) { format!("zappé {n} fois") } else if n == 1 { "1 skip".into() } else { format!("{n} skips") }
     }
 
     /// Hello, by the hour (as on Android: 5–11, 12–17, 18–22, then the night).

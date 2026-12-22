@@ -330,9 +330,15 @@ impl App {
         }
         self.account.confirm = None;
         match what {
-            Clear::History => self.library.clear_history(),
+            Clear::History => {
+                self.library.clear_history();
+                self.journal.clear();
+                self.stats = None;
+            }
             Clear::All => {
                 self.library.clear_all();
+                self.journal.clear();
+                self.stats = None;
                 account::forget_sync();
                 if matches!(self.place, crate::Place::Playlist(_) | crate::Place::AddSongs(_)) {
                     self.place = crate::Place::Account;

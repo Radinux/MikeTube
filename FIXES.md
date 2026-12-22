@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: listening stats (Settings › Stats, as on Android): a journal of each song heard (time
+  really played, heard through / partly / skipped), over 4 weeks, 6 months or all time: listening time with a
+  chart per day / week / month and per hour, top artists, top songs, most skipped. Erasing the history empties
+  them too. (No genres or tempo yet: they need MusicBrainz and the audio analysis.)
 - [x] MikeTune for Linux: a Settings page (sidebar), as on Android where it makes sense on a computer: General
   (app language, YouTube Music region, lyrics translation), Music (sound quality when listening and for
   downloads, downloads' size on disk and deleting them all) and About (version, source code, MikeTube, credits).

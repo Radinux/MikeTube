@@ -1,9 +1,11 @@
 //! The Settings page (Android's `SettingsScreen`, what makes sense on a computer): tabs General (language, region,
-//! lyrics), Music (sound quality when listening and downloading, the downloads' place on the disk) and About.
+//! lyrics), Music (sound quality when listening and downloading, the downloads' place on the disk), Stats (the
+//! listening journal's numbers, as Android's `MusicStats`) and About.
 
 use iced::widget::{Column, button, column, container, row, scrollable, text};
 use iced::{Alignment, Element, Length};
 
+use miketune_core::journal::{Period, Stats, Unit};
 use miketune_core::settings::{Quality, REGIONS};
 
 use crate::style::{self, GRIS, TEXTE};
@@ -14,6 +16,7 @@ pub enum Tab {
     #[default]
     General,
     Music,
+    Stats,
     About,
 }
 
@@ -21,6 +24,7 @@ pub enum Tab {
 #[derive(Debug, Clone)]
 pub enum Change {
     Tab(Tab),
+    Period(Period),
     Language(Option<String>),
     Region(Option<String>),
     Quality(Quality),
@@ -50,7 +54,16 @@ impl App {
             self.downloads_confirm = false;
         }
         match change {
-            Change::Tab(tab) => self.settings_tab = tab,
+            Change::Tab(tab) => {
+                self.settings_tab = tab;
+                self.stats = (tab == Tab::Stats).then(|| self.journal.stats(self.stats_period));
+                return;
+            }
+            Change::Period(period) => {
+                self.stats_period = period;
+                self.stats = Some(self.journal.stats(period));
+                return;
+            }
             Change::Language(language) => self.settings.language = language,
             Change::Region(region) => {
                 self.settings.region = region;
@@ -85,10 +98,11 @@ impl App {
                 .padding([9, 16])
                 .style(style::capsule(on))
         };
-        let tabs = row![chip(Tab::General, t.settings_general), chip(Tab::Music, t.settings_music), chip(Tab::About, t.settings_about)].spacing(8);
+        let tabs = row![chip(Tab::General, t.settings_general), chip(Tab::Music, t.settings_music), chip(Tab::Stats, t.settings_stats), chip(Tab::About, t.settings_about)].spacing(8);
         let sections: Vec<Element<'_, Message>> = match self.settings_tab {
             Tab::General => vec![self.language_section(), self.lyrics_section()],
             Tab::Music => vec![self.quality_section(), self.downloads_section()],
+            Tab::Stats => self.stats_sections(),
             Tab::About => vec![self.about_section()],
         };
         let mut content = column![text(t.settings).size(30).font(style::EXTRABOLD).color(TEXTE), tabs].spacing(20).padding([28, 34]).width(Length::Fill);
@@ -169,6 +183,96 @@ impl App {
             ],
         )
     }
+}
+
+impl App {
+    fn stats_sections(&self) -> Vec<Element<'_, Message>> {
+        let t = i18n::texts();
+        let periods = [(Period::Weeks4, t.stats_4w), (Period::Months6, t.stats_6m), (Period::All, t.stats_all)]
+            .into_iter()
+            .map(|(p, label)| choice(label, self.stats_period == p, Message::Setting(Change::Period(p))));
+        let mut sections = vec![row(periods).spacing(8).into()];
+        let Some(s) = &self.stats else { return sections };
+        if s.is_empty() {
+            sections.push(card(t.stats_time, vec![text(t.stats_empty).size(14).color(GRIS).into()]));
+            return sections;
+        }
+        sections.push(time_card(s));
+        let top = s.top_artists.first().map_or(1, |a| a.ms.max(1));
+        let artists = s.top_artists.iter().enumerate().map(|(i, a)| ranking(format!("{}. {}", i + 1, a.item), None, i18n::duration(a.ms / 60_000), Some(a.ms as f32 / top as f32))).collect();
+        sections.push(card(t.stats_top_artists, artists));
+        let top = s.top_tracks.first().map_or(1, |a| a.count.max(1));
+        let tracks = s
+            .top_tracks
+            .iter()
+            .enumerate()
+            .map(|(i, r)| ranking(format!("{}. {}", i + 1, r.item.title), Some(r.item.artist.clone()), t.plays(r.count), Some(r.count as f32 / top as f32)))
+            .collect();
+        sections.push(card(t.stats_top_tracks, tracks));
+        if !s.skipped.is_empty() {
+            let skipped = s.skipped.iter().map(|r| ranking(r.item.title.clone(), Some(r.item.artist.clone()), t.skips(r.count), None)).collect();
+            sections.push(card(t.stats_skipped, skipped));
+        }
+        sections
+    }
+}
+
+/// The time listened: the total, a bar per day / week / month, and the hours of the day.
+fn time_card(s: &Stats) -> Element<'_, Message> {
+    let t = i18n::texts();
+    let caption = |label: &'static str| text(label).size(12).font(style::EXTRABOLD).color(GRIS);
+    let per = match s.unit {
+        Unit::Day => t.stats_per_day,
+        Unit::Week => t.stats_per_week,
+        Unit::Month => t.stats_per_month,
+    };
+    let since = s.bars.first().map(|(d, _)| t.stats_since.replace("%s", &i18n::date(*d))).unwrap_or_default();
+    let hours = row(["0 h", "6 h", "12 h", "18 h"].into_iter().map(|h| text(h).size(11).color(GRIS).width(Length::Fill).into()));
+    card(
+        t.stats_time,
+        vec![
+            column![
+                text(i18n::duration(s.total_ms / 60_000)).size(34).font(style::EXTRABOLD).color(TEXTE),
+                text(t.stats_summary.replace("%1", &s.tracks.to_string()).replace("%2", &s.artists.to_string())).size(13).color(GRIS),
+            ]
+            .spacing(2)
+            .into(),
+            column![caption(per), bars(s.bars.iter().map(|(_, ms)| *ms).collect()), text(since).size(11).color(GRIS)].spacing(8).into(),
+            column![caption(t.stats_hours), bars(s.hours.to_vec()), hours].spacing(8).into(),
+        ],
+    )
+}
+
+/// A chart of rounded bars, the highest at full height; the empty ones stay a line.
+fn bars<'a>(values: Vec<u64>) -> Element<'a, Message> {
+    const HEIGHT: f32 = 84.0;
+    let max = values.iter().copied().max().unwrap_or(0).max(1);
+    let gap = if values.len() > 30 { 2.0 } else { 4.0 };
+    let columns = values.into_iter().map(|v| {
+        let height = (HEIGHT * v as f32 / max as f32).max(3.0);
+        let color = if v > 0 { style::ROUX } else { style::white(0.08) };
+        container(container(iced::widget::space()).width(Length::Fill).height(height).style(style::filled(color, 4.0))).height(HEIGHT).align_bottom(HEIGHT).width(Length::Fill).into()
+    });
+    row(columns).spacing(gap).height(HEIGHT).into()
+}
+
+/// A line of a ranking: the name (and artist), the value on the right, and a bar of its share below (`None`: no
+/// bar).
+fn ranking<'a>(title: String, subtitle: Option<String>, value: String, share: Option<f32>) -> Element<'a, Message> {
+    let mut words = column![text(title).size(14).font(style::BOLD).color(TEXTE).wrapping(text::Wrapping::None)].width(Length::Fill).clip(true);
+    if let Some(subtitle) = subtitle {
+        words = words.push(text(subtitle).size(12).color(GRIS).wrapping(text::Wrapping::None));
+    }
+    let mut line = column![row![words, text(value).size(12).font(style::BOLD).color(GRIS)].spacing(10).align_y(Alignment::Center)].spacing(5);
+    if let Some(share) = share {
+        let filled = (share.clamp(0.02, 1.0) * 1000.0) as u16;
+        let bar = row![
+            container(iced::widget::space()).width(Length::FillPortion(filled)).height(5).style(style::filled(style::ROUX, 3.0)),
+            iced::widget::space().width(Length::FillPortion(1000 - filled.min(999))),
+        ];
+        line = line.push(container(bar).width(Length::Fill).style(style::filled(style::white(0.08), 3.0)));
+    }
+    line.into()
 }
 
 fn quality_label(quality: Quality) -> &'static str {

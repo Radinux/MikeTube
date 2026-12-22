@@ -207,6 +207,12 @@ struct App {
     settings: miketune_core::settings::Settings,
     settings_tab: settings::Tab,
     downloads_confirm: bool,
+    /// The listening journal; `heard`: the playing song and how long it really played (ms), at which position.
+    journal: miketune_core::journal::Journal,
+    heard: Option<(Track, f64, f64)>,
+    /// The Stats tab's period, and its numbers (computed when shown and after each listen).
+    stats_period: miketune_core::journal::Period,
+    stats: Option<miketune_core::journal::Stats>,
     /// Streams resolved ahead (the next song, while this one plays), by song id, with when they were given out;
     /// `prefetching`: on the way; `awaiting`: the song started while its stream was on the way.
     streams: HashMap<String, (Stream, std::time::Instant)>,
@@ -423,6 +429,10 @@ impl App {
             settings: miketune_core::settings::Settings::load(),
             settings_tab: settings::Tab::default(),
             downloads_confirm: false,
+            journal: miketune_core::journal::Journal::open(),
+            heard: None,
+            stats_period: Default::default(),
+            stats: None,
             streams: HashMap::new(),
             prefetching: HashSet::new(),
             awaiting: None,
@@ -545,7 +555,10 @@ impl App {
                     frame::Action::Menu => window::show_system_menu(id),
                     frame::Action::Resize(direction) => window::drag_resize(id, direction),
                     frame::Action::Control(frame::Control::Minimize) => window::minimize(id, true),
-                    frame::Action::Control(frame::Control::Close) => iced::exit(),
+                    frame::Action::Control(frame::Control::Close) => {
+                        self.note_listen();
+                        iced::exit()
+                    }
                 };
             }
             Message::Window(id, event) => {
@@ -573,7 +586,10 @@ impl App {
                     Command::Shuffle(shuffle) => self.shuffle = shuffle,
                     Command::Loop(repeat) => self.repeat = repeat,
                     Command::Raise => return self.window.map(iced::window::gain_focus).unwrap_or_else(Task::none),
-                    Command::Quit => return iced::exit(),
+                    Command::Quit => {
+                        self.note_listen();
+                        return iced::exit();
+                    }
                     Command::Play | Command::Pause | Command::Stop => {
                         if let Some(player) = &mut self.player {
                             player.set_playing(matches!(command, Command::Play));
@@ -1144,6 +1160,17 @@ impl App {
                 let Some(player) = &mut self.player else { return Task::none() };
                 let events = player.poll();
                 self.position = player.position();
+                // The time really heard: the position going forward bit by bit (not paused, not a seek)
+                let playing = self.index.and_then(|i| self.queue.get(i)).map(|t| t.id.clone());
+                if let Some((track, ms, last)) = &mut self.heard
+                    && playing.as_deref() == Some(track.id.as_str())
+                {
+                    let step = self.position - *last;
+                    if step > 0.0 && step < 2.0 {
+                        *ms += step * 1000.0;
+                    }
+                    *last = self.position;
+                }
                 if let Some(duration) = player.duration().filter(|_| !live) {
                     self.duration = duration;
                 }
@@ -1235,9 +1262,21 @@ impl App {
         }
     }
 
+    /// Notes the song that was playing in the listening journal (how long it really played).
+    fn note_listen(&mut self) {
+        let Some((track, ms, _)) = self.heard.take() else { return };
+        let duration = if self.duration > 0.0 { self.duration * 1000.0 } else { track.duration.unwrap_or(0) as f64 * 1000.0 };
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+        if self.journal.record(&track, ms as u64, duration as u64, at) != miketune_core::journal::Outcome::Ignored && self.stats.is_some() {
+            self.stats = Some(self.journal.stats(self.stats_period));
+        }
+    }
+
     /// Plays the song at `i` of the queue: its stream, and its cover for the backdrop.
     fn start(&mut self, i: usize) -> Task<Message> {
         let (Some(music), Some(track)) = (self.music.clone(), self.queue.get(i).cloned()) else { return Task::none() };
+        self.note_listen();
+        self.heard = Some((track.clone(), 0.0, 0.0));
         self.index = Some(i);
         self.request += 1;
         self.sound = None;

@@ -2127,6 +2127,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   removed, so a second request sends only the lines of another alphabet joined by " ¶ " (kept through it) and cuts
   the answer there. Nothing shown when the lyrics are already in the app's language (`same_language`). Genius's
   human translations (Android 4.2.3) aren't ported. Button kept in `paroles.json` › `traduire`.
+- **Listening journal** (`core/src/journal.rs`): Android's `ListeningJournal` / `ListeningStats` rules (outcome
+  thresholds, top 10, skipped = 2+ skips, bars of 28 days / 26 weeks / up to 36 months, local time via chrono).
+  `journal/ecoutes.log` appended per listen (`at;id;ms;c|p|s`), trimmed to the newest 20 000;
+  `journal/morceaux.json` the titles and first artists. The app counts the time heard from the position moving
+  forward by less than 2 s per tick (pauses, seeks and loading left out), and notes it when another song starts
+  or the app quits. Stats are computed when the tab or period is picked and after each listen, not per frame.
 - **Settings** (`core/src/settings.rs`, page `app/src/settings.rs`): `reglages.json` (`langue`, `region`,
   `qualite`, `qualite_telechargements`), held in statics so `innertube::locale()` (InnerTube `hl`/`gl`),
   `Music::query()` (rustypipe `lang`/`country`, which defaulted to en/US before) and `i18n::language()` read
