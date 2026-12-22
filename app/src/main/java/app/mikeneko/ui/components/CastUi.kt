@@ -269,7 +269,13 @@ private fun TvCode(tv: app.mikeneko.cast.CastDevice, onPaired: () -> Unit) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(tv.id) {
         ready = Cast.askCode(context, tv)
-        if (ready) runCatching { focus.requestFocus() } else problem = R.string.cast_tv_failed
+        if (!ready) problem = R.string.cast_tv_failed
+    }
+    // (une fois le champ affiché : le clavier s'ouvre tout seul)
+    androidx.compose.runtime.LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        kotlinx.coroutines.delay(100)
+        runCatching { focus.requestFocus() }
     }
     androidx.compose.runtime.LaunchedEffect(code) {
         if (code.length < 6) return@LaunchedEffect
@@ -280,6 +286,9 @@ private fun TvCode(tv: app.mikeneko.cast.CastDevice, onPaired: () -> Unit) {
         }
     }
     Text(stringResource(R.string.cast_tv_code, tv.name), color = Pelage.Texte, fontSize = 14.sp)
+    val message = problem
+    if (message != null) Text(stringResource(message, tv.name), color = Color(0xFFFF8A80), fontSize = 13.sp)
+    else if (!ready || code.length == 6) CircularProgressIndicator(Modifier.padding(top = 8.dp).size(18.dp), strokeWidth = 2.dp, color = Pelage.Roux)
     if (ready) {
         androidx.compose.material3.OutlinedTextField(
             value = code,
@@ -295,9 +304,6 @@ private fun TvCode(tv: app.mikeneko.cast.CastDevice, onPaired: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).focusRequester(focus),
         )
     }
-    val message = problem
-    if (message != null) Text(stringResource(message, tv.name), color = Color(0xFFFF8A80), fontSize = 13.sp)
-    else if (!ready || code.length == 6) CircularProgressIndicator(Modifier.padding(top = 8.dp).size(18.dp), strokeWidth = 2.dp, color = Pelage.Roux)
 }
 
 /**

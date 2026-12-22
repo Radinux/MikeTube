@@ -1,5 +1,6 @@
 package app.mikeneko.ui
 
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
 import androidx.activity.ComponentActivity
@@ -28,6 +29,7 @@ object DisplayRate {
      */
     private const val APP_HZ = 120f
     private const val VIDEO_FALLBACK_HZ = 60f
+    private const val MIN_HZ = 49.5f
 
     /**
      * La fréquence voulue, que toute l'interface Compose demande à chaque image
@@ -53,13 +55,14 @@ object DisplayRate {
             ?: @Suppress("DEPRECATION") activity.windowManager.defaultDisplay
             ?: return
         val current = display.mode
+        if (activity.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) return applyOnTv(activity, display, videoFps)
         // Mêmes dimensions que maintenant : on ne change que la fréquence
         val modes = display.supportedModes.filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
         if (modes.isEmpty()) return
         val mode = when {
             videoFps == 0 -> closestBelow(modes, APP_HZ)
             videoFps < 0 -> closestBelow(modes, VIDEO_FALLBACK_HZ)
-            else -> modes.filter { multipleOf(it.refreshRate, videoFps) }.minByOrNull { it.refreshRate }
+            else -> matching(modes.map { it.refreshRate }, videoFps)?.let { hz -> modes.first { it.refreshRate == hz } }
                 ?: closestBelow(modes, VIDEO_FALLBACK_HZ)
         }
         val window = activity.window
@@ -83,6 +86,42 @@ object DisplayRate {
             content?.getChildAt(0)?.requestedFrameRate = mode.refreshRate
         }
     }
+
+    /**
+     * Sur une TV (4.3.1), changer de fréquence coupe l'image un instant, et l'utilisateur a un réglage système pour
+     * ça : on ne demande rien, sauf pendant une vidéo si ce réglage est sur « toujours ». Avant, une vidéo à 25 i/s
+     * mettait toute la TV à 25 Hz, réglage ou pas.
+     */
+    private fun applyOnTv(activity: ComponentActivity, display: Display, videoFps: Int) {
+        val always = Build.VERSION.SDK_INT >= 31 &&
+            activity.getSystemService(DisplayManager::class.java).matchContentFrameRateUserPreference ==
+            DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS
+        // Le rythme de la vidéo qui charge n'est pas encore connu : on reste où on est, sans aller-retour
+        if (always && videoFps < 0) return
+        val current = display.mode
+        val mode = if (always && videoFps > 0) {
+            val modes = display.supportedModes.filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            matching(modes.map { it.refreshRate }, videoFps)?.let { hz -> modes.first { it.refreshRate == hz } }
+        } else null
+        rate = (mode ?: current).refreshRate
+        val window = activity.window
+        // 0 : le mode choisi dans les réglages de la TV
+        val id = mode?.modeId ?: 0
+        val hz = mode?.refreshRate ?: 0f
+        if (window.attributes.preferredDisplayModeId != id || window.attributes.preferredRefreshRate != hz) {
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = id
+                preferredRefreshRate = hz
+            }
+        }
+    }
+
+    /**
+     * La fréquence la plus basse de [rates] qui tombe juste avec [fps], jamais sous 50 Hz : l'interface et les
+     * commandes s'affichent au même rythme que la vidéo, et à 25 Hz elles saccadent.
+     */
+    internal fun matching(rates: List<Float>, fps: Int): Float? =
+        rates.filter { it >= MIN_HZ && multipleOf(it, fps) }.minOrNull()
 
     /** [rate] Hz montre chaque image de la vidéo un nombre entier de fois (à 0,5 Hz près). */
     private fun multipleOf(rate: Float, fps: Int): Boolean {

@@ -4,10 +4,19 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV: a 25 fps video switched the whole TV from 4K at 60 Hz to 4K at 25 Hz. The app picked the lowest
+  matching mode, which phones don't have but TVs do, and ignored the TV's own setting. It now leaves the TV's mode
+  alone, unless « match content frame rate » is set to « always » in the TV's settings; then never under 50 Hz.
+- [x] MikeTube: casting to the TV opened a plain video player instead of the MikeTube app. A TV that had never been
+  linked wasn't announced at all, so the cast picker only offered the TV's built-in receiver. Now any TV with
+  MikeTube open shows up in the picker by itself, and the built-in receiver of that same TV is hidden. The first time,
+  the TV shows a 6-digit code to type on the phone; after that it connects straight away. This only allows casting:
+  nothing is synced. Tried with two copies of the app on an emulator (code, play, pause, seek, volume, video changed
+  on the TV, stop), not yet with a real phone and TV.
 - [x] MikeTube 4.3.0: direct cast between MikeTube on the phone and MikeTube on a linked TV. The TV shows up first in
   the cast picker, plays the video itself and stays connected: the phone shows its position and drives play / pause,
   seek, next, speed and volume; it follows what is picked with the TV's remote, sends its playlist along, and
-  reconnects by itself after a network cut. (Before: only the video's address was sent.) Not tried on devices yet.
+  reconnects by itself after a network cut. (Before: only the video's address was sent.)
 - [x] Cast to a Chromecast: the video in progress continues from where the phone was, not from the start.
 - [x] Cast cut off at the first pause or song change (Android, MikeTune and MikeTube): play / pause / seek were
   written to the device from the main thread, where Android forbids the network; the write failed and the

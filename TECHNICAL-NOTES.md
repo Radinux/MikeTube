@@ -1370,6 +1370,9 @@ users: the point is to take them from the videos really watched.
   ARGB ints; migrated from the single `accent_perso`) and `Appearance.custom` (the one used by the
   accent when its id is `Accent.CUSTOM`). `AppSettings.addCustomAccent` / `replaceCustomAccent` /
   `removeCustomAccent(color)`; the settings keep `editing: Color?` (null = the « + »).
+- 4.3.1: `DisplayRate` on a TV (`applyOnTv`): asks for nothing (mode id 0 = the mode set in the TV's settings), except
+  during a video when the system's « match content frame rate » setting is « always ». `matching` never returns less
+  than 50 Hz (25 fps → 50 Hz): the interface is drawn at the same rate as the video.
 - 2.26.1: `ui/DisplayRate.kt` (attached in `MainActivity.onCreate`). The video goes through a
   `TextureView`, so ExoPlayer's own `Surface.setFrameRate` has no effect on the display: the window's
   `preferredDisplayModeId` is set instead (same resolution modes only). Rule: no video → 90 Hz (or the
@@ -1800,10 +1803,15 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `YouTubeAccount.completeSignIn` + `AccountSync.syncNow`. The phone never stores those cookies: a fresh
   session per device, because two devices sharing one cookie jar end up invalidating each other when Google
   rotates `__Secure-*PSIDTS`. Desktop: `LocalSync` and `YouTubeAccountUi` have twins, so nothing changes there.
-- Cast to the TV (4.3.0, a session): `TvRoot` calls `LocalSync.announceAsTv` (mDNS attribute `tv=1`, read into
-  `Peer.tv`). On the phone `Cast.tvs` lists the linked TVs as `CastDevice(mikeTube = true)` (tube only,
-  `Flavor.TV_REMOTE`), first in `CastPicker`; `Cast` routes its commands to `TvRemote` instead of the CASTV2
+- Cast to the TV (4.3.0, a session): `TvRoot` calls `LocalSync.showTv` while it is on screen (4.3.1; mDNS attribute
+  `tv=1`, read into `Peer.tv`), linked or not. On the phone `Cast.watchTvs` browses while a cast button is shown, even
+  without any link, and `Cast.tvs` lists every TV seen as `CastDevice(mikeTube = true)` (tube only,
+  `Flavor.TV_REMOTE`), first in `CastPicker`, which hides the CASTV2 entry with the same address or name; `Cast` routes its commands to `TvRemote` instead of the CASTV2
   channel, so `PlayerHolder`, the player page, the notification and the volume keys need nothing special.
+  - First cast to a TV that isn't linked (4.3.1): hello mode `demande` makes the TV show a 6-digit code (`castPin`,
+    2 minutes, hidden after 5 wrong tries or with Back), then `codecast` pairs with it. The secret goes to `liens_cast`
+    on both sides, apart from the sync links: it opens a cast session and nothing else. If the TV no longer knows the
+    phone, the phone forgets the link and asks for a code again.
   - Wire: hello mode `telecommande`, the usual ECDH + link-secret proof, then `LocalSync.Pipe`: sealed JSON both ways
     for as long as the cast lasts. The TV starts with `{"pret":true}` (an older one closes: "open and up to date?").
     Phone → TV: `lire` (url, pos, n, playlist), `reprendre`, `pause`, `aller`, `vitesse`, `volume`, `cran` (one volume
