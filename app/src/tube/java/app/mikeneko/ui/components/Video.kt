@@ -104,7 +104,14 @@ import androidx.compose.runtime.setValue
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun VideoSurface(modifier: Modifier = Modifier, zoom: Boolean = false, captionLift: Float = 0f, lastFrame: Boolean = true) {
+fun VideoSurface(
+    modifier: Modifier = Modifier,
+    zoom: Boolean = false,
+    captionLift: Float = 0f,
+    lastFrame: Boolean = true,
+    /** Sa propre surface (la TV) : l'interface peut prendre du retard sans figer la vidéo. Ni verre, ni photo d'elle. */
+    ownSurface: Boolean = false,
+) {
     val context = LocalContext.current
     // La vidéo passe d'un écran à l'autre (mini-lecteur → grand lecteur, plein écran…) : le temps
     // qu'elle se rebranche, on montre sa dernière image au lieu d'un carré noir.
@@ -133,7 +140,7 @@ fun VideoSurface(modifier: Modifier = Modifier, zoom: Boolean = false, captionLi
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                (LayoutInflater.from(ctx).inflate(R.layout.player_texture, null) as PlayerView).apply {
+                (LayoutInflater.from(ctx).inflate(if (ownSurface) R.layout.player_surface else R.layout.player_texture, null) as PlayerView).apply {
                     resizeMode = if (zoom) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                     subtitleView?.let { captions ->
                         styleCaptions(ctx, captions)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sur la TV (4.3.2) : la vidéo a sa propre surface, affichée par le matériel sans passer par le dessin de
+     l'interface. Une image de l'interface en retard ne la fige plus, et elle garde sa vraie définition -->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black"
+    app:shutter_background_color="@android:color/black"
+    app:surface_type="surface_view"
+    app:use_controller="false" />

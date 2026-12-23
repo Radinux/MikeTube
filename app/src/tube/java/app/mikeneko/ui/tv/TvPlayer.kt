@@ -272,7 +272,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
             }
             .focusable(),
     ) {
-        VideoSurface(Modifier.fillMaxSize())
+        VideoSurface(Modifier.fillMaxSize(), ownSurface = true)
         if (loading || (buffering && wantsToPlay)) Loading(Modifier.align(Alignment.Center))
 
         // ← → commandes cachées : juste la barre et le temps, en bas

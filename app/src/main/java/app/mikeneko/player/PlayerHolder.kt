@@ -332,6 +332,11 @@ object PlayerHolder {
         .setLoadControl(MusicLoadControl()) // un morceau se charge en entier (sauvegarde hors ligne)
         .build()
         .also { created ->
+            // Sur la TV, la vidéo a sa propre surface (4.3.2) : ExoPlayer pourrait par elle faire changer la fréquence
+            // de l'écran. C'est DisplayRate qui décide, d'après le réglage de la TV
+            if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) {
+                created.videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
+            }
             player = created
             appContext = context.applicationContext
             MediaSources.appContext = context.applicationContext

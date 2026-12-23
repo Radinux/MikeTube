@@ -2258,3 +2258,10 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Checks without the UI: `cargo run -p miketune-core --example probe -- "query"`, `--example play_probe` (plays
   muted, prints the position, seeks), `--example library` (reads the library, builds "For you"), `--example
   account` (signs in from the browser and counts the account's lists, changing nothing).
+
+- 4.3.2: the TV player uses a `SurfaceView` (`R.layout.player_surface`, `VideoSurface(ownSurface = true)`). With the
+  phone's `TextureView` each video frame goes through the UI thread and the interface's 1920x1080 buffer: a late
+  frame of the interface (first composition of the controls, a panel) froze the picture, and 4K was scaled down.
+  `VideoFrames` has no picture of it (no morph or glass over the video on TV). ExoPlayer's frame-rate strategy is OFF on
+  a TV: with its own surface it could ask for another display rate; `DisplayRate` decides. `TvPreview` keeps the
+  `TextureView` (fade and rounded corners in a card).

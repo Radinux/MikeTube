@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV: the video froze when the buttons or the quick settings appeared. The video was drawn by the same
+  thread as the interface, so each late frame of the interface held the video too. It now has its own surface, shown
+  by the TV's hardware. Videos above 1080p also get their real definition: before, they were drawn at the
+  interface's 1080p. Checked on an emulator with a local video (buttons, settings, back from Home), not on the TV yet.
 - [x] MikeTune 4.5.1: the YouTube account sync put YouTube's suggestions into your playlists. Under a playlist of fewer
   than 100 songs, YouTube Music lists about 7 suggestions; they were read as its next page, so other songs came on
   top at each sync. Only the playlist's own list is read now, and the first sync takes out the suggestions still
