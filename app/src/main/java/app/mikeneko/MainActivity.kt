@@ -98,19 +98,25 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
+        val tv = app.mikeneko.ui.tv.Tv.detect(this)
         // Animations à la même vitesse sur tous les téléphones (voir AnimationSpeed.kt)
         setContent(parent = fixedSpeedRecomposer()) {
             val pip by inPip.collectAsState()
             MikenekoTheme {
                 // La fréquence de l'écran voulue (DisplayRate), demandée par toute l'interface à chaque image
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.preferredFrameRate(app.mikeneko.ui.DisplayRate.rate)) {
-                    MikenekoRoot(
-                        inPip = pip,
-                        links = links,
-                        onLinkHandled = { links.value = null },
-                        onFullscreenChanged = ::applyFullscreen,
-                        onVideoScreen = ::setVideoRotation,
-                    )
+                    if (tv) {
+                        // Sur une TV : l'interface à la télécommande (ui/tv, chaque appli a la sienne)
+                        app.mikeneko.ui.tv.TvRoot(pip, links, onLinkHandled = { links.value = null })
+                    } else {
+                        MikenekoRoot(
+                            inPip = pip,
+                            links = links,
+                            onLinkHandled = { links.value = null },
+                            onFullscreenChanged = ::applyFullscreen,
+                            onVideoScreen = ::setVideoRotation,
+                        )
+                    }
                     // Au lancement : le logo le temps que l'accueil se remplisse (3.0.2)
                     if (!pip) app.mikeneko.ui.BootScreen.Overlay()
                 }

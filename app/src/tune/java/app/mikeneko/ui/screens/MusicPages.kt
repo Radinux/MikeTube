@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -126,13 +127,12 @@ fun MusicContent(state: MusicState, onPlayStations: (List<VideoItem>, Int) -> Un
 // Album / playlist de YouTube Music
 // ---------------------------------------------------------------------------------------------
 
+/** Les morceaux d'un album ou d'une playlist YouTube Music (null : en route), aussi pour la TV (4.6.0). */
 @Composable
-private fun AlbumContent(state: MusicState, collection: MusicCollection) {
-    val context = LocalContext.current
-    val now by PlayerHolder.nowPlaying.collectAsState()
+internal fun rememberAlbumTracks(collection: MusicCollection): State<List<VideoItem>?> {
     // Un album téléchargé (4.0.0) s'ouvre aussi sans réseau, avec les morceaux gardés
     val downloaded = remember(collection.url) { PlaylistDownloads.music.albumTracks.value[PlaylistDownloads.albumId(collection.url)] }
-    val tracks by produceState(initialValue = Music.cachedAlbum(collection.url)?.tracks ?: downloaded, collection.url) {
+    return produceState(initialValue = Music.cachedAlbum(collection.url)?.tracks ?: downloaded, collection.url) {
         value = Music.cachedAlbum(collection.url)?.tracks
         if (value != null) return@produceState
         value = downloaded
@@ -149,6 +149,13 @@ private fun AlbumContent(state: MusicState, collection: MusicCollection) {
             pages++
         }
     }
+}
+
+@Composable
+private fun AlbumContent(state: MusicState, collection: MusicCollection) {
+    val context = LocalContext.current
+    val now by PlayerHolder.nowPlaying.collectAsState()
+    val tracks by rememberAlbumTracks(collection)
     val scroll = rememberLazyListState()
     val play = PageBarEffect(state, scroll, collection.title, playInOrder(context, tracks.orEmpty()))
     LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(bottom = BOTTOM_SPACE)) {
@@ -221,10 +228,13 @@ internal fun GeneratedMix.coverModel(): Any? {
 // Artiste : ses morceaux et ses albums (deux recherches YouTube Music)
 // ---------------------------------------------------------------------------------------------
 
+/** Ce que montre la page d'un artiste ([songs], [albums] : null = en route). */
+internal data class ArtistMusic(val name: String, val avatar: String?, val songs: List<VideoItem>?, val albums: List<MusicCollection>?)
+
+/** La page d'un artiste, chargée ; aussi pour la TV (4.6.0). */
 @Composable
-private fun ArtistContent(state: MusicState, artist: ChannelItem) {
+internal fun rememberArtistMusic(artist: ChannelItem): ArtistMusic {
     val context = LocalContext.current
-    val now by PlayerHolder.nowPlaying.collectAsState()
     // La page de l'artiste sur YouTube Music (4.0.0, par son identifiant UC…) : ses vrais morceaux,
     // albums et photo. Sinon (pas de réponse), deux recherches par son nom, comme avant.
     val id = artist.channelId
@@ -254,6 +264,14 @@ private fun ArtistContent(state: MusicState, artist: ChannelItem) {
         value = Music.cachedCollections(name, MusicKind.Albums)?.let { byArtistAlbums(it, name) }
         if (value == null) value = runCatching { byArtistAlbums(Music.collections(name, MusicKind.Albums), name) }.getOrDefault(emptyList())
     }
+    return ArtistMusic(name, avatar, songs, albums)
+}
+
+@Composable
+private fun ArtistContent(state: MusicState, artist: ChannelItem) {
+    val context = LocalContext.current
+    val now by PlayerHolder.nowPlaying.collectAsState()
+    val (name, avatar, songs, albums) = rememberArtistMusic(artist)
     val scroll = rememberLazyListState()
     val play = PageBarEffect(state, scroll, name, playInOrder(context, songs.orEmpty()))
     LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(bottom = BOTTOM_SPACE)) {
@@ -357,6 +375,16 @@ private fun FavoritesContent(state: MusicState) {
     }
 }
 
+/** Les morceaux d'une playlist dans l'ordre de son tri ; aussi pour la TV (4.6.0). */
+@Composable
+internal fun rememberSortedTracks(playlist: app.mikeneko.data.Playlist): List<VideoItem> {
+    val context = LocalContext.current
+    val tags by remember { TrackTags.load(context) }.collectAsState()
+    val sort = TrackTags.Sort.of(playlist.sort)
+    val genres by app.mikeneko.data.Genres.known.collectAsState()
+    return remember(playlist.items, sort, tags, genres) { TrackTags.sorted(playlist.items, sort, tags, genre = { app.mikeneko.data.Genres.primary(it.channel)?.ordinal }) }
+}
+
 @Composable
 private fun MyPlaylistContent(state: MusicState, id: String) {
     val context = LocalContext.current
@@ -369,8 +397,7 @@ private fun MyPlaylistContent(state: MusicState, id: String) {
     // Le tri automatique (2.15.0) : la liste affichée, et l'ordre de lecture
     val tags by remember { TrackTags.load(context) }.collectAsState()
     val sort = TrackTags.Sort.of(playlist.sort)
-    val genres by app.mikeneko.data.Genres.known.collectAsState()
-    val ordered = remember(playlist.items, sort, tags, genres) { TrackTags.sorted(playlist.items, sort, tags, genre = { app.mikeneko.data.Genres.primary(it.channel)?.ordinal }) }
+    val ordered = rememberSortedTracks(playlist)
     // Tempo et tonalité des morceaux sur le téléphone, albums lus doucement en fond
     LaunchedEffect(playlist.items) {
         TrackAnalyzer.request(context, playlist.items.map { it.url })

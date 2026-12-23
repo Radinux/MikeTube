@@ -175,8 +175,8 @@ dependencies {
     // de YouTube tel quel, sans conversion (data/Downloads.kt et AudioFiles.kt de src/tune)
     "tubeImplementation"(libs.youtubedl.library)
     "tubeImplementation"(libs.youtubedl.ffmpeg)
-    // MikeTube sur TV (4.2.0) : le QR code de connexion affiché par la TV (ZXing, Apache 2.0)
-    "tubeImplementation"(libs.zxing.core)
+    // Sur TV (MikeTube 4.2.0, MikeTune 4.6.0) : le QR code de connexion affiché par la TV (ZXing, Apache 2.0)
+    implementation(libs.zxing.core)
     // Le téléphone le lit avec le lecteur de codes de Google Play (sans permission caméra)
     implementation(libs.play.services.code.scanner)
 

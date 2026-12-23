@@ -164,7 +164,7 @@ internal fun QueuePanel(
                             Icon(MkIcons.Close, stringResource(R.string.queue_remove), tint = Pelage.Gris, modifier = Modifier.size(18.dp))
                         }
                     }
-                    DragHandle(reorder, station.url)
+                    if (!LocalTv.current) DragHandle(reorder, station.url) // (à la télécommande, rien à faire glisser)
                 }
             }
         }

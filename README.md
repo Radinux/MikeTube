@@ -112,6 +112,10 @@ account sign-in, song recognition) are not there yet.
 
 ### MikeTube 4.2
 
+- **MikeTune on TV** (4.6.0, Android TV, Google TV): install the same APK (32-bit TVs: the `armeabi-v7a` one). Your home rows,
+  library and search driven by the remote, and a full-screen player with the lyrics next to the cover. *Back* leaves the
+  player and the music goes on: it stays at the top of the side bar. Hold *OK* on a song for its menu. Sign in with the
+  QR code of the Account tab.
 - **MikeTube on TV** (Android TV, Google TV): install the same APK, it appears in the TV launcher with an interface
   made for the remote. A side rail (Search, Home, Subscriptions, Library, Account, Settings), rows of videos under
   a big preview of the one you're on, search by keyboard or voice, and a full-screen player: OK to pause, left /

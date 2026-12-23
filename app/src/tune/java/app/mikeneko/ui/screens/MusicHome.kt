@@ -249,7 +249,7 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
 }
 
 /** Bonjour, bon après-midi, bonsoir ou bonne nuit, selon l'heure. */
-private fun greeting(): Int = when (LocalTime.now().hour) {
+internal fun greeting(): Int = when (LocalTime.now().hour) {
     in 5..11 -> R.string.greeting_morning
     in 12..17 -> R.string.greeting_afternoon
     in 18..22 -> R.string.greeting_evening

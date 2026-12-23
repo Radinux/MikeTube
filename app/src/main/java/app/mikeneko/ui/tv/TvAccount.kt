@@ -114,7 +114,7 @@ private fun ProfileCard(profile: Profile, handle: String?) {
         }
         Column(Modifier.padding(start = avatar * 1.3f + 20.dp, top = 10.dp, bottom = 6.dp).heightIn(min = avatar * 0.6f), verticalArrangement = Arrangement.Center) {
             Text(profile.pseudo.ifBlank { stringResource(R.string.app_name) }, color = Pelage.Texte, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            Text(handle ?: stringResource(R.string.tv_not_signed_in), color = Pelage.Gris, fontSize = 14.sp, maxLines = 1)
+            Text(handle ?: stringResource(R.string.tv_not_signed_in), color = Pelage.Gris, fontSize = 14.sp, maxLines = 2)
         }
     }
 }

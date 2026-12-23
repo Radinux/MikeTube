@@ -186,8 +186,10 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
                 scaleX = grow
                 scaleY = grow
                 alpha = (0.72f + 0.18f * BeatLights.bass + 0.1f * punch).coerceAtMost(1f)
-                renderEffect = BlurEffect(AMBIENT_BLUR.toPx(), AMBIENT_BLUR.toPx(), TileMode.Decal)
-            },
+            }
+                // Le flou dans sa propre couche, immobile (4.6.0) : calculé une fois par pochette, puis seulement
+                // agrandi et éclairci ; avant, il était refait à chaque image
+                .graphicsLayer { renderEffect = BlurEffect(AMBIENT_BLUR.toPx(), AMBIENT_BLUR.toPx(), TileMode.Decal) },
         ) {
             coil3.compose.AsyncImage(
                 model,

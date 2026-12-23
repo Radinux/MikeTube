@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TV texts both apps share (ui/tv) -->
+<resources>
+    <string name="tv_no_results">No results</string>
+    <string name="tv_voice_search">Voice search</string>
+    <string name="tv_voice_missing">Voice search isn\'t available on this device</string>
+    <string name="tv_sign_in_title">Sign in with your phone</string>
+    <string name="tv_sign_in_steps">On your phone, open MikeTube or MikeTune › Settings › Sync › Connect a TV and scan this code. You sign in on the phone, nothing to type here.</string>
+    <string name="tv_sign_in_pin">Code %1$s</string>
+    <string name="tv_sign_in_no_network">No network. Connect the TV to the same network as your phone.</string>
+    <string name="tv_sign_in_retry">New code</string>
+    <string name="tv_not_signed_in">Not signed in to YouTube</string>
+    <string name="tv_recent_searches">Recent searches</string>
+</resources>

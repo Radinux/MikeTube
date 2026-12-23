@@ -284,23 +284,3 @@ private fun Avatar(url: String?, name: String, size: Dp) {
     }
 }
 
-/** Un bouton-pilule (icône + texte), crème avec le focus. */
-@Composable
-internal fun TvPill(text: String, icon: ImageVector, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        Modifier
-            .height(42.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .tvFocus(focused, shape, scale = 1.06f)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .background(if (focused) Pelage.Creme else Pelage.Coussin, shape)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = if (focused) Pelage.Encre else Pelage.RouxClair, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, color = if (focused) Pelage.Encre else Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}

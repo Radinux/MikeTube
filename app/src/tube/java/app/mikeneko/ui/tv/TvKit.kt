@@ -1,11 +1,5 @@
 package app.mikeneko.ui.tv
 
-import android.app.UiModeManager
-import android.content.Context
-import android.content.pm.PackageManager
-import android.content.res.Configuration
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +29,6 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,34 +43,6 @@ import coil3.compose.AsyncImage
 
 // L'interface TV de MikeTube : même appli, même APK, mais des écrans pensés pour la télécommande
 // (flèches, OK, retour) quand l'appli tourne sur Android TV / Google TV.
-
-object Tv {
-    /** L'appli tourne sur une TV : l'interface à la télécommande remplace celle du téléphone. */
-    fun detect(context: Context): Boolean {
-        val mode = context.getSystemService(UiModeManager::class.java)?.currentModeType
-        return mode == Configuration.UI_MODE_TYPE_TELEVISION ||
-            context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-    }
-
-    /** Les marges de sécurité d'une TV : certains téléviseurs rognent les bords de l'image. */
-    val SAFE_H = 48.dp
-    val SAFE_V = 27.dp
-
-    /** La largeur d'une carte vidéo dans une rangée. */
-    val CARD = 232.dp
-}
-
-/** Le contour et le léger grossissement de ce qui a le focus de la télécommande. */
-@Composable
-fun Modifier.tvFocus(focused: Boolean, shape: RoundedCornerShape, scale: Float = 1.08f): Modifier {
-    val grow by animateFloatAsState(if (focused) scale else 1f, label = "focus")
-    return this
-        .graphicsLayer {
-            scaleX = grow
-            scaleY = grow
-        }
-        .then(if (focused) Modifier.border(3.dp, Pelage.Creme, shape) else Modifier)
-}
 
 /**
  * Une vidéo dans une rangée : la miniature, le titre et la chaîne. OK l'ouvre ; [onFocus] dit à
@@ -194,14 +159,6 @@ fun TvHero(video: VideoItem?, placeholder: String, modifier: Modifier = Modifier
                 if (details.isNotEmpty()) Text(details, color = Pelage.Gris, fontSize = 13.sp, maxLines = 1)
             }
         }
-    }
-}
-
-/** Un message à la place des rangées (rien à montrer, pas de réseau…). */
-@Composable
-fun TvMessage(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp)) {
-        Text(text, color = Pelage.Gris, fontSize = 16.sp, lineHeight = 22.sp)
     }
 }
 

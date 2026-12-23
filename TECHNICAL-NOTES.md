@@ -1797,6 +1797,21 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Lyrics and queue bodies are `LyricsPanel` / `QueuePanel`, which take a `frame`: the phone wraps them in its
   `MorphSheet` (unchanged), the wide player puts them straight in a column, without title or close button.
 
+## MikeTune on TV (`app/src/tune/java/app/mikeneko/ui/tv/`, 4.6.0)
+
+- Shared by both apps, in `src/main/.../ui/tv`: `TvBase` (`Tv.detect`, `tvFocus`, pills, round buttons, `TvRail`),
+  `TvIndication`, `TvSearchBar`, `TvAccount`. Each flavor has its own `TvRoot`, chosen by `MainActivity` when `Tv.detect` is
+  true. The desktop build leaves out `ui/tv/**`.
+- `TvRoot` keeps the screen, the opened pages (`MusicPage`) and the player stacked and composed; the hidden ones refuse the
+  focus (`onEnter` + `cancelFocusChange`), so `focusRestorer` finds the chosen item again. `TvActions` is what screens can ask.
+- The loaders are the phone's: `rememberAlbumTracks`, `rememberArtistMusic`, `rememberSortedTracks`.
+- Search: the songs row waits for its results before anything shows, and every row has its item from the start. A row
+  inserted above the first visible item is scrolled out of view.
+- `TvTrackMenu` ignores OK until a fresh key press: opened by holding OK, the held key would pick the first line.
+- Speed (measured on a PowerVR 32-bit streamer, debug build, 8 s of player): `LiquidWave` + the cover's blur redone every
+  frame = 159 frames; path-drawn wave (`LocalTv`) + blur in its own static layer = 399. The static blur is also used on phones.
+- `showTv` isn't called: phones would take MikeTune for a MikeTube they can cast to.
+
 ## MikeTube on TV (`app/src/tube/java/app/mikeneko/ui/tv/`, 4.2.0)
 
 - Same APK. `Tv.detect` (UiModeManager in television mode, or `FEATURE_LEANBACK`) is checked once at the top of

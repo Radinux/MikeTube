@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <!-- MikeTune sur TV (4.6.0, Android TV / Google TV) : même appli, sans écran tactile ni micro obligatoires -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <application android:banner="@drawable/tv_banner">
         <!-- 4.4.8 : MikeTune sur l'écran de la voiture (l'appli de musique ; MikeTube, des vidéos, n'y va pas) -->
         <meta-data
             android:name="com.google.android.gms.car.application"
@@ -11,6 +16,11 @@
             android:authorities="${applicationId}.pochettes"
             android:exported="true" />
         <activity android:name=".MainActivity" android:exported="true">
+            <!-- L'icône dans le lanceur de la TV -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
             <!-- MikeTune : les liens de YouTube Music s'ouvrent directement dedans -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

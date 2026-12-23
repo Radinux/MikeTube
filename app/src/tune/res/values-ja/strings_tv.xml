@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MikeTune on TV (ui/tv) -->
+<resources>
+    <string name="tv_shuffle">シャッフル</string>
+    <string name="tv_go_artist">アーティストを見る</string>
+    <string name="tv_go_album">アルバムを見る</string>
+</resources>

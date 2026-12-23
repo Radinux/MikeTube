@@ -29,7 +29,7 @@ val sharedSources by tasks.registering(Sync::class) {
     // Un fichier qui a son jumeau n'est pas copié
     val twins = twinsDir.walkTopDown().filter { it.isFile }.map { it.relativeTo(twinsDir).invariantSeparatorsPath }.toSet()
     inputs.dir(twinsDir)
-    appDirs.forEach { dir -> from(dir) { include(sharedRoots); exclude { it.relativePath.pathString in twins } } }
+    appDirs.forEach { dir -> from(dir) { include(sharedRoots); exclude("app/mikeneko/ui/tv/**"); exclude { it.relativePath.pathString in twins } } }
     into(sharedDir)
 }
 

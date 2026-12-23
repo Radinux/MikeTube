@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune on TV (4.6.0, user asked): the same APK now has a remote-driven interface on Android TV and Google TV.
+  Side rail with what's playing on top, home rows, library, search (songs, artists, albums, playlists; voice too), album,
+  artist and playlist pages, a song menu (hold OK), QR code sign-in, and a full-screen player with lyrics, queue, effects
+  and sleep timer. Tried on the TV with a debug build and no account: search, artist page, player, queue, song menu,
+  Account, Settings. The player went from about 18 to 48 frames per second after lightening the wave and the cover's
+  light; release build not measured. Still to try: a signed-in account with real playlists, voice search.
 - [x] MikeTube (user asked): unfinished videos resume where you left them for your last 200 videos, like the history,
   instead of the last 10.
 - [x] MikeTube on TV: the video froze when the buttons or the quick settings appeared. The video was drawn by the same

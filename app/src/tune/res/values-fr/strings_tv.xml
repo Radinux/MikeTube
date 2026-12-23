@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MikeTune on TV (ui/tv) -->
+<resources>
+    <string name="tv_shuffle">Aléatoire</string>
+    <string name="tv_go_artist">Voir l\'artiste</string>
+    <string name="tv_go_album">Voir l\'album</string>
+</resources>

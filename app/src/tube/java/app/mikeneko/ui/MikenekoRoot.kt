@@ -108,12 +108,6 @@ fun MikenekoRoot(
     onVideoScreen: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
-    // Sur une TV : l'interface à la télécommande (ui/tv), tout le reste ci-dessous est pour le téléphone
-    val tv = remember { app.mikeneko.ui.tv.Tv.detect(context) }
-    if (tv) {
-        app.mikeneko.ui.tv.TvRoot(inPip, links, onLinkHandled)
-        return
-    }
     val scope = rememberCoroutineScope()
     var route by rememberSaveable { mutableStateOf(HOME) }
     var beforePlayer by rememberSaveable { mutableStateOf(HOME) }

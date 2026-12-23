@@ -3,30 +3,16 @@ package app.mikeneko.ui.tv
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,7 +33,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -241,8 +226,11 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         ) {
             // La barre à gauche, l'écran à droite : quand elle s'ouvre, l'écran se resserre (il ne passe plus dessous)
             Row(Modifier.fillMaxSize()) {
-                Rail(
+                TvRail(
+                    TvTab.entries,
                     current = tab,
+                    icon = { it.icon },
+                    label = { it.label },
                     focusFor = tabFocus,
                     onFocusInside = { railFocused = it },
                     onSelect = {
@@ -383,82 +371,3 @@ sealed interface TvPage {
     val id: Long
     data class Channel(val ref: TvChannelRef, override val id: Long) : TvPage
 }
-
-/**
- * La barre latérale : des icônes, qui s'ouvrent sur leurs noms quand le focus y est. Passer sur une
- * rubrique l'affiche ; y revenir depuis l'écran ramène sur la rubrique affichée.
- */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-@Composable
-private fun Rail(
-    current: TvTab,
-    focusFor: Map<TvTab, FocusRequester>,
-    onFocusInside: (Boolean) -> Unit,
-    onSelect: (TvTab) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    val width by animateDpAsState(if (open) RAIL_OPEN else RAIL_COLLAPSED, label = "rail")
-    Column(
-        Modifier
-            .fillMaxHeight()
-            .width(width)
-            .background(Pelage.Nuit) // opaque ; l'écran à droite se resserre quand elle s'ouvre
-            .padding(start = 14.dp, end = 10.dp, top = Tv.SAFE_V, bottom = Tv.SAFE_V)
-            .onFocusChanged {
-                open = it.hasFocus
-                onFocusInside(it.hasFocus)
-            }
-            // Y entrer mène toujours sur la rubrique affichée (un focusRestorer ramenait la dernière rubrique
-            // touchée, l'accueil après une recherche lancée depuis lui : la barre y repassait en revenant
-            // de la recherche vocale)
-            .focusProperties { enter = { focusFor.getValue(current) } }
-            .focusGroup(),
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-    ) {
-        for (tab in TvTab.entries) {
-            RailItem(tab, selected = tab == current, open = open, focus = focusFor.getValue(tab), onFocused = { onSelect(tab) })
-        }
-    }
-}
-
-@Composable
-private fun RailItem(tab: TvTab, selected: Boolean, open: Boolean, focus: FocusRequester, onFocused: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        Modifier
-            .height(48.dp)
-            .focusRequester(focus)
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onFocused)
-            .background(if (focused) Pelage.Creme else Color.Transparent, shape)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tint = when {
-            focused -> Pelage.Encre
-            selected -> Pelage.Roux
-            else -> Pelage.Gris
-        }
-        Icon(tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
-        AnimatedVisibility(open, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
-            Row {
-                Spacer(Modifier.width(14.dp))
-                Text(
-                    stringResource(tab.label),
-                    color = if (focused) Pelage.Encre else Pelage.Texte,
-                    fontSize = 16.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.width(10.dp))
-            }
-        }
-    }
-}
-
-private val RAIL_COLLAPSED = 76.dp
-private val RAIL_OPEN = 240.dp

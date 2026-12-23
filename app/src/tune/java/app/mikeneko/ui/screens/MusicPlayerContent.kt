@@ -750,7 +750,8 @@ internal fun SpectrumWave(
             }
         }
     }
-    if (liquidWaveSupported) {
+    // Sur une TV (4.6.0), la vague dessinée en courbes : le shader du verre liquide tenait 18 images/s sur leur puce
+    if (liquidWaveSupported && !LocalTv.current) {
         LiquidWave(backdrop, levels, frame = { frame }, color = { color }, modifier = modifier)
         return
     }

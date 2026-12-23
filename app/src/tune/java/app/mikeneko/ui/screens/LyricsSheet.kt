@@ -99,6 +99,8 @@ fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: ()
 internal fun LyricsPanel(
     visible: Boolean,
     onClose: (() -> Unit)?,
+    /** Garder l'écran allumé (sur TV : seulement pendant que ça joue). */
+    keepScreenOn: Boolean = visible,
     frame: @Composable (content: @Composable ColumnScope.(handle: Modifier) -> Unit) -> Unit,
 ) {
     val now by PlayerHolder.nowPlaying.collectAsState()
@@ -106,9 +108,9 @@ internal fun LyricsPanel(
     val queueIndex by PlayerHolder.queueIndex.collectAsState()
     // Paroles ouvertes : l'écran reste allumé (on les lit sans toucher le téléphone)
     val view = LocalView.current
-    DisposableEffect(visible) {
-        if (visible) view.keepScreenOn = true
-        onDispose { if (visible) view.keepScreenOn = false }
+    DisposableEffect(keepScreenOn) {
+        if (keepScreenOn) view.keepScreenOn = true
+        onDispose { if (keepScreenOn) view.keepScreenOn = false }
     }
 
     // Une requête seulement quand le panneau est ouvert (et une fois par morceau)
