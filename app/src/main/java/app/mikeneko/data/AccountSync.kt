@@ -7,6 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +19,9 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -55,6 +60,7 @@ object AccountSync {
     private const val PUSH_DELAY_MS = 8_000L
     private const val MAX_PAGES = 40
     private const val CHUNK = 50
+    private const val READS = 4
 
 /** Combien d'identifiants de playlists supprimées on retient (les plus récents). */
 private const val MAX_ERASED = 500
@@ -183,6 +189,12 @@ private const val MAX_ERASED = 500
         val now = HashSet(synced)
         fun nameOf(rid: String) = prefs.getString("nom:$rid", null)
         val edit = prefs.edit()
+        // Les playlists liées, lues quelques-unes à la fois (4.5.1) : une par une, la synchro était longue
+        val pages = coroutineScope {
+            val gate = Semaphore(READS)
+            links.filter { (local, rid) -> remote != null && rid in remote && store.get(local) != null }.values.distinct()
+                .map { rid -> async { rid to gate.withPermit { runCatching { Remote.playlistPage(rid, music) }.getOrNull() } } }.awaitAll().toMap()
+        }
 
         // Les playlists d'ici
         for (playlist in store.items.value) {
@@ -223,7 +235,7 @@ private const val MAX_ERASED = 500
             edit.putString("nom:$id", name)
             // Les morceaux
             edit.apply()
-            songs(prefs, full, store, playlist.id, id, music)
+            songs(prefs, full, store, playlist.id, id, music, pages[id])
             now += id
         }
 
@@ -284,16 +296,20 @@ private const val MAX_ERASED = 500
      * compte aussi, un déplacement passe d'un côté à l'autre. Au simple envoi, la playlist n'est lue sur le compte
      * que si quelque chose a été ajouté ou déplacé ici.
      */
-    private suspend fun songs(prefs: SharedPreferences, full: Boolean, store: Playlists, localId: String, id: String, music: Boolean) {
+    private suspend fun songs(prefs: SharedPreferences, full: Boolean, store: Playlists, localId: String, id: String, music: Boolean, already: Remote.Page?) {
         val base = prefs.getString("base:pl:$id", null)?.let(::keySet)
         if (!full && base == null) return // jamais synchronisée : la synchro complète d'abord
         val kept = prefs.getString("ordre:$id", null)?.let { keySet(it).toList() }
         fun ids() = store.get(localId)?.items.orEmpty().mapNotNull { youTubeId(it.url) }.distinct()
         val local = ids()
         val read = full || kept == null || SyncOrder.changed(local, kept) || local.any { it !in base!! }
-        val page = if (read) Remote.playlistPage(id, music) else null
+        val page = if (read) already ?: Remote.playlistPage(id, music) else null
         val remote = page?.items?.associateBy { videoIdOf(it.url)!! }
-        val plan = SyncMerge.plan(local.toSet(), remote?.keys, base)
+        val plan = SyncMerge.plan(local.toSet(), remote?.keys, base).let {
+            // La première fois depuis 4.5.1 : les suggestions prises avant pour des morceaux s'en vont, même si elles
+            // font plus de la moitié d'une petite playlist
+            if (kept == null && music && !remote.isNullOrEmpty()) SyncMerge.release(it, local.toSet() - remote.keys) else it
+        }
 
         // Le plus récent en dernier, comme ajoutés un par un
         val sent = LinkedHashSet<String>()
@@ -418,9 +434,12 @@ private const val MAX_ERASED = 500
         /** Les vidéos d'une playlist, et la place de chacune (`setVideoId`, pour les déplacer). */
         suspend fun playlistPage(id: String, music: Boolean): Page {
             val places = HashMap<String, String>()
-            val items = pages(music, JSONObject().put("browseId", "VL$id")) { root ->
+            val list: (JSONObject) -> JSONObject = if (music) AccountParser::shelf else { it -> it }
+            val items = pages(music, JSONObject().put("browseId", "VL$id"), list) { root ->
                 AccountParser.places(root).forEach { (video, place) -> places.putIfAbsent(video, place) }
-                if (music) AccountParser.find(root, "musicResponsiveListItemRenderer").mapNotNull { YTMusicParser.song(it) } else AccountParser.videos(root)
+                if (music) AccountParser.find(root, "musicResponsiveListItemRenderer").mapNotNull { YTMusicParser.song(it) }
+                // Sans place dans la playlist alors que d'autres en ont une : une suggestion
+                else AccountParser.videos(root).filter { places.isEmpty() || videoIdOf(it.url) in places }
             }.filter { videoIdOf(it.url) != null }.distinctBy { it.url }
             return Page(items, places)
         }
@@ -502,12 +521,15 @@ private const val MAX_ERASED = 500
         }
 
         /** Une page et ses suites (au plus [MAX_PAGES]). */
-        private suspend fun <T> pages(music: Boolean, first: JSONObject, read: (JSONObject) -> List<T>): List<T> {
+        private suspend fun <T> pages(music: Boolean, first: JSONObject, list: (JSONObject) -> JSONObject = { it }, read: (JSONObject) -> List<T>): List<T> {
             val out = ArrayList<T>()
             var root = YouTubeAccount.call("browse", first, music)
             repeat(MAX_PAGES) {
-                out += read(root)
-                val token = AccountParser.continuation(root) ?: return out
+                val part = list(root)
+                val found = read(part)
+                out += found
+                // Une suite sans rien de nouveau (les suggestions sous une playlist) : la fin
+                val token = AccountParser.continuation(part)?.takeIf { found.isNotEmpty() } ?: return out
                 pause()
                 root = YouTubeAccount.call(
                     "browse",
@@ -552,6 +574,16 @@ internal object SyncMerge {
         if (tooMany(removeLocal, base)) { held += removeLocal; removeLocal = emptySet() }
         if (tooMany(removeRemote, base)) { held += removeRemote; removeRemote = emptySet() }
         return Plan(remote - local - base, removeLocal, local - remote - base, removeRemote, held)
+    }
+
+    /** Une page de suggestions : pas plus que ça. */
+    private const val SUGGESTIONS = 12
+
+    /** [plan] avec ses retraits d'ici mis de côté, s'ils peuvent être une page de suggestions. */
+    fun release(plan: Plan, gone: Set<String>): Plan {
+        val held = plan.held.intersect(gone)
+        if (held.isEmpty() || held.size > SUGGESTIONS) return plan
+        return Plan(plan.addLocal, plan.removeLocal + held, plan.addRemote, plan.removeRemote, plan.held - held)
     }
 
     private fun tooMany(removals: Set<String>, base: Set<String>) = removals.size > SAFE_REMOVALS && removals.size * 2 > base.size

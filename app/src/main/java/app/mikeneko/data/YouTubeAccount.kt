@@ -291,6 +291,13 @@ internal object AccountParser {
         return out
     }
 
+    /**
+     * La liste d'une page de playlist de YouTube Music, ou de sa suite (4.5.1) : elle seule. Sous les morceaux, la
+     * page a aussi des suggestions, avec leur propre suite : lues avant comme des morceaux de la playlist.
+     */
+    fun shelf(root: JSONObject): JSONObject =
+        listOf("musicPlaylistShelfRenderer", "musicPlaylistShelfContinuation", "appendContinuationItemsAction").firstNotNullOfOrNull { find(root, it).firstOrNull() } ?: JSONObject()
+
     /** La place de chaque vidéo d'une page de playlist (identifiant → `setVideoId`), pour pouvoir la déplacer. */
     fun places(root: JSONObject): Map<String, String> {
         val out = LinkedHashMap<String, String>()

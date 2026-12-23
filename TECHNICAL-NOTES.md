@@ -1751,6 +1751,12 @@ page never wipes a library). A failed removal stays in the base and is tried aga
   (`playlist/delete`); an unlinked local playlist first takes an unlinked account playlist of the same name.
   Items use the same three-way merge (`base:pl:<id>`); names: the side that changed since the base wins.
   Local files (not YouTube ids) are never sent.
+- A playlist's page (4.5.1): only `musicPlaylistShelfRenderer` / `musicPlaylistShelfContinuation` /
+  `appendContinuationItemsAction` is read (`AccountParser.shelf`). The page's `sectionListRenderer` continuation is the
+  suggestions: under 100 songs it's the only token, and 4.3.0 to 4.5.0 followed it. Leftovers go at the first sync
+  that keeps an order (`SyncMerge.release`: up to 12 removals the half-of-the-list safety would hold back). On the
+  web pages (MikeTube), a video without a `setVideoId` when others have one is left out. Linked playlists are read
+  ahead, 4 at a time.
 - Order of the playlists (4.5.0, `SyncOrder`, twin `linux/core/src/order.rs`): the account's order at the last
   sync is kept (`ordre:<id>`; Linux: `orders` in `account_sync.json`). The side whose order differs from it wins
   (this one if both do). Never kept: the Android app's order wins, on Linux the account's. Songs new at the end of

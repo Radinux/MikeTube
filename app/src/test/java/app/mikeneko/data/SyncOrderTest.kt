@@ -47,4 +47,28 @@ class SyncOrderTest {
         assertEquals(mapOf("v1" to "P1"), AccountParser.places(music))
         assertEquals(mapOf("v2" to "P2", "v3" to "P3"), AccountParser.places(web))
     }
+
+    @Test fun suggestionsUnderAPlaylistAreNotItsSongs() {
+        val row = { id: String -> """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"}}}""" }
+        val end = { token: String -> """"continuations":[{"nextContinuationData":{"continuation":"$token"}}]""" }
+        // Moins de 100 titres : la seule suite de la page est celle des suggestions
+        val short = org.json.JSONObject("""{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[${row("a")}]}}],${end("suggestions")}}}""")
+        assertEquals("suggestions", AccountParser.continuation(short))
+        assertEquals(null, AccountParser.continuation(AccountParser.shelf(short)))
+        assertEquals(1, AccountParser.find(AccountParser.shelf(short), "musicResponsiveListItemRenderer").size)
+        val more = org.json.JSONObject("""{"continuationContents":{"musicPlaylistShelfContinuation":{"contents":[${row("b")}],${end("next")}}}}""")
+        assertEquals("next", AccountParser.continuation(AccountParser.shelf(more)))
+        val suggestions = org.json.JSONObject("""{"continuationContents":{"sectionListContinuation":{"contents":[{"musicShelfRenderer":{"contents":[${row("x")}]}}]}}}""")
+        assertTrue(AccountParser.find(AccountParser.shelf(suggestions), "musicResponsiveListItemRenderer").isEmpty())
+    }
+
+    @Test fun suggestionsTakenForSongsLeaveASmallPlaylist() {
+        val songs = setOf("a", "b", "c")
+        val local = songs + (1..7).map { "s$it" }
+        val plan = SyncMerge.plan(local, songs, local)
+        assertEquals(7, plan.held.size)
+        val released = SyncMerge.release(plan, local - songs)
+        assertEquals(local - songs, released.removeLocal)
+        assertEquals(songs, SyncMerge.nextBase(local, songs, local, released, emptySet(), emptySet()))
+    }
 }

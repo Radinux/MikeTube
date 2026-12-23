@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.5.1: the YouTube account sync put YouTube's suggestions into your playlists. Under a playlist of fewer
+  than 100 songs, YouTube Music lists about 7 suggestions; they were read as its next page, so other songs came on
+  top at each sync. Only the playlist's own list is read now, and the first sync takes out the suggestions still
+  there. Playlists are also read four at a time, without those extra pages: the sync is shorter. Not tried on a
+  real phone yet. MikeTube gets the same reading.
 - [x] MikeTune and MikeTube, Android and Linux: the YouTube account sync mixed up the order of playlists. The app puts
   an added song on top, YouTube at the end, and only the songs were synced, never their order: a device that read the
   playlist from the account had the latest songs at the bottom. Several songs added at once were also sent in random
