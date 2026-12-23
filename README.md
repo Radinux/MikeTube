@@ -795,7 +795,7 @@ account sign-in, song recognition) are not there yet.
   videos and music no longer get mixed up; mini player controls hide on their own.
 - **1.18**: subscription import moved to Settings › Backup; channel pictures fill in by themselves.
 - **1.17**: progress bar on started videos' thumbnails; suggestions in the player page.
-- **1.16**: resume where you left off in your last 10 videos.
+- **1.16**: resume where you left off in your last 10 videos (200 since MikeTube 4.3.3).
 - **1.15**: Mikeneko **.xml backup** (export / import); French Takeout import fixed; offline = only
   what is downloaded.
 - **1.14**: **more liquid glass**: glass pills and capsules, clear glass drawers and "Up next" panel.

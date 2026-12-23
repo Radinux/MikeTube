@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube (user asked): unfinished videos resume where you left them for your last 200 videos, like the history,
+  instead of the last 10.
 - [x] MikeTube on TV: the video froze when the buttons or the quick settings appeared. The video was drawn by the same
   thread as the interface, so each late frame of the interface held the video too. It now has its own surface, shown
   by the TV's hardware. Videos above 1080p also get their real definition: before, they were drawn at the

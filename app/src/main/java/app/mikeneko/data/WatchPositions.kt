@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * à la reprise, pas à la barre.
  */
 object WatchPositions {
-    /** Combien de vidéos on garde (les plus anciennes sortent). */
-    private const val MAX = 10
+    /** Combien de vidéos on garde (les plus anciennes sortent) : autant que l'historique (10 avant 4.3.3). */
+    private const val MAX = 200
     /** Moins loin que ça : on repartira du début. */
     private const val MIN_MS = 10_000L
     /** Plus près de la fin que ça : la vidéo est vue, on repartira du début. */
@@ -65,9 +65,13 @@ object WatchPositions {
             .filterKeys { it != videoId }
             .mapNotNull { (id, value) -> (value as? String)?.split(';')?.getOrNull(1)?.toLongOrNull()?.let { id to it } }
             .sortedByDescending { it.second }
-        others.drop(MAX - 1).forEach { edit.remove(it.first) }
+        val out = others.drop(MAX - 1).mapTo(HashSet()) { it.first }
+        out.forEach { edit.remove(it) }
         edit.apply()
-        refresh(context)
+        // Toutes les 10 s pendant une vidéo : seule la sienne change, sans relire les autres
+        if (!loaded) return
+        val mine = if (durationMs > 0) mapOf(videoId to (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)) else emptyMap()
+        _progress.value = _progress.value - out - videoId + mine
     }
 
     /** La position où reprendre [videoId], ou null pour partir du début. */
