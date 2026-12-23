@@ -102,6 +102,22 @@ class Playlists private constructor(context: Context, file: String) {
     /** Remplace les morceaux (le nouvel ordre après un déplacement, 2.11.13). */
     fun setItems(id: String, items: List<VideoItem>) = change(id) { it.copy(items = items) }
 
+    /**
+     * L'ordre de la synchro du compte (4.5.0), avec les morceaux qu'elle apporte et sans ceux qu'elle retire.
+     * Déplacée ici depuis la lecture ([from]) : seuls les nouveaux morceaux y entrent, l'ordre d'ici reste. Les
+     * morceaux sans clé (fichiers du téléphone) restent après leur voisin.
+     */
+    fun arrange(id: String, from: List<String>, order: List<String>, added: List<VideoItem>, removed: Set<String>, key: (VideoItem) -> String?) = change(id) { p ->
+        fun name(item: VideoItem) = key(item) ?: item.url
+        val items = p.items.filter { name(it) !in removed }
+        val now = items.map(::name).distinct()
+        val pool = LinkedHashMap<String, VideoItem>()
+        (items + added).forEach { pool.putIfAbsent(name(it), it) }
+        val wanted = order.filter { it in pool }
+        val result = if (SyncOrder.changed(now, from)) SyncOrder.merge(now, wanted) else SyncOrder.merge(wanted, now)
+        p.copy(items = result.mapNotNull(pool::get))
+    }
+
     /** Les durées retrouvées (4.4.0, [TrackDurations]) : posées sur les morceaux qui n'en avaient pas. */
     fun fillDurations(durations: Map<String, Long>) {
         fun needs(t: VideoItem) = t.durationSec <= 0 && (durations[trackKey(t.url)] ?: 0L) > 0

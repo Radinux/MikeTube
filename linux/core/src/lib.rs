@@ -13,6 +13,7 @@ pub mod innertube;
 pub mod library;
 pub mod lyrics;
 pub mod music;
+mod order;
 pub mod offline;
 pub mod player;
 pub mod recognize;

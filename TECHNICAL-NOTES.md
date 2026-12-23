@@ -1739,7 +1739,7 @@ in the base = added on the other side; missing on one side and in the base = rem
 nothing removed. More than 5 removals that are more than half of the base are held back (an empty or misread
 page never wipes a library). A failed removal stays in the base and is tried again.
 - Full sync (reads the account): at launch if the last one is older than 15 min, after signing in, and on
-  « Sync now ». Push (no reads): 8 s after a change to a synced list, only what changed since the base.
+  « Sync now ». Push (reads only the playlists added to or reordered): 8 s after a change to a synced list, only what changed since the base.
 - MikeTube: `FEchannels` ↔ subscriptions (`subscription/subscribe|unsubscribe`), `VLLL` ↔ liked videos
   (`like/like|removelike`), `VLWL` ↔ Watch later and playlists (`browse/edit_playlist`, `ACTION_ADD_VIDEO`,
   `ACTION_REMOVE_VIDEO_BY_VIDEO_ID`).
@@ -1751,6 +1751,15 @@ page never wipes a library). A failed removal stays in the base and is tried aga
   (`playlist/delete`); an unlinked local playlist first takes an unlinked account playlist of the same name.
   Items use the same three-way merge (`base:pl:<id>`); names: the side that changed since the base wins.
   Local files (not YouTube ids) are never sent.
+- Order of the playlists (4.5.0, `SyncOrder`, twin `linux/core/src/order.rs`): the account's order at the last
+  sync is kept (`ordre:<id>`; Linux: `orders` in `account_sync.json`). The side whose order differs from it wins
+  (this one if both do). Never kept: the Android app's order wins, on Linux the account's. Songs new at the end of
+  the account's playlist go on top, latest first (`ACTION_ADD_VIDEO` always appends). The account is reordered with
+  the fewest `ACTION_MOVE_VIDEO_BEFORE` (`setVideoId`, `movedSetVideoIdSuccessor`; without it: at the end), whose
+  ids come from the playlist's page (`playlistItemData.playlistSetVideoId`, `setVideoId` on the web pages) and from
+  the answer to an add (`playlistEditVideoAddedResultData`). An unknown id: nothing is moved, the next sync tries
+  again. A push reads the playlist first, only if something was added or moved here. A playlist just created reads
+  empty for a few seconds. Checked on a real account with a throwaway playlist (ignored tests `on_account`).
 - Signing out forgets every base: another account starts again with a union.
 
 **Recommendations** (`AccountHome`): signed in, MikeTube's « For you » is the account's `FEwhat_to_watch` (3

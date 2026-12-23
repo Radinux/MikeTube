@@ -291,6 +291,30 @@ internal object AccountParser {
         return out
     }
 
+    /** La place de chaque vidéo d'une page de playlist (identifiant → `setVideoId`), pour pouvoir la déplacer. */
+    fun places(root: JSONObject): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        walk(root) { key, o ->
+            val id = when (key) {
+                "musicResponsiveListItemRenderer" -> o.optJSONObject("playlistItemData")?.optString("videoId")
+                "playlistVideoRenderer" -> o.optString("videoId")
+                "lockupViewModel" -> o.optString("contentId")
+                else -> return@walk true
+            }
+            val place = o.optJSONObject("playlistItemData")?.optString("playlistSetVideoId")?.ifEmpty { null } ?: placeIn(o)
+            if (!id.isNullOrEmpty() && place != null) out.putIfAbsent(id, place)
+            false
+        }
+        return out
+    }
+
+    /** Le premier `setVideoId` de l'arbre (dans une carte, il est au fond de son menu « Retirer de… »). */
+    private fun placeIn(node: Any?): String? = when (node) {
+        is JSONObject -> node.optString("setVideoId").ifEmpty { null } ?: node.keys().asSequence().firstNotNullOfOrNull { placeIn(node.opt(it)) }
+        is JSONArray -> (0 until node.length()).firstNotNullOfOrNull { placeIn(node.opt(it)) }
+        else -> null
+    }
+
     /** L'identifiant de la playlist que `playlist/create` vient de créer. */
     fun createdPlaylist(root: JSONObject): String? = root.optString("playlistId").ifEmpty { null }
 

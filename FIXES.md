@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune and MikeTube, Android and Linux: the YouTube account sync mixed up the order of playlists. The app puts
+  an added song on top, YouTube at the end, and only the songs were synced, never their order: a device that read the
+  playlist from the account had the latest songs at the bottom. Several songs added at once were also sent in random
+  order (Linux) or backwards (Android). The order is now synced both ways, moved songs included.
 - [x] MikeTune for Linux: the settings icon is now the same sliders as in MikeTube.
 - [x] MikeTube on TV: freezes when opening the comments or the quick settings. Android ran the app uncompiled on the TV
   (its own code had no compile profile; it has one now, used once the TV has been idle after the install), each comment's HTML was

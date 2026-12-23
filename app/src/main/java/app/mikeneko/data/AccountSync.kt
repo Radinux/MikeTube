@@ -1,6 +1,7 @@
 package app.mikeneko.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import app.mikeneko.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -152,7 +153,8 @@ private const val MAX_ERASED = 500
         if (plan.removeLocal.isNotEmpty()) list.removeLocal(plan.removeLocal)
         val added = HashSet<String>()
         val removed = HashSet<String>()
-        plan.addRemote.forEach { key -> if (runCatching { list.addRemote(key, local.getValue(key)) }.isSuccess) added += key; pause() }
+        // Le plus récent en dernier : le compte met le dernier « J'aime » en premier
+        plan.addRemote.reversed().forEach { key -> if (runCatching { list.addRemote(key, local.getValue(key)) }.isSuccess) added += key; pause() }
         plan.removeRemote.forEach { key -> if (runCatching { list.removeRemote(key) }.isSuccess) removed += key; pause() }
         val next = SyncMerge.nextBase(local.keys, remote?.keys, base, plan, added, removed)
         prefs.edit().putString("base:" + list.id, JSONArray(next.toList()).toString()).apply()
@@ -201,7 +203,8 @@ private const val MAX_ERASED = 500
                 rid = twin ?: runCatching { Remote.createPlaylist(playlist.name, videoIds(playlist.items)) }.getOrNull() ?: continue
                 links[playlist.id] = rid
                 if (twin == null) {
-                    edit.putString("base:pl:$rid", JSONArray(videoIds(playlist.items)).toString()).putString("nom:$rid", playlist.name)
+                    val sent = JSONArray(videoIds(playlist.items)).toString()
+                    edit.putString("base:pl:$rid", sent).putString("ordre:$rid", sent).putString("nom:$rid", playlist.name)
                     now += rid
                     continue
                 }
@@ -219,18 +222,8 @@ private const val MAX_ERASED = 500
             }
             edit.putString("nom:$id", name)
             // Les morceaux
-            val list = SyncList(
-                id = "pl:$id",
-                local = { store.get(playlist.id)?.items.orEmpty().filter { youTubeId(it.url) != null }.associateBy { youTubeId(it.url)!! } },
-                remote = { Remote.playlistItems(id, music).associateBy { videoIdOf(it.url)!! } },
-                // 4.4.9 : en tête, comme un ajout fait ici (le compte les range du plus ancien au plus récent)
-                addLocal = { items -> store.get(playlist.id)?.let { p -> store.setItems(p.id, items.reversed() + p.items) } },
-                removeLocal = { keys -> keys.forEach { k -> store.get(playlist.id)?.items?.firstOrNull { youTubeId(it.url) == k }?.let { store.removeTrack(playlist.id, it.url) } } },
-                addRemote = { key, _ -> Remote.addToPlaylist(id, listOf(key)) },
-                removeRemote = { key -> Remote.removeFromPlaylist(id, key) },
-            )
             edit.apply()
-            sync(context, full, list)
+            songs(prefs, full, store, playlist.id, id, music)
             now += id
         }
 
@@ -245,7 +238,7 @@ private const val MAX_ERASED = 500
                     links.remove(localId)
                     now -= rid
                     ignored += rid
-                    edit.remove("base:pl:$rid").remove("nom:$rid")
+                    edit.remove("base:pl:$rid").remove("ordre:$rid").remove("nom:$rid")
                     return@forEach
                 }
             }
@@ -254,7 +247,7 @@ private const val MAX_ERASED = 500
                 links.remove(localId)
                 now -= rid
                 erased += rid
-                edit.remove("base:pl:$rid").remove("nom:$rid")
+                edit.remove("base:pl:$rid").remove("ordre:$rid").remove("nom:$rid")
             }
         }
         remote?.forEach { (rid, name) ->
@@ -275,7 +268,8 @@ private const val MAX_ERASED = 500
             val created = store.create(name)
             store.setItems(created.id, items)
             links[created.id] = rid
-            edit.putString("base:pl:$rid", JSONArray(items.mapNotNull { videoIdOf(it.url) }).toString()).putString("nom:$rid", name)
+            val read = JSONArray(items.mapNotNull { videoIdOf(it.url) }).toString()
+            edit.putString("base:pl:$rid", read).putString("ordre:$rid", read).putString("nom:$rid", name)
             now += rid
         }
         edit.putString("liens:$prefix", JSONObject(links as Map<*, *>).toString())
@@ -283,6 +277,50 @@ private const val MAX_ERASED = 500
             .putString("effacees:$prefix", JSONArray(erased.toList().takeLast(MAX_ERASED)).toString())
             .putString("ignorees:$prefix", JSONArray(ignored.toList().takeLast(MAX_ERASED)).toString())
             .apply()
+    }
+
+    /**
+     * Les morceaux d'une playlist liée, et leur ordre (4.5.0, [SyncOrder]) : un ajout fait ici est en tête sur le
+     * compte aussi, un déplacement passe d'un côté à l'autre. Au simple envoi, la playlist n'est lue sur le compte
+     * que si quelque chose a été ajouté ou déplacé ici.
+     */
+    private suspend fun songs(prefs: SharedPreferences, full: Boolean, store: Playlists, localId: String, id: String, music: Boolean) {
+        val base = prefs.getString("base:pl:$id", null)?.let(::keySet)
+        if (!full && base == null) return // jamais synchronisée : la synchro complète d'abord
+        val kept = prefs.getString("ordre:$id", null)?.let { keySet(it).toList() }
+        fun ids() = store.get(localId)?.items.orEmpty().mapNotNull { youTubeId(it.url) }.distinct()
+        val local = ids()
+        val read = full || kept == null || SyncOrder.changed(local, kept) || local.any { it !in base!! }
+        val page = if (read) Remote.playlistPage(id, music) else null
+        val remote = page?.items?.associateBy { videoIdOf(it.url)!! }
+        val plan = SyncMerge.plan(local.toSet(), remote?.keys, base)
+
+        // Le plus récent en dernier, comme ajoutés un par un
+        val sent = LinkedHashSet<String>()
+        val places = HashMap(page?.places.orEmpty())
+        for (key in local.reversed()) {
+            if (key !in plan.addRemote) continue
+            runCatching { Remote.append(id, key) }.onSuccess { place -> sent += key; place?.let { places[key] = it } }
+            pause()
+        }
+        val removed = HashSet<String>()
+        plan.removeRemote.forEach { key -> if (runCatching { Remote.removeFromPlaylist(id, key) }.isSuccess) removed += key; pause() }
+
+        val edit = prefs.edit()
+        if (remote != null) {
+            val here = local.filter { it !in plan.removeLocal }
+            val hereSet = here.toHashSet()
+            val there = remote.keys.filter { it !in removed }
+            // Sans ce qui reste à retirer du compte
+            val wanted = SyncOrder.target(here, there.filter { it in hereSet || it in plan.addLocal }, kept, plan.addLocal)
+            if (wanted != local) store.arrange(localId, local, wanted, plan.addLocal.mapNotNull { remote[it] }, plan.removeLocal) { youTubeId(it.url) }
+            val now = there + sent
+            val onAccount = now.toHashSet()
+            val order = Remote.reorder(id, now, SyncOrder.merge(wanted.filter { it in onAccount }, now), places)
+            edit.putString("ordre:$id", JSONArray(order).toString())
+        }
+        val next = SyncMerge.nextBase(local.toSet(), remote?.keys, base, plan, sent, removed)
+        edit.putString("base:pl:$id", JSONArray(next.toList()).toString()).apply()
     }
 
     private fun videoIds(items: List<VideoItem>) = items.mapNotNull { youTubeId(it.url) }
@@ -373,10 +411,19 @@ private const val MAX_ERASED = 500
 
         suspend fun subscriptions(): List<Subscription> = pages(music = false, first = JSONObject().put("browseId", "FEchannels")) { AccountParser.channels(it) }.distinctBy { it.channelId }
 
-        suspend fun playlistItems(id: String, music: Boolean): List<VideoItem> =
-            pages(music, JSONObject().put("browseId", "VL$id")) { root ->
+        class Page(val items: List<VideoItem>, val places: Map<String, String>)
+
+        suspend fun playlistItems(id: String, music: Boolean): List<VideoItem> = playlistPage(id, music).items
+
+        /** Les vidéos d'une playlist, et la place de chacune (`setVideoId`, pour les déplacer). */
+        suspend fun playlistPage(id: String, music: Boolean): Page {
+            val places = HashMap<String, String>()
+            val items = pages(music, JSONObject().put("browseId", "VL$id")) { root ->
+                AccountParser.places(root).forEach { (video, place) -> places.putIfAbsent(video, place) }
                 if (music) AccountParser.find(root, "musicResponsiveListItemRenderer").mapNotNull { YTMusicParser.song(it) } else AccountParser.videos(root)
             }.filter { videoIdOf(it.url) != null }.distinctBy { it.url }
+            return Page(items, places)
+        }
 
         suspend fun savedAlbums(): List<MusicCollection> =
             pages(music = true, JSONObject().put("browseId", "FEmusic_liked_albums")) { root ->
@@ -425,9 +472,33 @@ private const val MAX_ERASED = 500
         suspend fun removeFromPlaylist(id: String, videoId: String) =
             edit(id, JSONObject().put("action", "ACTION_REMOVE_VIDEO_BY_VIDEO_ID").put("removedVideoId", videoId))
 
-        private suspend fun edit(id: String, vararg actions: JSONObject) {
+        /** Ajoute une vidéo (à la fin : YouTube fait ainsi) et donne sa place. */
+        suspend fun append(id: String, videoId: String): String? =
+            AccountParser.find(edit(id, JSONObject().put("action", "ACTION_ADD_VIDEO").put("addedVideoId", videoId)), "playlistEditVideoAddedResultData")
+                .firstOrNull()?.optString("setVideoId")?.ifEmpty { null }
+
+        /** Met la playlist ([now]) dans l'ordre [wanted] ; renvoie l'ordre qu'elle a à la fin. */
+        suspend fun reorder(id: String, now: List<String>, wanted: List<String>, places: Map<String, String>): List<String> {
+            val moves = SyncOrder.moves(now, wanted)
+            // Une place inconnue : des déplacements tomberaient ailleurs, on laisse ça à la prochaine synchro
+            if (moves.any { it.key !in places || (it.before != null && it.before !in places) }) return now
+            var order = now
+            for (chunk in moves.chunked(CHUNK)) {
+                val actions = chunk.map { (key, before) ->
+                    JSONObject().put("action", "ACTION_MOVE_VIDEO_BEFORE").put("setVideoId", places[key])
+                        .apply { if (before != null) put("movedSetVideoIdSuccessor", places[before]) }
+                }
+                if (runCatching { edit(id, *actions.toTypedArray()) }.isFailure) break
+                order = SyncOrder.moved(order, chunk)
+                pause()
+            }
+            return order
+        }
+
+        private suspend fun edit(id: String, vararg actions: JSONObject): JSONObject {
             val root = YouTubeAccount.call("browse/edit_playlist", JSONObject().put("playlistId", id).put("actions", JSONArray(actions.toList())))
             check(root.optString("status") != "STATUS_FAILED") { "playlist $id : refusé" }
+            return root
         }
 
         /** Une page et ses suites (au plus [MAX_PAGES]). */

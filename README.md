@@ -122,6 +122,7 @@ account sign-in, song recognition) are not there yet.
 - **Direct cast to MikeTube on TV** (4.3.1): with MikeTube open on the TV, tap the cast button on the phone and pick
   the TV; the first time, type the code it shows. It plays the video itself, at its own quality; the phone becomes the remote (play/pause, seek, next,
   speed, volume keys) and follows what you pick with the TV's remote. Both need MikeTube 4.3.1.
+- MikeTune 4.5.0: the YouTube account sync now keeps the order of your playlists on every device.
 - **Sign in on TV with a QR code**: the TV's Account tab shows a code; on your phone, Settings › Sync › Connect a
   TV scans it and you sign in there, with the phone's keyboard. The TV gets its own session (and its library
   syncs with the phone's from then on).

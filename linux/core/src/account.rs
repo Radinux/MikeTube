@@ -21,6 +21,7 @@ use serde_json::{Map, Value, json};
 use crate::innertube;
 use crate::library::{Album, Playlist, new_id};
 use crate::music::{Music, Track, large, sized};
+use crate::order;
 
 const MUSIC_ORIGIN: &str = "https://music.youtube.com";
 const WEB_ORIGIN: &str = "https://www.youtube.com";
@@ -394,6 +395,11 @@ impl Music {
     /// 0.11 can't read the page of a playlist the account made any more ("album playlist containing items from
     /// different albums", "playlist without header").
     async fn playlist_items(&self, id: &str) -> Result<Vec<Track>, String> {
+        Ok(self.playlist_entries(id).await?.into_iter().map(|(track, _)| track).collect())
+    }
+
+    /// The same, each song with its place's id in the playlist (`setVideoId`, needed to move it).
+    async fn playlist_entries(&self, id: &str) -> Result<Vec<(Track, Option<String>)>, String> {
         let mut root = self.signed("browse", json!({ "browseId": format!("VL{id}") }), true).await?;
         let mut out = Vec::new();
         for _ in 0..MAX_PAGES {
@@ -403,7 +409,9 @@ impl Music {
             pause().await;
             root = self.signed("browse", json!({ "continuation": token }), true).await?;
         }
-        Ok(dedupe(out))
+        let mut seen = HashSet::new();
+        out.retain(|(t, _): &(Track, _)| seen.insert(t.id.clone()));
+        Ok(out)
     }
 
     async fn saved_albums(&self) -> Result<Vec<Album>, String> {
@@ -491,12 +499,50 @@ impl Music {
         self.edit_playlist(id, vec![json!({ "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": video })]).await
     }
 
+    /// Adds a song (at the end, YouTube's way). Gives its place's id.
+    async fn append(&self, id: &str, video: &str) -> Result<Option<String>, String> {
+        let root = self.edited(id, vec![json!({ "action": "ACTION_ADD_VIDEO", "addedVideoId": video })]).await?;
+        Ok(innertube::find(&root, "playlistEditVideoAddedResultData").and_then(|d| d["setVideoId"].as_str()).map(str::to_string))
+    }
+
+    /// Puts the playlist (`now`) in the `wanted` order. Gives the order it has in the end.
+    async fn reorder(&self, id: &str, now: Vec<String>, wanted: &[String], places: &HashMap<String, String>) -> Vec<String> {
+        let steps = order::moves(&now, wanted);
+        // Without all the places' ids, some moves would land elsewhere: left to the next sync
+        if steps.iter().any(|(key, before)| !places.contains_key(key) || before.as_ref().is_some_and(|b| !places.contains_key(b))) {
+            return now;
+        }
+        let mut now = now;
+        for chunk in steps.chunks(CHUNK) {
+            let actions = chunk
+                .iter()
+                .map(|(key, before)| {
+                    let mut action = json!({ "action": "ACTION_MOVE_VIDEO_BEFORE", "setVideoId": places[key] });
+                    if let Some(before) = before {
+                        action["movedSetVideoIdSuccessor"] = json!(places[before]);
+                    }
+                    action
+                })
+                .collect();
+            if self.edit_playlist(id, actions).await.is_err() {
+                break;
+            }
+            now = order::moved(&now, chunk);
+            pause().await;
+        }
+        now
+    }
+
     async fn edit_playlist(&self, id: &str, actions: Vec<Value>) -> Result<(), String> {
+        self.edited(id, actions).await.map(|_| ())
+    }
+
+    async fn edited(&self, id: &str, actions: Vec<Value>) -> Result<Value, String> {
         let root = self.signed("browse/edit_playlist", json!({ "playlistId": id, "actions": actions }), false).await?;
         if root["status"].as_str() == Some("STATUS_FAILED") {
             return Err(format!("playlist {id}: refused"));
         }
-        Ok(())
+        Ok(root)
     }
 
     // ---- The sync
@@ -542,7 +588,8 @@ impl Music {
             changes.push(Change::FavoritesRemove(plan.remove_local.clone()));
         }
         let (mut added, mut removed) = (HashSet::new(), HashSet::new());
-        for key in &plan.add_remote {
+        // The latest last: the account lists the last liked first
+        for key in local.iter().rev().filter(|k| plan.add_remote.contains(*k)) {
             if self.like(json!({ "videoId": key }), true).await.is_ok() {
                 added.insert(key.clone());
             }
@@ -647,6 +694,7 @@ impl Music {
                     state.links.insert(local_id.clone(), id.clone());
                     if twin.is_none() {
                         state.bases.insert(format!("pl:{id}"), set(&video_ids(&playlist.items)));
+                        state.orders.insert(id.clone(), video_ids(&playlist.items));
                         state.names.insert(id.clone(), playlist.name.clone());
                         now.insert(id);
                         continue;
@@ -677,22 +725,25 @@ impl Music {
                 continue;
             }
             let local = video_ids(&playlist.items);
-            let remote_items = if full { Some(self.playlist_items(&id).await?) } else { None };
-            let remote_keys: Option<HashSet<String>> = remote_items.as_ref().map(|r| r.iter().map(|t| t.id.clone()).collect());
+            let kept = state.orders.get(&id).cloned();
+            // Something added or moved here: the playlist is read, to put the account's in the same order
+            let read = full || kept.as_ref().is_none_or(|k| order::changed(&local, k)) || base.as_ref().is_some_and(|b| local.iter().any(|k| !b.contains(k)));
+            let entries = if read { Some(self.playlist_entries(&id).await?) } else { None };
+            let remote_keys: Option<HashSet<String>> = entries.as_ref().map(|r| r.iter().map(|(t, _)| t.id.clone()).collect());
             let plan = plan(&set(&local), remote_keys.as_ref(), base.as_ref());
-            if !plan.add_local.is_empty() {
-                // On top, as a song added here (the account lists them oldest first)
-                let mut tracks: Vec<Track> = remote_items.iter().flatten().filter(|t| plan.add_local.contains(&t.id)).cloned().collect();
-                tracks.reverse();
-                changes.push(Change::PlaylistAddTop(local_id.clone(), tracks));
-            }
             if !plan.remove_local.is_empty() {
                 changes.push(Change::PlaylistRemove(local_id.clone(), plan.remove_local.clone()));
             }
             let (mut added, mut removed) = (HashSet::new(), HashSet::new());
-            for key in &plan.add_remote {
-                if self.add_to_playlist(&id, std::slice::from_ref(key)).await.is_ok() {
-                    added.insert(key.clone());
+            let mut places: HashMap<String, String> = entries.iter().flatten().filter_map(|(t, place)| Some((t.id.clone(), place.clone()?))).collect();
+            // The latest last, as if they had been added one by one
+            let mut sent = Vec::new();
+            for key in local.iter().rev().filter(|k| plan.add_remote.contains(*k)) {
+                if let Ok(place) = self.append(&id, key).await
+                    && added.insert(key.clone())
+                {
+                    places.extend(place.map(|p| (key.clone(), p)));
+                    sent.push(key.clone());
                 }
                 pause().await;
             }
@@ -701,6 +752,22 @@ impl Music {
                     removed.insert(key.clone());
                 }
                 pause().await;
+            }
+            if let Some(entries) = &entries {
+                let here: Vec<String> = local.iter().filter(|k| !plan.remove_local.contains(*k)).cloned().collect();
+                let there: Vec<String> = entries.iter().map(|(t, _)| t.id.clone()).filter(|k| !removed.contains(k)).collect();
+                // Not what is still to be removed from the account
+                let shown: Vec<String> = there.iter().filter(|k| here.contains(k) || plan.add_local.contains(*k)).cloned().collect();
+                let wanted = order::target(&here, &shown, kept.as_deref(), &plan.add_local);
+                if wanted != here {
+                    let tracks = entries.iter().filter(|(t, _)| plan.add_local.contains(&t.id)).map(|(t, _)| t.clone()).collect();
+                    changes.push(Change::PlaylistOrder { id: local_id.clone(), from: here, order: wanted.clone(), tracks });
+                }
+                let now: Vec<String> = there.into_iter().chain(sent).collect();
+                let on_account: HashSet<&String> = now.iter().collect();
+                let wanted: Vec<String> = order::merge(&wanted.into_iter().filter(|k| on_account.contains(k)).collect::<Vec<_>>(), &now);
+                let now = self.reorder(&id, now, &wanted, &places).await;
+                state.orders.insert(id.clone(), now);
             }
             state.bases.insert(key, next_base(&set(&local), remote_keys.as_ref(), base.as_ref(), &plan, &added, &removed));
             now.insert(id);
@@ -745,6 +812,7 @@ impl Music {
             }
             let id = new_id();
             state.bases.insert(format!("pl:{rid}"), items.iter().map(|t| t.id.clone()).collect());
+            state.orders.insert(rid.clone(), items.iter().map(|t| t.id.clone()).collect());
             state.names.insert(rid.clone(), name.clone());
             state.links.insert(id.clone(), rid.clone());
             changes.push(Change::PlaylistCreate { id, name: name.clone(), items });
@@ -785,8 +853,8 @@ pub enum Change {
     PlaylistCreate { id: String, name: String, items: Vec<Track> },
     PlaylistDelete(String),
     PlaylistRename(String, String),
-    /// On top of the playlist, in this order.
-    PlaylistAddTop(String, Vec<Track>),
+    /// The playlist's order (`from`: the one it had when read), with the songs to add.
+    PlaylistOrder { id: String, from: Vec<String>, order: Vec<String>, tracks: Vec<Track> },
     PlaylistRemove(String, HashSet<String>),
 }
 
@@ -831,10 +899,9 @@ impl crate::Library {
                         playlists = true;
                     }
                 }
-                Change::PlaylistAddTop(id, tracks) => {
+                Change::PlaylistOrder { id, from, order, tracks } => {
                     if let Some(p) = self.playlists.iter_mut().find(|p| p.id == id) {
-                        let fresh: Vec<Track> = tracks.into_iter().filter(|t| !p.items.iter().any(|i| i.id == t.id)).collect();
-                        p.items.splice(0..0, fresh);
+                        arrange(&mut p.items, &from, &order, tracks);
                         playlists = true;
                     }
                 }
@@ -858,10 +925,24 @@ impl crate::Library {
     }
 }
 
+/// Puts a playlist in the sync's order, with the songs it brings. Moved here since it was read (`from`): only the
+/// new songs are put in, the order here stays.
+fn arrange(items: &mut Vec<Track>, from: &[String], order: &[String], tracks: Vec<Track>) {
+    let now: Vec<String> = items.iter().map(|t| t.id.clone()).collect();
+    let new: HashSet<&String> = tracks.iter().map(|t| &t.id).collect();
+    // A song removed here meanwhile isn't brought back
+    let order: Vec<String> = order.iter().filter(|k| now.contains(k) || new.contains(k)).cloned().collect();
+    let wanted = if order::changed(&now, from) { order::merge(&now, &order) } else { order::merge(&order, &now) };
+    let mut pool: HashMap<String, Track> = tracks.into_iter().chain(items.drain(..)).map(|t| (t.id.clone(), t)).collect();
+    items.extend(wanted.iter().filter_map(|k| pool.remove(k)));
+}
+
 /// The sync's memory (`<data>/account_sync.json`).
 #[derive(Debug, Default)]
 struct State {
     bases: HashMap<String, HashSet<String>>,
+    /// The order each of the account's playlists had at the last sync.
+    orders: HashMap<String, Vec<String>>,
     /// Playlist here → its playlist on the account.
     links: HashMap<String, String>,
     /// The account's playlists synced at the last sync (`None`: never synced).
@@ -882,6 +963,7 @@ impl State {
         let map = |v: &Value| v.as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
         State {
             bases: o["bases"].as_object().map(|m| m.iter().map(|(k, v)| (k.clone(), strings(v).into_iter().collect())).collect()).unwrap_or_default(),
+            orders: o["orders"].as_object().map(|m| m.iter().map(|(k, v)| (k.clone(), strings(v))).collect()).unwrap_or_default(),
             links: map(&o["links"]),
             synced: o.get("synced").filter(|v| v.is_array()).map(|v| strings(v).into_iter().collect()),
             names: map(&o["names"]),
@@ -895,6 +977,7 @@ impl State {
         let bases: Map<String, Value> = self.bases.iter().map(|(k, v)| (k.clone(), json!(v.iter().collect::<Vec<_>>()))).collect();
         let o = json!({
             "bases": bases,
+            "orders": self.orders,
             "links": self.links,
             "synced": self.synced.as_ref().map(|s| s.iter().collect::<Vec<_>>()),
             "names": self.names,
@@ -911,6 +994,7 @@ impl State {
 
     fn forget(&mut self, rid: &str) {
         self.bases.remove(&format!("pl:{rid}"));
+        self.orders.remove(rid);
         self.names.remove(rid);
     }
 }
@@ -958,13 +1042,14 @@ fn musical(items: &[Track]) -> bool {
 /// The songs of a playlist page (`musicPlaylistShelfRenderer`) or of its next page
 /// (`musicPlaylistShelfContinuation`, `appendContinuationItemsAction`), and the token of the page after. Only the
 /// shelf's own: the page's other continuation is the suggestions under it.
-fn shelf(root: &Value) -> (Vec<Track>, Option<String>) {
+fn shelf(root: &Value) -> (Vec<(Track, Option<String>)>, Option<String>) {
     let shelf = innertube::find(root, "musicPlaylistShelfRenderer").or_else(|| innertube::find(root, "musicPlaylistShelfContinuation"));
     let items: Vec<&Value> = match shelf {
         Some(shelf) => shelf["contents"].as_array().map(|a| a.iter().collect()).unwrap_or_default(),
         None => innertube::find(root, "appendContinuationItemsAction").and_then(|a| a["continuationItems"].as_array()).map(|a| a.iter().collect()).unwrap_or_default(),
     };
-    let songs = items.iter().filter_map(|i| song(&i["musicResponsiveListItemRenderer"])).collect();
+    let entry = |item: &Value| Some((song(item)?, item["playlistItemData"]["playlistSetVideoId"].as_str().map(str::to_string)));
+    let songs = items.iter().filter_map(|i| entry(&i["musicResponsiveListItemRenderer"])).collect();
     let token = items
         .iter()
         .find_map(|i| i["continuationItemRenderer"]["continuationEndpoint"]["continuationCommand"]["token"].as_str())
@@ -1121,6 +1206,21 @@ mod tests {
     }
 
     #[test]
+    fn a_playlist_takes_the_accounts_order() {
+        let track = |id: &str| Track { id: id.into(), title: id.into(), ..Track::default() };
+        let l = |keys: &str| keys.chars().map(|c| c.to_string()).collect::<Vec<_>>();
+        let ids = |items: &[Track]| items.iter().map(|t| t.id.clone()).collect::<String>();
+        let list = |keys: &str| l(keys).iter().map(|k| track(k)).collect::<Vec<_>>();
+        let mut items = list("abc");
+        arrange(&mut items, &l("abc"), &l("xcab"), list("x"));
+        assert_eq!(ids(&items), "xcab");
+        // Moved here during the sync: kept, with the new song; one added meanwhile isn't lost, a removed one stays out
+        let mut items = list("nba");
+        arrange(&mut items, &l("abc"), &l("xcab"), list("x"));
+        assert_eq!(ids(&items), "xnba");
+    }
+
+    #[test]
     fn signature() {
         assert_eq!(authorization("abc", "https://music.youtube.com", 1700000000), format!("SAPISIDHASH 1700000000_{}", sha1_smol::Sha1::from("1700000000 abc https://music.youtube.com").digest()));
     }
@@ -1144,13 +1244,15 @@ mod identities {
                 column(vec![run("Ann", Some("UC1")), run(" & ", None), run("Bo", Some("UC2"))]),
                 column(vec![run("Disc", Some("MPREb_9"))]),
             ],
+            "playlistItemData": { "videoId": "abc", "playlistSetVideoId": "P1" },
             "fixedColumns": [{ "musicResponsiveListItemFixedColumnRenderer": { "text": { "runs": [{ "text": "3:45" }] } } }],
         } });
         let root = json!({ "contents": { "musicPlaylistShelfRenderer": { "contents": [item,
             { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "next" } } } }] } } });
         let (songs, token) = shelf(&root);
         assert_eq!(token.as_deref(), Some("next"));
-        let song = &songs[0];
+        let (song, place) = &songs[0];
+        assert_eq!(place.as_deref(), Some("P1"));
         assert_eq!((song.id.as_str(), song.title.as_str(), song.artists.as_str()), ("abc", "Song", "Ann & Bo"));
         assert_eq!((song.album.as_deref(), song.album_id.as_deref(), song.artist_id.as_deref()), (Some("Disc"), Some("MPREb_9"), Some("UC1")));
         assert_eq!(song.duration, Some(225));
@@ -1176,5 +1278,60 @@ mod identities {
         assert_eq!(found[2].who(), Who { auth_user: "2".into(), page_id: None });
         assert!(found[0].selected && !found[2].selected);
         assert_eq!(found[2].byline.as_deref(), Some("a@b.c"));
+    }
+}
+
+/// On the real account of `<data>/account.json` (run by hand, in a copy of the data folder).
+#[cfg(test)]
+mod on_account {
+    use super::*;
+
+    /// Changes nothing: every song of the playlists has its place's id, here and on YouTube's own page.
+    #[tokio::test]
+    #[ignore]
+    async fn places_are_read() {
+        let saved = Saved::load().expect("no account.json");
+        let music = Music::new().unwrap();
+        music.sign_in(saved.source, saved.account).await.unwrap().expect("signed out");
+        for id in music.own_playlists().await.unwrap().keys().take(4) {
+            let entries = music.playlist_entries(id).await.unwrap();
+            let web = music.signed("browse", json!({ "browseId": format!("VL{id}") }), false).await.unwrap().to_string();
+            println!("{} songs, {} places; web page: {} cards, {} places", entries.len(), entries.iter().filter(|e| e.1.is_some()).count(), web.matches("lockupViewModel\":").count() + web.matches("playlistVideoRenderer\":").count(), web.matches("\"setVideoId\"").count());
+        }
+    }
+
+    /// Makes a private playlist, adds a song and moves it on top, moves the others, then deletes the playlist.
+    #[tokio::test]
+    #[ignore]
+    async fn a_test_playlist_is_reordered() {
+        let saved = Saved::load().expect("no account.json");
+        let music = Music::new().unwrap();
+        music.sign_in(saved.source, saved.account).await.unwrap().expect("signed out");
+        let ids: Vec<String> = ["jNQXAC9IVRw", "aqz-KE-bpKQ", "LXb3EKWsInQ", "eRsGyueVLvQ"].map(String::from).to_vec();
+        let list = music.create_playlist("MikeTune test", &ids[..3]).await.unwrap();
+        let steps = async {
+            // YouTube shows a new playlist empty at first
+            let mut places: HashMap<String, String> = HashMap::new();
+            for _ in 0..10 {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                places = music.playlist_entries(&list).await?.into_iter().filter_map(|(t, p)| Some((t.id, p?))).collect();
+                if places.len() == 3 {
+                    break;
+                }
+            }
+            let place = music.append(&list, &ids[3]).await?;
+            println!("read {} places, new one: {}", places.len(), place.is_some());
+            places.extend(place.map(|p| (ids[3].clone(), p)));
+            let wanted: Vec<String> = [3, 2, 0, 1].iter().map(|&i| ids[i].clone()).collect();
+            let said = music.reorder(&list, ids.clone(), &wanted, &places).await;
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            let read: Vec<String> = music.playlist_entries(&list).await?.into_iter().map(|(t, _)| t.id).collect();
+            Ok::<_, String>((wanted, said, read))
+        }
+        .await;
+        music.delete_playlist(&list).await.expect("the test playlist is still on the account");
+        let (wanted, said, read) = steps.unwrap();
+        assert_eq!(said, wanted);
+        assert_eq!(read, wanted);
     }
 }
