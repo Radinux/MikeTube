@@ -48,8 +48,8 @@ import app.mikeneko.ui.theme.Rounded
 
 /**
  * La page « Quoi de neuf » (2.7.0) : au premier lancement après une mise à jour (pas après une
- * première installation), une fois par version moyenne (pas pour une simple correction, 2.10.1). Le texte est dans l'APK (`whats_new_body`, traduit),
- * donc elle marche sans réseau ; il est à réécrire à chaque version qui apporte quelque chose.
+ * première installation), une fois par texte (`whats_new_id`, 4.6.1). Le texte est dans l'APK (`whats_new_body`, traduit),
+ * donc elle marche sans réseau ; il est à réécrire, avec son `whats_new_id`, à chaque version qui apporte quelque chose.
  */
 object WhatsNew {
     private fun version(context: Context): String =
@@ -68,8 +68,9 @@ object WhatsNew {
         val current = version(context)
         val seen = prefs.getString("vue", null)
         if (seen == current) return false
-        // Une version de correction (2.10.0 → 2.10.1) : même page qu'avant, on ne la remontre pas
-        if (seen != null && seen.split('.').take(2) == current.split('.').take(2)) {
+        // Le même texte que la dernière fois (4.6.1, `whats_new_id`) : rien de nouveau à montrer. Avant, la page
+        // suivait le numéro de version : un texte pas réécrit revenait, un texte corrigé ne se montrait pas
+        if (seen != null && prefs.getString("texte", null) == context.getString(R.string.whats_new_id)) {
             markSeen(context)
             return false
         }
@@ -84,7 +85,10 @@ object WhatsNew {
     }
 
     fun markSeen(context: Context) {
-        context.getSharedPreferences("nouveautes", Context.MODE_PRIVATE).edit().putString("vue", version(context)).apply()
+        context.getSharedPreferences("nouveautes", Context.MODE_PRIVATE).edit()
+            .putString("vue", version(context))
+            .putString("texte", context.getString(R.string.whats_new_id))
+            .apply()
     }
 }
 

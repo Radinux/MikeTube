@@ -98,8 +98,8 @@ Code comments are in French.
      (SHA-256 `0f0b6e19…`).
   3. Commit, push, then publish the release on this repository (section 8 quinquies).
   4. Update `README.md` ("What's new") and `FIXES.md`.
-  5. For a version that brings something users should know about, rewrite `whats_new_body` (EN in
-     `values/strings.xml`, FR in `values-fr/strings.xml`): the "What's new" page shows it once after
+  5. For a version that brings something users should know about, rewrite `whats_new_body` (each flavor's
+     `strings_name.xml`, 4 languages) **and change `whats_new_id`**: the "What's new" page shows it once after
      the update (section 8 duodecies).
 - **After every install**, launch the app and check that it runs (`pidof app.mikeneko`,
   `dumpsys dropbox --print data_app_crash` for crashes). 1.12.0 crashed at startup and the error was
@@ -958,7 +958,8 @@ users: the point is to take them from the videos really watched.
 - Lighter colors: `secondaryContainer` = cream mixed 30 % with the accent's light color, text `Encre`.
 - 2.10.1: Subscribe and the bell are one split pill: `ConnectedChip(first = true, last = !subscribed,
   pillWhenSelected = false)` + `BellButton` (a `ConnectedChip` with an icon only, `last = true`).
-  `WhatsNew.pending` ignores patch updates (same major.minor).
+  `WhatsNew.pending` ignored patch updates (same major.minor) until 4.6.1: it now shows the page once per
+  `whats_new_id` (flavor `strings_name.xml`). Change that id whenever `whats_new_body` is rewritten.
 
 ---
 

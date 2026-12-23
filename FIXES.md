@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune and MikeTube: the "What's new" page still told about 4.4 (MikeTune) and 4.1 (MikeTube). Rewritten in the
+  four languages. It now shows once each time its text changes, instead of following the version number: no old text
+  after an update, and corrected notes do get shown.
 - [x] MikeTune on TV (4.6.0, user asked): the same APK now has a remote-driven interface on Android TV and Google TV.
   Side rail with what's playing on top, home rows, library, search (songs, artists, albums, playlists; voice too), album,
   artist and playlist pages, a song menu (hold OK), QR code sign-in, and a full-screen player with lyrics, queue, effects
