@@ -1904,8 +1904,9 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   key-down didn't pass through the player is swallowed: otherwise the OK that opened the video, released after
   focus moved to the play button, would count as a click (Compose `clickable` fires on key-up).
 - The Google TV Streamer (Android 14, 1920 × 1080 at 320 dpi = 960 × 540 dp) only lists `armeabi-v7a,armeabi`:
-  the splits now include `armeabi-v7a`. Releases attach it as `MikeTube-<ver>-armeabi-v7a.apk`, uploaded **after**
-  `MikeTube-<ver>.apk` (older apps take the first `MikeTube…apk` asset). `AppUpdates.releaseFrom` takes the
+  the splits now include `armeabi-v7a`. Releases must attach it as `<App>-<ver>_armeabi-v7a.apk`, with an
+  underscore: apps before 4.2.0 (MikeTube) / 4.5 (MikeTune) take the first `<App>…apk` asset, and GitHub lists assets by
+  name, not by upload order. With `-armeabi-v7a` (MikeTube up to 4.3.3) the 32-bit one came first. `AppUpdates.releaseFrom` takes the
   `armeabi-v7a` asset only when `Build.SUPPORTED_64_BIT_ABIS` is empty, and offers nothing to such a device if the
   release has none.
 
