@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune: a song added from an album (or from an artist page, which uses the albums) was saved as its music video, and
+  showed up as such on another device after the account sync. YouTube Music's album pages give the video wherever
+  one exists; the app labelled it as the album's song. The songs now come from the album's own playlist. Checked on
+  the real answers for three albums (43 songs, 2 right before, 43 now); not tried on a phone yet. Songs saved before keep their video.
 - [x] MikeTune and MikeTube: the "What's new" page still told about 4.4 (MikeTune) and 4.1 (MikeTube). Rewritten in the
   four languages. It now shows once each time its text changes, instead of following the version number: no old text
   after an update, and corrected notes do get shown.

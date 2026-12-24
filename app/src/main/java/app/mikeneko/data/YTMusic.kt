@@ -145,8 +145,14 @@ object YTMusic {
     suspend fun artists(query: String): List<ChannelItem> = search(query, Filter.Artists).mapNotNull { YTMusicParser.artist(it) }.distinctBy { it.url }
 
     suspend fun album(browseId: String): AlbumPage = albumPages.get(browseId) {
-        (YTMusicParser.albumPage(browseId, call("browse", JSONObject().put("browseId", browseId))) ?: error("YouTube Music : album $browseId illisible"))
-            .also { AlbumArt.learn(browseId, it.collection.thumbnail) }
+        val page = YTMusicParser.albumPage(browseId, call("browse", JSONObject().put("browseId", browseId))) ?: error("YouTube Music : album $browseId illisible")
+        AlbumArt.learn(browseId, page.collection.thumbnail)
+        // La page donne le clip à la place du morceau dès qu'il en existe un (4.6.1) ; la playlist de l'album
+        // (OLAK5uy_…) a les vrais morceaux. Avant, « ajouter à une playlist » depuis un album enregistrait le clip.
+        val playlistId = playlistIdOf(page.collection.url)
+        if (playlistId == null || page.tracks.all { it.musicType == ATV }) return@get page
+        val official = runCatching { YTMusicParser.playlistTracks(call("browse", JSONObject().put("browseId", "VL$playlistId"))) }.getOrDefault(emptyList())
+        AlbumPage(page.collection, YTMusicParser.withOfficial(page.tracks, official))
     }
 
     private val albumIds = TimedCache<String>(24 * 60 * 60_000L)
@@ -466,9 +472,9 @@ internal object YTMusicParser {
         val tracks = shelf?.optJSONArray("contents")?.objects()
             ?.mapNotNull { it.optJSONObject("musicResponsiveListItemRenderer") }
             ?.mapNotNull { song(it, fallbackArtist = artist, fallbackArtistId = artistId, fallbackAlbum = title, fallbackAlbumId = browseId, fallbackCover = cover) }
-            // Une ligne sans album à elle (le cas des albums) : c'est celui-ci. Et c'est le morceau de
-            // l'album lui-même (son type y dit parfois « clip » quand il en existe un)
-            ?.map { it.copy(album = it.album ?: title, albumId = it.albumId ?: browseId, thumbnail = it.thumbnail ?: cover, musicType = YTMusic.ATV) }
+            // Une ligne sans album à elle (le cas des albums) : c'est celui-ci. Son type reste le vrai (« clip »
+            // quand il en existe un) : [withOfficial] remet ensuite le morceau de l'album
+            ?.map { it.copy(album = it.album ?: title, albumId = it.albumId ?: browseId, thumbnail = it.thumbnail ?: cover) }
             .orEmpty()
         val collection = MusicCollection(
             url = collectionUrl(playlistId, browseId),
@@ -480,6 +486,22 @@ internal object YTMusicParser {
             artistId = artistId,
         )
         return YTMusic.AlbumPage(collection, tracks)
+    }
+
+    /**
+     * Les morceaux d'une page d'album, chaque clip remplacé par le morceau officiel de la playlist de l'album
+     * ([official]) : celui de la même place s'il a le même titre, sinon le seul de ce titre. Pas trouvé : tel quel.
+     */
+    fun withOfficial(tracks: List<VideoItem>, official: List<VideoItem>): List<VideoItem> {
+        val songs = official.filter { it.musicType == YTMusic.ATV }
+        return tracks.mapIndexed { i, track ->
+            if (track.musicType == YTMusic.ATV) return@mapIndexed track
+            val title = folded(track.title)
+            val song = official.getOrNull(i)?.takeIf { it.musicType == YTMusic.ATV && folded(it.title) == title }
+                ?: songs.filter { folded(it.title) == title }.singleOrNull()
+                ?: return@mapIndexed track
+            track.copy(url = song.url, musicType = song.musicType, durationSec = song.durationSec.takeIf { it > 0 } ?: track.durationSec)
+        }
     }
 
     /** L'album le plus fréquent parmi les morceaux d'une playlist d'album (`/browse` VLOLAK5uy_…). */

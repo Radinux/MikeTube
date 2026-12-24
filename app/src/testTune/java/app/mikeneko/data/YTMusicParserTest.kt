@@ -192,4 +192,19 @@ class YTMusicParserTest {
         assertEquals("Let go\nSecond line", YTMusicLyrics.plainLyrics(plain))
         assertEquals(null, YTMusicLyrics.lyricsBrowseId(JSONObject("{}")))
     }
+
+    /** 4.6.1 : une page d'album donne les clips ; les morceaux de sa playlist les remplacent. */
+    @Test
+    fun `album clips become the album's songs`() {
+        fun item(id: String, title: String, type: String, sec: Long = 200) =
+            VideoItem("https://www.youtube.com/watch?v=$id", title, "A", "pochette", durationSec = sec, album = "Album", albumId = "MPREb_x", musicType = type)
+        val page = listOf(item("clip1", "Un", YTMusic.OMV, 240), item("son2", "Deux", YTMusic.ATV), item("clip3", "Trois", YTMusic.OMV), item("clip4", "Quatre", YTMusic.OMV))
+        val list = listOf(item("son1", "Un", YTMusic.ATV), item("son2", "Deux", YTMusic.ATV), item("son5", "Cinq", YTMusic.ATV), item("son3", "Trois", YTMusic.ATV))
+        val fixed = YTMusicParser.withOfficial(page, list)
+        assertEquals(listOf("son1", "son2", "son3", "clip4"), fixed.map { it.url.substringAfter("v=") })
+        assertEquals(YTMusic.OMV, fixed[3].musicType) // pas trouvé : le clip se dit clip
+        assertEquals(200L, fixed[0].durationSec)
+        assertEquals("pochette", fixed[0].thumbnail)
+        assertEquals(page, YTMusicParser.withOfficial(page, emptyList()))
+    }
 }

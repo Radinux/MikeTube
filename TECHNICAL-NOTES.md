@@ -1575,7 +1575,9 @@ and keeps the best version: ATV (+8), album in the first album carousel = main a
 in the discography (+2), credited to the artist (+1). Order stays YouTube Music's. The name-search
 fallback goes through the same dedupe. The main albums' pages (first carousel, up to 12, fetched in parallel and cached) are added
 to the candidates: YouTube Music's song list often gives a song only in a compilation or a later single,
-not in the album it came out on. Album-page tracks count as ATV. On equal priority, the row with a
+not in the album it came out on. Album-page tracks used to be labelled ATV,
+but an album page gives the OMV id (the video) wherever one exists: since 4.6.1 `YTMusic.album` reads the album's
+`VLOLAK5uy_…` playlist too and `YTMusicParser.withOfficial` swaps each video for the song at the same place. On equal priority, the row with a
 duration wins (top-song rows have none).
 
 ### Downloaded albums (4.0.0)
