@@ -2284,3 +2284,11 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `VideoFrames` has no picture of it (no morph or glass over the video on TV). ExoPlayer's frame-rate strategy is OFF on
   a TV: with its own surface it could ask for another display rate; `DisplayRate` decides. `TvPreview` keeps the
   `TextureView` (fade and rounded corners in a card).
+
+## The queue follows its playlist (4.6.1)
+
+- `PlayerHolder.queueSource` = ids of the list given to `setQueue`. `Playlists.update` (music) and `Favorites` call
+  `PlayerHolder.removedFromList(before, after)`; `data/QueueSource.gone` says what leaves the queue: nothing unless every
+  source song was in that list and they are at least half of it (an album also present in a big playlist stays whole).
+- The playing song is kept; `syncPreload` then prepares the right next one. Only removals follow, not additions or a new
+  order. `desktop/`'s twin does the same; the Rust app (`linux/`) doesn't yet.

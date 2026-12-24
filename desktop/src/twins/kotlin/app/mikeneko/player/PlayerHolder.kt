@@ -3,6 +3,7 @@ package app.mikeneko.player
 import android.content.Context
 import android.os.SystemClock
 import app.mikeneko.R
+import app.mikeneko.data.QueueSource
 import app.mikeneko.data.VideoItem
 import app.mikeneko.data.YTMusic
 import app.mikeneko.data.YouTubeRepository
@@ -64,6 +65,7 @@ object PlayerHolder {
     private var sleepJob: Job? = null
     private var mixContinuation: String? = null
     private var unshuffled: List<VideoItem>? = null
+    private var queueSource: Set<String> = emptySet()
     private var failures = 0
     private var sleepAtEnd = false
     @Volatile private var started = false
@@ -131,6 +133,7 @@ object PlayerHolder {
         mixContinuation = null
         autoMixOn = mix || autoMix.value
         unshuffled = null
+        queueSource = items.mapTo(HashSet()) { QueueSource.keyOf(it.url) }
         if (shuffle.value && items.size > 1) {
             unshuffled = items
             val current = items[index]
@@ -249,6 +252,16 @@ object PlayerHolder {
     fun addToQueue(item: VideoItem) {
         if (queue.value.isEmpty()) return launchPlayback { startMix(android.content.DesktopContext, item) }.let { }
         queue.value = queue.value + item
+    }
+
+    /** Des morceaux retirés de la liste qui a lancé la file : ils en partent aussi (4.6.1, comme sur Android). */
+    fun removedFromList(before: List<VideoItem>, after: List<VideoItem>) {
+        val gone = QueueSource.gone(queueSource, before.map { it.url }, after.map { it.url })
+        if (gone.isEmpty()) return
+        queueSource = queueSource - gone
+        val current = queue.value.getOrNull(queueIndex.value)?.url
+        unshuffled = unshuffled?.filter { it.url == current || QueueSource.keyOf(it.url) !in gone }
+        queue.value.filter { it.url != current && QueueSource.keyOf(it.url) in gone }.forEach { item -> removeFromQueue(queue.value.indexOfFirst { it.url == item.url }) }
     }
 
     fun playlistDeleted(@Suppress("UNUSED_PARAMETER") items: List<VideoItem>) = Unit

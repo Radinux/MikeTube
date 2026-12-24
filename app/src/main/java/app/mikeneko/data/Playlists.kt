@@ -138,6 +138,14 @@ class Playlists private constructor(context: Context, file: String) {
         _items.value = after
         save()
         if (track) track(before, after)
+        if (kind == "m") {
+            // La file lancée depuis une playlist suit ce qu'on en retire (4.6.1)
+            val now = after.associateBy { it.id }
+            for (p in before) {
+                val next = now[p.id] ?: continue
+                if (next.items !== p.items) app.mikeneko.player.PlayerHolder.removedFromList(p.items, next.items)
+            }
+        }
     }
 
     // ---- les suppressions, pour la synchro (2.23.0, voir Deletions)

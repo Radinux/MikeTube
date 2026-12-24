@@ -32,6 +32,7 @@ import app.mikeneko.data.SponsorBlock
 import app.mikeneko.data.SubscriptionStore
 import app.mikeneko.data.TrackTags
 import app.mikeneko.data.albumNameFrom
+import app.mikeneko.data.QueueSource
 import app.mikeneko.data.VideoItem
 import app.mikeneko.data.WatchHistory
 import app.mikeneko.data.WatchPositions
@@ -172,6 +173,8 @@ object PlayerHolder {
     val shuffle = MutableStateFlow(false)
     /** L'ordre d'avant le mélange, pour le retrouver quand on coupe l'aléatoire. */
     private var unshuffled: List<VideoItem>? = null
+    /** Les morceaux de la liste qui a lancé la file ([QueueSource.keyOf]) : pour la suivre si on en retire (4.6.1). */
+    private var queueSource: Set<String> = emptySet()
     /** Mix auto : la file se remplit toute seule de titres proches quand on arrive au bout. */
     val autoMix = MutableStateFlow(false)
     /** Le mix en cours de YouTube (morceau de départ + page suivante), pour continuer la même suite. */
@@ -457,6 +460,7 @@ object PlayerHolder {
         autoMix.value = mix
         mixSeed = null
         mixNext = null
+        queueSource = items.mapTo(HashSet()) { QueueSource.keyOf(it.url) }
         if (shuffle.value && items.size > 1 && start in items.indices) {
             unshuffled = items
             queue.value = listOf(items[start]) + (items.toMutableList().apply { removeAt(start) }).shuffled()
@@ -574,6 +578,27 @@ object PlayerHolder {
         queue.value = items.toMutableList().apply { removeAt(index) }
         unshuffled = unshuffled?.filterNot { it.url == removed.url }
         if (index < queueIndex.value) queueIndex.value--
+    }
+
+    /**
+     * Des morceaux retirés d'une playlist ou des favoris ([before] : la liste d'avant), ici ou par la synchro
+     * (4.6.1) : si la file vient de cette liste, ils en partent aussi. Le morceau en cours finit. Avant, la file
+     * restait la copie faite au lancement. Le morceau suivant déjà préparé se refait tout seul ([syncPreload]).
+     */
+    fun removedFromList(before: List<VideoItem>, after: List<VideoItem>) {
+        scope.launch { // (la synchro appelle depuis un autre fil)
+            val gone = QueueSource.gone(queueSource, before.map { it.url }, after.map { it.url })
+            if (gone.isEmpty()) return@launch
+            queueSource = queueSource - gone
+            val items = queue.value
+            val current = queueIndex.value
+            val kept = items.filterIndexed { i, item -> i == current || QueueSource.keyOf(item.url) !in gone }
+            unshuffled = unshuffled?.filter { item -> item.url == items.getOrNull(current)?.url || QueueSource.keyOf(item.url) !in gone }
+            if (kept.size == items.size) return@launch
+            val earlier = items.take(current.coerceAtLeast(0)).count { QueueSource.keyOf(it.url) in gone }
+            queue.value = kept
+            queueIndex.value = current - earlier
+        }
     }
 
     /** « Lire ensuite » : juste après le morceau en cours. */

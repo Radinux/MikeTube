@@ -17,9 +17,11 @@ class Favorites private constructor(context: Context) {
     /** Ajoute (en premier) ou retire. Renvoie true si c'est maintenant en favori. */
     fun toggle(item: VideoItem): Boolean {
         val added = !contains(item.url)
+        val before = _items.value
         _items.value = if (added) listOf(item) + _items.value else _items.value.filterNot { it.url == item.url }
         save()
         if (added) Deletions.back(key(item.url)) else Deletions.gone(key(item.url))
+        if (!added) app.mikeneko.player.PlayerHolder.removedFromList(before, _items.value) // la file lancée depuis les favoris suit (4.6.1)
         return added
     }
 
@@ -49,9 +51,11 @@ class Favorites private constructor(context: Context) {
     /** La synchro : ce qui a été retiré sur un autre appareil est retiré ici aussi. */
     fun dropGone() {
         val kept = _items.value.filterNot { Deletions.isGone(key(it.url)) }
-        if (kept.size == _items.value.size) return
+        val before = _items.value
+        if (kept.size == before.size) return
         _items.value = kept
         save()
+        app.mikeneko.player.PlayerHolder.removedFromList(before, kept)
     }
 
     private fun load(): List<VideoItem> = runCatching {

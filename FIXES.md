@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune: a song removed from the playlist (or the favorites) being played stayed in the queue and still came up. The
+  queue was a copy made when the playlist was started. Removed songs now leave it at once, whether removed here or by
+  the sync; the song playing finishes. Tested by unit tests only: to check on the phone.
 - [x] MikeTune: a song added from an album (or from an artist page, which uses the albums) was saved as its music video, and
   showed up as such on another device after the account sync. YouTube Music's album pages give the video wherever
   one exists; the app labelled it as the album's song. The songs now come from the album's own playlist. Checked on
