@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -115,6 +116,17 @@ object Cast {
     @Volatile private var positionAt = 0L
     @Volatile private var playing = false
     @Volatile private var rate = 1f
+    /** L'appareil charge (un LOAD vient de partir, ou son tampon est vide). */
+    @Volatile private var buffering = false
+
+    // Pour la session média ([CastSessionPlayer], 4.6.1) : ce qui se passe sur l'appareil
+    /** Compté à chaque changement de lecture ou de position. */
+    val changes = MutableStateFlow(0)
+    val isPlaying: Boolean get() = playing
+    val waiting: Boolean get() = buffering || (playing && rate == 0f)
+    val speed: Float get() = rate
+
+    private fun changed() = changes.update { it + 1 }
 
     // ------------------------------------------------------------------ la découverte
 
@@ -209,10 +221,10 @@ object Cast {
                 c.send(transportId!!, CastMessage.NS_CONNECTION, JSONObject().put("type", "CONNECT"))
                 readVolume(status)
                 // (lue avant : une fois la session ouverte, [PlayerHolder.progress] donne celle de l'appareil)
-                val at = withContext(Dispatchers.Main) { PlayerHolder.progress().first }
+                val (at, play) = withContext(Dispatchers.Main) { PlayerHolder.progress().first to PlayerHolder.playRequested.value }
                 _session.value = Session(device, Phase.Connected)
                 PlayerHolder.castStarted()
-                PlayerHolder.nowPlaying.value?.let { load(app, it, at) }
+                PlayerHolder.nowPlaying.value?.let { load(app, it, at, play) } // (en pause ici : en pause là-bas, 4.6.1)
                 poll(c)
             } catch (e: Exception) {
                 channel?.close()
@@ -224,15 +236,19 @@ object Cast {
         }
     }
 
-    /** Ferme la session ; [resumeLocally] : le téléphone reprend à l'endroit où en était l'appareil (en pause). */
+    /**
+     * Ferme la session ; [resumeLocally] : le téléphone reprend à l'endroit où en était l'appareil, en lecture s'il
+     * jouait (4.6.1). Une connexion perdue ([onClosed]), elle, laisse le téléphone en pause.
+     */
     fun disconnect(resumeLocally: Boolean = true) {
         tv?.let { remote ->
             val at = progress().first
             val wasActive = active
+            val play = playing
             tv = null
             remote.close()
             cleanUp()
-            if (wasActive) PlayerHolder.castStopped(if (resumeLocally) at else null)
+            if (wasActive) PlayerHolder.castStopped(if (resumeLocally) at else null, play && resumeLocally)
             return
         }
         val c = channel ?: run {
@@ -241,12 +257,13 @@ object Cast {
         }
         val at = progress().first
         val wasActive = active
+        val play = playing
         loadJob?.cancel()
         appSessionId?.let { id -> c.send(CastChannel.RECEIVER, CastMessage.NS_RECEIVER, JSONObject().put("type", "STOP").put("sessionId", id).put("requestId", c.nextId())) }
         channel = null
         c.close()
         cleanUp()
-        if (wasActive) PlayerHolder.castStopped(if (resumeLocally) at else null)
+        if (wasActive) PlayerHolder.castStopped(if (resumeLocally) at else null, play && resumeLocally)
     }
 
     /** Un écran montre les TV ([on]) ou ne les montre plus. */
@@ -322,6 +339,7 @@ object Cast {
             loadedUrl = null
             playing = false
             PlayerHolder.castState(false)
+            changed()
             return
         }
         if (!sameTrack(url, loadedUrl)) {
@@ -339,6 +357,7 @@ object Cast {
         rate = if (state.optBoolean("avance")) state.optDouble("vit", 1.0).toFloat() else 0f
         playing = state.optBoolean("joue")
         PlayerHolder.castState(playing)
+        changed()
     }
 
     private fun tvCommand(name: String, extra: JSONObject.() -> Unit = {}) {
@@ -394,6 +413,7 @@ object Cast {
         position = 0
         duration = 0
         rate = 1f
+        buffering = false
         volumeFixed.value = false
         _session.value = null
         CastServer.stop()
@@ -402,7 +422,7 @@ object Cast {
     // ------------------------------------------------------------------ ce qui joue
 
     /** Envoie [now] à l'appareil, à [startMs]. Appelé à la connexion et à chaque nouveau morceau / vidéo. */
-    fun load(context: Context, now: NowPlaying, startMs: Long = 0L) {
+    fun load(context: Context, now: NowPlaying, startMs: Long = 0L, play: Boolean = true) {
         if (tv != null) {
             loadedUrl = now.url
             position = startMs
@@ -432,6 +452,12 @@ object Cast {
         wanted = null
         position = startMs
         positionAt = SystemClock.elapsedRealtime()
+        duration = 0
+        buffering = true
+        playing = play
+        rate = 0f // (jusqu'à son premier statut)
+        PlayerHolder.castState(play)
+        changed()
         loadJob = scope.launch {
             try {
                 val device = _session.value?.device ?: return@launch
@@ -446,12 +472,16 @@ object Cast {
                 val load = JSONObject()
                     .put("type", "LOAD")
                     .put("media", media)
-                    .put("autoplay", true)
+                    .put("autoplay", play)
                     .put("currentTime", startMs / 1000.0)
                 c.request(transport, CastMessage.NS_MEDIA, load, 30_000)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                buffering = false
+                playing = false
+                PlayerHolder.castState(false)
+                changed()
                 PlayerHolder.castFailed()
             }
         }
@@ -536,6 +566,7 @@ object Cast {
         anchor()
         playing = play
         PlayerHolder.castState(play)
+        changed()
         if (tv != null) {
             val now = PlayerHolder.nowPlaying.value
             val app = appContext
@@ -552,6 +583,7 @@ object Cast {
     fun seek(positionMs: Long) {
         position = positionMs.coerceAtLeast(0)
         positionAt = SystemClock.elapsedRealtime()
+        changed()
         if (tv != null) {
             tvCommand("aller") { put("pos", positionMs.coerceAtLeast(0)) }
             return
@@ -606,7 +638,10 @@ object Cast {
 
     private fun onMessage(message: CastMessage.Message, json: JSONObject) {
         when (message.namespace) {
-            CastMessage.NS_MEDIA -> if (json.optString("type") == "MEDIA_STATUS") onMediaStatus(json)
+            CastMessage.NS_MEDIA -> if (json.optString("type") == "MEDIA_STATUS") {
+                onMediaStatus(json)
+                changed()
+            }
             CastMessage.NS_RECEIVER -> if (json.optString("type") == "RECEIVER_STATUS") {
                 readVolume(json)
                 // Le lecteur a été fermé sur l'appareil (télécommande, quelqu'un d'autre caste) : fin de session.
@@ -632,6 +667,7 @@ object Cast {
         }
         rate = status.optDouble("playbackRate", 1.0).toFloat()
         val state = status.optString("playerState")
+        buffering = state == "BUFFERING" || state == "LOADING"
         // Lecture / pause demandée pendant le chargement : maintenant que l'appareil a un numéro de session
         wanted?.let { want ->
             if (state == "PLAYING" || state == "PAUSED") {

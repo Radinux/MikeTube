@@ -2292,3 +2292,15 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   source song was in that list and they are at least half of it (an album also present in a big playlist stays whole).
 - The playing song is kept; `syncPreload` then prepares the right next one. Only removals follow, not additions or a new
   order. `desktop/`'s twin does the same; the Rust app (`linux/`) doesn't yet.
+
+## The media session during a cast (4.6.1)
+
+- `cast/CastSessionPlayer.kt`, a Media3 `SimpleBasePlayer` over `Cast`. Not media3-cast's `CastPlayer`: it only drives
+  sessions opened by Google's Cast SDK (Play services), and this app speaks CASTV2 itself, plus its own link to MikeTube on TV.
+- `PlaybackService` holds one `SkipPlayer` per player and sets `session.player` from `Cast.session` (also at creation, if a
+  cast is already on). The queue and index stay in `PlayerHolder`, shared by both; position and play/pause go through
+  `Cast.load(play)` one way and `PlayerHolder.castStopped(atMs, play)` the other.
+- The state is a snapshot (`PositionSupplier.getExtrapolating`) rebuilt at each `Cast.changes`: a live supplier would hide
+  seeks from Media3, which compares the old and new positions. `Cast.load` resets duration and speed until the first status.
+- Volume: `PLAYBACK_TYPE_REMOTE`, 20 steps; when the TV's level is unknown (`volumeFixed`), only up and down.
+- System UI's output chip still says « This phone »: it needs a routing session (MediaRouter), which the app doesn't have.

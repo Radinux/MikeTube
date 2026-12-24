@@ -987,13 +987,14 @@ object PlayerHolder {
         }
     }
 
-    /** La session est finie ; [atMs] : le téléphone reprend là (en pause), sinon il reste où il était. */
-    fun castStopped(atMs: Long?) {
+    /** La session est finie ; [atMs] : le téléphone reprend là (en lecture si [play]), sinon il reste où il était. */
+    fun castStopped(atMs: Long?, play: Boolean = false) {
         scope.launch {
             val now = nowPlaying.value
             if (atMs != null && now != null && !now.live) player?.seekTo(atMs)
             isPlaying.value = false
             playRequested.value = false
+            if (play && now != null) player?.play()
         }
     }
 
@@ -1608,7 +1609,7 @@ object PlayerHolder {
                 when {
                     now.audioOnly && (queue.value.isNotEmpty()) -> if (forward) next(context) else previous(context)
                     forward -> nextVideo(context)
-                    player?.let { it.currentPosition > 3_000 } == true -> player?.seekTo(0)
+                    progress().first > 3_000 -> seekTo(0)
                     else -> previousVideo(context)
                 }
             }

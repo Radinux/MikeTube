@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune and MikeTube: while casting, the notification, watches and other controllers showed « paused, 0:00 ». The media
+  session stayed on the phone's own player. It now shows and drives the cast device: playing or paused, position,
+  length, seek, next, volume. A paused song is cast paused; *Stop casting* goes on playing on the phone if the device
+  was playing; a lost connection leaves the phone paused. Checked on an emulator against a simulated receiver that
+  speaks the Cast protocol, not yet on a real device; MikeTube with a TV not tried.
 - [x] MikeTune: a song removed from the playlist (or the favorites) being played stayed in the queue and still came up. The
   queue was a copy made when the playlist was started. Removed songs now leave it at once, whether removed here or by
   the sync; the song playing finishes. Tested by unit tests only: to check on the phone.

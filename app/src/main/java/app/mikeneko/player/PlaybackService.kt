@@ -21,6 +21,14 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import app.mikeneko.MainActivity
+import app.mikeneko.cast.Cast
+import app.mikeneko.cast.CastSessionPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import app.mikeneko.data.Downloads
 
@@ -30,6 +38,8 @@ import app.mikeneko.data.Downloads
  */
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var cast: CastSessionPlayer? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -41,9 +51,20 @@ class PlaybackService : MediaLibraryService() {
         )
         // 3.10.0 : une bibliothèque qu'on parcourt (les playlists, leurs morceaux), pour l'appli d'une montre
         // ou une appli compagnon : voir [MusicLibrary] et TECHNICAL-NOTES « The media API »
-        session = MediaLibrarySession.Builder(this, SkipPlayer(PlayerHolder.get(this)), LibraryCallback(this))
+        val phone = SkipPlayer(PlayerHolder.get(this))
+        val device = CastSessionPlayer().also { cast = it }
+        val remote = SkipPlayer(device)
+        val created = MediaLibrarySession.Builder(this, if (Cast.active) remote else phone, LibraryCallback(this))
             .setSessionActivity(openApp)
             .build()
+        session = created
+        // Pendant un cast, la session montre et commande l'appareil (4.6.1) ; ensuite, de nouveau le téléphone
+        scope.launch {
+            Cast.session.map { it?.phase == Cast.Phase.Connected }.distinctUntilChanged().collect { casting ->
+                val player = if (casting) remote else phone
+                if (created.player !== player) created.player = player
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -55,8 +76,7 @@ class PlaybackService : MediaLibraryService() {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         PlayerHolder.reset()
-        session?.release()
-        session = null
+        closeSession()
         stopSelf()
         val downloading = Downloads.tasks.value.any { it.status == Downloads.Status.EN_COURS || it.status == Downloads.Status.EN_ATTENTE } ||
             PlaylistDownloads.busy || app.mikeneko.Flavor.busy()
@@ -66,9 +86,16 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    override fun onDestroy() {
+    private fun closeSession() {
+        scope.cancel()
+        cast?.close()
+        cast = null
         session?.release()
         session = null
+    }
+
+    override fun onDestroy() {
+        closeSession()
         super.onDestroy()
     }
 }
