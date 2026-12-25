@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] Both apps (next versions, MikeTune 4.8.0 and MikeTube 4.5.0): slow after each update, above all on a TV. Android compiled the
+  new version only once the device was idle, at night. The update now comes with its compilation profile, so Android compiles
+  it while installing. Checked on an emulator (`speed-profile`, `install-dm`); the lag itself still to be confirmed on the TV.
 - [x] MikeTune and MikeTube on TV (next versions, 4.8.0 and 4.5.0): the apps close 5 minutes after being left (15 on phones,
   unchanged). Not while music plays, nor during a download, an update's included.
 - [x] MikeTune and MikeTube on TV (next versions, 4.8.0 and 4.5.0): updates are made when the app opens. A new version found

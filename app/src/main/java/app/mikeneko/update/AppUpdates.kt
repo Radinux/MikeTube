@@ -48,7 +48,8 @@ object AppUpdates {
     const val CHECK_EVERY_MS = 4 * 60 * 60_000L
     private const val OPENING_EVERY_MS = 10 * 60_000L
 
-    data class Release(val version: String, val notes: String, val page: String, val apkUrl: String)
+    /** [profileUrl] : le profil de compilation de l'APK (« .dm », même nom), s'il est publié avec lui (voir [install]). */
+    data class Release(val version: String, val notes: String, val page: String, val apkUrl: String, val profileUrl: String? = null)
 
     sealed interface State {
         data object Idle : State
@@ -170,6 +171,9 @@ object AppUpdates {
             notes = json.optString("body"),
             page = json.optString("html_url"),
             apkUrl = apk.getString("browser_download_url"),
+            profileUrl = apk.optString("name").removeSuffix(".apk").let { name ->
+                (0 until assets!!.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name") == "$name.dm" }
+            }?.optString("browser_download_url"),
         )
     }
 
@@ -199,6 +203,7 @@ object AppUpdates {
                 }
             }
         }.onSuccess {
+            downloadProfile(context, release, file)
             _state.value = State.Ready(release, file)
             Notifier.updateReady(context, release.version) // si l'appli est quittée avant de la voir
         }.onFailure {
@@ -206,6 +211,24 @@ object AppUpdates {
             _state.value = State.Failed(it.message ?: it.javaClass.simpleName)
         }
     }
+
+    /**
+     * Le profil à côté de l'APK (quelques Ko, Android 12+). Sans lui la mise à jour s'installe quand même : elle est
+     * seulement plus lente les premières heures. Pas s'il a déjà fait échouer l'installation de cette version.
+     */
+    private fun downloadProfile(context: Context, release: Release, apk: File) {
+        val url = release.profileUrl ?: return
+        if (Build.VERSION.SDK_INT < 31 || prefs(context).getString("sans_profil", null) == release.version) return
+        val file = profileOf(apk)
+        runCatching {
+            http.newCall(Request.Builder().url(url).header("User-Agent", "Mikeneko").build()).execute().use { response ->
+                check(response.isSuccessful) { "GitHub : ${response.code}" }
+                file.writeBytes(response.body!!.bytes())
+            }
+        }.onFailure { file.delete() }
+    }
+
+    private fun profileOf(apk: File) = File(apk.path.removeSuffix(".apk") + ".dm")
 
     /** Mikeneko a le droit d'installer des applis (réglage Android « sources inconnues »). */
     fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
@@ -217,7 +240,11 @@ object AppUpdates {
         install(context, ready.file)
     }
 
-    /** Installe l'APK téléchargé (sans appui sur Android 12+ : c'est une mise à jour de l'appli elle-même). */
+    /**
+     * Installe l'APK téléchargé (sans appui sur Android 12+ : c'est une mise à jour de l'appli elle-même). Avec son
+     * profil (4.8.0 / 4.5.0), Android compile l'appli dès l'installation ; sinon il attend d'être inactif, la nuit en
+     * général, et d'ici là elle rame (très visible sur TV).
+     */
     fun install(context: Context, file: File) {
         val app = context.applicationContext
         _state.value = State.Installing
@@ -234,6 +261,15 @@ object AppUpdates {
                         file.inputStream().use { it.copyTo(output) }
                         session.fsync(output)
                     }
+                    // Le même nom que l'APK, en .dm : c'est ainsi qu'Android le reconnaît
+                    val profile = profileOf(file)
+                    if (profile.exists()) {
+                        session.openWrite("mikeneko.dm", 0, profile.length()).use { output ->
+                            profile.inputStream().use { it.copyTo(output) }
+                            session.fsync(output)
+                        }
+                        trying = file.name.removePrefix("Mikeneko-").removeSuffix(".apk")
+                    }
                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                     val result = PendingIntent.getBroadcast(app, id, Intent(app, UpdateReceiver::class.java), flags)
                     session.commit(result.intentSender)
@@ -242,7 +278,13 @@ object AppUpdates {
         }
     }
 
-    internal fun failed(message: String) {
+    /** La version en cours d'installation avec son profil. */
+    @Volatile private var trying: String? = null
+
+    internal fun failed(context: Context, message: String) {
+        // Peut-être à cause du profil : la prochaine fois, sans lui
+        trying?.let { prefs(context).edit().putString("sans_profil", it).apply() }
+        trying = null
         _state.value = State.Failed(message)
     }
 }
@@ -257,7 +299,7 @@ class UpdateReceiver : BroadcastReceiver() {
                 runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // l'appli est remplacée (et fermée) par la nouvelle version
-            else -> AppUpdates.failed(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "installation refusée")
+            else -> AppUpdates.failed(context, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "installation refusée")
         }
     }
 }

@@ -96,7 +96,10 @@ Code comments are in French.
   1. `./gradlew assembleRelease`, signed with the release key (see below).
   2. Check the APK: `aapt2 dump badging` (versionName) and `apksigner verify --print-certs`
      (SHA-256 `0f0b6e19…`).
-  3. Commit, push, then publish the release on this repository (section 8 quinquies).
+  3. Commit, push, then publish the release on this repository (section 8 quinquies), with each APK's profile:
+     `app/build/outputs/apk/<flavor>/release/baselineProfiles/0/app-<flavor>-<abi>-release.dm`, renamed like its APK
+     (`MikeTune-4.8.0.dm`, `MikeTune-4.8.0_armeabi-v7a.dm`). Installing by adb: `adb install-multiple x.apk x.dm`, or
+     `adb shell cmd package compile -m speed-profile -f <package>` afterwards.
   4. Update `README.md` ("What's new") and `FIXES.md`.
   5. For a version that brings something users should know about, rewrite `whats_new_body` (each flavor's
      `strings_name.xml`, 4 languages) **and change `whats_new_id`**: the "What's new" page shows it once after
@@ -631,6 +634,11 @@ Format (`android.util.Xml`, serializer and pull parser):
   otherwise "Install now" in Settings › About (`UpdateRow`).
 - Installing without a press also needs `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the manifest (added in 4.8.0 / 4.5.0): without
   it, Android shows its confirmation, and none at all when the app is in the background.
+- **Compilation profile** (4.8.0 / 4.5.0): an update installed from an APK alone stays `verify` (`dumpsys package dexopt`)
+  until the device's idle optimization, so it lags. `AppUpdates` also downloads `<same name as the APK>.dm` from the release
+  (`Release.profileUrl`, Android 12+) and writes it in the same install session: Android then gives `speed-profile`, reason
+  `install-dm`. No `.dm`, or a failed install with it (`sans_profil`): the APK alone, as before. A `.dm` only fits the APK
+  built with it.
 - On TV (`ui/tv/TvUpdate`, 4.8.0 / 4.5.0): checked at each opening (10 min apart at least), shown in a `Dialog` (its own window:
   `TvRoot` takes the focus back otherwise), installed as soon as downloaded. Found more than 15 s after opening: left to
   `onStop`. `essais` counts the installs tried for a version (2 at most). An app can't reopen itself after its update

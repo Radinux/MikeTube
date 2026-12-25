@@ -54,4 +54,13 @@ class AppUpdatesTest {
         assertEquals("https://example.invalid/MikeTube-4.2.0-armeabi-v7a.apk", AppUpdates.releaseFrom(json, AppUpdates.TUBE, only32 = true)!!.apkUrl)
         assertNull(AppUpdates.releaseFrom(release("v4.1.1", "MikeTube-4.1.1.apk"), AppUpdates.TUBE, only32 = true))
     }
+
+    /** Le profil de compilation : celui de l'APK pris, et seulement s'il est publié. */
+    @Test
+    fun takesTheProfileOfItsApk() {
+        val json = release("v4.8.0", "MikeTune-4.8.0.apk", "MikeTune-4.8.0.dm", "MikeTune-4.8.0_armeabi-v7a.apk", "MikeTune-4.8.0_armeabi-v7a.dm")
+        assertEquals("https://example.invalid/MikeTune-4.8.0.dm", AppUpdates.releaseFrom(json, AppUpdates.TUNE, only32 = false)!!.profileUrl)
+        assertEquals("https://example.invalid/MikeTune-4.8.0_armeabi-v7a.dm", AppUpdates.releaseFrom(json, AppUpdates.TUNE, only32 = true)!!.profileUrl)
+        assertNull(AppUpdates.releaseFrom(release("v4.7.0", "MikeTune-4.7.0.apk"), AppUpdates.TUNE, only32 = false)!!.profileUrl)
+    }
 }
