@@ -89,10 +89,11 @@ impl Drop for Discovery {
 // ------------------------------------------------------------------ serving the stream
 
 /// A small web server for the device: the stream being cast, with byte ranges (the device reads by pieces) and
-/// CORS (its player is a web page from another origin). Only the last published stream is served.
+/// CORS (its player is a web page from another origin). The last few published are served: the device may still ask for
+/// a song when the next one is already sent.
 struct Server {
     port: u16,
-    served: Arc<Mutex<Option<(String, Stream)>>>,
+    served: Arc<Mutex<Vec<(String, Stream)>>>,
     closed: Arc<AtomicBool>,
     /// Connections the device made so far (none after a load: something stops it from reaching us).
     hits: Arc<AtomicUsize>,
@@ -108,7 +109,7 @@ impl Server {
     fn start() -> Option<Server> {
         let listener = TcpListener::bind(("0.0.0.0", PORT)).or_else(|_| TcpListener::bind("0.0.0.0:0")).ok()?;
         let port = listener.local_addr().ok()?.port();
-        let served: Arc<Mutex<Option<(String, Stream)>>> = Arc::default();
+        let served: Arc<Mutex<Vec<(String, Stream)>>> = Arc::default();
         let closed: Arc<AtomicBool> = Arc::default();
         let hits: Arc<AtomicUsize> = Arc::default();
         let (shared, over, count) = (served.clone(), closed.clone(), hits.clone());
@@ -125,19 +126,22 @@ impl Server {
                 }
                 let served = shared.lock().unwrap().clone();
                 std::thread::spawn(move || {
-                    let _ = serve(connection, served);
+                    let _ = serve(connection, &served);
                 });
             }
         });
         Some(Server { port, served, closed, hits })
     }
 
-    /// Serves `stream` (in place of the one before) and gives its address as the device sees it.
+    /// Serves `stream` and gives its address as the device sees it.
     fn publish(&self, stream: &Stream, device: IpAddr) -> Option<String> {
         let ip = local_address(device)?;
         let token = format!("{:016x}", rand_u64());
         let extension = if mime_of(stream) == "audio/webm" { "webm" } else { "m4a" };
-        *self.served.lock().unwrap() = Some((token.clone(), stream.clone()));
+        let mut served = self.served.lock().unwrap();
+        served.push((token.clone(), stream.clone()));
+        let old = served.len().saturating_sub(4);
+        served.drain(..old);
         let host = if ip.is_ipv6() { format!("[{ip}]") } else { ip.to_string() };
         Some(format!("http://{host}:{}/{token}.{extension}", self.port))
     }
@@ -171,7 +175,7 @@ fn mime_of(stream: &Stream) -> &'static str {
 }
 
 /// One request: `GET`/`HEAD` of the published stream, a byte range or all of it.
-fn serve(mut connection: TcpStream, served: Option<(String, Stream)>) -> std::io::Result<()> {
+fn serve(mut connection: TcpStream, served: &[(String, Stream)]) -> std::io::Result<()> {
     connection.set_read_timeout(Some(Duration::from_secs(10)))?;
     let mut head = Vec::new();
     let mut byte = [0u8; 1];
@@ -194,7 +198,7 @@ fn serve(mut connection: TcpStream, served: Option<(String, Stream)>) -> std::io
         return connection.write_all(format!("HTTP/1.1 204 No Content\r\n{CORS}Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes());
     }
     let token = path.trim_start_matches('/').split('.').next().unwrap_or_default();
-    let Some((_, stream)) = served.filter(|(t, _)| t == token) else {
+    let Some((_, stream)) = served.iter().find(|(t, _)| t == token).cloned() else {
         return connection.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
     };
     let size = stream.size;
@@ -554,6 +558,50 @@ fn position(status: &Status) -> f64 {
     status.duration.map_or(at, |d| at.min(d))
 }
 
+/// What the device tells of a song. `session`: the song playing there (0: none yet); `floor`: the ones below are over;
+/// `song`: the address of the one asked (another one: the song before, on its way out).
+fn follow(media: &Value, song: &str, session: &mut u64, floor: &mut u64, status: &mut Status) {
+    let id = media["mediaSessionId"].as_u64().unwrap_or(0);
+    if id < *floor || media["media"]["contentId"].as_str().is_some_and(|c| c != song) {
+        return;
+    }
+    let state = media["playerState"].as_str().unwrap_or_default();
+    let reason = media["idleReason"].as_str();
+    // While it loads a song, a device may say IDLE, without a reason: the song isn't over, it's about to start
+    if state == "IDLE" && reason.is_none() {
+        return;
+    }
+    *session = id;
+    if let Some(duration) = media["media"]["duration"].as_f64().filter(|d| *d > 0.0) {
+        status.duration = Some(duration);
+    }
+    if let Some(time) = media["currentTime"].as_f64() {
+        status.position = time;
+        status.at = Instant::now();
+    }
+    match state {
+        "PLAYING" | "BUFFERING" => status.playing = true,
+        "PAUSED" => status.playing = false,
+        "IDLE" => {
+            status.playing = false;
+            *session = 0;
+            // (stopped for another reason: if the same song plays again, it's believed)
+            match reason {
+                Some("FINISHED") => {
+                    status.ended = true;
+                    *floor = id + 1;
+                }
+                Some("ERROR") => {
+                    status.error = Some("the device couldn't play this song".into());
+                    *floor = id + 1;
+                }
+                _ => {}
+            }
+        }
+        _ => {}
+    }
+}
+
 /// The connection, on its own thread: connects and launches the receiver, then reads the device's messages and
 /// sends the commands, until the session is dropped or the device goes.
 fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>, hits: &AtomicUsize) -> Result<(), String> {
@@ -568,6 +616,7 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
     // The media playing on the device (0: none yet); statuses of the ones before (« interrupted »…) are ignored
     let mut media_session = 0u64;
     let mut floor = 0u64;
+    let mut song = String::new();
     let mut wanted: Option<bool> = None;
     let mut pending: Vec<Command> = Vec::new();
     let mut beat = Instant::now();
@@ -630,34 +679,7 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
                 }
                 (NS_MEDIA, "MEDIA_STATUS") => {
                     for media in payload["status"].as_array().into_iter().flatten() {
-                        let id = media["mediaSessionId"].as_u64().unwrap_or(0);
-                        if id < floor {
-                            continue;
-                        }
-                        media_session = id;
-                        let mut st = status.lock().unwrap();
-                        if let Some(duration) = media["media"]["duration"].as_f64().filter(|d| *d > 0.0) {
-                            st.duration = Some(duration);
-                        }
-                        if let Some(time) = media["currentTime"].as_f64() {
-                            st.position = time;
-                            st.at = Instant::now();
-                        }
-                        match media["playerState"].as_str().unwrap_or_default() {
-                            "PLAYING" | "BUFFERING" => st.playing = true,
-                            "PAUSED" => st.playing = false,
-                            "IDLE" => {
-                                st.playing = false;
-                                match media["idleReason"].as_str() {
-                                    Some("FINISHED") => st.ended = true,
-                                    Some("ERROR") => st.error = Some("the device couldn't play this song".into()),
-                                    _ => {}
-                                }
-                                media_session = 0;
-                                floor = id + 1;
-                            }
-                            _ => {}
-                        }
+                        follow(media, &song, &mut media_session, &mut floor, &mut status.lock().unwrap());
                     }
                     // A play/pause asked before the device had the song
                     if media_session != 0
@@ -711,9 +733,11 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
                         if media["streamType"] != "LIVE" {
                             fetch = Some((Instant::now(), hits.load(Ordering::Relaxed)));
                         }
-                        floor = media_session + 1;
+                        // (never lower: a song sent while another loads must not bring the old ones back)
+                        floor = floor.max(media_session + 1);
                         media_session = 0;
                         wanted = None;
+                        song = media["contentId"].as_str().unwrap_or_default().to_string();
                         let load = json!({ "type": "LOAD", "media": media, "autoplay": autoplay, "currentTime": start, "requestId": id() });
                         send(&mut link, &to, NS_MEDIA, &load).map_err(io)?;
                     }
@@ -757,6 +781,52 @@ mod tests {
         assert_eq!(message.source, SENDER);
         assert_eq!(message.namespace, NS_RECEIVER);
         assert_eq!(message.payload, r#"{"type":"GET_STATUS"}"#);
+    }
+}
+
+#[cfg(test)]
+mod following {
+    use super::*;
+
+    fn after(messages: &[Value]) -> (u64, Status) {
+        let mut status = Status { phase: Phase::Connected, playing: true, position: 0.0, at: Instant::now(), duration: None, ended: false, error: None, device_volume: None };
+        let (mut session, mut floor) = (0, 1);
+        messages.iter().for_each(|m| follow(m, "a", &mut session, &mut floor, &mut status));
+        (session, status)
+    }
+
+    /// A speaker says IDLE while it loads: the app stayed at 0:00 and its commands went nowhere.
+    #[test]
+    fn a_song_that_loads_is_followed() {
+        let loading = json!({ "mediaSessionId": 1, "playerState": "IDLE", "currentTime": 0, "extendedStatus": { "playerState": "LOADING" } });
+        let (session, status) = after(std::slice::from_ref(&loading));
+        assert!(session == 0 && status.playing && !status.ended);
+        let playing = json!({ "mediaSessionId": 1, "playerState": "PLAYING", "currentTime": 127.8, "media": { "duration": 152.7 } });
+        let (session, status) = after(&[loading, playing.clone()]);
+        assert_eq!((session, status.playing, status.position, status.duration), (1, true, 127.8, Some(152.7)));
+        let (session, status) = after(&[playing, json!({ "mediaSessionId": 1, "playerState": "PAUSED", "currentTime": 130 })]);
+        assert_eq!((session, status.playing, status.position), (1, false, 130.0));
+    }
+
+    #[test]
+    fn the_song_before_is_not_listened_to() {
+        let before = json!({ "mediaSessionId": 1, "playerState": "IDLE", "idleReason": "ERROR", "media": { "contentId": "b" } });
+        let (session, status) = after(&[before]);
+        assert!(session == 0 && status.playing && status.error.is_none());
+    }
+
+    #[test]
+    fn a_song_over_stays_over() {
+        let over = json!({ "mediaSessionId": 1, "playerState": "IDLE", "idleReason": "FINISHED" });
+        let (session, status) = after(&[over, json!({ "mediaSessionId": 1, "playerState": "PLAYING", "currentTime": 3 })]);
+        assert!(session == 0 && status.ended && !status.playing);
+    }
+
+    #[test]
+    fn a_song_stopped_then_played_again_is_followed() {
+        let stopped = json!({ "mediaSessionId": 1, "playerState": "IDLE", "idleReason": "CANCELLED" });
+        let (session, status) = after(&[stopped, json!({ "mediaSessionId": 1, "playerState": "PLAYING", "currentTime": 3 })]);
+        assert!(session == 1 && status.playing && !status.ended);
     }
 }
 

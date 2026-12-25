@@ -4,6 +4,7 @@
 
 mod account;
 mod backdrop;
+mod crisp;
 mod mosaic;
 mod motion;
 mod playlist;
@@ -285,6 +286,8 @@ enum Message {
     Go(Place),
     OpenPlayer(Option<Panel>),
     ClosePlayer,
+    /// The window's scale (125 %: 1.25).
+    Scale(f32),
     Panel(Panel),
     /// An audio effect for the song playing, or kept for every song.
     Effect(Preset),
@@ -568,6 +571,7 @@ impl App {
                     frame::Action::Control(frame::Control::Close) => self.leave(),
                 };
             }
+            Message::Scale(scale) => crisp::set_scale(scale),
             Message::Window(id, event) => {
                 self.window = Some(id);
                 match event {
@@ -577,7 +581,11 @@ impl App {
                     }
                     iced::window::Event::CloseRequested => return self.leave(),
                     iced::window::Event::Unfocused => self.focused = false,
-                    iced::window::Event::Opened { size, .. } => self.width = size.width,
+                    iced::window::Event::Opened { size, .. } => {
+                        self.width = size.width;
+                        return iced::window::scale_factor(id).map(Message::Scale);
+                    }
+                    iced::window::Event::Rescaled(scale) => crisp::set_scale(scale),
                     iced::window::Event::Resized(size) => {
                         self.width = size.width;
                         return iced::window::is_maximized(id).map(Message::Maximized);

@@ -668,6 +668,55 @@ mod back_from_cast {
         player.stop(true);
     }
 
+    /// The commands on a Cast device, and what it answers (`CAST_PORT`: a simulated one on this computer; `SONG`: a file).
+    #[test]
+    #[ignore]
+    fn casts_and_obeys() {
+        let path = std::env::var("SONG").unwrap();
+        let size = std::fs::metadata(&path).unwrap().len();
+        let song = Stream { url: format!("file://{path}"), size, user_agent: String::new(), available_at: None, live: false, sound: Default::default(), source: None };
+        let mut player = Player::new().unwrap();
+        let wait = |player: &mut Player, what: &str, done: &dyn Fn(&Player) -> bool| {
+            for _ in 0..80 {
+                std::thread::sleep(Duration::from_millis(50));
+                player.poll().iter().for_each(|e| panic!("{what}: {e:?}"));
+                if done(player) {
+                    return;
+                }
+            }
+            panic!("{what}: playing {} at {}", player.is_playing(), player.position());
+        };
+        let port = std::env::var("CAST_PORT").unwrap().parse().unwrap();
+        player.stop(true);
+        player.cast_to(CastDevice { id: "x".into(), name: "x".into(), model: "x".into(), host: "127.0.0.1".parse().unwrap(), port, audio_only: true });
+        player.load(song.clone(), 0.0);
+        wait(&mut player, "plays", &|p| p.is_playing() && p.duration() == Some(100.0) && p.position() > 1.0);
+        player.set_playing(false);
+        std::thread::sleep(Duration::from_millis(500));
+        let at = player.position();
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!player.is_playing() && player.position() == at, "paused");
+        player.set_playing(true);
+        wait(&mut player, "goes on", &|p| p.is_playing() && p.position() > at + 0.3);
+        player.seek(50.0);
+        wait(&mut player, "moves", &|p| p.position() > 50.5);
+        player.set_volume(0.3);
+        // The next song, twice in a row
+        player.stop(true);
+        player.load(song.clone(), 0.0);
+        player.stop(true);
+        player.load(song.clone(), 0.0);
+        wait(&mut player, "next song", &|p| p.is_playing() && p.position() > 1.0 && p.position() < 10.0);
+        // Paused while the next one is on its way
+        player.stop(true);
+        player.set_playing(false);
+        player.load(song, 0.0);
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(!player.is_playing() && player.position() < 0.1, "waits");
+        player.set_playing(true);
+        wait(&mut player, "then plays", &|p| p.is_playing() && p.position() > 0.5);
+    }
+
     /// What is heard around a change of song: `CASE`, from the file `A` to the file `B`, polled as the app does. To
     /// record in a sound server of its own (a null sink), never on the speakers.
     #[test]

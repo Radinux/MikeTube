@@ -16,7 +16,7 @@ impl App {
     pub fn sidebar(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let header = row![
-            iced::widget::svg(icons::mascot()).width(34).height(34),
+            crate::crisp::crisp(icons::mascot(), 34.0, 34.0),
             text("MikeTune").size(20).font(style::EXTRABOLD).color(TEXTE)
         ]
         .spacing(10)

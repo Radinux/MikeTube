@@ -3,11 +3,12 @@
 use iced::widget::{button, column, container, image, space, stack, svg, text};
 use iced::{Alignment, Color, Element, Length};
 
+use crate::crisp::{Crisp, crisp};
 use crate::style::{self, GRIS, TEXTE};
 use crate::{App, Message};
 
-pub fn icon<'a>(handle: svg::Handle, size: f32, color: Color) -> svg::Svg<'a> {
-    svg(handle).width(size).height(size).style(move |_, _| svg::Style { color: Some(color) })
+pub fn icon(handle: svg::Handle, size: f32, color: Color) -> Crisp {
+    crisp(handle, size, size).color(color)
 }
 
 /// A bare round symbol (`size` its round, `glyph` its drawing); `None`: greyed, does nothing.
@@ -48,7 +49,7 @@ pub fn disc<'a>(handle: svg::Handle, size: f32, glyph: f32, fill: Color, color: 
 pub fn empty_cat<'a>(title: &'a str, line: &'a str) -> Element<'a, Message> {
     container(
         column![
-            svg(crate::icons::mascot()).width(72).height(72),
+            crisp(crate::icons::mascot(), 72.0, 72.0),
             text(title).size(18).font(style::EXTRABOLD).color(TEXTE),
             text(line).size(14).color(GRIS).align_x(Alignment::Center),
         ]

@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: casting to a speaker, the sound played but the app stayed at 0:00, paused, and its buttons did
+  nothing. A device may say it's idle while it loads a song: the app took it for the end of the song and ignored the rest.
+  Also, with two songs picked in a row, the first one's error no longer stops the second. Checked against a simulated
+  device (play, pause, seek, next, paused while loading); not yet on a real speaker.
+- [x] MikeTune for Linux: all the icons are drawn on whole pixels, whatever the screen's scale (at 125 %, most had steps).
 - [x] MikeTune for Linux: a long title ran under the buttons of the player bar. It now ends with « … », there and on the player page.
 - [x] MikeTune for Linux: wrong sounds when the song changes. Four causes, each heard in a recording of the player's output,
   then gone:

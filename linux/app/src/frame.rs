@@ -143,7 +143,7 @@ fn control<'a, M: Clone + 'a>(c: Control, fg: Color, maximized: bool, message: M
         format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="{path}"/></svg>"#)
             .into_bytes(),
     );
-    button(svg(icon).width(16).height(16).style(move |_, _| svg::Style { color: Some(fg) }))
+    button(crate::crisp::crisp(icon, 16.0, 16.0).color(fg))
         .width(24)
         .height(24)
         .padding(4)

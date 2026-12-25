@@ -1,9 +1,10 @@
 //! The open player (Android's `WidePlayer`): the cover and the controls on the left, lyrics / queue / about always
 //! visible on the right, over a background that goes from the cover's color down to the night.
 
-use iced::widget::{Space, button, column, container, image, mouse_area, responsive, row, scrollable, slider, space, stack, svg, text};
+use iced::widget::{Space, button, column, container, image, mouse_area, responsive, row, scrollable, slider, space, stack, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector};
 
+use crate::crisp::crisp;
 use crate::style::{self, BRUME, GRIS, NUIT, TEXTE};
 use crate::widgets::{disc, empty_cat, icon, symbol, toggle};
 use miketune_core::Track;
@@ -40,15 +41,11 @@ impl App {
 
     /// The arrow that lowers the player (Android's notch): long and flat, in a dark notch of the cover's color that
     /// comes down from the top edge and melts into it; lighter under the pointer.
-    /// Boxes in multiples of 4: whole pixels at 125 or 150 %. Otherwise iced draws an SVG a pixel larger than its
-    /// place and drops a row of it: the flat arrow had steps.
     fn notch(&self, color: Color) -> Element<'_, Message> {
         let shade = style::alpha(style::mix(color, Color::BLACK, 0.25), 0.92);
         let lit = style::alpha(style::mix(color, Color::WHITE, 0.12), 0.95);
-        let shape = svg(icons::notch()).width(124).height(32).style(move |_, status| svg::Style {
-            color: Some(if matches!(status, svg::Status::Hovered) { lit } else { shade }),
-        });
-        let arrow = container(icon(icons::chevron_wide(), 0.0, style::white(0.9)).width(56).height(16)).center_x(Length::Fill).padding(Padding { top: 7.0, ..Padding::ZERO });
+        let shape = crisp(icons::notch(), 124.0, 32.0).color(shade).lit(lit);
+        let arrow = container(crisp(icons::chevron_wide(), 56.0, 16.0).color(style::white(0.9))).center_x(Length::Fill).padding(Padding { top: 7.0, ..Padding::ZERO });
         let notch = stack![shape, arrow].width(124).height(32);
         let t = i18n::texts();
         iced::widget::tooltip(

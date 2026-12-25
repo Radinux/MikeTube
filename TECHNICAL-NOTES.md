@@ -2356,3 +2356,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   and set to PLAYING by `poll` (every 50 ms while a song loads). Otherwise it goes straight to PLAYING.
 - The effects are emptied at `STREAM_START`: a pipeline going through NULL sends no flush.
 - Test `changes_of_song` (ignored): to record in a PipeWire of its own with a null sink, songs made of known tones.
+- Icons: `app/src/crisp.rs`, not iced's `svg` widget, whose picture (size rounded up) and place (corners rounded) can differ
+  by a pixel: with its nearest-pixel sampling, a row or column is then lost. The scale comes from the window's events.
+
+## MikeTune for Linux: following a Cast device (`cast::follow`)
+
+- `IDLE` without an `idleReason` = the device is loading the song (`extendedStatus: LOADING`): ignored. Only `FINISHED` and
+  `ERROR` close a `mediaSessionId` for good. A status whose `contentId` isn't the song asked last is ignored.
+- The server keeps the last 4 songs published: the device may ask for one when the next is already sent.
+- Test `casts_and_obeys` (ignored): needs a simulated CASTV2 device on `CAST_PORT`.
