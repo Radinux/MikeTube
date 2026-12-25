@@ -6,5 +6,5 @@
             <solid android:color="@color/ic_tune_background" />
         </shape>
     </item>
-    <item android:width="200dp" android:height="200dp" android:gravity="center" android:drawable="@drawable/ic_tune_foreground" />
+    <item android:width="160dp" android:height="160dp" android:gravity="center" android:drawable="@drawable/tv_banner_icon" />
 </layer-list>

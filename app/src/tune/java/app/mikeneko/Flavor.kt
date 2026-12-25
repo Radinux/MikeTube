@@ -39,7 +39,7 @@ object Flavor {
     /** Un travail en fond à ne pas couper (l'import de playlists). */
     fun busy(): Boolean = app.mikeneko.data.PlaylistImport.busy
 
-    /** Le logo de l'écran de démarrage (4.2.1) : le vinyle de l'icône, qui se met à tourner. */
+    /** Le logo de l'écran de démarrage (4.2.1) : le vinyle de l'icône, qui se met à tourner derrière le chat. */
     @androidx.compose.runtime.Composable
     fun BootLogo(modifier: androidx.compose.ui.Modifier) = app.mikeneko.ui.BootVinyl(modifier.size(BOOT_LOGO_SIZE))
 
@@ -49,8 +49,8 @@ object Flavor {
     /** MikeTube sur une TV se commande depuis MikeTube, pas d'ici. */
     const val TV_REMOTE = false
 
-    /** La taille du vinyle, la même que dans drawable/splash_icon.xml (160 dp sur 288). */
-    val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(160f)
+    /** La taille du vinyle, la même que dans drawable/splash_icon.xml (192 dp sur 288 : le rond qu'Android laisse voir). */
+    val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(192f)
 
     /** Le tuto de MikeTune (4.2.4) : la musique, plus rien sur les vidéos (c'est MikeTube). */
     val TUTORIAL_PAGES = listOf(

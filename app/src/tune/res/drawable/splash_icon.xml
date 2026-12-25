@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- L'icône de l'écran de démarrage d'Android 12+ pour MikeTune (4.2.1) : le vinyle de l'icône, sans le fond
-     rose, à la taille et à la place où BootScreen le reprend pour le faire tourner (160 dp sur les 288 dp de la
+<!-- L'icône de l'écran de démarrage d'Android 12+ pour MikeTune (4.8.0) : le vinyle et le chat de l'icône, sans
+     le fond, à la taille et à la place où BootScreen le reprend pour le faire tourner (192 dp sur les 288 dp de la
      zone d'icône, centré) -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/splash_vinyl"
-    android:inset="22.22%" />
+    android:inset="16.67%" />

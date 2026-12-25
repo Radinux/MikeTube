@@ -1,6 +1,7 @@
 <div align="center">
 
-<img src="docs/logo.svg" width="140" alt="Mikeneko logo: a calico cat head">
+<img src="docs/miketune-logo.svg" width="120" alt="MikeTune icon: a calico record with a sleeping cat">
+<img src="docs/miketube-logo.svg" width="120" alt="MikeTube icon: a calico play button with a sleeping cat">
 
 # MikeTune & MikeTube 三毛猫
 

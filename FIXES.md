@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] New icons for both apps (next versions, MikeTune 4.8.0 and MikeTube 4.5.0; MikeTune for Linux too): a play button and a
+  record in calico fur, each with the same sleeping cat. TV banners, themed icons and MikeTune's boot screen follow: the
+  record spins behind the cat, which stays still.
 - [x] MikeTube on TV (next version, 4.5.0): Home only holds *For you* and a row of Shorts; the categories have their own tab.
 - [x] MikeTube on TV (next version, 4.5.0): a player made for Shorts: the upright video in a frame in the middle, over its own
   blurred picture, title on the left, buttons on the right (channel, subscribe, like, dislike, comments, save). Up and down

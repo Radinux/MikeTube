@@ -1360,6 +1360,10 @@ users: the point is to take them from the videos really watched.
   `drawable/splash_icon.xml` insets `splash_vinyl` (record + sheen) by 22.22 % (160 of 288 dp), so Android's
   splash and the overlay match at angle 0. WebP, xxhdpi + xxxhdpi. `MusicHome` calls `BootScreen.ready()` on
   first composition (MikeTune never called it before, so it always waited the 4 s maximum).
+  4.8.0 / 4.5.0, new icons: sources `docs/miketune-logo.svg` and `docs/miketube-logo.svg` (their 512 square = the 72 dp visible of
+  108). Rendered to 3456 px, then reduced (bitmaps rather than vectors: the edges of `clip-path` aren't smoothed on Android).
+  Boot logo: 192 dp (Android's splash circle), the 496 units at the middle of the icon; `boot_vinyl_disc` turns behind
+  `boot_vinyl_cat`, which replaces the sheen; the cat's outline is the splash background, `#141210`; inset 16.67 %.
 - 3.0.2: `BarsGlow` (FullscreenPlayer.kt): `PlayerHolder.videoAspect` (from `onVideoSizeChanged`) gives
   the Fit rect of the picture; the backdrop layer (whole screen, bars included) is scaled around the
   centre so the picture covers the screen ×1.1, recorded into a 1/8 layer with a 36 dp / 8 blur

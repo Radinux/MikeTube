@@ -15,8 +15,7 @@ import app.mikeneko.R
 
 /**
  * Le vinyle de l'écran de démarrage de MikeTune (4.2.1) : le disque de l'icône (docs/miketune-logo.svg) qui
- * démarre comme sur une platine et tourne à 33 tours ; les reflets, eux, ne tournent pas (ils viennent de la
- * lumière, pas du disque). Au départ, il est exactement celui de l'écran de démarrage d'Android.
+ * démarre comme sur une platine et tourne à 33 tours ; le chat, posé devant, ne tourne pas (4.8.0). Au départ, il est exactement celui de l'écran de démarrage d'Android.
  */
 @Composable
 internal fun BootVinyl(modifier: Modifier) {
@@ -35,7 +34,7 @@ internal fun BootVinyl(modifier: Modifier) {
     }
     Box(modifier) {
         Image(painterResource(R.drawable.boot_vinyl_disc), null, Modifier.fillMaxSize().graphicsLayer { rotationZ = angle.floatValue })
-        Image(painterResource(R.drawable.boot_vinyl_sheen), null, Modifier.fillMaxSize())
+        Image(painterResource(R.drawable.boot_vinyl_cat), null, Modifier.fillMaxSize())
     }
 }
 
