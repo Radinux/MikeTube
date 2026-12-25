@@ -15,7 +15,7 @@ class Favorites private constructor(context: Context) {
     fun contains(url: String) = _items.value.any { it.url == url }
 
     /** Ajoute (en premier) ou retire. Renvoie true si c'est maintenant en favori. */
-    fun toggle(item: VideoItem): Boolean {
+    @Synchronized fun toggle(item: VideoItem): Boolean {
         val added = !contains(item.url)
         val before = _items.value
         _items.value = if (added) listOf(item) + _items.value else _items.value.filterNot { it.url == item.url }
@@ -26,7 +26,7 @@ class Favorites private constructor(context: Context) {
     }
 
     /** Import : ajoute à la fin ce qui manque (en tête avec [atTop] : la synchro du compte). Renvoie le nombre ajouté. */
-    fun addAll(list: List<VideoItem>, atTop: Boolean = false): Int {
+    @Synchronized fun addAll(list: List<VideoItem>, atTop: Boolean = false): Int {
         val known = _items.value.mapTo(HashSet()) { it.url }
         val fresh = list.filter { known.add(it.url) }
         if (fresh.isNotEmpty()) {
@@ -37,8 +37,19 @@ class Favorites private constructor(context: Context) {
         return fresh.size
     }
 
+    /** Retire d'un coup ceux que [gone] désigne (la synchro du compte, 4.7.0). */
+    @Synchronized fun removeAll(gone: (VideoItem) -> Boolean) {
+        val before = _items.value
+        val (out, kept) = before.partition(gone)
+        if (out.isEmpty()) return
+        _items.value = kept
+        save()
+        Deletions.gone(out.map { key(it.url) })
+        app.mikeneko.player.PlayerHolder.removedFromList(before, kept)
+    }
+
     /** Les durées retrouvées (4.4.0, [TrackDurations]) : posées sur les morceaux qui n'en avaient pas. */
-    fun fillDurations(durations: Map<String, Long>) {
+    @Synchronized fun fillDurations(durations: Map<String, Long>) {
         fun needs(t: VideoItem) = t.durationSec <= 0 && (durations[trackKey(t.url)] ?: 0L) > 0
         if (_items.value.none(::needs)) return
         _items.value = _items.value.map { t -> if (needs(t)) t.copy(durationSec = durations.getValue(trackKey(t.url))) else t }
@@ -49,7 +60,7 @@ class Favorites private constructor(context: Context) {
     fun key(url: String) = "f:" + Deletions.video(url)
 
     /** La synchro : ce qui a été retiré sur un autre appareil est retiré ici aussi. */
-    fun dropGone() {
+    @Synchronized fun dropGone() {
         val kept = _items.value.filterNot { Deletions.isGone(key(it.url)) }
         val before = _items.value
         if (kept.size == before.size) return

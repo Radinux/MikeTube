@@ -1875,6 +1875,10 @@ object PlayerHolder {
      */
     fun playlistDeleted(items: List<VideoItem>) {
         if (items.isEmpty()) return
+        scope.launch { stopPlaylist(items) } // (la synchro appelle depuis un autre fil, 4.7.0)
+    }
+
+    private fun stopPlaylist(items: List<VideoItem>) {
         fun keyOf(url: String) = videoIdOf(url) ?: url
         val ids = items.mapTo(HashSet()) { keyOf(it.url) }
         if (!queue.value.mapTo(HashSet()) { keyOf(it.url) }.containsAll(ids)) return

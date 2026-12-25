@@ -2,10 +2,17 @@ package app.mikeneko.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
 import app.mikeneko.BuildConfig
+import app.mikeneko.update.SyncWorker
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,11 +24,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -37,10 +46,11 @@ import org.json.JSONObject
  * ajouté : il passe de l'autre ; ce qui manque d'un côté et était dans la base y a été retiré : il est retiré de
  * l'autre. La première fois (pas de base), on réunit les deux, sans rien retirer.
  *
- * - Synchro complète ([syncNow]) : au lancement (toutes les 15 min au plus) et sur « Synchroniser » ; elle lit le
- *   compte.
- * - Envoi ([push]) : peu après un changement dans l'appli, seulement ce qui a changé depuis la base, sans rien
- *   lire du compte.
+ * - Synchro complète ([syncNow]) : à chaque retour dans l'appli, toutes les 5 min devant, et sur « Synchroniser » ;
+ *   elle lit le compte. Une playlist qu'on ouvre est relue seule, tout de suite ([freshen]).
+ * - Envoi ([flush]) : peu après un changement dans l'appli, seulement ce qui a changé depuis la base. Ce qui n'a pas
+ *   pu partir est retenu et part plus tard, même appli fermée ([SyncWorker]).
+ * - YouTube montre un envoi avec un peu de retard : [SyncRecent] évite de le prendre pour un changement.
  * - Garde-fou : plus de la moitié d'une liste à retirer d'un coup (une page mal lue, une liste vide par erreur),
  *   on ne retire rien.
  */
@@ -56,11 +66,20 @@ object AccountSync {
     val status: StateFlow<Status> = _status.asStateFlow()
 
     private const val PREFS = "compte_youtube_synchro"
-    private const val FULL_EVERY_MS = 15 * 60_000L
-    private const val PUSH_DELAY_MS = 8_000L
+    /** Devant : une synchro complète toutes les 5 min ; au retour, si la dernière a plus de 30 s. */
+    private const val FULL_EVERY_MS = 5 * 60_000L
+    private const val MIN_GAP_MS = 30_000L
+    /** Une playlist ouverte n'est pas relue plus souvent que ça. */
+    private const val FRESH_MS = 20_000L
+    private const val PUSH_DELAY_MS = 2_000L
+    /** Plus de retraits que ça vus d'un coup sur le compte : relu une seconde fois avant de les croire. */
+    private const val SURE_REMOVALS = 2
+    /** Au-delà, il faut deux synchros d'accord. */
+    private const val MANY_REMOVALS = 10
+    private const val DOUBT_MS = 60_000L
     private const val MAX_PAGES = 40
     private const val CHUNK = 50
-    private const val READS = 4
+    private const val READS = 6
 
 /** Combien d'identifiants de playlists supprimées on retient (les plus récents). */
 private const val MAX_ERASED = 500
@@ -68,12 +87,15 @@ private const val MAX_ERASED = 500
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private var started = false
+    private val running = AtomicBoolean(false)
+    private var visibleJob: Job? = null
+    private val freshAt = ConcurrentHashMap<String, Long>()
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun lastSync(context: Context): Long = prefs(context).getLong("derniere", 0L)
 
-    /** Au lancement de l'appli : une synchro complète si la dernière date, puis l'envoi de chaque changement. */
+    /** Au lancement de l'appli : l'envoi de chaque changement (la lecture du compte : [foreground]). */
     @OptIn(FlowPreview::class)
     fun start(context: Context) {
         val app = context.applicationContext
@@ -81,10 +103,51 @@ private const val MAX_ERASED = 500
             if (started) return
             started = true
         }
-        if (YouTubeAccount.signedIn && System.currentTimeMillis() - lastSync(app) > FULL_EVERY_MS) syncNow(app)
         scope.launch {
-            merge(*watched(app).map { it.drop(1) }.toTypedArray()).debounce(PUSH_DELAY_MS).collect {
-                if (YouTubeAccount.signedIn) runCatching { lock.withLock { run(app, full = false) } }
+            val changes = merge(*watched(app).map { it.drop(1) }.toTypedArray()).onEach {
+                // Noté et programmé tout de suite : si l'appli est tuée avant l'envoi, il partira quand même
+                if (YouTubeAccount.signedIn && !pending(app)) {
+                    setPending(app, true)
+                    SyncWorker.enqueue(app, delaySeconds = 10)
+                }
+            }
+            changes.debounce(PUSH_DELAY_MS).collect { if (!flush(app)) SyncWorker.enqueue(app) }
+        }
+    }
+
+    private fun pending(context: Context) = prefs(context).getBoolean("attente", false)
+    private fun setPending(context: Context, on: Boolean) {
+        if (pending(context) != on) prefs(context).edit().putBoolean("attente", on).apply()
+    }
+
+    /** Envoie ce qui attend. Renvoie false s'il faudra réessayer (pas de réseau, YouTube occupé). */
+    suspend fun flush(context: Context): Boolean = scope.async { // (à part : un appel annulé ne coupe pas l'envoi en deux)
+        if (!YouTubeAccount.signedIn || !pending(context)) return@async true
+        lock.withLock {
+            setPending(context, false) // (avant de lire les listes : un changement pendant l'envoi le remet)
+            val problem = run(context, full = false)
+            if (problem != null) setPending(context, true)
+            problem == null
+        }
+    }.await()
+
+    /**
+     * L'appli passe devant ou en sort (4.7.0) : devant, le compte est relu tout de suite, puis de temps en temps.
+     * Avant, seulement au démarrage : une appli gardée en mémoire ne voyait jamais les changements d'un autre appareil.
+     */
+    fun foreground(context: Context, visible: Boolean) {
+        val app = context.applicationContext
+        visibleJob?.cancel()
+        visibleJob = null
+        if (!YouTubeAccount.signedIn) return
+        if (!visible) {
+            if (pending(app)) SyncWorker.enqueue(app)
+            return
+        }
+        visibleJob = scope.launch {
+            while (true) {
+                if (System.currentTimeMillis() - lastSync(app) > MIN_GAP_MS) syncNow(app) else flush(app)
+                delay(FULL_EVERY_MS)
             }
         }
     }
@@ -97,51 +160,122 @@ private const val MAX_ERASED = 500
     fun syncNow(context: Context) {
         val app = context.applicationContext
         if (!YouTubeAccount.signedIn) return
+        if (!running.compareAndSet(false, true)) return // déjà en route
         scope.launch {
-            lock.withLock {
-                _status.value = Status.Running
-                _status.value = runCatching { run(app, full = true) }.fold(
-                    onSuccess = {
+            try {
+                lock.withLock {
+                    _status.value = Status.Running
+                    setPending(app, false)
+                    val problem = run(app, full = true)
+                    if (problem == null) {
                         val now = System.currentTimeMillis()
                         prefs(app).edit().putLong("derniere", now).apply()
-                        Status.Done(now)
-                    },
-                    onFailure = { Status.Failed(it.message ?: it.javaClass.simpleName) },
-                )
+                        _status.value = Status.Done(now)
+                    } else {
+                        setPending(app, true)
+                        _status.value = Status.Failed(problem.message ?: problem.javaClass.simpleName)
+                    }
+                }
+            } finally {
+                running.set(false)
             }
         }
+    }
+
+    /** Une playlist (ou les favoris, [Favorites.PLAYLIST_ID]) s'ouvre : elle seule est relue, tout de suite (4.7.0). */
+    suspend fun freshen(context: Context, localId: String) = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        if (!YouTubeAccount.signedIn || running.get()) return@withContext
+        val music = BuildConfig.MUSIC
+        val now = SystemClock.elapsedRealtime()
+        if (now - (freshAt[localId] ?: -FRESH_MS) < FRESH_MS) return@withContext
+        freshAt[localId] = now
+        // Hors de l'écran : quitter la page au milieu ne coupe pas la synchro en deux
+        scope.launch {
+            runCatching {
+                lock.withLock {
+                    if (music && localId == Favorites.PLAYLIST_ID) {
+                        sync(app, true, Lists.likedSongs(Favorites.get(app)))
+                        return@withLock
+                    }
+                    val prefs = prefs(app)
+                    val id = prefs.getString("liens:" + if (music) "m" else "v", null)?.let(::stringMap)?.get(localId) ?: return@withLock
+                    if (prefs.getString("base:pl:$id", null) == null) return@withLock
+                    songs(prefs, true, if (music) Playlists.get(app) else Playlists.videos(app), localId, id, music, null)
+                }
+            }
+        }.join()
     }
 
     /** Déconnexion : les bases oubliées (un autre compte repartira d'une réunion, sans rien retirer). */
     fun forget(context: Context) {
         prefs(context).edit().clear().apply()
+        freshAt.clear()
         _status.value = Status.Idle
     }
 
-    private suspend fun run(context: Context, full: Boolean) {
+    /**
+     * Toutes les listes, en même temps (4.7.0) ; un souci sur l'une n'arrête plus les autres. Renvoie le premier souci,
+     * ou null si tout est passé.
+     */
+    private suspend fun run(context: Context, full: Boolean): Throwable? = coroutineScope {
+        val jobs = ArrayList<suspend () -> Unit>()
         if (BuildConfig.MUSIC) {
-            val favorites = Favorites.get(context)
-            sync(context, full, Lists.likedSongs(favorites))
-            val library = MusicLibrary.get(context)
-            sync(context, full, Lists.albums(library))
+            jobs += { sync(context, full, Lists.likedSongs(Favorites.get(context))) }
+            jobs += { sync(context, full, Lists.albums(MusicLibrary.get(context))) }
             // Plus les artistes (4.4.4) : sur YouTube, suivre un artiste, c'est s'abonner à sa chaîne. Les artistes
             // de MikeTune devenaient des abonnements, qui arrivaient dans ceux de MikeTube (et les chaînes suivies
             // dans MikeTube pouvaient arriver comme artistes). Les artistes restent ceux de MikeTune.
-            playlists(context, full, Playlists.get(context), music = true)
+            jobs += { playlists(context, full, Playlists.get(context), music = true) }
         } else {
-            sync(context, full, Lists.subscriptions(SubscriptionStore.get(context)))
             val library = VideoLibrary.get(context)
-            sync(context, full, Lists.liked(library))
-            sync(context, full, Lists.later(library))
-            playlists(context, full, Playlists.videos(context), music = false)
+            jobs += { sync(context, full, Lists.subscriptions(SubscriptionStore.get(context))) }
+            jobs += { sync(context, full, Lists.liked(library)) }
+            jobs += { sync(context, full, Lists.later(library)) }
+            jobs += { playlists(context, full, Playlists.videos(context), music = false) }
         }
+        jobs.map { job -> async { attempt { job() } } }.awaitAll().firstNotNullOfOrNull { it }
     }
+
+    /** [block], et son erreur s'il en a une (l'annulation, elle, passe). */
+    private suspend fun attempt(block: suspend () -> Unit): Throwable? = try {
+        block()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e
+    }
+
+    /**
+     * Les envois d'une liste. YouTube refuse un élément (une vidéo supprimée…) : on passe au suivant. Le réseau
+     * manque : on n'insiste pas, [check] le signale une fois retenu ce qui est déjà parti.
+     */
+    private class Sender {
+        private var problem: Throwable? = null
+
+        suspend fun send(block: suspend () -> Unit): Boolean {
+            if (problem != null) return false
+            return when (val e = attempt(block)) {
+                null -> true
+                is IOException, is YouTubeAccount.NotSignedIn -> { problem = e; false }
+                else -> false
+            }
+        }
+
+        val failed: Boolean get() = problem != null
+
+        fun check() { problem?.let { throw it } }
+    }
+
+    /** Ce qu'une lecture du compte a donné ; [complete] : jusqu'au bout. */
+    internal class Read<T>(val items: T, val complete: Boolean)
 
     /** Une liste synchronisée : ses éléments par clé, ici et sur le compte, et comment ajouter ou retirer. */
     internal class SyncList<T>(
         val id: String,
         val local: () -> Map<String, T>,
-        val remote: suspend () -> Map<String, T>,
+        val remote: suspend () -> Read<Map<String, T>>,
         val addLocal: (List<T>) -> Unit,
         val removeLocal: (Set<String>) -> Unit,
         val addRemote: suspend (String, T) -> Unit,
@@ -152,18 +286,53 @@ private const val MAX_ERASED = 500
         val prefs = prefs(context)
         val base = prefs.getString("base:" + list.id, null)?.let(::keySet)
         if (!full && base == null) return // jamais synchronisée : la synchro complète d'abord
+        val recent = SyncRecent(prefs.getString("envois:" + list.id, null), System.currentTimeMillis())
+        var read = if (full) list.remote() else null
+        // Des éléments d'ici absents du compte : relu une fois, une réponse à trous ne doit rien retirer
+        if (read != null && base != null) {
+            val first = read.items
+            if (list.local().keys.count { it in base && it !in first } > SURE_REMOVALS) {
+                val again = list.remote()
+                read = Read(first + again.items, read.complete && again.complete)
+            }
+        }
         val local = list.local()
-        val remote = if (full) list.remote() else null
-        val plan = SyncMerge.plan(local.keys, remote?.keys, base)
-        if (plan.addLocal.isNotEmpty()) list.addLocal(plan.addLocal.mapNotNull { remote?.get(it) })
+        val remote = read?.items
+        val there = remote?.let {
+            val missing = local.keys.count { key -> base != null && key in base && key !in it }
+            recent.settle(it.keys, base, local.keys, complete = read.complete && !doubtful(prefs, list.id, missing))
+        }
+        remote?.let { recent.confirm(it.keys) }
+        val plan = SyncMerge.plan(local.keys, there, base)
+        if (plan.addLocal.isNotEmpty()) list.addLocal(remote!!.filterKeys { it in plan.addLocal }.values.toList())
         if (plan.removeLocal.isNotEmpty()) list.removeLocal(plan.removeLocal)
         val added = HashSet<String>()
         val removed = HashSet<String>()
+        val sender = Sender()
         // Le plus récent en dernier : le compte met le dernier « J'aime » en premier
-        plan.addRemote.reversed().forEach { key -> if (runCatching { list.addRemote(key, local.getValue(key)) }.isSuccess) added += key; pause() }
-        plan.removeRemote.forEach { key -> if (runCatching { list.removeRemote(key) }.isSuccess) removed += key; pause() }
-        val next = SyncMerge.nextBase(local.keys, remote?.keys, base, plan, added, removed)
-        prefs.edit().putString("base:" + list.id, JSONArray(next.toList()).toString()).apply()
+        local.keys.filter { it in plan.addRemote }.reversed().forEach { key -> if (sender.send { list.addRemote(key, local.getValue(key)); pause() }) added += key }
+        plan.removeRemote.forEach { key -> if (sender.send { list.removeRemote(key); pause() }) removed += key }
+        recent.added(added)
+        recent.removed(removed)
+        val next = SyncMerge.nextBase(local.keys, there, base, plan, added, removed)
+        prefs.edit().putString("base:" + list.id, JSONArray(next.toList()).toString()).putString("envois:" + list.id, recent.json()).apply()
+        sender.check()
+    }
+
+    /**
+     * Beaucoup de retraits d'un coup sur le compte ([missing]) : crus seulement s'ils y sont encore à une synchro
+     * suivante, [DOUBT_MS] après au moins (4.7.0). Une page coupée retirait sinon toute la fin d'une playlist.
+     */
+    private fun doubtful(prefs: SharedPreferences, id: String, missing: Int): Boolean {
+        val key = "doute:$id"
+        val since = prefs.getLong(key, 0L)
+        val now = System.currentTimeMillis()
+        if (missing <= MANY_REMOVALS) {
+            if (since != 0L) prefs.edit().remove(key).apply()
+            return false
+        }
+        if (since == 0L) prefs.edit().putLong(key, now).apply()
+        return since == 0L || now - since < DOUBT_MS
     }
 
     /** Les playlists : chacune liée à la sienne sur le compte (identifiant d'ici → identifiant YouTube). */
@@ -179,7 +348,11 @@ private const val MAX_ERASED = 500
         // sans les supprimer du compte. Jamais importées (le compte ne distingue pas musique et vidéos).
         val ignored = prefs.getString("ignorees:$prefix", null)?.let(::keySet)?.let { LinkedHashSet(it) } ?: LinkedHashSet()
         if (!full && prefs.getString("listes:$prefix", null) == null) return
-        val remote = if (full) Remote.ownPlaylists() else null
+        val sender = Sender()
+        // Une playlist créée à l'instant peut manquer dans la liste du compte : elle y est
+        val fresh = SyncRecent(prefs.getString("envois:$prefix", null), System.currentTimeMillis())
+        val listed = if (full) Remote.ownPlaylists() else null
+        val remote = listed?.plus(links.values.filter { it !in listed && fresh.isAdded(it) }.associateWith { prefs.getString("nom:$it", null).orEmpty() })
         // Garde-fou : plus de la moitié des playlists liées absentes du compte d'un coup (une page mal lue), on
         // ne touche à rien plutôt que de les supprimer ici
         if (remote != null) {
@@ -189,19 +362,42 @@ private const val MAX_ERASED = 500
         val now = HashSet(synced)
         fun nameOf(rid: String) = prefs.getString("nom:$rid", null)
         val edit = prefs.edit()
+        // Retenu au fur et à mesure (4.7.0) : coupée au milieu, la synchro recréait des playlists en double
+        fun keep() = edit.putString("liens:$prefix", JSONObject(links as Map<*, *>).toString())
+            .putString("listes:$prefix", JSONArray(now.toList()).toString())
+            .putString("effacees:$prefix", JSONArray(erased.toList().takeLast(MAX_ERASED)).toString())
+            .putString("ignorees:$prefix", JSONArray(ignored.toList().takeLast(MAX_ERASED)).toString())
+            .putString("envois:$prefix", fresh.json())
+            .apply()
         // Les playlists liées, lues quelques-unes à la fois (4.5.1) : une par une, la synchro était longue
         val pages = coroutineScope {
             val gate = Semaphore(READS)
-            links.filter { (local, rid) -> remote != null && rid in remote && store.get(local) != null }.values.distinct()
-                .map { rid -> async { rid to gate.withPermit { runCatching { Remote.playlistPage(rid, music) }.getOrNull() } } }.awaitAll().toMap()
+            // Celles à importer aussi (4.7.0)
+            val linked = links.filter { (local, rid) -> remote != null && rid in remote && store.get(local) != null }.values
+            val new = remote?.keys.orEmpty().filter { it !in links.values && it !in erased && it !in synced && it !in ignored }
+            (linked + new).distinct()
+                .map { rid ->
+                    async {
+                        rid to gate.withPermit {
+                            var page: Remote.Page? = null
+                            sender.send { page = Remote.playlistPage(rid, music) }
+                            page
+                        }
+                    }
+                }.awaitAll().toMap()
         }
 
         // Les playlists d'ici
         for (playlist in store.items.value) {
             var rid = links[playlist.id]
             if (rid != null && remote != null && rid !in remote) {
-                // Supprimée sur le compte : supprimée ici aussi (si elle avait déjà été synchronisée)
+                // Supprimée sur le compte : supprimée ici aussi (si elle avait déjà été synchronisée). Vérifié d'abord
+                // (4.7.0) : si ses morceaux se lisent encore, c'est la liste du compte qui était incomplète
                 if (rid in synced) {
+                    val gone = rid
+                    var alive = false
+                    sender.send { alive = Remote.playlistPage(gone, music).items.isNotEmpty() }
+                    if (alive || sender.failed) continue
                     store.delete(playlist.id)
                     links.remove(playlist.id)
                     now -= rid
@@ -212,12 +408,20 @@ private const val MAX_ERASED = 500
             if (rid == null) {
                 // Pas encore sur le compte : la même (par le nom) si elle y est et n'est liée à rien, sinon créée
                 val twin = remote?.entries?.firstOrNull { (id, name) -> name.equals(playlist.name, ignoreCase = true) && id !in links.values }?.key
-                rid = twin ?: runCatching { Remote.createPlaylist(playlist.name, videoIds(playlist.items)) }.getOrNull() ?: continue
+                val ids = videoIds(playlist.items)
+                var created: String? = null
+                if (twin == null) sender.send { created = Remote.createPlaylist(playlist.name, ids.take(CHUNK)) }
+                rid = twin ?: created ?: continue
                 links[playlist.id] = rid
                 if (twin == null) {
-                    val sent = JSONArray(videoIds(playlist.items)).toString()
+                    val target = rid
+                    val there = ids.take(CHUNK) + ids.drop(CHUNK).chunked(CHUNK).flatMap { Remote.appendAll(target, it, sender).keys }
+                    val sent = JSONArray(there).toString()
+                    SyncRecent(null, System.currentTimeMillis()).let { it.added(there); edit.putString("envois:$rid", it.json()) }
+                    fresh.added(listOf(rid))
                     edit.putString("base:pl:$rid", sent).putString("ordre:$rid", sent).putString("nom:$rid", playlist.name)
                     now += rid
+                    keep()
                     continue
                 }
             }
@@ -230,13 +434,14 @@ private const val MAX_ERASED = 500
                 store.rename(playlist.id, remoteName)
                 name = remoteName
             } else if (baseName != null && name != baseName) {
-                runCatching { Remote.renamePlaylist(id, name) }
+                if (!sender.send { Remote.renamePlaylist(id, name) }) name = baseName // (réessayé la prochaine fois)
             }
             edit.putString("nom:$id", name)
-            // Les morceaux
-            edit.apply()
-            songs(prefs, full, store, playlist.id, id, music, pages[id])
             now += id
+            keep()
+            // Les morceaux (illisibles cette fois : la prochaine)
+            if (full && remote != null && id in pages && pages[id] == null) continue
+            sender.send { songs(prefs, full, store, playlist.id, id, music, pages[id]) }
         }
 
         // Les playlists du compte qui ne sont liées à rien ici
@@ -245,7 +450,8 @@ private const val MAX_ERASED = 500
             // Dans MikeTune, une playlist de vidéos (importée avant 4.4.3) est seulement retirée d'ici : elle reste
             // sur le compte (et dans MikeTube)
             if (music) {
-                val items = runCatching { Remote.playlistItems(rid, music = true) }.getOrNull() ?: return@forEach
+                var items: List<VideoItem> = emptyList()
+                if (!sender.send { items = Remote.playlistItems(rid, music = true) }) return@forEach
                 if (items.isNotEmpty() && !musical(items)) {
                     links.remove(localId)
                     now -= rid
@@ -255,40 +461,42 @@ private const val MAX_ERASED = 500
                 }
             }
             // Supprimée ici : supprimée sur le compte
-            if (runCatching { Remote.deletePlaylist(rid) }.isSuccess) {
+            if (sender.send { Remote.deletePlaylist(rid) }) {
                 links.remove(localId)
                 now -= rid
                 erased += rid
                 edit.remove("base:pl:$rid").remove("ordre:$rid").remove("nom:$rid")
             }
         }
+        val imported = ArrayList<Triple<String, String, List<VideoItem>>>()
         remote?.forEach { (rid, name) ->
             if (rid in links.values) return@forEach
             if (rid in erased) {
                 // Supprimée d'ici mais toujours sur le compte : on la supprime encore, sans la réimporter
-                runCatching { Remote.deletePlaylist(rid) }
+                sender.send { Remote.deletePlaylist(rid) }
                 return@forEach
             }
             if (rid in synced) return@forEach // déjà vue, puis supprimée ici : déjà retirée plus haut
             if (rid in ignored) return@forEach
-            val items = runCatching { Remote.playlistItems(rid, music) }.getOrNull() ?: return@forEach
+            val items = pages[rid]?.items ?: return@forEach
             if (music && !musical(items)) {
                 // Des vidéos, ou vide (elle sera regardée à nouveau à la prochaine synchro) : pas dans MikeTune
                 if (items.isNotEmpty()) ignored += rid
                 return@forEach
             }
-            val created = store.create(name)
-            store.setItems(created.id, items)
+            imported += Triple(rid, name, items)
+        }
+        // Toutes en une écriture : une par une, tout le fichier des playlists était réécrit deux fois par playlist
+        store.createAll(imported.map { (_, name, items) -> name to items }).zip(imported).forEach { (created, from) ->
+            val (rid, name, items) = from
             links[created.id] = rid
             val read = JSONArray(items.mapNotNull { videoIdOf(it.url) }).toString()
             edit.putString("base:pl:$rid", read).putString("ordre:$rid", read).putString("nom:$rid", name)
             now += rid
         }
-        edit.putString("liens:$prefix", JSONObject(links as Map<*, *>).toString())
-            .putString("listes:$prefix", JSONArray(now.toList()).toString())
-            .putString("effacees:$prefix", JSONArray(erased.toList().takeLast(MAX_ERASED)).toString())
-            .putString("ignorees:$prefix", JSONArray(ignored.toList().takeLast(MAX_ERASED)).toString())
-            .apply()
+        listed?.let { fresh.confirm(it.keys) }
+        keep()
+        sender.check()
     }
 
     /**
@@ -301,42 +509,66 @@ private const val MAX_ERASED = 500
         if (!full && base == null) return // jamais synchronisée : la synchro complète d'abord
         val kept = prefs.getString("ordre:$id", null)?.let { keySet(it).toList() }
         fun ids() = store.get(localId)?.items.orEmpty().mapNotNull { youTubeId(it.url) }.distinct()
+        val before = ids()
+        val read = full || kept == null || SyncOrder.changed(before, kept) || before.any { it !in base!! }
+        var page = if (read) already ?: Remote.playlistPage(id, music) else null
+        if (page != null && base != null) {
+            val first = page
+            // Des morceaux d'ici absents du compte : relu une fois, une réponse à trous ne doit rien retirer
+            if (before.count { it in base && it !in first.keys } > SURE_REMOVALS) page = first + Remote.playlistPage(id, music)
+        }
         val local = ids()
-        val read = full || kept == null || SyncOrder.changed(local, kept) || local.any { it !in base!! }
-        val page = if (read) already ?: Remote.playlistPage(id, music) else null
-        val remote = page?.items?.associateBy { videoIdOf(it.url)!! }
-        val plan = SyncMerge.plan(local.toSet(), remote?.keys, base).let {
+        val now = System.currentTimeMillis()
+        val recent = SyncRecent(prefs.getString("envois:$id", null), now)
+        val hidden = page?.places?.keys.orEmpty()
+        val present = page?.let {
+            val missing = local.count { key -> base != null && key in base && key !in it.keys && key !in hidden }
+            recent.settle(it.keys, base, local.toSet(), hidden, it.complete && !doubtful(prefs, "pl:$id", missing))
+        }
+        // Ce que le compte montre, sans les retraits qui viennent de partir
+        val remote = page?.items?.associateBy { videoIdOf(it.url)!! }?.filterKeys { it in present!! }
+        page?.let { recent.confirm(it.keys) }
+        val plan = SyncMerge.plan(local.toSet(), present, base).let {
             // La première fois depuis 4.5.1 : les suggestions prises avant pour des morceaux s'en vont, même si elles
             // font plus de la moitié d'une petite playlist
-            if (kept == null && music && !remote.isNullOrEmpty()) SyncMerge.release(it, local.toSet() - remote.keys) else it
+            if (kept == null && music && !remote.isNullOrEmpty()) SyncMerge.release(it, local.toSet() - present!!) else it
         }
 
         // Le plus récent en dernier, comme ajoutés un par un
         val sent = LinkedHashSet<String>()
         val places = HashMap(page?.places.orEmpty())
-        for (key in local.reversed()) {
-            if (key !in plan.addRemote) continue
-            runCatching { Remote.append(id, key) }.onSuccess { place -> sent += key; place?.let { places[key] = it } }
-            pause()
+        val sender = Sender()
+        local.reversed().filter { it in plan.addRemote }.chunked(CHUNK).forEach { keys ->
+            Remote.appendAll(id, keys, sender).forEach { (key, place) -> sent += key; place?.let { places[key] = it } }
         }
         val removed = HashSet<String>()
-        plan.removeRemote.forEach { key -> if (runCatching { Remote.removeFromPlaylist(id, key) }.isSuccess) removed += key; pause() }
+        plan.removeRemote.chunked(CHUNK).forEach { removed += Remote.removeAll(id, it, sender) }
+        recent.added(sent)
+        recent.removed(removed)
 
         val edit = prefs.edit()
         if (remote != null) {
             val here = local.filter { it !in plan.removeLocal }
             val hereSet = here.toHashSet()
-            val there = remote.keys.filter { it !in removed }
+            // L'ordre qu'on vient d'envoyer, tant que le compte peut encore montrer l'ancien
+            val shown = remote.keys.filter { it !in removed }
+            val justMoved = kept != null && now - prefs.getLong("ordonnee:$id", 0L) in 0 until SyncRecent.TTL_MS
+            val there = if (justMoved) shown.toHashSet().let { k -> SyncOrder.merge(kept!!.filter(k::contains), shown) } else shown
             // Sans ce qui reste à retirer du compte
             val wanted = SyncOrder.target(here, there.filter { it in hereSet || it in plan.addLocal }, kept, plan.addLocal)
             if (wanted != local) store.arrange(localId, local, wanted, plan.addLocal.mapNotNull { remote[it] }, plan.removeLocal) { youTubeId(it.url) }
-            val now = there + sent
-            val onAccount = now.toHashSet()
-            val order = Remote.reorder(id, now, SyncOrder.merge(wanted.filter { it in onAccount }, now), places)
-            edit.putString("ordre:$id", JSONArray(order).toString())
+            val current = there + sent.filter { it !in remote }
+            val onAccount = current.toHashSet()
+            val order = Remote.reorder(id, current, SyncOrder.merge(wanted.filter { it in onAccount }, current), places)
+            if (order != current) edit.putLong("ordonnee:$id", now)
+            // Ce que le compte ne montre pas encore garde sa place dans l'ordre retenu
+            val unseen = present!!.filterTo(HashSet()) { it !in onAccount }
+            val whole = if (unseen.isEmpty() || kept == null) order else SyncOrder.merge(order, kept.filter { it in onAccount || it in unseen })
+            edit.putString("ordre:$id", JSONArray(whole).toString())
         }
-        val next = SyncMerge.nextBase(local.toSet(), remote?.keys, base, plan, sent, removed)
-        edit.putString("base:pl:$id", JSONArray(next.toList()).toString()).apply()
+        val next = SyncMerge.nextBase(local.toSet(), present, base, plan, sent, removed)
+        edit.putString("base:pl:$id", JSONArray(next.toList()).toString()).putString("envois:$id", recent.json()).apply()
+        sender.check()
     }
 
     private fun videoIds(items: List<VideoItem>) = items.mapNotNull { youTubeId(it.url) }
@@ -356,6 +588,8 @@ private const val MAX_ERASED = 500
 
     private suspend fun pause() = delay(150)
 
+    private fun <T> Read<List<T>>.keyed(key: (T) -> String): Read<Map<String, T>> = Read(items.associateBy(key), complete)
+
     private fun keySet(json: String): Set<String> = runCatching {
         val a = JSONArray(json)
         (0 until a.length()).mapTo(LinkedHashSet()) { a.getString(it) }
@@ -371,7 +605,7 @@ private const val MAX_ERASED = 500
         fun subscriptions(store: SubscriptionStore) = SyncList(
             id = "abonnements",
             local = { store.items.value.associateBy { it.channelId } },
-            remote = { Remote.subscriptions().associateBy { it.channelId } },
+            remote = { Remote.subscriptions().keyed { it.channelId } },
             addLocal = { store.addAll(it) },
             removeLocal = { keys -> keys.forEach(store::remove) },
             addRemote = { key, _ -> Remote.subscribe(key, true) },
@@ -381,7 +615,7 @@ private const val MAX_ERASED = 500
         fun liked(library: VideoLibrary) = SyncList(
             id = "jaime",
             local = { library.liked.value.filter { videoIdOf(it.url) != null }.associateBy { videoIdOf(it.url)!! } },
-            remote = { Remote.playlistItems("LL", music = false).associateBy { videoIdOf(it.url)!! } },
+            remote = { Remote.liked("LL", music = false) },
             addLocal = { library.addLiked(it) },
             removeLocal = { keys -> library.liked.value.filter { videoIdOf(it.url) in keys }.forEach { library.removeLiked(it.url) } },
             addRemote = { key, _ -> Remote.like(key, true, music = false) },
@@ -391,7 +625,7 @@ private const val MAX_ERASED = 500
         fun later(library: VideoLibrary) = SyncList(
             id = "plus_tard",
             local = { library.later.value.filter { videoIdOf(it.url) != null }.associateBy { videoIdOf(it.url)!! } },
-            remote = { Remote.playlistItems("WL", music = false).associateBy { videoIdOf(it.url)!! } },
+            remote = { Remote.liked("WL", music = false) },
             addLocal = { library.addLater(it) },
             removeLocal = { keys -> library.later.value.filter { videoIdOf(it.url) in keys }.forEach { library.removeLater(it.url) } },
             addRemote = { key, _ -> Remote.addToPlaylist("WL", listOf(key)) },
@@ -401,9 +635,9 @@ private const val MAX_ERASED = 500
         fun likedSongs(favorites: Favorites) = SyncList(
             id = "favoris",
             local = { favorites.items.value.filter { youTubeId(it.url) != null }.associateBy { youTubeId(it.url)!! } },
-            remote = { Remote.playlistItems("LM", music = true).associateBy { videoIdOf(it.url)!! } },
+            remote = { Remote.liked("LM", music = true) },
             addLocal = { favorites.addAll(it, atTop = true) }, // 4.4.9 : en tête, comme un cœur mis ici (« J'aime » : le plus récent d'abord)
-            removeLocal = { keys -> favorites.items.value.filter { youTubeId(it.url) in keys }.forEach { favorites.toggle(it) } },
+            removeLocal = { keys -> favorites.removeAll { youTubeId(it.url) in keys } },
             addRemote = { key, _ -> Remote.like(key, true, music = true) },
             removeRemote = { key -> Remote.like(key, false, music = true) },
         )
@@ -412,7 +646,7 @@ private const val MAX_ERASED = 500
         fun albums(library: MusicLibrary) = SyncList(
             id = "albums",
             local = { library.albums.value.filter { it.albumId?.startsWith("MPREb_") == true }.associateBy { it.albumId!! } },
-            remote = { Remote.savedAlbums().associateBy { it.albumId!! } },
+            remote = { Remote.savedAlbums().keyed { it.albumId!! } },
             addLocal = { library.addAll(it, emptyList()) },
             removeLocal = { keys -> library.remove(library.albums.value.filter { it.albumId in keys }.mapTo(HashSet()) { library.albumKey(it) }) },
             addRemote = { _, album -> Remote.saveAlbum(album, true) },
@@ -425,9 +659,18 @@ private const val MAX_ERASED = 500
         /** Une vidéo quelconque, pour demander la fenêtre « Enregistrer dans… » (la liste des playlists du compte). */
         private const val ANY_VIDEO = "jNQXAC9IVRw"
 
-        suspend fun subscriptions(): List<Subscription> = pages(music = false, first = JSONObject().put("browseId", "FEchannels")) { AccountParser.channels(it) }.distinctBy { it.channelId }
+        suspend fun subscriptions(): Read<List<Subscription>> = pages(music = false, first = JSONObject().put("browseId", "FEchannels")) { AccountParser.channels(it) }
 
-        class Page(val items: List<VideoItem>, val places: Map<String, String>)
+        class Page(val items: List<VideoItem>, val places: Map<String, String>, val complete: Boolean) {
+            val keys: Set<String> = items.mapNotNullTo(LinkedHashSet()) { videoIdOf(it.url) }
+
+            /** Deux lectures de la même playlist : ce que l'une des deux a vu y est. */
+            operator fun plus(other: Page) = Page((items + other.items).distinctBy { it.url }, other.places + places, complete && other.complete)
+        }
+
+        /** Une liste de vidéos, par identifiant. */
+        suspend fun liked(id: String, music: Boolean): Read<Map<String, VideoItem>> =
+            playlistPage(id, music).let { page -> Read(page.items.associateBy { videoIdOf(it.url)!! }, page.complete) }
 
         suspend fun playlistItems(id: String, music: Boolean): List<VideoItem> = playlistPage(id, music).items
 
@@ -435,20 +678,20 @@ private const val MAX_ERASED = 500
         suspend fun playlistPage(id: String, music: Boolean): Page {
             val places = HashMap<String, String>()
             val list: (JSONObject) -> JSONObject = if (music) AccountParser::shelf else { it -> it }
-            val items = pages(music, JSONObject().put("browseId", "VL$id"), list) { root ->
+            val read = pages(music, JSONObject().put("browseId", "VL$id"), list) { root ->
                 AccountParser.places(root).forEach { (video, place) -> places.putIfAbsent(video, place) }
                 if (music) AccountParser.find(root, "musicResponsiveListItemRenderer").mapNotNull { YTMusicParser.song(it) }
                 // Sans place dans la playlist alors que d'autres en ont une : une suggestion
                 else AccountParser.videos(root).filter { places.isEmpty() || videoIdOf(it.url) in places }
-            }.filter { videoIdOf(it.url) != null }.distinctBy { it.url }
-            return Page(items, places)
+            }
+            return Page(read.items.filter { videoIdOf(it.url) != null }.distinctBy { it.url }, places, read.complete)
         }
 
-        suspend fun savedAlbums(): List<MusicCollection> =
+        suspend fun savedAlbums(): Read<List<MusicCollection>> =
             pages(music = true, JSONObject().put("browseId", "FEmusic_liked_albums")) { root ->
                 AccountParser.find(root, "musicTwoRowItemRenderer").mapNotNull { MusicAccountParser.album(it) } +
                     AccountParser.find(root, "musicResponsiveListItemRenderer").mapNotNull { YTMusicParser.album(it) }
-            }.filter { it.albumId != null }.distinctBy { it.albumId }
+            }.let { read -> Read(read.items.filter { it.albumId != null }, read.complete) }
 
         suspend fun ownPlaylists(): Map<String, String> =
             AccountParser.ownPlaylists(YouTubeAccount.call("playlist/get_add_to_playlist", JSONObject().put("videoIds", JSONArray().put(ANY_VIDEO))))
@@ -472,11 +715,9 @@ private const val MAX_ERASED = 500
         suspend fun createPlaylist(name: String, videoIds: List<String>): String {
             val root = YouTubeAccount.call(
                 "playlist/create",
-                JSONObject().put("title", name).put("privacyStatus", "PRIVATE").put("videoIds", JSONArray(videoIds.take(CHUNK))),
+                JSONObject().put("title", name).put("privacyStatus", "PRIVATE").put("videoIds", JSONArray(videoIds)),
             )
-            val id = AccountParser.createdPlaylist(root) ?: error("playlist non créée")
-            videoIds.drop(CHUNK).chunked(CHUNK).forEach { addToPlaylist(id, it); pause() }
-            return id
+            return AccountParser.createdPlaylist(root) ?: error("playlist non créée")
         }
 
         suspend fun deletePlaylist(id: String) {
@@ -495,6 +736,36 @@ private const val MAX_ERASED = 500
         suspend fun append(id: String, videoId: String): String? =
             AccountParser.find(edit(id, JSONObject().put("action", "ACTION_ADD_VIDEO").put("addedVideoId", videoId)), "playlistEditVideoAddedResultData")
                 .firstOrNull()?.optString("setVideoId")?.ifEmpty { null }
+
+        /**
+         * Ajoute [keys] à la fin, en un seul envoi (4.7.0 ; un par un avant), et donne la place de ceux qui y sont. Si
+         * YouTube refuse le lot (une vidéo supprimée dedans), un par un.
+         */
+        suspend fun appendAll(id: String, keys: List<String>, sender: Sender): Map<String, String?> {
+            val out = LinkedHashMap<String, String?>()
+            if (keys.size > 1) {
+                val done = sender.send {
+                    val root = edit(id, *keys.map { JSONObject().put("action", "ACTION_ADD_VIDEO").put("addedVideoId", it) }.toTypedArray())
+                    val places = AccountParser.addedPlaces(root)
+                    keys.forEach { out[it] = places[it] }
+                }
+                pause()
+                if (done || sender.failed) return out
+            }
+            keys.forEach { key -> sender.send { out[key] = append(id, key) }; pause() }
+            return out
+        }
+
+        /** Retire [keys] en un seul envoi (un par un si YouTube refuse le lot) ; renvoie ceux qui sont partis. */
+        suspend fun removeAll(id: String, keys: List<String>, sender: Sender): Set<String> {
+            if (keys.size > 1) {
+                val done = sender.send { edit(id, *keys.map { JSONObject().put("action", "ACTION_REMOVE_VIDEO_BY_VIDEO_ID").put("removedVideoId", it) }.toTypedArray()) }
+                pause()
+                if (done) return keys.toSet()
+                if (sender.failed) return emptySet()
+            }
+            return keys.filterTo(HashSet()) { key -> sender.send { removeFromPlaylist(id, key) }.also { pause() } }
+        }
 
         /** Met la playlist ([now]) dans l'ordre [wanted] ; renvoie l'ordre qu'elle a à la fin. */
         suspend fun reorder(id: String, now: List<String>, wanted: List<String>, places: Map<String, String>): List<String> {
@@ -521,7 +792,7 @@ private const val MAX_ERASED = 500
         }
 
         /** Une page et ses suites (au plus [MAX_PAGES]). */
-        private suspend fun <T> pages(music: Boolean, first: JSONObject, list: (JSONObject) -> JSONObject = { it }, read: (JSONObject) -> List<T>): List<T> {
+        private suspend fun <T> pages(music: Boolean, first: JSONObject, list: (JSONObject) -> JSONObject = { it }, read: (JSONObject) -> List<T>): Read<List<T>> {
             val out = ArrayList<T>()
             var root = YouTubeAccount.call("browse", first, music)
             repeat(MAX_PAGES) {
@@ -529,8 +800,7 @@ private const val MAX_ERASED = 500
                 val found = read(part)
                 out += found
                 // Une suite sans rien de nouveau (les suggestions sous une playlist) : la fin
-                val token = AccountParser.continuation(part)?.takeIf { found.isNotEmpty() } ?: return out
-                pause()
+                val token = AccountParser.continuation(part)?.takeIf { found.isNotEmpty() } ?: return Read(out, true)
                 root = YouTubeAccount.call(
                     "browse",
                     JSONObject().put("continuation", token),
@@ -538,7 +808,7 @@ private const val MAX_ERASED = 500
                     query = if (music) "&ctoken=$token&continuation=$token&type=next" else "",
                 )
             }
-            return out
+            return Read(out, false)
         }
     }
 }

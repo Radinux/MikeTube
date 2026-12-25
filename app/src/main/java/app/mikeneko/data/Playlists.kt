@@ -28,6 +28,7 @@ fun List<Playlist>.pinnedFirst(): List<Playlist> = if (none { it.pinned }) this 
 /**
  * Les playlists perso, gardées sur le téléphone (comme les favoris). Deux carnets séparés : celles
  * de la musique ([get]) et celles des vidéos ([videos], dans la Bibliothèque).
+ * Un changement à la fois (4.7.0) : la synchro et l'écran écrivent en même temps, et l'un effaçait l'autre.
  */
 class Playlists private constructor(context: Context, file: String) {
     private val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
@@ -45,11 +46,18 @@ class Playlists private constructor(context: Context, file: String) {
         return playlist
     }
 
+    /** Plusieurs nouvelles playlists d'un coup, la dernière en premier (4.7.0) : une seule écriture. */
+    fun createAll(lists: List<Pair<String, List<VideoItem>>>): List<Playlist> {
+        val created = lists.map { (name, items) -> Playlist(UUID.randomUUID().toString(), name.trim(), items) }
+        if (created.isNotEmpty()) update { created.reversed() + it }
+        return created
+    }
+
     /**
      * Import : une playlist du même nom reçoit les morceaux qui lui manquent, sinon elle est créée.
      * Renvoie true si quelque chose a changé.
      */
-    fun merge(name: String, items: List<VideoItem>): Boolean {
+    @Synchronized fun merge(name: String, items: List<VideoItem>): Boolean {
         val existing = _items.value.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
         if (existing == null) {
             val playlist = Playlist(UUID.randomUUID().toString(), name.trim(), items.distinctBy { it.url })
@@ -78,7 +86,7 @@ class Playlists private constructor(context: Context, file: String) {
     }
 
     /** Ajoute en tête (2.11.2 : le dernier ajouté en premier). Renvoie false si le morceau y était déjà. */
-    fun add(id: String, item: VideoItem): Boolean {
+    @Synchronized fun add(id: String, item: VideoItem): Boolean {
         val playlist = get(id) ?: return false
         if (playlist.items.any { sameTrack(it.url, item.url) }) return false
         change(id) { it.copy(items = listOf(item) + it.items) }
@@ -132,7 +140,7 @@ class Playlists private constructor(context: Context, file: String) {
     private fun change(id: String, block: (Playlist) -> Playlist) =
         update { list -> list.map { if (it.id == id) block(it) else it } }
 
-    private fun update(track: Boolean = true, block: (List<Playlist>) -> List<Playlist>) {
+    @Synchronized private fun update(track: Boolean = true, block: (List<Playlist>) -> List<Playlist>) {
         val before = _items.value
         val after = block(before)
         _items.value = after

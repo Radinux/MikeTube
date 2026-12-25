@@ -34,7 +34,7 @@ class VideoLibrary private constructor(context: Context) {
     fun addLiked(list: List<VideoItem>) = addMissing(_liked, "jaime", list)
     fun addShorts(list: List<VideoItem>) = addMissing(_shorts, "shorts", list.map { it.copy(isShort = true) })
 
-    private fun addMissing(flow: MutableStateFlow<List<VideoItem>>, key: String, list: List<VideoItem>): Int {
+    @Synchronized private fun addMissing(flow: MutableStateFlow<List<VideoItem>>, key: String, list: List<VideoItem>): Int {
         // Une passe (4.1.0) : avant, chaque vidéo reçue était comparée à toute la liste
         val known = flow.value.mapTo(HashSet()) { trackKey(it.url) }
         val fresh = list.filter { known.add(trackKey(it.url)) }
@@ -50,7 +50,7 @@ class VideoLibrary private constructor(context: Context) {
     fun removeLiked(url: String) = remove(_liked, "jaime", url)
     fun removeShort(url: String) = remove(_shorts, "shorts", url)
 
-    private fun toggle(flow: MutableStateFlow<List<VideoItem>>, key: String, video: VideoItem): Boolean {
+    @Synchronized private fun toggle(flow: MutableStateFlow<List<VideoItem>>, key: String, video: VideoItem): Boolean {
         val there = flow.value.any { sameTrack(it.url, video.url) }
         flow.value = if (there) flow.value.filterNot { sameTrack(it.url, video.url) } else listOf(video) + flow.value
         save(key, flow.value)
@@ -58,7 +58,7 @@ class VideoLibrary private constructor(context: Context) {
         return !there
     }
 
-    private fun remove(flow: MutableStateFlow<List<VideoItem>>, key: String, url: String) {
+    @Synchronized private fun remove(flow: MutableStateFlow<List<VideoItem>>, key: String, url: String) {
         flow.value = flow.value.filterNot { sameTrack(it.url, url) }
         save(key, flow.value)
         Deletions.gone(markKey(key, url))
@@ -71,7 +71,7 @@ class VideoLibrary private constructor(context: Context) {
     fun shortKey(url: String) = markKey("shorts", url)
 
     /** La synchro : ce qui a été retiré sur un autre appareil est retiré ici aussi. */
-    fun dropGone() {
+    @Synchronized fun dropGone() {
         for ((flow, list) in listOf(_later to "plus_tard", _liked to "jaime", _shorts to "shorts")) {
             val kept = flow.value.filterNot { Deletions.isGone(markKey(list, it.url)) }
             if (kept.size != flow.value.size) {

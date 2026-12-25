@@ -22,7 +22,7 @@ class MusicLibrary private constructor(context: Context) {
     fun hasArtist(artist: ChannelItem) = _artists.value.any { sameArtist(it, artist) }
 
     /** Sauvegarde (en premier) ou retire. Renvoie true si l'album est maintenant dans la bibliothèque. */
-    fun toggleAlbum(album: MusicCollection): Boolean {
+    @Synchronized fun toggleAlbum(album: MusicCollection): Boolean {
         val added = !hasAlbum(album.url)
         _albums.value = if (added) listOf(album) + _albums.value else _albums.value.filterNot { it.url == album.url }
         save()
@@ -30,7 +30,7 @@ class MusicLibrary private constructor(context: Context) {
         return added
     }
 
-    fun toggleArtist(artist: ChannelItem): Boolean {
+    @Synchronized fun toggleArtist(artist: ChannelItem): Boolean {
         val added = !hasArtist(artist)
         _artists.value = if (added) listOf(artist) + _artists.value else _artists.value.filterNot { sameArtist(it, artist) }
         save()
@@ -39,14 +39,14 @@ class MusicLibrary private constructor(context: Context) {
     }
 
     /** La photo d'un artiste gardé, mise à jour (4.4.5 : la photo de sa chaîne, plus la pochette de YouTube Music). */
-    fun updateAvatar(channelId: String, avatar: String) {
+    @Synchronized fun updateAvatar(channelId: String, avatar: String) {
         if (_artists.value.none { it.channelId == channelId && it.avatar != avatar }) return
         _artists.value = _artists.value.map { if (it.channelId == channelId) it.copy(avatar = avatar) else it }
         save()
     }
 
     /** Retire d'un coup les albums et artistes de clés [keys] ([albumKey], [artistKey] ; sélection, 3.1.1). */
-    fun remove(keys: Set<String>) {
+    @Synchronized fun remove(keys: Set<String>) {
         val albums = _albums.value.filterNot { albumKey(it) in keys }
         val artists = _artists.value.filterNot { artistKey(it) in keys }
         val gone = (_albums.value - albums.toSet()).map(::albumKey) + (_artists.value - artists.toSet()).map(::artistKey)
@@ -58,7 +58,7 @@ class MusicLibrary private constructor(context: Context) {
     }
 
     /** Import : ajoute à la fin ce qui manque. Renvoie le nombre ajouté. */
-    fun addAll(albums: List<MusicCollection>, artists: List<ChannelItem>): Int {
+    @Synchronized fun addAll(albums: List<MusicCollection>, artists: List<ChannelItem>): Int {
         val newAlbums = albums.filter { a -> !hasAlbum(a.url) }.distinctBy { it.url }
         val newArtists = artists.filter { a -> !hasArtist(a) }.distinctBy { it.url + it.name }
         _albums.value = _albums.value + newAlbums
@@ -73,7 +73,7 @@ class MusicLibrary private constructor(context: Context) {
     fun artistKey(artist: ChannelItem) = "ar:" + artist.url.ifBlank { artist.name.lowercase() }
 
     /** La synchro : ce qui a été retiré sur un autre appareil est retiré ici aussi. */
-    fun dropGone() {
+    @Synchronized fun dropGone() {
         val albums = _albums.value.filterNot { Deletions.isGone(albumKey(it)) }
         val artists = _artists.value.filterNot { Deletions.isGone(artistKey(it)) }
         if (albums.size == _albums.value.size && artists.size == _artists.value.size) return

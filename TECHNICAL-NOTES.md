@@ -1770,6 +1770,19 @@ page never wipes a library). A failed removal stays in the base and is tried aga
   again. A push reads the playlist first, only if something was added or moved here. A playlist just created reads
   empty for a few seconds. Checked on a real account with a throwaway playlist (ignored tests `on_account`).
 - Signing out forgets every base: another account starts again with a union.
+- Since MikeTune 4.7.0 / MikeTube 4.4.0 (replaces the timings above):
+  - `foreground` (MainActivity `onStart`/`onStop`): full sync on return if the last is older than 30 s, then every 5 min.
+    `freshen(localId)`: the opened playlist only, 20 s apart. Push 2 s after a change.
+  - `attente` (prefs) is set at the change itself and cleared before a push; `flush` returns false on a network problem and
+    `update/SyncWorker` (WorkManager, network constraint) tries again. Sends run in the object's own scope: a cancelled
+    caller never cuts one in half.
+  - `Sender`: a refusal skips the item, an `IOException` (also 429 and 5xx) stops the list, whose base is saved
+    before the error goes up. Only reads are retried in `YouTubeAccount.call`: an edit may have gone through.
+  - `SyncRecent` (`envois:<list>`, 2 min): keys just sent. `settle` turns a read into what the account really has:
+    minus fresh removals, plus fresh additions, rows without a title (unavailable songs), and everything known when the
+    list wasn't read to the end. A read that shows the change drops its mark. `ordonnee:<id>`: same idea for the order.
+  - `doute:<list>`: more than 10 removals count only if a sync at least 60 s later still sees them.
+  - A linked playlist missing from the account's list is deleted here only if its page is empty or refused.
 
 **Recommendations** (`AccountHome`): signed in, MikeTube's « For you » is the account's `FEwhat_to_watch` (3
 pages, without what was watched, « Not interested » or tired videos; the local feed when it gives fewer than 8),

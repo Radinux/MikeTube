@@ -11,7 +11,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,7 +116,31 @@ object YouTubeAccount {
      * Un appel InnerTube signé avec le compte. [music] : YouTube Music (`WEB_REMIX`), sinon YouTube (`WEB`).
      * [query] : des paramètres de plus dans l'adresse (les suites des pages de YouTube Music).
      */
-    internal suspend fun call(endpoint: String, body: JSONObject, music: Boolean = false, query: String = ""): JSONObject = withContext(Dispatchers.IO) {
+    internal suspend fun call(endpoint: String, body: JSONObject, music: Boolean = false, query: String = ""): JSONObject {
+        // Une lecture ratée (réseau qui saute, YouTube occupé) est refaite, deux fois au plus (4.7.0). Pas une
+        // modification : elle a pu passer quand même.
+        val read = endpoint == "browse" || endpoint == "playlist/get_add_to_playlist"
+        var tries = 0
+        while (true) {
+            try {
+                return once(endpoint, body, music, query)
+            } catch (e: Refused) {
+                // Un seul refus ne déconnecte plus (4.7.0) : les cookies ont pu changer entre-temps
+                if (tries++ >= 1) {
+                    expired()
+                    throw NotSignedIn()
+                }
+            } catch (e: IOException) {
+                if (!read || tries++ >= 2) throw e
+            }
+            delay(600L * tries)
+        }
+    }
+
+    /** 401 : YouTube ne reconnaît pas le compte. */
+    private class Refused : IllegalStateException()
+
+    private suspend fun once(endpoint: String, body: JSONObject, music: Boolean, query: String): JSONObject = withContext(Dispatchers.IO) {
         val jar = cookies
         val sapisid = sapisid(jar) ?: throw NotSignedIn()
         val origin = if (music) "https://music.youtube.com" else "https://www.youtube.com"
@@ -139,17 +165,15 @@ object YouTubeAccount {
             .build()
         NewPipeDownloader.client.newCall(request).execute().use { response ->
             refresh(response.headers("Set-Cookie"))
-            if (response.code == 401) {
-                expired()
-                throw NotSignedIn()
-            }
+            if (response.code == 401) throw Refused()
+            if (response.code == 429 || response.code >= 500) throw IOException("YouTube : ${response.code}")
             check(response.isSuccessful) { "YouTube : ${response.code}" }
             JSONObject(response.body!!.string())
         }
     }
 
     /** Les cookies renouvelés par YouTube remplacent les anciens (comme un navigateur). */
-    private fun refresh(setCookies: List<String>) {
+    @Synchronized private fun refresh(setCookies: List<String>) {
         if (setCookies.isEmpty() || cookies.isEmpty()) return
         val next = HashMap(cookies)
         var changed = false
@@ -321,6 +345,13 @@ internal object AccountParser {
         is JSONArray -> (0 until node.length()).firstNotNullOfOrNull { placeIn(node.opt(it)) }
         else -> null
     }
+
+    /** La place donnée à chaque vidéo d'un ajout groupé (vide si YouTube ne dit pas laquelle est laquelle). */
+    fun addedPlaces(root: JSONObject): Map<String, String> =
+        find(root, "playlistEditVideoAddedResultData").mapNotNull { o ->
+            val id = o.optString("videoId").ifEmpty { null } ?: return@mapNotNull null
+            o.optString("setVideoId").ifEmpty { null }?.let { id to it }
+        }.toMap()
 
     /** L'identifiant de la playlist que `playlist/create` vient de créer. */
     fun createdPlaylist(root: JSONObject): String? = root.optString("playlistId").ifEmpty { null }

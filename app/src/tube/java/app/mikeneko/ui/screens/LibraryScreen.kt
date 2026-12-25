@@ -520,6 +520,7 @@ private fun MyVideoPlaylistPage(id: String, state: LibraryState, onOpen: (VideoI
     val context = LocalContext.current
     val store = remember { Playlists.videos(context) }
     val playlists by store.items.collectAsState()
+    LaunchedEffect(id) { app.mikeneko.data.AccountSync.freshen(context, id) } // 4.4.0 : relue sur le compte
     val playlist = playlists.firstOrNull { it.id == id }
     if (playlist == null) {
         LaunchedEffect(Unit) { state.page = null } // supprimée

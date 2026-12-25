@@ -343,6 +343,7 @@ private fun FavoritesContent(state: MusicState) {
     val now by PlayerHolder.nowPlaying.collectAsState()
     val list = rememberLazyListState()
     val id = app.mikeneko.data.Favorites.PLAYLIST_ID
+    LaunchedEffect(Unit) { app.mikeneko.data.AccountSync.freshen(context, id) } // 4.7.0 : relus sur le compte
     val title = stringResource(R.string.favorites_title)
     val play = PageBarEffect(state, list, title, playInOrder(context, items))
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = BOTTOM_SPACE)) {
@@ -390,6 +391,7 @@ private fun MyPlaylistContent(state: MusicState, id: String) {
     val context = LocalContext.current
     val store = remember { Playlists.get(context) }
     val playlists by store.items.collectAsState()
+    LaunchedEffect(id) { app.mikeneko.data.AccountSync.freshen(context, id) } // 4.7.0 : relue sur le compte
     val playlist = playlists.firstOrNull { it.id == id } ?: return
     val now by PlayerHolder.nowPlaying.collectAsState()
     val list = rememberLazyListState()

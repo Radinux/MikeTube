@@ -4,6 +4,21 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.7.0 / MikeTube 4.4.0: the YouTube account sync was slow and lost changes. Found and fixed:
+  - the account was only read when the app started from scratch: back in an app kept in memory, nothing changed. It is now
+    read on every return to the app (30 s apart at least) and every 5 min while it is on screen; opening a playlist
+    or the favorites reads that list at once;
+  - a change that couldn't be sent (no network, app closed right after) waited for the next change. It is now remembered
+    and sent as soon as there is network, even with the app closed (`SyncWorker`);
+  - YouTube shows a change a few seconds late: read too soon, a song just added was removed here. What was just
+    sent now wins for 2 min (`SyncRecent`);
+  - a list cut short could remove songs here: it is read again, and more than 10 removals need two syncs that agree;
+  - a song added while the sync was writing the same list could be lost: one change at a time now;
+  - one list failing stopped the others, a single refusal signed out, and a sync cut in the middle could make a playlist twice;
+  - lists were synced one after the other and songs sent one by one: now together, and up to 50 songs at once.
+
+  Measured on an emulator with a simulated account (18 playlists, 2,520 songs, 0.4 s per answer): first sync over 22 s → 3.5 s,
+  next ones 8 s → 3.5 s, 30 songs added 18 s → 2 s. Not tried on a real account yet. The Linux app still has the old sync.
 - [x] MikeTune and MikeTube: while casting, the notification, watches and other controllers showed « paused, 0:00 ». The media
   session stayed on the phone's own player. It now shows and drives the cast device: playing or paused, position,
   length, seek, next, volume. A paused song is cast paused; *Stop casting* goes on playing on the phone if the device

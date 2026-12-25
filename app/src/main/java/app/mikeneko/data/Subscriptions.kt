@@ -35,13 +35,13 @@ class SubscriptionStore private constructor(context: Context) {
     /** Les chaînes dont on veut une notification à chaque nouvelle vidéo (2.10.0, éteint par défaut). */
     val bells: StateFlow<Set<String>> = _bells.asStateFlow()
 
-    fun toggleBell(channelId: String) {
+    @Synchronized fun toggleBell(channelId: String) {
         val next = if (channelId in _bells.value) _bells.value - channelId else _bells.value + channelId
         _bells.value = next
         prefs.edit().putStringSet("cloches", next).apply()
     }
 
-    fun addAll(list: List<Subscription>) {
+    @Synchronized fun addAll(list: List<Subscription>) {
         // Les nouvelles infos d'abord : un import ou une synchro Google met à jour noms et avatars
         val merged = (list + _items.value).distinctBy { it.channelId }.sortedBy { it.name.lowercase() }
         _items.value = merged
@@ -50,10 +50,10 @@ class SubscriptionStore private constructor(context: Context) {
     }
 
     /** La synchro : les chaînes retirées sur un autre appareil sont retirées ici aussi (2.23.0). */
-    fun dropGone() = _items.value.filter { Deletions.isGone("s:" + it.channelId) }.forEach { remove(it.channelId) }
+    @Synchronized fun dropGone() = _items.value.filter { Deletions.isGone("s:" + it.channelId) }.forEach { remove(it.channelId) }
 
     /** L'image d'une chaîne suivie, reçue en passant (vidéo, page de la chaîne) ou cherchée exprès. */
-    fun setAvatar(channelId: String, avatar: String?) {
+    @Synchronized fun setAvatar(channelId: String, avatar: String?) {
         if (avatar.isNullOrBlank()) return
         val list = _items.value
         val index = list.indexOfFirst { it.channelId == channelId }
@@ -63,7 +63,7 @@ class SubscriptionStore private constructor(context: Context) {
         save(updated)
     }
 
-    fun remove(channelId: String) {
+    @Synchronized fun remove(channelId: String) {
         val left = _items.value.filterNot { it.channelId == channelId }
         _items.value = left
         save(left)
