@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le vinyle de l'écran de démarrage (4.9.0), qui prend sa vitesse en 0,8 s puis tourne à 33 tours ⅓ (200° par seconde).
+     Un AnimatedVectorDrawable : Android l'anime sur le fil du rendu, il ne saute plus pendant que l'accueil se construit.
+     Les taches sont déjà coupées au bord du disque : un clip-path n'est pas lissé. Même cadre que boot_vinyl_cat. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="192dp" android:height="192dp" android:viewportWidth="496" android:viewportHeight="496">
+            <group android:translateX="-8" android:translateY="-8">
+            <group android:name="disque" android:pivotX="256" android:pivotY="256">
+                <path android:fillColor="#FFF6E9" android:pathData="M256,80.5 a175.5,175.5 0 1,1 0,351.0 a175.5,175.5 0 1,1 0,-351.0 Z" />
+                <path android:fillColor="#F58A2E" android:pathData="M431.99 253.73 C388.01 248.77 363.45 210.33 330.00 196.00 C284.93 177.97 256.11 138.82 255.26 80.00 A176 176 0 0 1 431.99 253.73 Z" />
+                <path android:fillColor="#33272A" android:pathData="M278.28 430.58 C295.64 394.57 335.94 382.40 356.00 350.00 C372.42 324.00 396.33 308.30 425.81 302.26 A176 176 0 0 1 278.28 430.58 Z" />
+                <path android:strokeColor="#2A141210" android:strokeWidth="7" android:pathData="M256,158 a98,98 0 1,1 0,196 a98,98 0 1,1 0,-196 Z" />
+                <path android:strokeColor="#2A141210" android:strokeWidth="7" android:pathData="M256,118 a138,138 0 1,1 0,276 a138,138 0 1,1 0,-276 Z" />
+                <path android:fillColor="#E63946" android:pathData="M256,200 a56,56 0 1,1 0,112 a56,56 0 1,1 0,-112 Z" />
+                <path android:fillColor="#141210" android:pathData="M256,242 a14,14 0 1,1 0,28 a14,14 0 1,1 0,-28 Z" />
+            </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="disque">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator android:propertyName="rotation" android:valueFrom="0" android:valueTo="80" android:valueType="floatType"
+                    android:duration="800" android:interpolator="@android:anim/accelerate_interpolator" />
+                <objectAnimator android:propertyName="rotation" android:valueFrom="80" android:valueTo="440" android:valueType="floatType"
+                    android:duration="1800" android:interpolator="@android:anim/linear_interpolator" android:repeatCount="infinite" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

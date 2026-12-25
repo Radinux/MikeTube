@@ -1362,8 +1362,11 @@ users: the point is to take them from the videos really watched.
   first composition (MikeTune never called it before, so it always waited the 4 s maximum).
   4.8.0 / 4.5.0, new icons: sources `docs/miketune-logo.svg` and `docs/miketube-logo.svg` (their 512 square = the 72 dp visible of
   108). Rendered to 3456 px, then reduced (bitmaps rather than vectors: the edges of `clip-path` aren't smoothed on Android).
-  Boot logo: 192 dp (Android's splash circle), the 496 units at the middle of the icon; `boot_vinyl_disc` turns behind
+  Boot logo: 192 dp (Android's splash circle), the 496 units at the middle of the icon; the record turns behind
   `boot_vinyl_cat`, which replaces the sheen; the cat's outline is the splash background, `#141210`; inset 16.67 %.
+  4.9.0: the record is `boot_vinyl_spin.xml`, an `AnimatedVectorDrawable` in an `ImageView`: it runs on the render thread, so
+  the main thread composing the home page can't stall it (the Compose `rotationZ` did). Its patches are cut at the rim in the
+  path data, not with `clip-path`. The ring is still Compose.
 - 3.0.2: `BarsGlow` (FullscreenPlayer.kt): `PlayerHolder.videoAspect` (from `onVideoSizeChanged`) gives
   the Fit rect of the picture; the backdrop layer (whole screen, bars included) is scaled around the
   centre so the picture covers the screen ×1.1, recorded into a 1/8 layer with a 36 dp / 8 blur

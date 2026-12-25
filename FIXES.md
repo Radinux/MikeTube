@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune (next version, 4.9.0): the record of the boot screen stuttered, above all on a TV: it was animated on the thread that
+  builds the home page at the same moment. Android's render thread now turns it by itself. To check on the TV.
 - [x] Both apps (next versions, MikeTune 4.9.0 and MikeTube 4.6.0): **Russian**, with its plurals, its searches for the topics of
   *For you*, and Russia, Ukraine and Kazakhstan among the regions. The apps' rounded font now has the Cyrillic letters.
 - [x] MikeTune for Linux: **Japanese and Russian**, next to English and French (Settings › General).
