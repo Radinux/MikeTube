@@ -230,7 +230,7 @@ private const val MAX_ERASED = 500
         } else {
             val library = VideoLibrary.get(context)
             jobs += { sync(context, full, Lists.subscriptions(SubscriptionStore.get(context))) }
-            jobs += { sync(context, full, Lists.liked(library)) }
+            jobs += { likedVideos(context, full, library) }
             jobs += { sync(context, full, Lists.later(library)) }
             jobs += { playlists(context, full, Playlists.videos(context), music = false) }
         }
@@ -266,6 +266,37 @@ private const val MAX_ERASED = 500
         val failed: Boolean get() = problem != null
 
         fun check() { problem?.let { throw it } }
+    }
+
+    /**
+     * Les vidéos « J'aime » de MikeTube (4.4.1). Un cœur mis dans MikeTune est un « J'aime » du compte, et YouTube les
+     * mélange tous dans la même liste : les favoris de MikeTune arrivaient ici. Ceux que YouTube Music compte comme de la
+     * musique ne viennent plus, et ceux déjà venus sortent (d'ici seulement : le compte n'est pas touché).
+     */
+    private suspend fun likedVideos(context: Context, full: Boolean, library: VideoLibrary) {
+        if (!full) return sync(context, false, Lists.liked(library) { error("pas de lecture") })
+        val prefs = prefs(context)
+        var first: Read<Map<String, VideoItem>>? = Remote.liked("LL", music = false)
+        val music = Remote.liked("LM", music = true).items // (après l'autre : un cœur tout juste mis est dans les deux)
+        val local = library.liked.value.mapNotNullTo(HashSet()) { videoIdOf(it.url) }
+        // Au premier passage : ceux jamais regardés dans MikeTube n'y ont pas été aimés
+        val came = prefs.getString("jaime:morceaux", null)?.let(::keySet) ?: run {
+            val watched = WatchHistory.get(context).snapshot().mapNotNullTo(HashSet()) { videoIdOf(it.url) }
+            ((local intersect music.keys) - watched).also { prefs.edit().putString("jaime:morceaux", JSONArray(it.toList()).toString()).apply() }
+        }
+        val songs = LikedSongs.toDrop(local, music.mapValues { it.value.musicType }, came, library.likedByHand)
+        if (songs.isNotEmpty()) {
+            // La base d'abord, et sur le disque : l'inverse passerait pour des « J'aime » retirés ici, à enlever du compte
+            val base = prefs.getString("base:jaime", null)?.let(::keySet)
+            if (base == null || prefs.edit().putString("base:jaime", JSONArray((base - songs).toList()).toString()).commit()) library.dropLiked(songs)
+        }
+        val base = prefs.getString("base:jaime", null)?.let(::keySet).orEmpty()
+        sync(context, true, Lists.liked(library) {
+            val read = first ?: Remote.liked("LL", music = false)
+            first = null
+            val here = library.liked.value.mapNotNullTo(HashSet()) { videoIdOf(it.url) }
+            Read(read.items.filterKeys { LikedSongs.comes(it, music.keys, here, base) }, read.complete)
+        })
     }
 
     /** Ce qu'une lecture du compte a donné ; [complete] : jusqu'au bout. */
@@ -612,10 +643,10 @@ private const val MAX_ERASED = 500
             removeRemote = { key -> Remote.subscribe(key, false) },
         )
 
-        fun liked(library: VideoLibrary) = SyncList(
+        fun liked(library: VideoLibrary, read: suspend () -> Read<Map<String, VideoItem>>) = SyncList(
             id = "jaime",
             local = { library.liked.value.filter { videoIdOf(it.url) != null }.associateBy { videoIdOf(it.url)!! } },
-            remote = { Remote.liked("LL", music = false) },
+            remote = read,
             addLocal = { library.addLiked(it) },
             removeLocal = { keys -> library.liked.value.filter { videoIdOf(it.url) in keys }.forEach { library.removeLiked(it.url) } },
             addRemote = { key, _ -> Remote.like(key, true, music = false) },
@@ -811,6 +842,22 @@ private const val MAX_ERASED = 500
             return Read(out, false)
         }
     }
+}
+
+/** Les morceaux de MikeTune dans les « J'aime » du compte, vus de MikeTube (4.4.1 ; à part, pour les tests). */
+internal object LikedSongs {
+    /**
+     * Ceux à sortir des « J'aime » d'ici ([local]) : dans la musique aimée du compte ([music], avec le type de chacun), jamais
+     * aimés à la main ici, et soit la version audio d'un album (pas une vidéo), soit [came], venus par la synchro.
+     */
+    fun toDrop(local: Set<String>, music: Map<String, String?>, came: Set<String>, byHand: Set<String>): Set<String> =
+        local.filterTo(HashSet()) { it in music && it !in byHand && (it in came || music[it] == "MUSIC_VIDEO_TYPE_ATV") }
+
+    /**
+     * Un « J'aime » du compte compte-t-il ici ? Pas la musique, sauf si elle est déjà ici, ou l'était ([base]) : retirée ici
+     * depuis, elle doit être vue pour être retirée du compte.
+     */
+    fun comes(key: String, music: Set<String>, local: Set<String>, base: Set<String>): Boolean = key !in music || key in local || key in base
 }
 
 /**

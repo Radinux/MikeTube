@@ -1746,6 +1746,10 @@ page never wipes a library). A failed removal stays in the base and is tried aga
 - MikeTube: `FEchannels` ↔ subscriptions (`subscription/subscribe|unsubscribe`), `VLLL` ↔ liked videos
   (`like/like|removelike`), `VLWL` ↔ Watch later and playlists (`browse/edit_playlist`, `ACTION_ADD_VIDEO`,
   `ACTION_REMOVE_VIDEO_BY_VIDEO_ID`).
+- MikeTube's likes without MikeTune's songs (4.4.1, `likedVideos`, `LikedSongs`): `VLLL` minus `VLLM`, except what is already
+  here or in the base. Songs already here leave: audio versions (`ATV`), and at the first pass those not in the watch history
+  (kept in `jaime:morceaux`); never those liked by hand (`jaime_main`). The base loses them first, on disk, and no
+  `Deletions` mark is left: either would unlike them on the account, so in MikeTune too.
 - MikeTune: `VLLM` (music) ↔ favorites, `FEmusic_liked_albums` ↔ saved albums (saving = liking the album's
   `OLAK5uy_` playlist), playlists. Artists are no longer synced (4.4.4): `FEmusic_library_corpus_artists` is the channel
   subscriptions, so MikeTune artists became MikeTube subscriptions and back.

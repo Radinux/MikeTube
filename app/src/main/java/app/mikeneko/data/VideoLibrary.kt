@@ -26,7 +26,7 @@ class VideoLibrary private constructor(context: Context) {
 
     /** Ajoute (en premier) ou retire. Renvoie true si la vidéo est maintenant dans la liste. */
     fun toggleLater(video: VideoItem): Boolean = toggle(_later, "plus_tard", video)
-    fun toggleLiked(video: VideoItem): Boolean = toggle(_liked, "jaime", video)
+    fun toggleLiked(video: VideoItem): Boolean = toggle(_liked, "jaime", video).also { on -> noteHand(video.url, on) }
     fun toggleShort(video: VideoItem): Boolean = toggle(_shorts, "shorts", video.copy(isShort = true))
 
     /** Import : ajoute à la fin ce qui manque. Renvoie le nombre ajouté. */
@@ -62,6 +62,23 @@ class VideoLibrary private constructor(context: Context) {
         flow.value = flow.value.filterNot { sameTrack(it.url, url) }
         save(key, flow.value)
         Deletions.gone(markKey(key, url))
+    }
+
+    /** Les vidéos aimées à la main dans MikeTube (4.4.1) : la synchro ne les prend jamais pour des morceaux de MikeTune. */
+    val likedByHand: Set<String> get() = prefs.getStringSet("jaime_main", null).orEmpty()
+
+    @Synchronized private fun noteHand(url: String, on: Boolean) {
+        val id = videoIdOf(url) ?: return
+        prefs.edit().putStringSet("jaime_main", if (on) likedByHand + id else likedByHand - id).apply()
+    }
+
+    /**
+     * Sort des « J'aime » des vidéos qui n'avaient rien à y faire (4.4.1). Sans marque de suppression : un autre appareil
+     * la prendrait pour un « J'aime » retiré, et l'enlèverait du compte (donc des favoris de MikeTune).
+     */
+    @Synchronized fun dropLiked(ids: Set<String>) {
+        _liked.value = _liked.value.filterNot { videoIdOf(it.url) in ids }
+        save("jaime", _liked.value)
     }
 
     // ---- les suppressions, pour la synchro (2.23.0, voir Deletions)

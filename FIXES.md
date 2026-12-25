@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube (next version, 4.4.1): MikeTune's favorites showed up in the liked videos. A heart in MikeTune is a like on the
+  account, and YouTube keeps all likes in one list. What YouTube Music counts as music no longer comes into MikeTube, and
+  songs that already came leave its list, without touching the likes on the account (MikeTune's favorites stay). A clip
+  liked in MikeTube itself stays; one liked on YouTube's site no longer comes. Not tried on a real account yet.
 - [x] MikeTune for Linux: the YouTube account sync redone with the rules of the Android 4.7.0 one:
   - the account is read on every return to the window (30 s apart at least) and every 5 min while it is in front (15 behind
     other windows); opening a playlist or the favorites reads that list at once;
