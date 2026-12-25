@@ -38,7 +38,7 @@ impl App {
         stack![background, content, container(self.notch(color)).center_x(Length::Fill)].into()
     }
 
-    /// The arrow that lowers the player (Android's notch): long and flat, in a dark notch of the cover's color that
+    /// The arrow that lowers the player (Android's notch): its tip rounded, in a dark notch of the cover's color that
     /// comes down from the top edge and melts into it; lighter under the pointer.
     fn notch(&self, color: Color) -> Element<'_, Message> {
         let shade = style::alpha(style::mix(color, Color::BLACK, 0.25), 0.92);
@@ -46,7 +46,7 @@ impl App {
         let shape = svg(icons::notch()).width(124).height(30).style(move |_, status| svg::Style {
             color: Some(if matches!(status, svg::Status::Hovered) { lit } else { shade }),
         });
-        let arrow = container(icon(icons::chevron_wide(), 0.0, style::white(0.9)).width(52).height(13)).center(Length::Fill);
+        let arrow = container(icon(icons::chevron_wide(), 0.0, style::white(0.9)).width(40).height(14)).center(Length::Fill);
         let notch = stack![shape, arrow].width(124).height(30);
         let t = i18n::texts();
         iced::widget::tooltip(
