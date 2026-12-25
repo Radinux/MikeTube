@@ -599,9 +599,7 @@ impl App {
                     Command::Raise => return self.window.map(iced::window::gain_focus).unwrap_or_else(Task::none),
                     Command::Quit => return self.leave(),
                     Command::Play | Command::Pause | Command::Stop => {
-                        if let Some(player) = &mut self.player {
-                            player.set_playing(matches!(command, Command::Play));
-                        }
+                        return self.play_pause(matches!(command, Command::Play));
                     }
                     Command::Seek(by) => self.seek_to(self.position + by),
                     Command::SetPosition(at) => self.seek_to(at),
@@ -1109,7 +1107,7 @@ impl App {
                     let prefetch = self.prefetch_next();
                     self.sound = Some(stream.sound.clone()).filter(|s| !s.line().is_empty());
                     if let Some(player) = &mut self.player {
-                        player.load(stream);
+                        player.load(stream, self.resume_from.take().unwrap_or(0.0));
                     }
                     if let Some(track) = self.current().cloned() {
                         self.library.played(&track);
@@ -1120,22 +1118,21 @@ impl App {
                 Err(e) if !miketune_core::blocked(&e) && self.retried != Some(self.request) => return self.retry(0.0),
                 Err(e) => {
                     self.loading = false;
+                    if let Some(player) = &mut self.player {
+                        player.stop(false);
+                    }
                     self.error = Some(if miketune_core::blocked(&e) { i18n::texts().youtube_blocked.to_string() } else { e });
                 }
             },
             Message::Stream(..) => {}
-            Message::Toggle => {
-                if let Some(player) = &mut self.player {
-                    player.toggle();
-                }
-            }
+            Message::Toggle => return self.play_pause(!self.playing()),
             Message::Next => return self.advance(false),
             Message::Previous => {
                 // Back to the start of the song after a few seconds, else the song before
                 match self.index {
                     Some(i) if self.position < 4.0 && i > 0 => return self.start(i - 1),
                     Some(_) => {
-                        if let Some(player) = &self.player {
+                        if let Some(player) = &mut self.player {
                             player.seek(0.0);
                         }
                     }
@@ -1144,7 +1141,7 @@ impl App {
             }
             Message::Drag(at) => self.dragging = Some(at),
             Message::Release => {
-                if let (Some(at), Some(player)) = (self.dragging.take(), &self.player) {
+                if let (Some(at), Some(player)) = (self.dragging.take(), &mut self.player) {
                     player.seek(at);
                     self.position = at;
                 }
@@ -1186,11 +1183,9 @@ impl App {
                 if let Some(duration) = player.duration().filter(|_| !live) {
                     self.duration = duration;
                 }
-                if self.loading && self.position > 0.0 {
+                // (paused while it was on its way: it's there, and waits)
+                if self.loading && player.is_loaded() && (self.position > 0.0 || !player.is_playing()) {
                     self.loading = false;
-                    if let Some(at) = self.resume_from.take() {
-                        player.seek(at);
-                    }
                 }
                 if let Some(link) = &self.mpris {
                     let track = self.index.and_then(|i| self.queue.get(i));
@@ -1218,6 +1213,9 @@ impl App {
                                 return self.retry(reached.max(self.position));
                             }
                             self.loading = false;
+                            if let Some(player) = self.player.as_mut().filter(|p| p.casting().is_none()) {
+                                player.stop(false);
+                            }
                             self.error = Some(if e == miketune_core::cast::UNREACHABLE {
                                 i18n::texts().cast_unreachable.replace("%s", &miketune_core::cast::PORT.to_string())
                             } else {
@@ -1279,7 +1277,7 @@ impl App {
             return;
         }
         let end = if self.duration > 0.0 { self.duration } else { f64::MAX };
-        if let Some(player) = &self.player {
+        if let Some(player) = &mut self.player {
             self.position = at.clamp(0.0, end);
             player.seek(self.position);
         }
@@ -1303,6 +1301,11 @@ impl App {
         self.index = Some(i);
         self.request += 1;
         self.sound = None;
+        // Silent first: a speed changed below isn't heard on the last song
+        if let Some(player) = &mut self.player {
+            player.stop(true);
+            player.describe(cast::Meta { title: track.title.clone(), artist: track.artists.clone(), image: track.cover.clone().or_else(|| track.thumbnail.clone()) });
+        }
         // Another song: an effect picked for the last one alone gives way to the kept one
         if self.effect_for.as_ref().is_some_and(|id| *id != track.id) {
             self.effect_for = None;
@@ -1315,10 +1318,6 @@ impl App {
         self.resume_from = None;
         self.position = 0.0;
         self.duration = track.duration.unwrap_or(0) as f64;
-        if let Some(player) = &mut self.player {
-            player.stop();
-            player.describe(cast::Meta { title: track.title.clone(), artist: track.artists.clone(), image: track.cover.clone().or_else(|| track.thumbnail.clone()) });
-        }
         let request = self.request;
         self.lyric_line = None;
         // A downloaded song: its lyrics and cover from the disk
@@ -1365,6 +1364,20 @@ impl App {
         Task::perform(async move { music.translate(&lines, target).await }, move |t| Message::Translated(id.clone(), t))
     }
 
+    /// Play or pause. A song that couldn't be played is asked again.
+    fn play_pause(&mut self, play: bool) -> Task<Message> {
+        if self.current().is_none() {
+            return Task::none();
+        }
+        let Some(player) = &mut self.player else { return Task::none() };
+        if play && !self.loading && !player.is_loaded() {
+            self.error = None;
+            return self.retry(self.position);
+        }
+        player.set_playing(play);
+        Task::none()
+    }
+
     /// The playing song asked again after an error, to go on at `at` seconds. Once per start: then the error shows.
     fn retry(&mut self, at: f64) -> Task<Message> {
         self.request += 1;
@@ -1373,7 +1386,7 @@ impl App {
         self.loading = true;
         self.awaiting = None;
         if let Some(player) = &mut self.player {
-            player.stop();
+            player.stop(true);
         }
         if let Some(id) = self.current().map(|t| t.id.clone()) {
             self.streams.remove(&id);
@@ -1692,8 +1705,8 @@ impl App {
 
     fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
-            // Faster while synced lyrics show: their line changes on time
-            iced::time::every(Duration::from_millis(if self.player_open && self.panel == Panel::Lyrics { 100 } else { 250 })).map(|_| Message::Tick),
+            // Faster while synced lyrics show: their line changes on time; and while a song gets ready, to start it at once
+            iced::time::every(Duration::from_millis(if self.loading { 50 } else if self.player_open && self.panel == Panel::Lyrics { 100 } else { 250 })).map(|_| Message::Tick),
             iced::window::events().map(|(id, event)| Message::Window(id, event)),
             iced::keyboard::listen().map(Message::Key),
             // Every frame of the screen, only while something moves

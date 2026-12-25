@@ -2347,3 +2347,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Closing goes through `App::leave` (`exit_on_close_request: false`); `account::last_push` runs after iced has returned.
 - Tests: `sync_tests.rs`, a small HTTP server that answers like YouTube (`Music::server`). `a_real_sync_is_calm` (ignored)
   prints what a full sync would do on the real account, with every change refused (`READ_ONLY`).
+
+## MikeTune for Linux: a change of song (`linux/core/src/player.rs`)
+
+- `stop(play)` → `load(stream, at)`. In between `loaded` is false: `playbin` still holds the last song, so play and pause
+  are only noted (`playing`), and applied by `load`.
+- A speed other than 1 or a place other than 0 takes a seek: the pipeline is then prerolled in PAUSED (`starting`), moved,
+  and set to PLAYING by `poll` (every 50 ms while a song loads). Otherwise it goes straight to PLAYING.
+- The effects are emptied at `STREAM_START`: a pipeline going through NULL sends no flush.
+- Test `changes_of_song` (ignored): to record in a PipeWire of its own with a null sink, songs made of known tones.

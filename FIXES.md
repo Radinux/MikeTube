@@ -4,6 +4,14 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: wrong sounds when the song changes. Four causes, each heard in a recording of the player's output,
+  then gone:
+  - with a preset that changes the speed (Slowed, Sped up, Nightcore, Lo-fi), a song started at normal speed, then started
+    over at the right one. It is now prepared silently, and only then heard;
+  - with any preset, a bit of the last song came out at the start of the next;
+  - play pressed while a song was on its way started the last one again; pause pressed then was forgotten;
+  - a song asked again after an error was heard from its start before going back to its place.
+  Play after an error now asks for the song again. The same changes on a Cast device aren't tried yet.
 - [x] MikeTune for Linux: the arrow that closes the player was jagged on a screen at 125 %: its height fell between two
   pixels, and a row of it was dropped. Same shape, now drawn on whole pixels.
 - [x] MikeTube (next version, 4.4.1): MikeTune's favorites showed up in the liked videos. A heart in MikeTune is a like on the

@@ -35,7 +35,12 @@ pub struct Output {
 
 pub struct Player {
     playbin: gst::Element,
+    /// Playing, or about to once the song is there.
     playing: bool,
+    /// The song of now is there, here or on the Cast device (`false`: still the last one, the next is on its way).
+    loaded: bool,
+    /// The song is prepared silently: its place and speed first, the sound after.
+    starting: bool,
     /// The stream the next `appsrc` will read (set before each load).
     source: Arc<Mutex<Option<Stream>>>,
     /// The audio effects' preset, read by the audio thread.
@@ -117,6 +122,8 @@ fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::
                         state.rate = rate.max(1) as u32;
                     }
                 }
+                // Another song: nothing of the last one's tails in it
+                gst::EventView::StreamStart(_) => state.processor.flush(),
                 gst::EventView::FlushStop(_) if !gliding.swap(false, Ordering::Relaxed) => state.processor.flush(),
                 _ => {}
             },
@@ -155,7 +162,7 @@ impl Player {
             sink.set_property("volume", 1.0f64);
             playbin.set_property("audio-sink", sink);
         }
-        Ok(Player { playbin, playing: false, source, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding, sink, volume, stream: None, meta: Meta::default(), cast: None, resume_at: None })
+        Ok(Player { playbin, playing: false, loaded: false, starting: false, source, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding, sink, volume, stream: None, meta: Meta::default(), cast: None, resume_at: None })
     }
 
     /// What the Cast device shows of the next song (title, artist, cover).
@@ -163,21 +170,27 @@ impl Player {
         self.meta = meta;
     }
 
-    /// Plays `stream` from the start, replacing what was playing (on the Cast device when casting).
-    pub fn load(&mut self, stream: Stream) {
+    /// Plays `stream` from `at` seconds, replacing what was playing (on the Cast device when casting). Paused while
+    /// it was on its way ([`Player::set_playing`]): it's ready, and waits.
+    pub fn load(&mut self, stream: Stream, at: f64) {
         self.stream = Some(stream.clone());
-        self.resume_at = None;
+        let at = if stream.live { 0.0 } else { at };
         if let Some(session) = &self.cast {
-            session.load(&stream, &self.meta, 0.0, true);
+            session.load(&stream, &self.meta, at, self.playing);
             self.live = stream.live;
+            self.loaded = true;
             return;
         }
-        self.load_here(stream);
+        self.load_here(stream, at);
     }
 
-    fn load_here(&mut self, stream: Stream) {
+    fn load_here(&mut self, stream: Stream, at: f64) {
         let _ = self.playbin.set_state(gst::State::Null);
-        // A new song starts at speed 1; the preset's speed comes back once it's ready (`poll`)
+        // A pipeline starts at the beginning and at speed 1: for another place or speed, the song is prepared in pause
+        // and moved before any sound (`poll`)
+        self.resume_at = Some(at).filter(|at| *at > 0.0);
+        self.loaded = true;
+        self.starting = !stream.live && (self.resume_at.is_some() || (self.pitch.is_some() && self.speed != 1.0));
         self.applied = 1.0;
         self.live = stream.live;
         if let Some(pitch) = &self.pitch {
@@ -191,25 +204,42 @@ impl Player {
             *self.source.lock().unwrap() = Some(stream);
             self.playbin.set_property("uri", "appsrc://");
         }
-        let _ = self.playbin.set_state(gst::State::Playing);
-        self.playing = true;
+        let _ = self.playbin.set_state(if self.playing && !self.starting { gst::State::Playing } else { gst::State::Paused });
     }
 
-    pub fn stop(&mut self) {
+    /// Silence, until the next [`Player::load`], which plays (`play`), or waits.
+    pub fn stop(&mut self, play: bool) {
         let _ = self.playbin.set_state(gst::State::Null);
-        self.playing = false;
+        self.loaded = false;
+        self.starting = false;
+        self.resume_at = None;
+        self.playing = play;
+    }
+
+    /// Whether there's a song to play or pause (not while it's on its way, or when it couldn't come).
+    pub fn is_loaded(&self) -> bool {
+        self.loaded
     }
 
     pub fn is_playing(&self) -> bool {
         match &self.cast {
-            Some(session) => session.is_playing(),
-            None => self.playing,
+            Some(session) if self.loaded => session.is_playing(),
+            _ => self.playing,
         }
     }
 
     pub fn set_playing(&mut self, playing: bool) {
         if let Some(session) = &self.cast {
-            session.set_playing(playing);
+            self.playing = playing;
+            // (the last song, still on the device, may be paused but not started again)
+            if self.loaded || !playing {
+                session.set_playing(playing);
+            }
+            return;
+        }
+        // Nothing there yet (`playbin` still has the last song), or not ready: done when it is
+        if !self.loaded || self.starting {
+            self.playing = playing;
             return;
         }
         let state = if playing { gst::State::Playing } else { gst::State::Paused };
@@ -224,6 +254,9 @@ impl Player {
 
     /// Position in seconds.
     pub fn position(&self) -> f64 {
+        if !self.loaded || self.starting {
+            return self.resume_at.unwrap_or(0.0);
+        }
         if let Some(session) = &self.cast {
             return session.position();
         }
@@ -238,9 +271,13 @@ impl Player {
         self.playbin.query_duration::<gst::ClockTime>().map(|t| t.mseconds() as f64 / 1000.0 * self.applied)
     }
 
-    pub fn seek(&self, seconds: f64) {
+    pub fn seek(&mut self, seconds: f64) {
         if let Some(session) = &self.cast {
             session.seek(seconds.max(0.0));
+            return;
+        }
+        if self.starting {
+            self.resume_at = Some(seconds.max(0.0));
             return;
         }
         let target = gst::ClockTime::from_mseconds((seconds.max(0.0) * 1000.0) as u64);
@@ -252,7 +289,9 @@ impl Player {
     pub fn set_preset(&mut self, preset: Preset) {
         self.effects.set(preset);
         self.speed = preset.speed();
-        self.apply_speed();
+        if self.loaded && !self.starting {
+            self.apply_speed(None);
+        }
     }
 
     pub fn preset(&self) -> Preset {
@@ -264,12 +303,14 @@ impl Player {
         self.pitch.is_some()
     }
 
-    fn apply_speed(&mut self) {
+    /// Goes on at the preset's speed, from `place` (seconds) or where it is.
+    fn apply_speed(&mut self, place: Option<f64>) {
         let Some(pitch) = &self.pitch else { return };
         if self.live || self.speed == self.applied {
             return;
         }
-        let Some(at) = self.playbin.query_position::<gst::ClockTime>() else { return };
+        let place = place.map(|s| gst::ClockTime::from_mseconds((s * 1000.0) as u64));
+        let Some(at) = place.or_else(|| self.playbin.query_position::<gst::ClockTime>()) else { return };
         self.gliding.store(true, Ordering::Relaxed);
         // `pitch` reads a seek's position in the time it plays at the old rate, then at the new one: the place
         // asked lands at place × old ÷ new. Asked at place × new ÷ old, the song goes on where it was.
@@ -326,13 +367,21 @@ impl Player {
                 _ => {}
             }
         }
-        // A new song plays at speed 1 until it's ready: then the preset's speed
-        let settled = self.playbin.current_state() >= gst::State::Paused && self.playbin.pending_state() == gst::State::VoidPending;
-        if settled && self.speed != self.applied {
-            self.apply_speed();
-        }
-        if settled && let Some(at) = self.resume_at.take() {
-            self.seek(at);
+        let settled = self.loaded && self.playbin.current_state() >= gst::State::Paused && self.playbin.pending_state() == gst::State::VoidPending;
+        if settled && self.starting {
+            // Ready, in pause: its speed and place, then the sound
+            self.starting = false;
+            let at = self.resume_at.take();
+            let before = self.applied;
+            self.apply_speed(Some(at.unwrap_or(0.0)));
+            if self.applied == before && let Some(at) = at {
+                self.seek(at);
+            }
+            if self.playing {
+                self.set_playing(true);
+            }
+        } else if settled && self.speed != self.applied {
+            self.apply_speed(None);
         }
         events
     }
@@ -385,14 +434,18 @@ impl Player {
 
     /// Sends what plays to `device`, from where it is; the sound stops here.
     pub fn cast_to(&mut self, device: CastDevice) {
+        let casting = self.cast.is_some();
         let (at, playing) = (self.position(), self.is_playing());
         self.stop_cast_quietly();
-        let _ = self.playbin.set_state(gst::State::Paused);
-        self.playing = false;
+        if self.loaded && !casting {
+            let _ = self.playbin.set_state(gst::State::Paused);
+        }
         let session = cast::Session::start(device);
-        if let Some(stream) = &self.stream {
+        // (the next song on its way: it goes to the device when it's there, not the last one)
+        if let Some(stream) = self.stream.as_ref().filter(|_| self.loaded) {
             session.load(stream, &self.meta, if stream.live { 0.0 } else { at }, playing);
         }
+        self.starting = false;
         self.cast = Some(session);
     }
 
@@ -401,15 +454,14 @@ impl Player {
         let Some(session) = self.cast.take() else { return };
         let (at, playing) = (session.position(), session.is_playing());
         drop(session);
+        // (the next song on its way will play here)
+        if !self.loaded {
+            return;
+        }
         if let Some(stream) = self.stream.clone() {
-            let live = stream.live;
-            self.load_here(stream);
-            if !live && at > 1.0 {
-                self.resume_at = Some(at);
-            }
-            if !playing {
-                self.set_playing(false);
-            }
+            self.playing = playing;
+            let at = if stream.live || at <= 1.0 { 0.0 } else { at };
+            self.load_here(stream, at);
         }
     }
 
@@ -598,10 +650,10 @@ mod back_from_cast {
         player.set_volume(0.0);
         for id in std::env::var("SONGS").unwrap_or("MURua52_YPg glqnc_Xbg28 G2cq5XcAihk".into()).split(' ') {
             let start = std::time::Instant::now();
-            player.stop();
+            player.stop(true);
             let stream = music.stream(id).await.unwrap();
             let resolved = start.elapsed();
-            player.load(stream);
+            player.load(stream, 0.0);
             while player.position() < 0.05 && start.elapsed() < Duration::from_secs(15) {
                 std::thread::sleep(Duration::from_millis(20));
                 player.poll().iter().for_each(|e| panic!("{e:?}"));
@@ -613,7 +665,55 @@ mod back_from_cast {
             player.poll().iter().for_each(|e| panic!("{e:?}"));
             assert!(player.position() > 99.0, "after a seek: {}", player.position());
         }
-        player.stop();
+        player.stop(true);
+    }
+
+    /// What is heard around a change of song: `CASE`, from the file `A` to the file `B`, polled as the app does. To
+    /// record in a sound server of its own (a null sink), never on the speakers.
+    #[test]
+    #[ignore]
+    fn changes_of_song() {
+        let file = |name: &str| {
+            let path = std::env::var(name).unwrap();
+            let size = std::fs::metadata(&path).unwrap().len();
+            Stream { url: format!("file://{path}"), size, user_agent: String::new(), available_at: None, live: false, sound: Default::default(), source: None }
+        };
+        let mut player = Player::new().unwrap();
+        let wait = |player: &mut Player, ms: u64| {
+            for _ in 0..ms / 50 {
+                std::thread::sleep(Duration::from_millis(50));
+                player.poll().iter().for_each(|e| panic!("{e:?}"));
+            }
+        };
+        player.set_volume(0.8);
+        let case = std::env::var("CASE").unwrap();
+        if case == "slowed" {
+            player.set_preset(Preset::Slowed);
+        }
+        if case == "tail" {
+            player.set_preset(Preset::XstrmBass);
+        }
+        player.playing = true;
+        player.load(file("A"), 0.0);
+        wait(&mut player, 1500);
+        if case == "paused" {
+            player.set_playing(false);
+            wait(&mut player, 1000);
+            player.set_volume(0.5);
+            wait(&mut player, 500);
+        }
+        player.stop(true);
+        if case == "toggled" {
+            player.toggle(); // (play pressed while the next song loads)
+        }
+        if case == "held" {
+            player.set_playing(false); // (pause pressed while it loads)
+        }
+        wait(&mut player, 1000);
+        player.load(file("B"), if case == "resumed" { 2.0 } else { 0.0 });
+        wait(&mut player, 1500);
+        player.stop(true);
+        wait(&mut player, 250);
     }
 
     /// Silent (volume 0): plays here, "casts" to nowhere, comes back, picks an output; the sound must run again.
@@ -629,7 +729,8 @@ mod back_from_cast {
         };
         let mut player = Player::new().unwrap();
         player.set_volume(0.0);
-        player.load(stream);
+        player.playing = true;
+        player.load(stream, 0.0);
         let wait = |player: &mut Player, secs: u64, what: &str| {
             for _ in 0..secs * 10 {
                 std::thread::sleep(Duration::from_millis(100));
@@ -651,6 +752,6 @@ mod back_from_cast {
             player.set_output(&first.id);
             wait(&mut player, 4, "output picked");
         }
-        player.stop();
+        player.stop(true);
     }
 }

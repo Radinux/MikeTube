@@ -7,7 +7,8 @@ async fn main() {
     let stream = music.stream(&tracks[0].id).await.expect("stream");
     let mut player = miketune_core::Player::new().expect("player");
     player.set_volume(0.0);
-    player.load(stream);
+    player.stop(true);
+    player.load(stream, 0.0);
     for _ in 0..40 {
         tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
         println!("pos {:.1}s dur {:?} events {:?}", player.position(), player.duration(), player.poll());
