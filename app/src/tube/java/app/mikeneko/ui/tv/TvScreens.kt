@@ -1,5 +1,7 @@
 package app.mikeneko.ui.tv
 
+import android.content.Context
+import android.os.SystemClock
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.mikeneko.R
 import app.mikeneko.settings.AppLocale
+import app.mikeneko.settings.AppSettings
+import app.mikeneko.data.ShortsFeed
+import kotlinx.coroutines.CancellationException
 import app.mikeneko.data.Feedback
 import app.mikeneko.data.Playlists
 import app.mikeneko.data.SubscriptionFeed
@@ -39,7 +44,7 @@ import app.mikeneko.ui.screens.loadCategory
 import java.time.Instant
 
 /** Une rangée d'un écran TV : son titre et ses vidéos. */
-data class TvShelf(val title: String, val videos: List<VideoItem>)
+data class TvShelf(val title: String, val videos: List<VideoItem>, val shorts: Boolean = false)
 
 /**
  * Un écran de rangées : la vidéo sous le focus en grand en haut, les rangées en dessous.
@@ -64,7 +69,7 @@ fun TvShelves(
                 contentPadding = PaddingValues(bottom = Tv.SAFE_V),
             ) {
                 items(shelves, key = { it.title }) { shelf ->
-                    TvVideoRow(shelf.title, shelf.videos, onFocus = { focused = it }, onOpen = onOpen)
+                    TvVideoRow(shelf.title, shelf.videos, onFocus = { focused = it }, onOpen = onOpen, shorts = shelf.shorts)
                 }
             }
         }
@@ -74,36 +79,97 @@ fun TvShelves(
 /** Ce que la TV ne montre pas dans ses rangées : les shorts (verticaux) et ce qu'on a écarté. */
 private fun List<VideoItem>.forTv(feedback: Feedback): List<VideoItem> = filter { !it.isShort && feedback.allows(it) }
 
-/** L'accueil : la recherche et le micro en haut à gauche, puis « Pour toi » et les rubriques de l'accueil du téléphone, une rangée chacune. */
+/** L'accueil : la recherche et le micro en haut à gauche, puis « Pour toi » et les Shorts (4.5.0 : les rubriques ont leur onglet). */
 @Composable
-fun TvHome(onOpen: (VideoItem, List<VideoItem>) -> Unit, onSearch: (query: String?) -> Unit) {
+fun TvHome(
+    onOpen: (VideoItem, List<VideoItem>) -> Unit,
+    onOpenShort: (VideoItem, List<VideoItem>) -> Unit,
+    onSearch: (query: String?) -> Unit,
+) {
     val context = LocalContext.current
     val feedback = remember { Feedback.get(context) }
     val hidden by feedback.hidden.collectAsState()
     val blocked by feedback.blocked.collectAsState()
+    val hideShorts by AppSettings.hideShorts.collectAsState()
+    val forYou = remember { CATEGORIES.first { it.id == FOR_YOU } }
+    var videos by remember { mutableStateOf(cachedCategory(context, forYou)) }
+    var shorts by remember { mutableStateOf(TvShorts.recent()) }
+    var pending by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        if (videos == null) videos = runCatching { loadCategory(context, forYou) }.getOrNull()
+        pending = false
+    }
+    LaunchedEffect(hideShorts) {
+        if (!hideShorts && shorts == null) shorts = TvShorts.load(context)
+    }
+    val shortsTitle = stringResource(R.string.tab_shorts)
+    val shelves = remember(videos, shorts, hidden, blocked, hideShorts) {
+        listOf(
+            TvShelf(AppLocale.string(forYou.label), videos.orEmpty().forTv(feedback).take(MAX_ROW)),
+            TvShelf(shortsTitle, if (hideShorts) emptyList() else shorts.orEmpty().filter(feedback::allows).take(MAX_ROW), shorts = true),
+        ).filter { it.videos.isNotEmpty() }
+    }
+    Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
+        TvSearchEntry(onSearch)
+        // Moins haute sous la recherche : une rangée entière reste visible
+        TvShelves(
+            shelves, loading = pending, empty = stringResource(R.string.tv_load_failed),
+            onOpen = { video, list -> if (video.isShort) onOpenShort(video, list) else onOpen(video, list) }, heroHeight = 130.dp,
+        )
+    }
+}
+
+/** Les rubriques (en direct, jeux vidéo, sport…), une rangée chacune : l'onglet Catégories (4.5.0). */
+@Composable
+fun TvCategories(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
+    val context = LocalContext.current
+    val feedback = remember { Feedback.get(context) }
+    val hidden by feedback.hidden.collectAsState()
+    val blocked by feedback.blocked.collectAsState()
+    val categories = remember { CATEGORIES.filter { it.id != FOR_YOU } }
     val loaded = remember { mutableStateMapOf<String, List<VideoItem>>() }
     var pending by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         // Le cache d'abord (tout de suite à l'écran), puis les rubriques une par une, dans l'ordre
-        for (category in CATEGORIES) cachedCategory(context, category)?.let { loaded[category.id] = it }
-        for (category in CATEGORIES) {
+        for (category in categories) cachedCategory(context, category)?.let { loaded[category.id] = it }
+        for (category in categories) {
             if (category.id in loaded) continue
             runCatching { loadCategory(context, category) }.getOrNull()?.let { loaded[category.id] = it }
         }
         pending = false
     }
     val shelves = remember(loaded.toMap(), hidden, blocked) {
-        CATEGORIES.mapNotNull { category ->
+        categories.mapNotNull { category ->
             val videos = loaded[category.id]?.forTv(feedback)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             TvShelf(AppLocale.string(category.label), videos.take(MAX_ROW))
         }
     }
     Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
-        TvSearchEntry(onSearch)
-        // Moins haute sous la recherche : une rangée entière reste visible
-        TvShelves(shelves, loading = pending, empty = stringResource(R.string.tv_load_failed), onOpen = onOpen, heroHeight = 130.dp)
+        TvShelves(shelves, loading = pending, empty = stringResource(R.string.tv_load_failed), onOpen = onOpen)
     }
 }
+
+/** Les shorts de l'accueil, gardés un moment : revenir sur l'accueil ne les mélange pas et ne redemande rien. */
+private object TvShorts {
+    private const val KEEP_MS = 30 * 60_000L
+    private var list: List<VideoItem>? = null
+    private var at = 0L
+
+    fun recent(): List<VideoItem>? = list?.takeIf { SystemClock.elapsedRealtime() - at < KEEP_MS }
+
+    suspend fun load(context: Context): List<VideoItem>? = try {
+        ShortsFeed.load(context).ifEmpty { null }?.also {
+            list = it
+            at = SystemClock.elapsedRealtime()
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null // la rangée manque, le reste de l'accueil est là
+    }
+}
+
+private const val FOR_YOU = "for_you"
 
 /** La bibliothèque : l'historique, « À regarder plus tard », les vidéos aimées, puis les playlists. */
 @Composable

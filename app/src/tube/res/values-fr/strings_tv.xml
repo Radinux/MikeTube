@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tv_subscriptions">Abonnements</string>
+    <string name="tv_categories">Catégories</string>
     <string name="tv_latest">Dernières vidéos</string>
     <string name="tv_no_subscriptions">Pas encore d\'abonnements. Importe-les dans Réglages › Synchro, ou connecte-toi dans Compte.</string>
     <string name="tv_library_empty">Ton historique, À regarder plus tard, les vidéos aimées et les playlists s\'afficheront ici.</string>

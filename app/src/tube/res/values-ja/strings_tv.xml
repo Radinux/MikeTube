@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tv_subscriptions">登録チャンネル</string>
+    <string name="tv_categories">カテゴリ</string>
     <string name="tv_latest">最新の動画</string>
     <string name="tv_no_subscriptions">登録チャンネルはまだありません。設定 › 同期から読み込むか、アカウントでログインしてください。</string>
     <string name="tv_library_empty">履歴、後で見る、高く評価した動画、再生リストがここに表示されます。</string>

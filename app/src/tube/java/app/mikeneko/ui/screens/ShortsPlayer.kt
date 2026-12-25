@@ -258,8 +258,8 @@ fun ShortsPlayer(onClose: () -> Unit, onOpenChannel: (ChannelItem) -> Unit) {
     LaunchedEffect(now?.url) {
         val info = now ?: return@LaunchedEffect
         val i = items.indexOfFirst { sameTrack(it.url, info.url) }
-        if (i >= 0 && items[i].title.isEmpty()) {
-            items[i] = items[i].copy(title = info.title, channel = info.channel, thumbnail = info.thumbnail)
+        if (i >= 0 && (items[i].title.isEmpty() || items[i].channel.isEmpty())) {
+            items[i] = items[i].copy(title = info.title, channel = info.channel, thumbnail = items[i].thumbnail ?: info.thumbnail)
         }
     }
     LaunchedEffect(now?.url) { now?.url?.let { Comments.load(it) } }

@@ -250,7 +250,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
     // « À suivre » : la suite de la liste d'où vient la vidéo, sinon les suggestions de YouTube
     val current = now
     val upNext = remember(current?.url, current?.related, playlist) {
-        val index = current?.let { playing -> playlist.indexOfFirst { it.url == playing.url } } ?: -1
+        val index = current?.let { playing -> playlist.indexOfFirst { sameTrack(it.url, playing.url) } } ?: -1
         if (index >= 0) playlist.drop(index + 1) else current?.related.orEmpty()
     }
 
@@ -518,7 +518,7 @@ private fun GroupIcon(icon: ImageVector, label: String, active: Boolean, flipped
 
 /** La photo de la chaîne, ronde ; OK ouvre sa page. */
 @Composable
-private fun ChannelButton(avatar: String?, name: String, onClick: () -> Unit) {
+internal fun ChannelButton(avatar: String?, name: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier
@@ -594,7 +594,7 @@ private fun DescriptionPanel(video: NowPlaying) {
 }
 
 @Composable
-private fun CommentsPanel(url: String) {
+internal fun CommentsPanel(url: String) {
     LaunchedEffect(url) { Comments.load(url) }
     val state by Comments.state.collectAsState()
     // Le HTML des commentaires se lit hors de l'affichage, et la liste n'arrive qu'une fois le panneau en place (4.3.1) :

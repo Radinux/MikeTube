@@ -120,7 +120,7 @@ account sign-in, song recognition) are not there yet.
   made for the remote. A side rail (Search, Home, Subscriptions, Library, Account, Settings), rows of videos under
   a big preview of the one you're on, search by keyboard or voice, and a full-screen player: OK to pause, left /
   right to skip 10 seconds, up / down for the controls, captions, quality and Up next. Stay 5 seconds on a video for a silent 15-second preview (4.3.1).
-  Its quick settings hold the quality, audio language, subtitles, speed, autoplay and loop. Shorts aren't on TV yet.
+  Its quick settings hold the quality, audio language, subtitles, speed, autoplay and loop. Shorts have their own row on Home and their own player: up and down change the short.
 - **Audio language** (4.3.1): on a dubbed video, pick the language in the player's settings; the next video starts in its
   original language again.
 - **Direct cast to MikeTube on TV** (4.3.1): with MikeTube open on the TV, tap the cast button on the phone and pick

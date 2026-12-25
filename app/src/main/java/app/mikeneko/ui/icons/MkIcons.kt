@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 /** Les icônes de la maquette (trait arrondi 24 px), sans dépendre de material-icons. */
 object MkIcons {
     val Home = stroke("accueil", "M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z")
+    val Grid = stroke("categories", "M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z M15 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z")
     val Subscriptions = stroke("abonnements", "M6.5 8h11A2.5 2.5 0 0 1 20 10.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-7A2.5 2.5 0 0 1 6.5 8z M7 4.5h10 M10.5 11.5l4 2.5-4 2.5z")
     val Library = stroke("bibliotheque", "M5 4.5v15M9.5 4.5v15M14 5.5l5 13.5")
     val Download = stroke("telecharger", "M12 4v11M7 10l5 5 5-5M5 20h14")

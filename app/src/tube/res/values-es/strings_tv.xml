@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tv_subscriptions">Suscripciones</string>
+    <string name="tv_categories">Categorías</string>
     <string name="tv_latest">Últimos vídeos</string>
     <string name="tv_no_subscriptions">Aún no hay suscripciones. Impórtalas en Ajustes › Sincronizar, o inicia sesión en Cuenta.</string>
     <string name="tv_library_empty">Aquí aparecerán tu historial, Ver más tarde, los vídeos que te gustan y las listas.</string>

@@ -1,5 +1,6 @@
 package app.mikeneko.ui.tv
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,6 +87,37 @@ fun TvVideoCard(
     }
 }
 
+/** Un short dans sa rangée : la carte est en hauteur, comme lui (l'image, recadrée au centre, perd ses bords flous). */
+@Composable
+private fun TvShortCard(video: VideoItem, onFocus: (VideoItem) -> Unit, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier
+            .width(TV_SHORT_WIDTH)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocus(video)
+            }
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).tvFocus(focused, shape).clip(shape).background(Pelage.Coussin)) {
+            AsyncImage(video.thumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            TvPreview(video, focused, Modifier.matchParentSize())
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            video.title,
+            color = if (focused) Pelage.Creme else Pelage.Texte.copy(alpha = 0.85f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 15.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /**
  * Une rangée de vidéos sous un titre. Le focus revient sur la dernière vidéo choisie quand on y
  * remonte ou redescend (focusRestorer).
@@ -95,6 +128,8 @@ fun TvVideoRow(
     videos: List<VideoItem>,
     onFocus: (VideoItem) -> Unit,
     onOpen: (VideoItem, List<VideoItem>) -> Unit,
+    /** Une rangée de shorts : des cartes en hauteur. */
+    shorts: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
         Text(
@@ -110,7 +145,8 @@ fun TvVideoRow(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             items(videos, key = { it.url }) { video ->
-                TvVideoCard(video, onFocus = onFocus) { onOpen(video, videos) }
+                if (shorts) TvShortCard(video, onFocus) { onOpen(video, videos) }
+                else TvVideoCard(video, onFocus = onFocus) { onOpen(video, videos) }
             }
         }
     }
@@ -163,3 +199,4 @@ fun TvHero(video: VideoItem?, placeholder: String, modifier: Modifier = Modifier
 }
 
 val TV_HERO_HEIGHT = 168.dp
+private val TV_SHORT_WIDTH = 116.dp

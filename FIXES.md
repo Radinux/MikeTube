@@ -4,6 +4,18 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV (next version, 4.5.0): Home only holds *For you* and a row of Shorts; the categories have their own tab.
+- [x] MikeTube on TV (next version, 4.5.0): a player made for Shorts: the upright video in a frame in the middle, over its own
+  blurred picture, title on the left, buttons on the right (channel, subscribe, like, dislike, comments, save). Up and down
+  change the short, OK pauses, right goes to the buttons, and comments open beside the video. The layout was checked on an
+  emulator with still pictures only (YouTube refused playback there); playback and comments still to be checked on the TV.
+- [x] MikeTube, phones too: YouTube changed how it lists shorts in its search, and none came back. They are read again.
+- [x] Both apps on TV (next versions, 4.8.0 and 4.5.0): louder than the other apps. The sound was played raw, without the
+  leveling YouTube applies. Videos are now 9 dB lower and music 5 dB lower, or by the song's or video's own measure when YouTube
+  gives it (not confirmed yet). Phones unchanged. To check by ear on the TV.
+- [x] Both apps on TV (next versions, MikeTune 4.8.0 and MikeTube 4.5.0): Settings › About, no way to tell whether *Check now* was
+  selected (cream outline on a cream button). It is now outlined, and filled only when selected; it also stays in place while
+  checking, instead of vanishing and losing the selection. Confirmation dialogs: a clear outline on the selected button.
 - [x] Both apps (next versions, MikeTune 4.8.0 and MikeTube 4.5.0): slow after each update, above all on a TV. Android compiled the
   new version only once the device was idle, at night. The update now comes with its compilation profile, so Android compiles
   it while installing. Checked on an emulator (`speed-profile`, `install-dm`); the lag itself still to be confirmed on the TV.

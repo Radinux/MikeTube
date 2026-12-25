@@ -311,6 +311,9 @@ object PlayerHolder {
                 }
             }
         }
+        // Sur TV, le son au niveau des autres applis (4.8.0 / 4.5.0, voir Loudness)
+        Loudness.init(context, app.mikeneko.ui.tv.Tv.detect(context))
+        scope.launch { nowPlaying.collect { Loudness.playing(it?.videoId, music = it?.audioOnly == true) } }
         // Musique ↔ vidéo : le volume stable est coupé pour la musique, remis pour les vidéos
         scope.launch {
             nowPlaying.map { it?.audioOnly == true }.distinctUntilChanged().collect { applyStableVolume() }

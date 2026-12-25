@@ -30,6 +30,7 @@ class NewPipeDownloader private constructor(private val http: OkHttpClient) : Do
                 throw ReCaptchaException(AppLocale.string(R.string.youtube_captcha), request.url())
             }
             val raw = response.body?.string()
+            LoudnessReader.read(request.url(), raw)
             // YouTube en français : vues et dates abrégées réécrites pour que NewPipe sache les lire
             val text = if (raw != null && AppLocale.language() == "fr" && "/youtubei/" in request.url()) YouTubeFrench.fix(raw) else raw
             return Response(

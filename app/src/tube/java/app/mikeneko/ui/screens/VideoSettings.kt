@@ -272,7 +272,7 @@ private fun HistorySection(context: Context) {
             title = { Text(stringResource(R.string.settings_history_confirm_title), fontWeight = FontWeight.ExtraBold) },
             text = { Text(stringResource(R.string.settings_history_confirm_text)) },
             confirmButton = { close ->
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.tvFocusRing(), onClick = {
                     WatchHistory.get(context).clear()
                     WatchPositions.clear(context)
                     Impressions.get(context).clear()
@@ -283,7 +283,7 @@ private fun HistorySection(context: Context) {
                 }) { Text(stringResource(R.string.settings_history_confirm), color = Color(0xFFFF8A80), fontWeight = FontWeight.ExtraBold) }
             },
             dismissButton = { close ->
-                TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel), color = Pelage.Texte) }
+                TextButton(modifier = Modifier.tvFocusRing(), onClick = { close() }) { Text(stringResource(R.string.cancel), color = Pelage.Texte) }
             },
         )
     }

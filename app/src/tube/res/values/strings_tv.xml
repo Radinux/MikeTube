@@ -2,6 +2,7 @@
 <!-- MikeTube on TV (ui/tv) -->
 <resources>
     <string name="tv_subscriptions">Subscriptions</string>
+    <string name="tv_categories">Categories</string>
     <string name="tv_latest">Latest videos</string>
     <string name="tv_no_subscriptions">No subscriptions yet. Import them in Settings › Sync, or sign in under Account.</string>
     <string name="tv_library_empty">Your history, Watch later, liked videos and playlists will show up here.</string>

@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.sp
 import app.mikeneko.R
 import app.mikeneko.data.LocalSync
 import app.mikeneko.data.VideoItem
+import app.mikeneko.data.sameTrack
 import app.mikeneko.player.PlayerHolder
+import app.mikeneko.player.ShortsPreload
 import app.mikeneko.ui.components.VideoSurface
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.screens.SettingsContent
@@ -57,6 +59,7 @@ import kotlinx.coroutines.launch
 enum class TvTab(val icon: ImageVector, @StringRes val label: Int) {
     Search(MkIcons.Search, R.string.tab_search),
     Home(MkIcons.Home, R.string.tab_home),
+    Categories(MkIcons.Grid, R.string.tv_categories),
     Subscriptions(MkIcons.Subscriptions, R.string.tv_subscriptions),
     Library(MkIcons.Library, R.string.library_title),
     Account(MkIcons.Person, R.string.tab_account),
@@ -92,7 +95,51 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
     // Pas d'accueil à attendre ici : le logo de démarrage s'efface tout de suite
     LaunchedEffect(Unit) { app.mikeneko.ui.BootScreen.ready() }
 
+    /** Les shorts qu'on regarde (vide : une vidéo ordinaire), et celui demandé en dernier : ↑ ↓ passent de l'un à l'autre. */
+    val shorts = remember { mutableStateListOf<VideoItem>() }
+    var short by remember { mutableStateOf<String?>(null) }
+    var shortJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun leaveShorts() {
+        shortJob?.cancel()
+        shorts.clear()
+        short = null
+        ShortsPreload.clear()
+    }
+
+    /** Un short de [shorts], en boucle et depuis le début, comme sur le téléphone ; les suivants se préparent. */
+    fun playShort(video: VideoItem) {
+        short = video.url
+        playerOpen = true
+        app.mikeneko.cast.TvReceiver.opening(video.url)
+        PlayerHolder.videoPlaylist.value = shorts.toList() // « À suivre » : les shorts d'après
+        PlayerHolder.videoPlaylistTitle.value = null
+        shortJob?.cancel()
+        shortJob = scope.launch {
+            runCatching { PlayerHolder.play(context, video.url, audioOnly = false, short = true) }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    app.mikeneko.cast.TvReceiver.failed()
+                    Toast.makeText(context, context.getString(R.string.error_play_video, it.message.orEmpty()), Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+            // Presque au bout : les shorts suggérés à partir de celui-ci viennent derrière
+            val index = shorts.indexOfFirst { it.url == video.url }
+            if (index >= shorts.size - 1 - ShortsPreload.AHEAD) {
+                val more = PlayerHolder.nowPlaying.value?.related.orEmpty().filter { r -> r.isShort && shorts.none { sameTrack(it.url, r.url) } }
+                shorts += more
+                PlayerHolder.videoPlaylist.value = shorts.toList()
+            }
+            ShortsPreload.window(context, shorts.toList(), index)
+        }
+    }
+
+    fun stepShort(by: Int) {
+        val index = shorts.indexOfFirst { it.url == short }
+        if (index >= 0) shorts.getOrNull(index + by)?.let(::playShort)
+    }
+
     fun play(url: String, startAtMs: Long = 0L) {
+        leaveShorts()
         playerOpen = true
         app.mikeneko.cast.TvReceiver.opening(url) // les téléphones qui commandent la TV suivent
         scope.launch {
@@ -114,6 +161,7 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
 
     fun closePlayer() {
         PlayerHolder.stop()
+        leaveShorts()
         channelOverPlayer = null
         playerOpen = false
     }
@@ -261,10 +309,15 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                                 TvTab.Search -> key(searchStart.id) {
                                     TvSearchPage(searchStart.query, searchStart.edit, ::open, onOpenChannel = { ref -> push { TvPage.Channel(ref, it) } })
                                 }
-                                TvTab.Home -> TvHome(::open, onSearch = { query ->
+                                TvTab.Home -> TvHome(::open, onOpenShort = { video, list ->
+                                    leaveShorts()
+                                    shorts += list
+                                    playShort(video)
+                                }, onSearch = { query ->
                                     searchStart = TvSearchStart(query, edit = query == null, id = searchStart.id + 1)
                                     tab = TvTab.Search
                                 })
+                                TvTab.Categories -> TvCategories(::open)
                                 TvTab.Subscriptions -> TvSubscriptions(::open, onOpenChannel = { ref -> push { TvPage.Channel(ref, it) } })
                                 TvTab.Library -> TvLibrary(::open)
                                 TvTab.Account -> TvAccount()
@@ -308,12 +361,23 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
         }
 
         if (playerOpen) {
-            TvPlayer(
-                onExit = ::closePlayer,
-                onOpen = { play(it.url) },
-                onOpenChannel = { channelOverPlayer = it },
-                covered = channelOverPlayer != null,
-            )
+            val playingShort = shorts.firstOrNull { it.url == short }
+            if (playingShort != null) {
+                TvShortsPlayer(
+                    shorts, playingShort,
+                    onStep = ::stepShort,
+                    onExit = ::closePlayer,
+                    onOpenChannel = { channelOverPlayer = it },
+                    covered = channelOverPlayer != null,
+                )
+            } else {
+                TvPlayer(
+                    onExit = ::closePlayer,
+                    onOpen = { play(it.url) },
+                    onOpenChannel = { channelOverPlayer = it },
+                    covered = channelOverPlayer != null,
+                )
+            }
             // La page de la chaîne par-dessus la vidéo, qui continue derrière ; Retour revient à la vidéo
             channelOverPlayer?.let { ref ->
                 key(ref.url) {

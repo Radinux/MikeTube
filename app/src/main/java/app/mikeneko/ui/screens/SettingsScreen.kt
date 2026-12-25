@@ -117,6 +117,14 @@ internal val Secondary = Color(0xFFCFC6BD)
  * tactile, barre d'état, fichiers à importer/exporter, compte GitHub, téléchargements, tuto du téléphone…).
  */
 val LocalTv = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Sur TV : un contour crème bien visible sur le bouton choisi, pour les boutons de Material (ils n'ont qu'un voile). */
+@Composable
+internal fun Modifier.tvFocusRing(): Modifier {
+    if (!LocalTv.current) return this
+    var focused by remember { mutableStateOf(false) }
+    return onFocusChanged { focused = it.isFocused }.then(if (focused) Modifier.border(3.dp, Pelage.Creme, CircleShape) else Modifier)
+}
 internal val SLEEP_DELAYS = listOf(30, 45, 60, 90, 120)
 
 /** Les réglages de l'appli : langue, lecture, SponsorBlock, historique, bien-être, compte, à propos. */
@@ -460,14 +468,14 @@ internal fun OfflineSection(context: Context) {
             title = { Text(stringResource(R.string.settings_offline_confirm_title), fontWeight = FontWeight.ExtraBold) },
             text = { Text(stringResource(R.string.settings_offline_confirm_text)) },
             confirmButton = { close ->
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.tvFocusRing(), onClick = {
                     close()
                     Thread { runCatching { OfflineCache.clear(context) } }.start()
                     size = size?.copy(first = 0L, second = 0L)
                 }) { Text(stringResource(R.string.settings_offline_confirm), color = Color(0xFFFF8A80), fontWeight = FontWeight.ExtraBold) }
             },
             dismissButton = { close ->
-                TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel), color = Pelage.Texte) }
+                TextButton(modifier = Modifier.tvFocusRing(), onClick = { close() }) { Text(stringResource(R.string.cancel), color = Pelage.Texte) }
             },
         )
     }
@@ -776,14 +784,24 @@ private fun UpdateRow(context: Context) {
         // Les boutons passent à la ligne s'ils ne tiennent pas côte à côte (le texte ne se coupe jamais)
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (action != null && onAction != null) {
+            // Sur TV (4.8.0 / 4.5.0) : crème seulement quand il est choisi (toujours crème, on ne voyait pas s'il
+            // l'était), et il reste là pendant la vérification : en disparaissant, il perdait la sélection
+            val tv = LocalTv.current
+            if (tv || (action != null && onAction != null)) {
+                var focused by remember { mutableStateOf(false) }
+                val light = !tv || focused
                 Text(
-                    action,
-                    Modifier.clip(CircleShape).background(Pelage.Creme).focusShape(CircleShape).clickable(role = Role.Button) {
-                        asked = true
-                        onAction()
-                    }.padding(horizontal = 14.dp, vertical = 9.dp),
-                    color = Pelage.Encre,
+                    action ?: stringResource(R.string.update_check),
+                    Modifier.clip(CircleShape)
+                        .then(if (light) Modifier.background(Pelage.Creme) else Modifier.border(1.5.dp, Pelage.RouxClair, CircleShape))
+                        .onFocusChanged { focused = it.isFocused }
+                        .focusShape(CircleShape).clickable(role = Role.Button) {
+                            if (onAction != null) {
+                                asked = true
+                                onAction()
+                            }
+                        }.padding(horizontal = 14.dp, vertical = 9.dp),
+                    color = if (light) Pelage.Encre else Pelage.RouxClair,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,

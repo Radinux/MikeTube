@@ -24,7 +24,7 @@ object ShortsFeed {
         }
         val topics = withContext(Dispatchers.Default) { runCatching { Interests.build(app).topTopics(2) }.getOrDefault(emptyList()) }
         val found = (topics.map { "$it shorts" } + "#shorts").map { query ->
-            async { runCatching { YouTubeRepository.search(query) }.getOrDefault(emptyList()).filter { it.looksShort } }
+            async { runCatching { ShortsSearch.search(query) }.getOrDefault(emptyList()) }
         }
         val lists = listOf(followed.await()) + found.awaitAll()
 

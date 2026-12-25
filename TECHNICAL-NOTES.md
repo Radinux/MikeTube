@@ -1906,7 +1906,16 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
     must be open on the TV: its door only opens with the app.
 - `TvRoot` provides `LocalIndication = TvIndication` (fill + cream outline on focus): every `clickable` that uses
   the default indication (Account, Settings rows and chips) shows focus without changing its code. Material
-  buttons that hard-code `ripple()` (dialog `TextButton`s) still only get the faint veil.
+  buttons that hard-code `ripple()` (dialog `TextButton`s) only get a faint veil: give them `Modifier.tvFocusRing()`
+  (4.8.0 / 4.5.0). The outline is cream: never leave a cream background on an unselected button (`UpdateRow` turns cream on focus).
+- Shorts on TV (4.5.0): `TvShorts` (30 min cache) fills the row on Home from `ShortsSearch`, which parses the web search's
+  `gridShelfViewModel > shortsLockupViewModel` (NewPipeExtractor ignores it; `ShortsFeed` uses it too). `TvRoot` holds the list and
+  the current url (`playShort` / `stepShort`) and shows `TvShortsPlayer` instead of `TvPlayer`. Keys are handled in
+  `onPreviewKeyEvent`, by where the focus is (video, buttons, comments). The backdrop is the thumbnail under a still
+  `BlurEffect` (API 31+), not the video. Hidden with *No Shorts*.
+- Level on TV (4.8.0 / 4.5.0): `LoudnessReader` picks `loudnessDb` (offset from −14 LUFS) out of YouTube's player response,
+  `Loudness` turns it into a gain (music to −14 LUFS, videos to −23; only ever lowers), `LevelAudioProcessor` applies it last, with a
+  0.3 s glide. Without a measure: −5 dB for music, −9 dB for videos. Not known yet whether the extractor's client gets `loudnessDb`.
 - Search: the rail's Search tab; `TvSearchEntry` (Home, top left) switches to it with a `TvSearchStart`
   (query from the mic, or `edit` to open the keyboard); `TvSearchPage` = field (focusable
   only while editing, so focus alone never pops the keyboard) + mic, recent searches, suggestions, then
@@ -1935,7 +1944,7 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   then leaves. Account and Settings reuse `AccountContent` / `SettingsContent` as they are.
 - Data: `TvHome` reuses the phone home categories (`CATEGORIES`, `cachedCategory`, `loadCategory`, now
   `internal` in `HomeScreen.kt`), `TvSubscriptions` the `SubscriptionFeed`, `TvLibrary` the history, Watch later,
-  likes and playlists. Shorts are filtered out everywhere. Library videos play on in their list
+  likes and playlists. Shorts are filtered out of the video rows (4.5.0: they have their own, see below). Library videos play on in their list
   (`PlayerHolder.videoPlaylist`), the others on YouTube's suggestions.
 - `TvPlayer`: one `onPreviewKeyEvent` on a focusable root. Media keys always; with the controls hidden, OK /
   arrows act directly; with them shown, keys go to the buttons and restart the 5 s auto-hide. A key-up whose
