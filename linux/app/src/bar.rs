@@ -5,7 +5,7 @@ use iced::widget::{button, column, container, row, slider, text};
 use iced::{Alignment, Element, Length};
 
 use crate::style::{self, BRUME, TEXTE};
-use crate::widgets::{disc, symbol, toggle};
+use crate::widgets::{disc, one_line, symbol, toggle};
 use crate::{App, Message, Panel, Repeat, clock, i18n, icons};
 
 /// Height of the player bar.
@@ -26,8 +26,8 @@ impl App {
             row![
                 self.cover(now.and_then(|c| c.thumbnail.as_deref()), 52.0, 12.0),
                 column![
-                    text(title).size(15).font(style::EXTRABOLD).color(TEXTE).wrapping(text::Wrapping::None),
-                    text(subtitle).size(13).color(BRUME).wrapping(text::Wrapping::None),
+                    one_line(title, 15.0, style::EXTRABOLD, TEXTE),
+                    one_line(subtitle, 13.0, style::REGULAR, BRUME),
                 ]
                 .width(Length::Fill),
             ]

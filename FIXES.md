@@ -4,6 +4,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: a long title ran under the buttons of the player bar. It now ends with « … », there and on the player page.
 - [x] MikeTune for Linux: wrong sounds when the song changes. Four causes, each heard in a recording of the player's output,
   then gone:
   - with a preset that changes the speed (Slowed, Sped up, Nightcore, Lo-fi), a song started at normal speed, then started

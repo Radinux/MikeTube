@@ -82,8 +82,8 @@ impl App {
         });
 
         let title = column![
-            text(now.map(|n| n.title.as_str()).unwrap_or(t.pick)).size(22).font(style::EXTRABOLD).color(TEXTE).wrapping(text::Wrapping::None),
-            text(now.map(|n| n.artists.as_str()).unwrap_or("")).size(15).color(BRUME).wrapping(text::Wrapping::None),
+            crate::widgets::one_line(now.map(|n| n.title.as_str()).unwrap_or(t.pick), 22.0, style::EXTRABOLD, TEXTE),
+            crate::widgets::one_line(now.map(|n| n.artists.as_str()).unwrap_or(""), 15.0, style::REGULAR, BRUME),
         ]
         .width(Length::Fill);
         // Add to a playlist, and the heart (as on Android, next to the title)

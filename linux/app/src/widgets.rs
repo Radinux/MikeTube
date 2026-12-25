@@ -159,3 +159,55 @@ impl<Theme, Renderer: iced::advanced::Renderer> iced::advanced::Widget<Message, 
         }
     }
 }
+
+/// A text on one line, as wide as its place: too long, it ends with "…" (iced only wraps or overflows).
+pub fn one_line<'a>(content: &'a str, size: f32, font: iced::Font, color: Color) -> Element<'a, Message> {
+    let line = move |s: String| text(s).size(size).font(font).color(color).wrapping(text::Wrapping::None);
+    let height = (size * 1.3).ceil();
+    let fitted = iced::widget::responsive(move |place| container(line(shortened(content, place.width, |s| width_of(s, size, font)))).clip(true).into());
+    container(fitted).width(Length::Fill).height(height).into()
+}
+
+/// `content`, or its longest start that fits in `room` with "…".
+fn shortened(content: &str, room: f32, width: impl Fn(&str) -> f32) -> String {
+    if width(content) <= room {
+        return content.to_string();
+    }
+    let cuts: Vec<usize> = content.char_indices().map(|(i, _)| i).collect();
+    let cut = |n: usize| format!("{}…", content[..cuts[n]].trim_end());
+    // (the first cut, "…" alone, is always taken)
+    let lengths: Vec<usize> = (1..cuts.len()).collect();
+    cut(lengths.partition_point(|n| width(&cut(*n)) <= room))
+}
+
+fn width_of(content: &str, size: f32, font: iced::Font) -> f32 {
+    use iced::advanced::text::{Paragraph as _, Shaping, Text};
+    iced::advanced::graphics::text::Paragraph::with_text(Text {
+        content,
+        bounds: iced::Size::INFINITE,
+        size: size.into(),
+        line_height: Default::default(),
+        font,
+        align_x: Default::default(),
+        align_y: iced::alignment::Vertical::Top,
+        shaping: Shaping::Advanced,
+        wrapping: text::Wrapping::None,
+    })
+    .min_bounds()
+    .width
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shortened;
+
+    #[test]
+    fn a_long_title_is_cut() {
+        let width = |s: &str| s.chars().count() as f32;
+        assert_eq!(shortened("Short", 5.0, width), "Short");
+        assert_eq!(shortened("Été sans fin", 6.0, width), "Été s…");
+        assert_eq!(shortened("Été sans fin", 5.0, width), "Été…");
+        assert_eq!(shortened("Long", 0.0, width), "…");
+        assert_eq!(shortened("", 0.0, width), "");
+    }
+}
