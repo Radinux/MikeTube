@@ -2282,8 +2282,8 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `user_auth_set_cookie` would write the cookie into it. The sync ports `AccountSync.kt` (`plan`/`next_base`,
   `SAFE_REMOVALS`, playlist links, erased/ignored, `musical` = a quarter of ATV songs): it works on a snapshot of
   the library and returns `Change`s that `Library::apply` makes. `Library::revision()` grows at each save of the
-  favorites, playlists or albums; the app sends when it moved and stayed still 8 s, and runs a full sync when 15
-  min have passed. In the Flatpak: read-only `--filesystem` for the Firefox-family and Chromium-family profile
+  favorites, playlists or albums; when to send and to read: see
+  « the account sync » below. In the Flatpak: read-only `--filesystem` for the Firefox-family and Chromium-family profile
   folders (+ the keyrings' D-Bus names for the Chromium ones), and the script imports `yt_dlp` from the bundled zip
   app (its path in argv[2], put in `sys.path` when the import fails). The Flatpak's data is its own
   (`~/.var/app/app.mikeneko.MikeTune/data/miketune-rs`): the account's sync fills its library.
@@ -2329,3 +2329,17 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   read goes on. The app itself retries once per start (`App::retry`) and seeks back to where it was.
 - Range size (128, 256 or 512 KB) makes no real difference to the start: 512 KB kept.
 - Real checks: `cargo test -p miketune-core direct::tests::real -- --ignored --nocapture`, and `songs_start` (muted player).
+
+## MikeTune for Linux: the account sync (`linux/core/src/sync.rs`)
+
+- Same rules as Android's `AccountSync` + `SyncRecent`; `account.rs` keeps the signed calls, the readers, `plan` and
+  `next_base`. `What`: `Push` (only sends), `Full`, `Favorites` or `Playlist(id)` (one list read, its page was opened).
+- `Music::sync` writes nothing: it gives `changes` and the next `State`. The app calls `Library::apply` then
+  `Library::commit(state)`; both go through the library's writer thread, in this order. The next sync waits for
+  `Library::written()` before it reads `account_sync.json`. Each part works on its own copy of the state, put together at the end.
+- `Fault`: `Offline` (network, 429, 5xx) stops the list, `Refused` skips the item, `SignedOut`. Only reads are retried.
+- The account's lists are read by `playlist_page` (`VLLM` for the likes) and `saved_albums`, no longer by rustypipe: they tell
+  whether the list was read to its end, and which rows have no title (songs no longer available).
+- Closing goes through `App::leave` (`exit_on_close_request: false`); `account::last_push` runs after iced has returned.
+- Tests: `sync_tests.rs`, a small HTTP server that answers like YouTube (`Music::server`). `a_real_sync_is_calm` (ignored)
+  prints what a full sync would do on the real account, with every change refused (`READ_ONLY`).

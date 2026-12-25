@@ -18,6 +18,7 @@ mod order;
 pub mod offline;
 pub mod player;
 pub mod recognize;
+pub mod sync;
 
 pub use library::{Album, Artist, Library, Playlist};
 pub use lyrics::{LyricLine, Lyrics, Translation};

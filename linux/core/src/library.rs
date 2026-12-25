@@ -45,6 +45,16 @@ pub struct Artist {
     pub id: Option<String>,
 }
 
+/// What the writer's thread does, in order.
+enum Job {
+    /// A value of a prefs file.
+    Pref(PathBuf, &'static str, String),
+    /// A whole file.
+    File(PathBuf, String),
+    /// Everything before is written.
+    Done(mpsc::Sender<()>),
+}
+
 pub struct Library {
     dir: PathBuf,
     pub favorites: Vec<Track>,
@@ -53,7 +63,7 @@ pub struct Library {
     pub albums: Vec<Album>,
     pub artists: Vec<Artist>,
     /// Saves happen in order on a thread of their own (a 140-song playlist doesn't hold the screen).
-    writer: mpsc::Sender<(PathBuf, &'static str, String)>,
+    writer: mpsc::Sender<Job>,
     revision: std::sync::atomic::AtomicU64,
 }
 
@@ -75,10 +85,16 @@ impl Library {
     }
 
     pub fn open_in(dir: &Path) -> Library {
-        let (writer, jobs) = mpsc::channel::<(PathBuf, &'static str, String)>();
+        let (writer, jobs) = mpsc::channel::<Job>();
         std::thread::spawn(move || {
-            for (file, key, value) in jobs {
-                write_pref(&file, key, value);
+            for job in jobs {
+                match job {
+                    Job::Pref(file, key, value) => write_pref(&file, key, value),
+                    Job::File(file, content) => replace(&file, content),
+                    Job::Done(tell) => {
+                        let _ = tell.send(());
+                    }
+                }
             }
         });
         let list = |file: &str, key: &str| match read_pref(&dir.join(file), key) {
@@ -273,7 +289,7 @@ impl Library {
                 json!({ "name": a.name, "avatar": a.avatar.clone().unwrap_or_default(), "url": format!("https://www.youtube.com/channel/{id}"), "channelId": id, "subscribers": -1 })
             })
             .collect();
-        let _ = self.writer.send((self.dir.join("bibliotheque_musique.json"), "artistes", Value::Array(list).to_string()));
+        let _ = self.writer.send(Job::Pref(self.dir.join("bibliotheque_musique.json"), "artistes", Value::Array(list).to_string()));
         saved
     }
 
@@ -299,7 +315,7 @@ impl Library {
     pub fn clear_all(&mut self) {
         self.clear_synced();
         self.artists.clear();
-        let _ = self.writer.send((self.dir.join("bibliotheque_musique.json"), "artistes", "[]".to_string()));
+        let _ = self.writer.send(Job::Pref(self.dir.join("bibliotheque_musique.json"), "artistes", "[]".to_string()));
         self.clear_history();
     }
 
@@ -312,7 +328,7 @@ impl Library {
     }
 
     pub fn set_mood(&self, id: &str) {
-        let _ = self.writer.send((self.dir.join("radio.json"), "ambiance", id.to_string()));
+        let _ = self.writer.send(Job::Pref(self.dir.join("radio.json"), "ambiance", id.to_string()));
     }
 
     /// The lyrics' translation button, kept (`paroles.json` › `traduire`).
@@ -322,7 +338,7 @@ impl Library {
     }
 
     pub fn set_translate_lyrics(&self, on: bool) {
-        let _ = self.writer.send((self.dir.join("paroles.json"), "traduire", on.to_string()));
+        let _ = self.writer.send(Job::Pref(self.dir.join("paroles.json"), "traduire", on.to_string()));
     }
 
     pub fn pinned_first(&self) -> Vec<&Playlist> {
@@ -343,7 +359,7 @@ impl Library {
         let id = kept
             .or_else(|| self.playlists.iter().find(|p| p.name.eq_ignore_ascii_case(name)).map(|p| p.id.clone()))
             .unwrap_or_else(|| self.create_playlist(name));
-        let _ = self.writer.send((file, "playlist", id.clone()));
+        let _ = self.writer.send(Job::Pref(file, "playlist", id.clone()));
         let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == id) else { return (id, false) };
         if playlist.items.iter().any(|t| t.id == track.id) {
             return (id, false);
@@ -356,6 +372,24 @@ impl Library {
     /// Grows at each change of the favorites, playlists or albums (what the account's sync sends).
     pub fn revision(&self) -> u64 {
         self.revision.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Remembers a sync, once what it brought ([`Library::apply`]) is on disk: the other way round, an app closed in
+    /// between would take what never arrived for removals.
+    pub fn commit(&self, state: &crate::sync::State) {
+        let _ = self.writer.send(Job::File(crate::account::sync_file(), state.to_json()));
+    }
+
+    /// Waits for everything to be on disk (before leaving), 3 s at most.
+    pub fn flush(&self) {
+        let _ = self.written().recv_timeout(std::time::Duration::from_secs(3));
+    }
+
+    /// Told once everything saved until now is on disk.
+    pub fn written(&self) -> mpsc::Receiver<()> {
+        let (tell, done) = mpsc::channel();
+        let _ = self.writer.send(Job::Done(tell));
+        done
     }
 
     fn changed(&self) {
@@ -384,7 +418,7 @@ impl Library {
             })
             .collect();
         self.changed();
-        let _ = self.writer.send((self.dir.join("bibliotheque_musique.json"), "albums", Value::Array(list).to_string()));
+        let _ = self.writer.send(Job::Pref(self.dir.join("bibliotheque_musique.json"), "albums", Value::Array(list).to_string()));
     }
 
     fn save_tracks(&self, file: &str, tracks: &[Track]) {
@@ -392,7 +426,7 @@ impl Library {
             self.changed();
         }
         let value = Value::Array(tracks.iter().map(track_to_json).collect()).to_string();
-        let _ = self.writer.send((self.dir.join(file), "liste", value));
+        let _ = self.writer.send(Job::Pref(self.dir.join(file), "liste", value));
     }
 
     pub(crate) fn save_playlists(&self) {
@@ -411,7 +445,7 @@ impl Library {
                 })
             })
             .collect();
-        let _ = self.writer.send((self.dir.join("playlists.json"), "liste", Value::Array(list).to_string()));
+        let _ = self.writer.send(Job::Pref(self.dir.join("playlists.json"), "liste", Value::Array(list).to_string()));
     }
 }
 
@@ -428,8 +462,13 @@ fn write_pref(file: &Path, key: &str, value: String) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
+    replace(file, Value::Object(prefs).to_string());
+}
+
+/// Writes a file through a temporary one (never half written).
+fn replace(file: &Path, content: String) {
     let temporary = file.with_extension("json.tmp");
-    if std::fs::write(&temporary, Value::Object(prefs).to_string()).is_ok() {
+    if std::fs::write(&temporary, content).is_ok() {
         let _ = std::fs::rename(&temporary, file);
     }
 }

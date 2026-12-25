@@ -1,19 +1,31 @@
 //! The YouTube account in the app: signing in from the web browser, the Account page, and when the sync runs (the
 //! sync itself is in `miketune_core::account`).
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use iced::widget::{button, column, container, row, scrollable, space, text};
 use iced::{Alignment, Element, Length};
-use miketune_core::account::{self, Identity, Profile, Saved, Snapshot, Synced};
+use miketune_core::Music;
+use miketune_core::account::{self, Identity, Profile, Saved, Snapshot};
+use miketune_core::sync::{self, Synced, What};
 
 use crate::style::{self, GRIS, TEXTE};
 use crate::{App, Message, i18n, icons};
 
-/// A full sync (reading the account) at most this often, on its own.
-const FULL_EVERY: u64 = 15 * 60_000;
+/// A full sync (reading the account) this often on its own: with the window in front, and behind others.
+const FULL_EVERY: u64 = 5 * 60_000;
+const FULL_BEHIND: u64 = 15 * 60_000;
+/// Coming back to the window (or opening the app) syncs if the last full sync is older than this.
+const FULL_ON_RETURN: u64 = 30_000;
 /// What changed here is sent this long after the last change.
-const PUSH_DELAY: Duration = Duration::from_secs(8);
+const PUSH_DELAY: Duration = Duration::from_secs(2);
+/// A list whose page is opened is read at once, at most this often.
+const FRESH_EVERY: Duration = Duration::from_secs(20);
+/// A sync that failed is tried again after this, then twice as long each time, up to [`FULL_EVERY`].
+const RETRY: u64 = 15_000;
+/// How long leaving the app may wait for the sync: for the one running, and for the last changes to send.
+const LEAVE: Duration = Duration::from_secs(8);
 
 #[derive(Debug, Clone)]
 pub enum Event {
@@ -32,7 +44,7 @@ pub enum Event {
     /// Use this account (its `datasyncId`; the first click asks to confirm).
     Switch(String),
     SyncNow,
-    Synced { full: bool, result: Synced },
+    Synced { what: What, result: Box<Synced> },
     Tick,
 }
 
@@ -73,6 +85,15 @@ pub struct Account {
     /// When the last full sync ended, and when the next one is due.
     last_full: u64,
     next_full: u64,
+    /// Syncs failed in a row, and when to try again.
+    failures: u32,
+    retry_at: u64,
+    /// When each list was last read because its page was opened.
+    fresh: HashMap<String, Instant>,
+    /// Signed out while a sync was running: what it brings is dropped.
+    forgotten: bool,
+    /// The app is closing: it waits for the running sync until then.
+    leaving: Option<Instant>,
     /// The erase waiting for its second click, and the last one done.
     confirm: Option<Clear>,
     cleared: Option<Clear>,
@@ -85,6 +106,25 @@ pub enum Clear {
     All,
 }
 
+/// What's left to send once the window is closed ([`last_push`]).
+static LAST: std::sync::Mutex<Option<(Music, Snapshot)>> = std::sync::Mutex::new(None);
+
+/// After the window closed: sends the last changes made (else they'd wait for the next launch).
+pub fn last_push() {
+    let Some((music, here)) = LAST.lock().ok().and_then(|mut last| last.take()) else { return };
+    let Ok(runtime) = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build() else { return };
+    // Not in time: the next launch sends what's missing
+    if let Ok(result) = runtime.block_on(async { tokio::time::timeout(LEAVE, music.sync(here, What::Push)).await }) {
+        let mut library = miketune_core::Library::open();
+        library.apply(result.changes);
+        if let Some(state) = &result.state {
+            library.commit(state);
+        }
+        library.flush();
+    }
+    runtime.shutdown_background();
+}
+
 fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
@@ -93,8 +133,8 @@ impl App {
     /// At launch: the account of last time, signed in again with the browser's cookies.
     pub fn account_start(&mut self) -> Task {
         let Some(saved) = Saved::load() else { return Task::none() };
-        self.account.last_full = account::last_sync();
-        self.account.next_full = self.account.last_full + FULL_EVERY;
+        self.account.last_full = sync::last_sync();
+        self.account.next_full = self.account.last_full + FULL_ON_RETURN;
         self.account.source = saved.source;
         // Signed in before accounts could be picked: asked now (one account: signed in at once, as before)
         if saved.account.is_empty() {
@@ -199,8 +239,9 @@ impl App {
             }
             Event::SignOut => {
                 if let Some(music) = self.music.clone() {
+                    self.library.flush();
                     Saved::forget();
-                    self.account = Account::default();
+                    self.account = Account { running: self.account.running, forgotten: self.account.running, ..Account::default() };
                     return Task::perform(async move { music.sign_out().await }, |_| Message::Tick);
                 }
             }
@@ -219,6 +260,7 @@ impl App {
                 // The library here becomes the other account's: emptied, then filled by a first sync (a merge
                 // with nothing, so nothing of one account goes to the other)
                 self.library.clear_synced();
+                self.library.flush();
                 account::forget_sync();
                 if matches!(self.place, crate::Place::Playlist(_) | crate::Place::AddSongs(_)) {
                     self.place = crate::Place::Account;
@@ -234,33 +276,54 @@ impl App {
                     return self.sign_in(false);
                 }
                 if !self.account.running {
-                    return self.start_sync(true);
+                    return self.start_sync(What::Full);
                 }
             }
-            Event::Synced { full, result } => {
+            Event::Synced { what, result } => {
                 self.account.running = false;
+                if std::mem::take(&mut self.account.forgotten) {
+                    return if self.account.leaving.is_some() { self.exit() } else { Task::none() };
+                }
                 let untouched = self.library.revision() == self.account.started;
+                let nothing_waiting = self.account.started == self.account.sent;
+                let result = *result;
                 let any = !result.changes.is_empty();
-                // What was read is applied even when a later part failed (its base is saved already)
+                // What was read is applied even when a later part failed; what's remembered of the sync comes after
                 self.library.apply(result.changes);
+                if let Some(state) = &result.state {
+                    self.library.commit(state);
+                }
+                // One list alone read: the other lists' changes still wait
+                let all = matches!(what, What::Full | What::Push);
+                if result.error.is_none() && (all || nothing_waiting) {
+                    // Changed here during the sync: sent next
+                    self.account.sent = if untouched { self.library.revision() } else { self.account.started };
+                    if untouched {
+                        self.account.seen = self.library.revision();
+                    }
+                }
                 match result.error {
                     None => {
-                        // Changed here during the sync: sent next
-                        self.account.sent = if untouched { self.library.revision() } else { self.account.started };
-                        self.account.seen = self.library.revision();
-                        if full {
+                        self.account.failures = 0;
+                        self.account.retry_at = 0;
+                        if what == What::Full {
                             self.account.last_full = now_ms();
                             self.account.status = Status::Done(self.account.last_full);
                         }
                     }
                     Some(e) if e == account::SIGNED_OUT => self.lost_account(),
+                    // What wasn't sent stays waiting, and goes with the next try
                     Some(e) => {
-                        // A send that failed is left to the next full sync (it compares with the base)
-                        self.account.sent = self.account.started;
-                        if full {
+                        self.account.failures += 1;
+                        self.account.retry_at = now_ms() + (RETRY << (self.account.failures - 1).min(5)).min(FULL_EVERY);
+                        if what == What::Full {
+                            self.account.next_full = self.account.retry_at;
                             self.account.status = Status::Failed(e);
                         }
                     }
+                }
+                if self.account.leaving.is_some() {
+                    return self.exit();
                 }
                 if any {
                     return self.library_images();
@@ -280,17 +343,27 @@ impl App {
     fn lost_account(&mut self) {
         Saved::clear();
         let note = self.account.no_browser;
-        self.account = Account { no_browser: note, ..Account::default() };
+        let (running, forgotten, leaving) = (self.account.running, self.account.forgotten, self.account.leaving);
+        self.account = Account { no_browser: note, running, forgotten, leaving, ..Account::default() };
     }
 
     /// A full sync when due; else what changed here, a little after the last change.
     fn account_tick(&mut self) -> Task {
+        if let Some(until) = self.account.leaving {
+            return if Instant::now() >= until { self.exit() } else { Task::none() };
+        }
         // Signing in (maybe as another account): nothing is sent to the one of before
         if self.account.running || self.account.signing || !self.signed_in() {
             return Task::none();
         }
-        if now_ms() >= self.account.next_full {
-            return self.start_sync(true);
+        let now = now_ms();
+        if now < self.account.retry_at {
+            return Task::none();
+        }
+        // Behind other windows, the account is read less often
+        let due = self.account.next_full + if self.focused || self.account.failures > 0 || self.account.next_full == 0 { 0 } else { FULL_BEHIND - FULL_EVERY };
+        if now >= due {
+            return self.start_sync(What::Full);
         }
         let revision = self.library.revision();
         if revision != self.account.seen {
@@ -298,23 +371,83 @@ impl App {
             self.account.changed_at = Some(Instant::now());
         }
         if revision != self.account.sent && self.account.changed_at.is_none_or(|at| at.elapsed() >= PUSH_DELAY) {
-            return self.start_sync(false);
+            return self.start_sync(What::Push);
         }
         Task::none()
     }
 
-    fn start_sync(&mut self, full: bool) -> Task {
+    /// Back to the window: what changed elsewhere meanwhile is brought at once.
+    pub fn account_focused(&mut self) -> Task {
+        self.account.next_full = self.account.next_full.min(self.account.last_full + FULL_ON_RETURN);
+        self.account_tick()
+    }
+
+    /// The page of a list synced with the account is opened: that list is read at once, alone.
+    pub fn freshen(&mut self, what: What) -> Task {
+        let key = match &what {
+            What::Playlist(id) => id.clone(),
+            _ => String::new(),
+        };
+        let ready = !self.account.running && !self.account.signing && self.signed_in() && now_ms() >= self.account.retry_at;
+        if !ready || self.account.fresh.get(&key).is_some_and(|at| at.elapsed() < FRESH_EVERY) {
+            return Task::none();
+        }
+        self.account.fresh.insert(key, Instant::now());
+        self.start_sync(what)
+    }
+
+    /// The window is closed: the running sync ends first (minimized, a few seconds at most).
+    pub fn leave(&mut self) -> Task {
+        if self.account.leaving.is_some() {
+            return Task::none();
+        }
+        self.note_listen();
+        if !self.account.running {
+            return self.exit();
+        }
+        self.account.leaving = Some(Instant::now() + LEAVE);
+        if let Some(player) = &mut self.player {
+            player.set_playing(false);
+        }
+        self.window.map(|id| iced::window::minimize(id, true)).unwrap_or_else(Task::none)
+    }
+
+    fn exit(&mut self) -> Task {
+        self.library.flush();
+        // (a sync cut in the middle isn't followed by another: it could send the same songs twice)
+        if !self.account.running && self.signed_in() && self.library.revision() != self.account.sent
+            && let Ok(mut last) = LAST.lock()
+        {
+            *last = self.music.clone().map(|music| (music, self.snapshot()));
+        }
+        iced::exit()
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        Snapshot { favorites: self.library.favorites.clone(), playlists: self.library.playlists.clone(), albums: self.library.albums.clone() }
+    }
+
+    fn start_sync(&mut self, what: What) -> Task {
         let Some(music) = self.music.clone() else { return Task::none() };
         self.account.running = true;
         self.account.started = self.library.revision();
-        if full {
+        if what == What::Full {
             self.account.status = Status::Running;
             self.account.next_full = now_ms() + FULL_EVERY;
         }
-        let here = Snapshot { favorites: self.library.favorites.clone(), playlists: self.library.playlists.clone(), albums: self.library.albums.clone() };
+        let here = self.snapshot();
+        // The last sync's memory is read from disk: once written
+        let written = self.library.written();
+        let asked = what.clone();
         // In a task of its own: a panic in a library (rustypipe has unwraps) ends as an error, not a sync left running
-        let sync = async move { tokio::spawn(async move { music.sync(here, full).await }).await.unwrap_or_else(|e| Synced { changes: Vec::new(), error: Some(format!("sync: {e}")) }) };
-        Task::perform(sync, move |result| Message::Account(Event::Synced { full, result }))
+        let sync = async move {
+            let run = async move {
+                let _ = tokio::task::spawn_blocking(move || written.recv_timeout(Duration::from_secs(10))).await;
+                music.sync(here, asked).await
+            };
+            tokio::spawn(run).await.unwrap_or_else(|e| Synced { error: Some(format!("sync: {e}")), ..Synced::default() })
+        };
+        Task::perform(sync, move |result| Message::Account(Event::Synced { what, result: Box::new(result) }))
     }
 
     /// Erases the history, or all the data on this computer: on the second click.
@@ -337,6 +470,7 @@ impl App {
             }
             Clear::All => {
                 self.library.clear_all();
+                self.library.flush();
                 self.journal.clear();
                 self.stats = None;
                 account::forget_sync();

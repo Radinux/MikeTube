@@ -52,13 +52,17 @@ fn main() -> iced::Result {
             transparent: true,
             // The Wayland app id: the desktop matches it with app.mikeneko.MikeTune.desktop (name, icon in the dock)
             platform_specific: iced::window::settings::PlatformSpecific { application_id: "app.mikeneko.MikeTune".into(), ..Default::default() },
+            // Closing goes through App::leave: the last changes are saved and sent
+            exit_on_close_request: false,
             ..iced::window::Settings::default()
         })
         .antialiasing(true);
     for font in style::FONTS {
         app = app.font(font);
     }
-    app.run()
+    let result = app.run();
+    account::last_push();
+    result
 }
 
 /// Where the sidebar leads (its tabs, then the favorites and playlists below them), and the pages Home opens.
@@ -561,16 +565,17 @@ impl App {
                     frame::Action::Menu => window::show_system_menu(id),
                     frame::Action::Resize(direction) => window::drag_resize(id, direction),
                     frame::Action::Control(frame::Control::Minimize) => window::minimize(id, true),
-                    frame::Action::Control(frame::Control::Close) => {
-                        self.note_listen();
-                        iced::exit()
-                    }
+                    frame::Action::Control(frame::Control::Close) => self.leave(),
                 };
             }
             Message::Window(id, event) => {
                 self.window = Some(id);
                 match event {
-                    iced::window::Event::Focused => self.focused = true,
+                    iced::window::Event::Focused => {
+                        self.focused = true;
+                        return self.account_focused();
+                    }
+                    iced::window::Event::CloseRequested => return self.leave(),
                     iced::window::Event::Unfocused => self.focused = false,
                     iced::window::Event::Opened { size, .. } => self.width = size.width,
                     iced::window::Event::Resized(size) => {
@@ -592,10 +597,7 @@ impl App {
                     Command::Shuffle(shuffle) => self.shuffle = shuffle,
                     Command::Loop(repeat) => self.repeat = repeat,
                     Command::Raise => return self.window.map(iced::window::gain_focus).unwrap_or_else(Task::none),
-                    Command::Quit => {
-                        self.note_listen();
-                        return iced::exit();
-                    }
+                    Command::Quit => return self.leave(),
                     Command::Play | Command::Pause | Command::Stop => {
                         if let Some(player) = &mut self.player {
                             player.set_playing(matches!(command, Command::Play));
@@ -1527,7 +1529,7 @@ impl App {
             Place::Playlist(id) => {
                 let urls = self.tracks_of(&List::Page(place.clone())).map(|t| t.iter().filter_map(|t| t.thumbnail.clone()).collect()).unwrap_or_default();
                 let fetch = self.fetch(urls);
-                Task::batch([fetch, self.open_playlist(id)])
+                Task::batch([fetch, self.open_playlist(id), self.freshen(miketune_core::sync::What::Playlist(id.clone()))])
             }
             Place::Album(id) | Place::Artist(id) => {
                 if self.collections.get(id).is_some_and(|c| c.is_ok()) {
@@ -1547,7 +1549,8 @@ impl App {
             }
             _ => {
                 let urls = self.tracks_of(&List::Page(place.clone())).map(|t| t.iter().filter_map(|t| t.thumbnail.clone()).collect()).unwrap_or_default();
-                self.fetch(urls)
+                let fetch = self.fetch(urls);
+                if *place == Place::Favorites { Task::batch([fetch, self.freshen(miketune_core::sync::What::Favorites)]) } else { fetch }
             }
         }
     }
@@ -1696,7 +1699,7 @@ impl App {
             // Every frame of the screen, only while something moves
             if self.motion.moving() { iced::window::frames().map(Message::Animate) } else { Subscription::none() },
             Subscription::run(mpris::events).map(Message::Mpris),
-            // The account: what changed here is sent a little after, and all of it is read again every 15 min
+            // The account: what changed here is sent a little after, and all of it is read again every 5 min
             iced::time::every(Duration::from_secs(2)).map(|_| Message::Account(account::Event::Tick)),
         ])
     }

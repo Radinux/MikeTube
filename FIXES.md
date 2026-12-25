@@ -4,6 +4,20 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the YouTube account sync redone with the rules of the Android 4.7.0 one:
+  - the account is read on every return to the window (30 s apart at least) and every 5 min while it is in front (15 behind
+    other windows); opening a playlist or the favorites reads that list at once;
+  - a change leaves after 2 s instead of 8. Closing the window waits for a running sync and sends the last changes (8 s at
+    most each); one that can't be sent is tried again, and at the next launch;
+  - what was just sent wins for 2 min over an account that still shows the old state; a list cut short removes nothing;
+    more than 10 removals need two syncs that agree;
+  - favorites, albums and playlists go together, playlists are read 6 at a time, songs sent up to 50 at once, and a failure
+    in one list doesn't stop the others;
+  - what a sync remembers is written after the library: closed in between, songs never received looked removed.
+
+  Checked against a simulated account (18 playlists, 2,520 songs, 0.1 s per answer: 0.8 s; old answers, cut lists,
+  outages, refused songs, app closed: nothing lost or doubled), and by reading a real one (19 playlists in 2.5 s) with
+  sending turned off. Changes sent to a real account aren't tried yet.
 - [x] MikeTune for Linux: songs were slow to start and often failed with « http status: 403 ». Every song ran yt-dlp (about
   3 s), and YouTube sometimes gave an address that stops after the first megabyte. The app now asks YouTube itself, as the
   Android app does: sound after 0.6 to 0.9 s, up to 2 s on some first tries, instead of about 3.5. The address is checked
@@ -24,7 +38,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
   - lists were synced one after the other and songs sent one by one: now together, and up to 50 songs at once.
 
   Measured on an emulator with a simulated account (18 playlists, 2,520 songs, 0.4 s per answer): first sync over 22 s → 3.5 s,
-  next ones 8 s → 3.5 s, 30 songs added 18 s → 2 s. Not tried on a real account yet. The Linux app still has the old sync.
+  next ones 8 s → 3.5 s, 30 songs added 18 s → 2 s. Not tried on a real account yet.
 - [x] MikeTune and MikeTube: while casting, the notification, watches and other controllers showed « paused, 0:00 ». The media
   session stayed on the phone's own player. It now shows and drives the cast device: playing or paused, position,
   length, seek, next, volume. A paused song is cast paused; *Stop casting* goes on playing on the phone if the device
