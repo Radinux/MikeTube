@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune and MikeTube on TV (next versions, 4.8.0 and 4.5.0): the apps close 5 minutes after being left (15 on phones,
+  unchanged). Not while music plays, nor during a download, an update's included.
 - [x] MikeTune and MikeTube on TV (next versions, 4.8.0 and 4.5.0): updates are made when the app opens. A new version found
   then downloads on screen and installs at once; Back or *Later* leaves it for when the app is left, as before. Not when a
   link opens a video or a song, nor when something plays; after two installs that failed, no more screen for that version.

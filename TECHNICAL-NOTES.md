@@ -635,7 +635,9 @@ Format (`android.util.Xml`, serializer and pull parser):
   `TvRoot` takes the focus back otherwise), installed as soon as downloaded. Found more than 15 s after opening: left to
   `onStop`. `essais` counts the installs tried for a version (2 at most). An app can't reopen itself after its update
   (starts from the background are blocked).
-- To test it: a debug build signed with the release key (`-Pmikeneko.debugWithReleaseKey`), a lower version and code in
+- Leaving the app on TV (4.8.0 / 4.5.0): `MainActivity.watchIdle` closes it after 5 min doing nothing (`IDLE_CLEAR_TV_MS`; 15 on
+  phones), looked at every minute. An update being downloaded counts as work (`busy`).
+- To test the update: a debug build signed with the release key (`-Pmikeneko.debugWithReleaseKey`), a lower version and code in
   `version-tube.properties`, and `Tv.detect` forced to true.
 
 ---

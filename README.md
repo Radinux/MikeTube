@@ -935,7 +935,7 @@ app/src/tube/   MikeTube only (video screens, Shorts, comments, For you)
 
 app/src/main/java/app/mikeneko/
 ├── MikenekoApp.kt          NewPipe init, thumbnail cache (yt-dlp installs on demand)
-├── MainActivity.kt         edge-to-edge, shared links, system PiP, full screen, cleanup after 15 min
+├── MainActivity.kt         edge-to-edge, shared links, system PiP, full screen, cleanup after 15 min (TV: 5)
 ├── data/                   NewPipe, SponsorBlock, RYD, subscriptions, Library, music, downloads
 ├── player/                 shared ExoPlayer, Media3 sources, playback service, audio spectrum
 ├── update/                 automatic updates from GitHub releases

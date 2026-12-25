@@ -143,17 +143,20 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(Notifier.EXTRA_UPDATE, false)) AppUpdates.check(this)
     }
 
-    // ---- Inactive 15 min en arrière-plan : l'appli se vide ----
+    // ---- Inactive 15 min (TV : 5) en arrière-plan : l'appli se vide ----
 
     /** Depuis quand l'appli, en arrière-plan, ne fait plus rien (ni lecture, ni téléchargement). 0 = au premier plan. */
     private var idleSince = 0L
     private var idleWatch: Job? = null
 
+    /** Sur TV, 5 min après l'avoir quittée (4.8.0 / 4.5.0) ; sur téléphone, 15. */
+    private val idleClearMs by lazy { if (app.mikeneko.ui.tv.Tv.detect(this)) IDLE_CLEAR_TV_MS else IDLE_CLEAR_MS }
+
     private fun busy() = PlayerHolder.isPlaying.value ||
         Downloads.tasks.value.any { it.status == Downloads.Status.EN_COURS || it.status == Downloads.Status.EN_ATTENTE } ||
-        PlaylistDownloads.busy || app.mikeneko.Flavor.busy()
+        PlaylistDownloads.busy || app.mikeneko.Flavor.busy() || AppUpdates.state.value is AppUpdates.State.Downloading
 
-    /** En arrière-plan : toutes les minutes, on regarde si l'appli travaille encore ; 15 min sans rien → on vide. */
+    /** En arrière-plan : toutes les minutes, on regarde si l'appli travaille encore ; 15 min (TV : 5) sans rien → on vide. */
     private fun watchIdle() {
         idleSince = System.currentTimeMillis()
         idleWatch?.cancel()
@@ -163,7 +166,7 @@ class MainActivity : ComponentActivity() {
                 val now = System.currentTimeMillis()
                 if (busy()) {
                     idleSince = now
-                } else if (now - idleSince >= IDLE_CLEAR_MS) {
+                } else if (now - idleSince >= idleClearMs) {
                     // Comme retirer l'appli des applis récentes : tout s'arrête, la mémoire est libérée
                     PlayerHolder.reset()
                     finishAndRemoveTask()
@@ -176,12 +179,12 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Retour au premier plan. Si le téléphone a gelé l'appli (le minuteur n'a pas pu tourner) et qu'elle
-     * dormait depuis plus de 15 min sans rien faire, on la vide maintenant : elle repart de zéro.
+     * dormait depuis plus de 15 min (TV : 5) sans rien faire, on la vide maintenant : elle repart de zéro.
      */
     private fun stopWatchingIdle(): Boolean {
         idleWatch?.cancel()
         idleWatch = null
-        val stale = idleSince > 0 && System.currentTimeMillis() - idleSince >= IDLE_CLEAR_MS && !busy()
+        val stale = idleSince > 0 && System.currentTimeMillis() - idleSince >= idleClearMs && !busy()
         idleSince = 0L
         if (stale) {
             PlayerHolder.reset()
@@ -230,6 +233,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val IDLE_CLEAR_MS = 15 * 60_000L
+        const val IDLE_CLEAR_TV_MS = 5 * 60_000L
     }
 
     override fun onUserLeaveHint() {
