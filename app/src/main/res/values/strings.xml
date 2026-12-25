@@ -498,6 +498,10 @@
     <string name="update_pill">Update ready</string>
     <string name="update_now">Install</string>
     <string name="update_later">Later</string>
+    <string name="tv_update_title">%1$s %2$s is here</string>
+    <string name="tv_update_downloading">It installs as soon as it\'s downloaded.</string>
+    <string name="tv_update_closing">Installing. The app closes by itself: open it again in a few seconds.</string>
+    <string name="tv_update_permission">Allow the app to install its updates. You only do it once.</string>
     <string name="backup_export">Export to a file</string>
     <string name="backup_export_text">Everything in one .mikeneko file: subscriptions, music and video playlists, saved albums and artists, favorites, Watch later and likes, your topics, watch history and settings.</string>
     <string name="backup_exported">Backup saved</string>

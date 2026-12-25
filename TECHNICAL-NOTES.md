@@ -629,6 +629,14 @@ Format (`android.util.Xml`, serializer and pull parser):
   answer (confirmation to show before Android 12, or an error).
 - Automatic install in `MainActivity.onStop` (installing closes the app), unless music is playing;
   otherwise "Install now" in Settings › About (`UpdateRow`).
+- Installing without a press also needs `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the manifest (added in 4.8.0 / 4.5.0): without
+  it, Android shows its confirmation, and none at all when the app is in the background.
+- On TV (`ui/tv/TvUpdate`, 4.8.0 / 4.5.0): checked at each opening (10 min apart at least), shown in a `Dialog` (its own window:
+  `TvRoot` takes the focus back otherwise), installed as soon as downloaded. Found more than 15 s after opening: left to
+  `onStop`. `essais` counts the installs tried for a version (2 at most). An app can't reopen itself after its update
+  (starts from the background are blocked).
+- To test it: a debug build signed with the release key (`-Pmikeneko.debugWithReleaseKey`), a lower version and code in
+  `version-tube.properties`, and `Tv.detect` forced to true.
 
 ---
 
@@ -1746,7 +1754,7 @@ page never wipes a library). A failed removal stays in the base and is tried aga
 - MikeTube: `FEchannels` ↔ subscriptions (`subscription/subscribe|unsubscribe`), `VLLL` ↔ liked videos
   (`like/like|removelike`), `VLWL` ↔ Watch later and playlists (`browse/edit_playlist`, `ACTION_ADD_VIDEO`,
   `ACTION_REMOVE_VIDEO_BY_VIDEO_ID`).
-- MikeTube's likes without MikeTune's songs (4.4.1, `likedVideos`, `LikedSongs`): `VLLL` minus `VLLM`, except what is already
+- MikeTube's likes without MikeTune's songs (4.5.0, `likedVideos`, `LikedSongs`): `VLLL` minus `VLLM`, except what is already
   here or in the base. Songs already here leave: audio versions (`ATV`), and at the first pass those not in the watch history
   (kept in `jaime:morceaux`); never those liked by hand (`jaime_main`). The base loses them first, on disk, and no
   `Deletions` mark is left: either would unlike them on the account, so in MikeTune too.

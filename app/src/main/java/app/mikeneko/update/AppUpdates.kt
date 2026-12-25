@@ -46,6 +46,7 @@ object AppUpdates {
     internal class Channel(val repo: String, val tags: List<String>, val apks: List<String>)
     /** Une vérification toutes les 4 h au plus (une par jour avant 2.12.0). */
     const val CHECK_EVERY_MS = 4 * 60 * 60_000L
+    private const val OPENING_EVERY_MS = 10 * 60_000L
 
     data class Release(val version: String, val notes: String, val page: String, val apkUrl: String)
 
@@ -90,6 +91,22 @@ object AppUpdates {
         val last = prefs(app).getLong("derniere", 0L)
         if (System.currentTimeMillis() - last < CHECK_EVERY_MS) return
         check(app)
+    }
+
+    /** À l'ouverture sur TV : à chaque fois (10 min au moins entre deux), la mise à jour s'y fait tout de suite (TvUpdate). */
+    fun checkAtOpening(context: Context) {
+        val app = context.applicationContext
+        if (_state.value is State.Ready || System.currentTimeMillis() - prefs(app).getLong("derniere", 0L) in 0 until OPENING_EVERY_MS) return
+        check(app)
+    }
+
+    /** Combien de fois l'installation de cette version a été lancée à l'ouverture (elle est toujours là : sans succès). */
+    fun tries(context: Context, version: String): Int =
+        prefs(context).let { if (it.getString("essai_version", null) == version) it.getInt("essais", 0) else 0 }
+
+    fun noteTry(context: Context, version: String) {
+        val count = tries(context, version) + 1
+        prefs(context).edit().putString("essai_version", version).putInt("essais", count).commit() // (l'appli va être fermée)
     }
 
     /** Vérifie maintenant (et télécharge si une version plus récente existe). */

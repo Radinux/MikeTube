@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
                     }
                     // Au lancement : le logo le temps que l'accueil se remplisse (3.0.2)
                     if (!pip) app.mikeneko.ui.BootScreen.Overlay()
+                    if (tv && !pip) app.mikeneko.ui.tv.TvUpdate.Screen()
                 }
             }
         }
@@ -196,7 +197,9 @@ class MainActivity : ComponentActivity() {
         // Un téléchargement de playlist figé pendant que l'appli était quittée repart
         PlaylistDownloads.resume()
         // Une nouvelle version sur GitHub ? (au lancement et au retour dans l'appli, toutes les 4 h au plus)
-        AppUpdates.checkIfDue(this)
+        // Sur TV, elle s'installe dès l'ouverture, sauf si on ouvre une vidéo ou un morceau précis
+        if (app.mikeneko.ui.tv.Tv.detect(this)) app.mikeneko.ui.tv.TvUpdate.opened(this, quiet = links.value != null || PlayerHolder.nowPlaying.value != null)
+        else AppUpdates.checkIfDue(this)
         // Le coffre GitHub (2.19.0), si on est connecté : relevé au retour, puis toutes les 3 min (2.19.2)
         app.mikeneko.data.GitHubSync.foreground(this, visible = true)
         app.mikeneko.data.AccountSync.foreground(this, visible = true) // le compte YouTube aussi (4.7.0)

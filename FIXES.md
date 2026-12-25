@@ -4,6 +4,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune and MikeTube on TV (next versions, 4.8.0 and 4.5.0): updates are made when the app opens. A new version found
+  then downloads on screen and installs at once; Back or *Later* leaves it for when the app is left, as before. Not when a
+  link opens a video or a song, nor when something plays; after two installs that failed, no more screen for that version.
+  The app closes to install: it has to be opened again. Checked on an emulator with the real MikeTube 4.4.0: 13 s from
+  opening to installed, no press; not yet on a TV.
+- [x] Both apps, phones too: updates meant to install without a press asked for a confirmation: the permission
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION` was missing.
 - [x] MikeTune for Linux: casting to a speaker, the sound played but the app stayed at 0:00, paused, and its buttons did
   nothing. A device may say it's idle while it loads a song: the app took it for the end of the song and ignored the rest.
   Also, with two songs picked in a row, the first one's error no longer stops the second. Checked against a simulated
@@ -20,7 +27,7 @@ Items marked "to check on the phone" are built and published but not confirmed o
   Play after an error now asks for the song again. The same changes on a Cast device aren't tried yet.
 - [x] MikeTune for Linux: the arrow that closes the player was jagged on a screen at 125 %: its height fell between two
   pixels, and a row of it was dropped. Same shape, now drawn on whole pixels.
-- [x] MikeTube (next version, 4.4.1): MikeTune's favorites showed up in the liked videos. A heart in MikeTune is a like on the
+- [x] MikeTube (next version, 4.5.0): MikeTune's favorites showed up in the liked videos. A heart in MikeTune is a like on the
   account, and YouTube keeps all likes in one list. What YouTube Music counts as music no longer comes into MikeTube, and
   songs that already came leave its list, without touching the likes on the account (MikeTune's favorites stay). A clip
   liked in MikeTube itself stays; one liked on YouTube's site no longer comes. Not tried on a real account yet.

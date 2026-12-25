@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Mises à jour depuis GitHub : Mikeneko installe sa nouvelle version (sans appui sur Android 12+) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Sans elle, Android 12+ demande une confirmation à chaque mise à jour (4.8.0 / 4.5.0) -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Les téléchargements dans Download/Mikeneko (3.8.0) : Android 11+ n'en a pas besoin pour ses propres fichiers -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 

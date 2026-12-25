@@ -454,6 +454,10 @@
     <string name="update_pill">Mise à jour prête</string>
     <string name="update_now">Installer</string>
     <string name="update_later">Plus tard</string>
+    <string name="tv_update_title">%1$s %2$s est là</string>
+    <string name="tv_update_downloading">Elle s\'installe dès qu\'elle est téléchargée.</string>
+    <string name="tv_update_closing">Installation. L\'appli se ferme toute seule : rouvre-la dans quelques secondes.</string>
+    <string name="tv_update_permission">Autorise l\'appli à installer ses mises à jour. C\'est à faire une seule fois.</string>
     <string name="settings_section_backup">Sauvegarde</string>
     <string name="profile_title">Ton profil</string>
     <string name="profile_local">Gardé sur ce téléphone seulement : aucun compte, aucun serveur. Tes appareils liés voient ton pseudo.</string>
