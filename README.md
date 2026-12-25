@@ -111,6 +111,14 @@ account sign-in, song recognition) are not there yet.
 
 ## 🎌 What's new ⸜(｡˃ ᵕ ˂ )⸝♡
 
+### MikeTune 4.8 · MikeTube 4.5
+
+- **New icons**: a calico record and a calico play button, each with the same sleeping cat; MikeTune's record spins behind the cat at startup.
+- **No more slow app after an update**: updates come with their compilation profile, used from the next update on.
+- **On TV**: updates install when the app opens, a softer sound level, and the app closes 5 minutes after you leave it (not while music plays).
+- **MikeTube on TV**: a Shorts row and a player made for them, and a Categories tab; Home keeps *For you* and Shorts.
+- MikeTube: shorts found by search are back, and MikeTune's favorites no longer land in the liked videos.
+
 ### MikeTube 4.2
 
 - **MikeTune on TV** (4.6.0, Android TV, Google TV): install the same APK (32-bit TVs: the one ending in `armeabi-v7a`). Your home rows,
