@@ -179,6 +179,9 @@ struct App {
     loading: bool,
     /// Counts the songs asked for: a late stream of an older request is dropped.
     request: u64,
+    /// The start already tried again after an error (its `request`), and where the song goes on.
+    retried: Option<u64>,
+    resume_from: Option<f64>,
     position: f64,
     duration: f64,
     /// While the progress bar is dragged: where it is (the seek happens on release).
@@ -389,6 +392,7 @@ enum Message {
 impl App {
     fn new() -> (Self, Task<Message>) {
         let mut error = None;
+        std::thread::spawn(miketune_core::direct::warm_up); // the first song then starts as fast as the others
         let music = Music::new().map_err(|e| error = Some(e)).ok();
         let player = Player::new().map_err(|e| error = Some(e)).ok();
         let library = Library::open();
@@ -411,6 +415,8 @@ impl App {
             repeat: Repeat::Off,
             loading: false,
             request: 0,
+            retried: None,
+            resume_from: None,
             position: 0.0,
             duration: 0.0,
             dragging: None,
@@ -1108,6 +1114,8 @@ impl App {
                     }
                     return prefetch;
                 }
+                // Once more by itself (the network just back…)
+                Err(e) if !miketune_core::blocked(&e) && self.retried != Some(self.request) => return self.retry(0.0),
                 Err(e) => {
                     self.loading = false;
                     self.error = Some(if miketune_core::blocked(&e) { i18n::texts().youtube_blocked.to_string() } else { e });
@@ -1159,6 +1167,8 @@ impl App {
                 }
                 let Some(player) = &mut self.player else { return Task::none() };
                 let events = player.poll();
+                // (a stopped player answers 0: an error keeps the last place known)
+                let reached = self.position;
                 self.position = player.position();
                 // The time really heard: the position going forward bit by bit (not paused, not a seek)
                 let playing = self.index.and_then(|i| self.queue.get(i)).map(|t| t.id.clone());
@@ -1176,6 +1186,9 @@ impl App {
                 }
                 if self.loading && self.position > 0.0 {
                     self.loading = false;
+                    if let Some(at) = self.resume_from.take() {
+                        player.seek(at);
+                    }
                 }
                 if let Some(link) = &self.mpris {
                     let track = self.index.and_then(|i| self.queue.get(i));
@@ -1198,6 +1211,10 @@ impl App {
                     match event {
                         PlayerEvent::Ended => return self.advance(true),
                         PlayerEvent::Error(e) => {
+                            // Once more by itself, from where it was
+                            if e != miketune_core::cast::UNREACHABLE && self.retried != Some(self.request) && self.current().is_some_and(|t| !self.offline.has(&t.id)) {
+                                return self.retry(reached.max(self.position));
+                            }
                             self.loading = false;
                             self.error = Some(if e == miketune_core::cast::UNREACHABLE {
                                 i18n::texts().cast_unreachable.replace("%s", &miketune_core::cast::PORT.to_string())
@@ -1293,6 +1310,7 @@ impl App {
         }
         self.loading = true;
         self.error = None;
+        self.resume_from = None;
         self.position = 0.0;
         self.duration = track.duration.unwrap_or(0) as f64;
         if let Some(player) = &mut self.player {
@@ -1343,6 +1361,22 @@ impl App {
         self.translating.insert(id.clone());
         let target = i18n::language();
         Task::perform(async move { music.translate(&lines, target).await }, move |t| Message::Translated(id.clone(), t))
+    }
+
+    /// The playing song asked again after an error, to go on at `at` seconds. Once per start: then the error shows.
+    fn retry(&mut self, at: f64) -> Task<Message> {
+        self.request += 1;
+        self.retried = Some(self.request);
+        self.resume_from = Some(at).filter(|at| *at > 1.0);
+        self.loading = true;
+        self.awaiting = None;
+        if let Some(player) = &mut self.player {
+            player.stop();
+        }
+        if let Some(id) = self.current().map(|t| t.id.clone()) {
+            self.streams.remove(&id);
+        }
+        self.fetch_stream()
     }
 
     /// The playing song's stream: downloaded, resolved ahead, on the way, or asked now.

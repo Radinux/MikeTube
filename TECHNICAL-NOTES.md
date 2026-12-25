@@ -2317,3 +2317,15 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   seeks from Media3, which compares the old and new positions. `Cast.load` resets duration and speed until the first status.
 - Volume: `PLAYBACK_TYPE_REMOTE`, 20 steps; when the TV's level is unknown (`volumeFixed`), only up and down.
 - System UI's output chip still says « This phone »: it needs a routing session (MediaRouter), which the app doesn't have.
+
+## MikeTune for Linux: a song's address (`linux/core/src/direct.rs`)
+
+- One `player` request with the client yt-dlp picks when it skips YouTube's player script; its addresses need no script and
+  no token. `Music::stream_at` tries it first, then yt-dlp (quick, then full).
+- The visitor id decides. From `VISITOR_DATA` of `www.youtube.com`: the whole song is served. From an answer's
+  `responseContext`: the first megabyte, then 403. None: « Sign in to confirm you're not a bot » at times. A good one is kept
+  12 h (`<data>/visitor`) and replaced as soon as it's refused; `checked` reads the last byte before the address is used.
+- `RangeReader`: on an HTTP error, `direct::again` gets a new address for the same `itag` and size (`Stream.source`), and the
+  read goes on. The app itself retries once per start (`App::retry`) and seeks back to where it was.
+- Range size (128, 256 or 512 KB) makes no real difference to the start: 512 KB kept.
+- Real checks: `cargo test -p miketune-core direct::tests::real -- --ignored --nocapture`, and `songs_start` (muted player).

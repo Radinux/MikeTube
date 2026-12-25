@@ -7,6 +7,7 @@ pub mod cast;
 pub mod export;
 pub mod journal;
 pub mod settings;
+pub mod direct;
 pub mod effects;
 pub mod foryou;
 pub mod innertube;

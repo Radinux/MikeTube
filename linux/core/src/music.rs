@@ -98,6 +98,15 @@ pub struct Stream {
     pub live: bool,
     /// What the sound is, for the player's line "Opus · 135 kb/s · 48 kHz".
     pub sound: Sound,
+    /// What to ask again when the server stops serving `url` (`None`: a file, a live stream, or yt-dlp's answer).
+    pub source: Option<Source>,
+}
+
+/// One sound format of one song.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Source {
+    pub id: String,
+    pub itag: u64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -229,11 +238,10 @@ impl Music {
 
     /// The best audio stream of a track (opus or m4a), ready for the player.
     ///
-    /// Resolved by yt-dlp: YouTube's stream URLs now need its player script solved (signature, "n"
-    /// parameter), which rustypipe's extractor can't do any more; yt-dlp is updated within days of
-    /// each YouTube change. Search, artists, playlists… stay on rustypipe.
+    /// Asked straight from YouTube ([`crate::direct`], about 0.3 s). When that fails, resolved by yt-dlp, which is
+    /// updated within days of each YouTube change. Search, artists, playlists… stay on rustypipe.
     ///
-    /// First without YouTube's player script (`player_skip=js`, no HLS manifest): about 2 s instead of 3.5, and the
+    /// yt-dlp: first without YouTube's player script (`player_skip=js`, no HLS manifest): about 2 s instead of 3.5, and the
     /// stream is served at once instead of a few seconds later. Else (YouTube changed something) the full way.
     pub async fn stream(&self, id: &str) -> Result<Stream, String> {
         self.stream_at(id, crate::settings::quality()).await
@@ -241,6 +249,10 @@ impl Music {
 
     /// The stream of a track at `quality` (the settings' one for listening or for downloads).
     pub async fn stream_at(&self, id: &str, quality: crate::settings::Quality) -> Result<Stream, String> {
+        let song = id.to_string();
+        if let Ok(Ok(stream)) = tokio::task::spawn_blocking(move || crate::direct::stream(&song, quality)).await {
+            return Ok(stream);
+        }
         let run = |quick: bool| {
             let mut command = tokio::process::Command::new(ytdlp());
             command.args(["--js-runtimes", "node", "--no-playlist", "--no-warnings", "-f", quality.format(), "-j"]);
@@ -267,7 +279,7 @@ impl Music {
             .ok_or("unknown stream size")?;
         let user_agent = info["http_headers"]["User-Agent"].as_str().unwrap_or("Mozilla/5.0").to_string();
         let available_at = info["available_at"].as_u64();
-        Ok(Stream { url, size, user_agent, available_at, live: false, sound: Sound::of(&info) })
+        Ok(Stream { url, size, user_agent, available_at, live: false, sound: Sound::of(&info), source: None })
     }
 
     /// A live stream's HLS playlist: the 360p format, which carries the 128 kb/s AAC sound (the lower ones carry
@@ -286,7 +298,7 @@ impl Music {
         let info: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
         let url = info["url"].as_str().ok_or("yt-dlp: no url")?.to_string();
         let user_agent = info["http_headers"]["User-Agent"].as_str().unwrap_or("Mozilla/5.0").to_string();
-        Ok(Stream { url, size: 0, user_agent, available_at: None, live: true, sound: Sound::of(&info) })
+        Ok(Stream { url, size: 0, user_agent, available_at: None, live: true, sound: Sound::of(&info), source: None })
     }
 
     /// The live radios of a mood ([`MOODS`]): the ones really live first, else whatever the search gives.

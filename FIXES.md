@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: songs were slow to start and often failed with « http status: 403 ». Every song ran yt-dlp (about
+  3 s), and YouTube sometimes gave an address that stops after the first megabyte. The app now asks YouTube itself, as the
+  Android app does: sound after 0.6 to 0.9 s, up to 2 s on some first tries, instead of about 3.5. The address is checked
+  before use, a refused one is replaced in the middle of the song without stopping it, any other error is retried once from
+  the same place, and yt-dlp stays as a way out. Checked with real songs in the app's player, muted; not yet in the
+  installed app.
 - [x] MikeTune 4.7.0 / MikeTube 4.4.0: the YouTube account sync was slow and lost changes. Found and fixed:
   - the account was only read when the app started from scratch: back in an app kept in memory, nothing changed. It is now
     read on every return to the app (30 s apart at least) and every 5 min while it is on screen; opening a playlist

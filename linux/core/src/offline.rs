@@ -173,7 +173,7 @@ impl Offline {
             return None;
         }
         let sound = Sound { codec: song.codec.clone(), ..Sound::default() };
-        Some(Stream { url: format!("file://{}", path.display()), size: song.size, user_agent: String::new(), available_at: None, live: false, sound })
+        Some(Stream { url: format!("file://{}", path.display()), size: song.size, user_agent: String::new(), available_at: None, live: false, sound, source: None })
     }
 
     pub fn progress(&self) -> Option<Progress> {

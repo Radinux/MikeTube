@@ -509,7 +509,7 @@ impl RangeReader {
             }
         }
         let mut last = String::new();
-        for _ in 0..3 {
+        for attempt in 0..3 {
             let response = self
                 .http
                 .get(&format!("{}&range={}-{}", self.stream.url, offset, end))
@@ -520,6 +520,16 @@ impl RangeReader {
                 Ok(_) => last = "empty response".into(),
                 Err(e) => {
                     last = e.to_string();
+                    // Refused (403: an address too old, or this computer's own address changed): a new one for the
+                    // same sound, and the song goes on
+                    if attempt < 2
+                        && matches!(e, ureq::Error::StatusCode(_))
+                        && let Some(fresh) = self.stream.source.clone().and_then(|s| crate::direct::again(&s, self.stream.size).ok())
+                    {
+                        self.http = agent_for(&fresh.url);
+                        self.stream = fresh;
+                        continue;
+                    }
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
             }
@@ -530,7 +540,7 @@ impl RangeReader {
 
 /// An HTTP client on the same IP family as the URL's `ip=` parameter: the stream only answers the
 /// address that asked for it (IPv6 when the resolver went through IPv6).
-fn agent_for(url: &str) -> ureq::Agent {
+pub(crate) fn agent_for(url: &str) -> ureq::Agent {
     use ureq::config::IpFamily;
     let ip = url.split(['?', '&']).find_map(|p| p.strip_prefix("ip=")).unwrap_or("");
     let family = if ip.contains("%3A") || ip.contains(':') {
@@ -572,4 +582,75 @@ fn feed(appsrc: &gst_app::AppSrc, stream: Stream) {
             })
             .build(),
     );
+}
+
+#[cfg(test)]
+mod back_from_cast {
+    use super::*;
+    use std::time::Duration;
+
+    /// Silent (volume 0): from the click to the sound running, for a few songs.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn songs_start() {
+        let music = crate::Music::new().unwrap();
+        let mut player = Player::new().unwrap();
+        player.set_volume(0.0);
+        for id in std::env::var("SONGS").unwrap_or("MURua52_YPg glqnc_Xbg28 G2cq5XcAihk".into()).split(' ') {
+            let start = std::time::Instant::now();
+            player.stop();
+            let stream = music.stream(id).await.unwrap();
+            let resolved = start.elapsed();
+            player.load(stream);
+            while player.position() < 0.05 && start.elapsed() < Duration::from_secs(15) {
+                std::thread::sleep(Duration::from_millis(20));
+                player.poll().iter().for_each(|e| panic!("{e:?}"));
+            }
+            eprintln!("{id}: address {resolved:?}, playing after {:?}", start.elapsed());
+            std::thread::sleep(Duration::from_millis(500));
+            player.seek(100.0);
+            std::thread::sleep(Duration::from_millis(1500));
+            player.poll().iter().for_each(|e| panic!("{e:?}"));
+            assert!(player.position() > 99.0, "after a seek: {}", player.position());
+        }
+        player.stop();
+    }
+
+    /// Silent (volume 0): plays here, "casts" to nowhere, comes back, picks an output; the sound must run again.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn sound_comes_back() {
+        let stream = match std::env::var("SONG") {
+            Ok(path) => {
+                let size = std::fs::metadata(&path).unwrap().len();
+                Stream { url: format!("file://{path}"), size, user_agent: String::new(), available_at: None, live: false, sound: Default::default(), source: None }
+            }
+            Err(_) => crate::Music::new().unwrap().stream("lTRiuFIWV54").await.unwrap(),
+        };
+        let mut player = Player::new().unwrap();
+        player.set_volume(0.0);
+        player.load(stream);
+        let wait = |player: &mut Player, secs: u64, what: &str| {
+            for _ in 0..secs * 10 {
+                std::thread::sleep(Duration::from_millis(100));
+                for e in player.poll() {
+                    eprintln!("  event {e:?}");
+                }
+            }
+            eprintln!("{what}: state {:?} pending {:?} playing {} pos {:.1} output {:?}", player.playbin.current_state(), player.playbin.pending_state(), player.is_playing(), player.position(), player.output());
+        };
+        wait(&mut player, 5, "here");
+        let outputs = player.outputs();
+        eprintln!("outputs {:?}", outputs.iter().map(|o| (&o.id, &o.name)).collect::<Vec<_>>());
+        player.cast_to(CastDevice { id: "x".into(), name: "x".into(), model: "x".into(), host: "192.0.2.1".parse().unwrap(), port: 8009, audio_only: true });
+        wait(&mut player, 25, "casting");
+        player.stop_cast();
+        player.set_volume(0.0);
+        wait(&mut player, 5, "back");
+        if let Some(first) = outputs.first() {
+            player.set_output(&first.id);
+            wait(&mut player, 4, "output picked");
+        }
+        player.stop();
+    }
 }
