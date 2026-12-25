@@ -120,7 +120,7 @@ impl App {
     fn language_section(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let language = self.settings.language.clone();
-        let languages = [(None, t.settings_system), (Some("fr"), "Français"), (Some("en"), "English")]
+        let languages = std::iter::once((None, t.settings_system)).chain(i18n::LANGUAGES.map(|(code, name)| (Some(code), name)))
             .into_iter()
             .map(|(code, label)| choice(label, language.as_deref() == code, Message::Setting(Change::Language(code.map(str::to_string)))));
         let region = self.settings.region.clone();

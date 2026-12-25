@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_no_results">Ничего не найдено</string>
+    <string name="tv_voice_search">Голосовой поиск</string>
+    <string name="tv_voice_missing">Голосовой поиск недоступен на этом устройстве</string>
+    <string name="tv_sign_in_title">Войдите с телефона</string>
+    <string name="tv_sign_in_steps">На телефоне откройте MikeTube или MikeTune › Настройки › Синхронизация › Подключить телевизор и отсканируйте этот код. Вход выполняется на телефоне, здесь ничего вводить не нужно.</string>
+    <string name="tv_sign_in_pin">Код %1$s</string>
+    <string name="tv_sign_in_no_network">Нет сети. Подключите телевизор к той же сети, что и телефон.</string>
+    <string name="tv_sign_in_retry">Новый код</string>
+    <string name="tv_not_signed_in">Вход в YouTube не выполнен</string>
+    <string name="tv_recent_searches">Недавние запросы</string>
+</resources>

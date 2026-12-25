@@ -1,4 +1,4 @@
-//! The app's texts, in English or French (from `LANG`); the same words as the Android app.
+//! The app's texts, in English, French, Japanese or Russian (from `LANG`); the same words as the Android app.
 
 pub struct Texts {
     pub home: &'static str,
@@ -620,116 +620,576 @@ const FR: Texts = Texts {
     yt_account_note: "La lecture reste anonyme : le compte ne sert qu'à la synchro.",
 };
 
+const JA: Texts = Texts {
+    home: "ホーム",
+    search_tab: "検索",
+    library: "ライブラリ",
+    account: "アカウント",
+    playlists: "再生リスト",
+    favorites: "お気に入り",
+    search: "曲、アルバム、アーティスト…",
+    empty: "聴きたい曲を検索してください",
+    no_results: "結果がありません",
+    searching: "検索中…",
+    loading: "読み込み中…",
+    pick: "音楽を選ぼう",
+    queue_empty: "キューは空です：ラジオか曲を再生しよう",
+    lyrics: "歌詞",
+    queue: "キュー",
+    about: "詳細",
+    lyrics_none: "歌詞なし",
+    lyrics_none_text: "YouTube Music にも LRCLIB にも、この曲の歌詞がありません。",
+    lyrics_loading: "歌詞を探しています…",
+    instrumental: "インスト",
+    artist: "アーティスト",
+    album: "アルバム",
+    morning: "おはよう",
+    afternoon: "こんにちは",
+    evening: "こんばんは",
+    night: "おやすみ",
+    for_you: "おすすめ",
+    your_mixes: "あなたのミックス",
+    recent: "最近再生した曲",
+    your_library: "ライブラリ",
+    your_favorites: "お気に入り",
+    new_playlist: "新しい再生リスト",
+    playlist: "再生リスト",
+    playlist_name: "再生リストの名前",
+    playlist_empty: "空の再生リスト",
+    playlist_empty_text: "開いたプレーヤーから曲を追加してください。",
+    playlist_add: "再生リストに追加",
+    create: "作成",
+    cancel: "キャンセル",
+    play_all: "すべて再生",
+    rec_title: "曲を認識",
+    rec_listening: "聴いています…",
+    rec_listening_text: "マイクを音楽に近づけてください。",
+    rec_stop: "停止",
+    rec_none: "一致なし",
+    rec_none_text: "認識できませんでした。音楽に近づいてもう一度どうぞ。",
+    rec_retry: "もう一度",
+    rec_failed: "認識を利用できません",
+    rec_failed_text: "認識サービスが応答しませんでした。接続を確認してください。",
+    rec_no_mic: "マイクを使えません",
+    rec_matching: "YouTube Music で検索中…",
+    rec_added: "%s に追加しました",
+    rec_already: "すでに %s にあります",
+    rec_not_on_youtube: "YouTube Music に見つかりません",
+    rec_play: "再生",
+    rec_open: "再生リストを見る",
+    rec_close: "閉じる",
+    found_songs: "見つけた曲",
+    mix_of: "%s ミックス",
+    mix_of_text: "%s と似たアーティスト",
+    rediscover: "再発見",
+    rediscover_text: "しばらく聴いていない好きな曲",
+    track: "曲",
+    tracks: "曲",
+    all: "すべて",
+    albums: "アルバム",
+    artists: "アーティスト",
+    playlist_add_songs: "追加",
+    playlist_edit: "編集",
+    playlist_details: "詳細",
+    playlist_suggestions: "おすすめ",
+    playlist_suggestions_hint: "＋をクリックして追加：次の候補は選んだ曲に合わせて変わります",
+    sort_menu: "並べ替え",
+    sort_custom: "マイ順",
+    sort_title: "A–Z",
+    sort_artist: "アーティスト",
+    sort_album: "アルバム",
+    add_songs_title: "%s に追加",
+    add_songs_search: "曲を検索",
+    add_songs_suggested: "この再生リストからのおすすめ",
+    add_songs_empty_hint: "曲を検索してこの再生リストを始めよう",
+    done: "完了",
+    moods: "ムード",
+    live_in: "ライブ・%s",
+    radio_none: "ラジオなし",
+    live_badge: "ライブ",
+    effects: "エフェクト",
+    fx_hint: "クリック：この曲だけ。ピン：すべての曲。",
+    data: "データ",
+    clear: "消去",
+    clear_history: "履歴を消去",
+    clear_history_text: "「最近再生した曲」と再生の統計が空になり、「あなたへのおすすめ」は最初からやり直します。お気に入りとプレイリストは残ります。",
+    history_cleared: "履歴を消去しました",
+    clear_all: "すべてのデータを消去",
+    clear_all_text: "このコンピューターにあるお気に入り、プレイリスト、保存したアルバムとアーティスト、履歴を消去します。YouTube アカウントには影響しません（ログイン中なら、次の同期でリストが戻ります）。",
+    all_cleared: "すべてのデータを消去しました",
+    yt_switch: "アカウントを切り替える",
+    yt_switch_text: "ここのライブラリはこのアカウントのものになります（もう一方のアカウントの内容はそのまま残ります）。",
+    yt_no_channel: "YouTube チャンネルがありません：YouTube からリストを取得できません",
+    yt_switch_wait: "アカウントを切り替えるには、同期が終わるまでお待ちください。",
+    yt_pick: "どのアカウントを使いますか？",
+    yt_pick_text: "ウェブブラウザで複数のアカウントにログインしています：MikeTune は選んだアカウントを使います（後で変更できます）。",
+    translate: "翻訳",
+    translating: "翻訳中…",
+    translate_failed: "翻訳できません（オフライン？）",
+    devices: "デバイス",
+    devices_title: "再生先",
+    devices_here: "このコンピューター",
+    devices_bluetooth_hint: "システム設定でペアリングした Bluetooth ヘッドホンがここに表示されます",
+    devices_default: "システムの出力",
+    devices_wifi: "ネットワーク上",
+    cast_searching: "ネットワーク上のデバイスを探しています…",
+    cast_connecting: "接続中…",
+    cast_playing: "ここで再生中",
+    cast_stop: "キャストを停止",
+    cast_sound_only: "音声のみ",
+    cast_lost: "キャスト先のデバイスとの接続が切れました",
+    cast_unreachable: "デバイスがこのコンピューターに接続できず、曲を取得できません。ファイアウォールがブロックしている可能性があります。TCP ポート %s を許可してください（ufw の場合：sudo ufw allow %s/tcp）。",
+    download: "ダウンロード",
+    downloaded: "ダウンロード済み",
+    download_hint: "このコンピューターに保存：オフラインでもすぐに再生できます",
+    minimize: "プレーヤーを下げる",
+    youtube_blocked: "YouTube がロボットでないことの確認を求めています：このネットワークから最近リクエストした曲が多すぎます。しばらくしてからもう一度お試しください（ダウンロード済みの曲は再生できます）。",
+    download_resting: "一時停止中",
+    download_resting_hint: "YouTube がロボットでないことの確認を求めました：ダウンロードは30分後に再開します",
+    export: "書き出し",
+    exported: "書き出しました",
+    export_pick: "曲の保存先",
+    export_hint: "ダウンロードした曲のコピーをフォルダに保存し、ほかのプレーヤーで使えます（タイトル、アーティスト、カバー、歌詞入り）",
+    export_open: "フォルダを開く",
+    settings: "設定",
+    settings_general: "一般",
+    settings_music: "ミュージック",
+    settings_about: "情報",
+    settings_system: "システム",
+    settings_language_section: "言語と地域",
+    settings_language: "アプリの言語",
+    settings_region: "地域",
+    settings_region_text: "YouTube Music に表示される曲、ランキング、おすすめ",
+    settings_region_auto: "自動",
+    settings_lyrics_section: "歌詞",
+    settings_translate_text: "ほかの言語の歌詞に翻訳を表示（ほかの文字は読み方も）",
+    settings_sound_section: "音質",
+    settings_quality: "再生時",
+    settings_quality_text: "次の曲から",
+    settings_download_quality: "ダウンロード",
+    settings_download_quality_text: "これからダウンロードする曲に適用",
+    quality_high: "高",
+    quality_normal: "標準",
+    quality_low: "データ節約",
+    settings_downloads_section: "ダウンロード",
+    settings_downloads_size: "このコンピューター内",
+    settings_downloads_text: "ダウンロードしたリストの曲（カバーと歌詞つき）",
+    settings_downloads_clear_title: "ダウンロードを削除",
+    settings_downloads_clear_text: "ダウンロードした曲をすべて削除し、リストのダウンロードも解除します",
+    settings_downloads_clear: "削除",
+    settings_version_text: "Linux 版 · バージョン",
+    settings_source: "ソースコード",
+    settings_source_text: "自由ソフトウェア（GPL-3.0）",
+    settings_sister: "MikeTube",
+    settings_sister_text: "動画用の姉妹アプリ（Android）",
+    settings_credits: "感謝",
+    settings_open: "開く",
+    settings_stats: "統計",
+    stats_4w: "4週間",
+    stats_6m: "6か月",
+    stats_all: "これまで",
+    stats_time: "再生時間",
+    stats_summary: "%1 曲 · %2 アーティスト",
+    stats_per_day: "日ごと",
+    stats_per_week: "週ごと",
+    stats_per_month: "月ごと",
+    stats_hours: "時間帯",
+    stats_top_artists: "よく聴くアーティスト",
+    stats_top_tracks: "よく聴く曲",
+    stats_skipped: "よくスキップする曲",
+    stats_empty: "音楽を聴くと、ここに統計が表示されます。",
+    stats_since: "%s から",
+    play_next: "次に再生",
+    queue_add: "キューに追加",
+    mix_start: "この曲からミックスを開始",
+    favorites_remove: "お気に入りから削除",
+    playlist_remove_track: "再生リストから削除",
+    playlist_rename: "名前を変更",
+    playlist_delete: "再生リストを削除",
+    confirm_again: "本当に？もう一度クリック",
+    playlist_pin: "一番上に固定",
+    playlist_unpin: "固定を解除",
+    save: "保存",
+    saved: "保存済み",
+    yt_sign_in: "YouTubeにログイン",
+    yt_sign_in_text: "高く評価した曲、プレイリスト、アルバムをアカウントと同期します。",
+    yt_browser_text: "MikeTune はウェブブラウザの YouTube アカウントを使います：先に youtube.com でログインしてください。ここには何も保存されず、起動のたびに読み直します。",
+    yt_warning_text: "YouTube は非公式アプリでのアカウント利用を認めていません：アカウントが停止または閉鎖されることがあります。自己責任でご利用ください。サブアカウントの方が安全です。",
+    yt_no_browser: "YouTube にログインしているウェブブラウザがありません。youtube.com でログインしてから、もう一度お試しください。",
+    yt_signing_in: "ログイン中…",
+    yt_sign_out: "ログアウト",
+    yt_sync_now: "今すぐ同期",
+    yt_syncing: "同期中…",
+    yt_synced: "%s に同期しました",
+    yt_never: "まだ同期していません",
+    yt_sync_failed: "同期できませんでした：%s",
+    yt_account_note: "再生は匿名のままです：アカウントは同期にだけ使います。",
+};
+
+const RU: Texts = Texts {
+    home: "Главная",
+    search_tab: "Поиск",
+    library: "Библиотека",
+    account: "Аккаунт",
+    playlists: "Плейлисты",
+    favorites: "Избранное",
+    search: "Песня, альбом, исполнитель…",
+    empty: "Найдите песню, чтобы начать слушать",
+    no_results: "Ничего не найдено",
+    searching: "Поиск…",
+    loading: "Загрузка…",
+    pick: "Выберите музыку",
+    queue_empty: "Очередь пуста: включите радио или трек",
+    lyrics: "Текст песни",
+    queue: "Очередь",
+    about: "О треке",
+    lyrics_none: "Нет текста",
+    lyrics_none_text: "Текста этой песни нет ни в YouTube Music, ни в LRCLIB.",
+    lyrics_loading: "Поиск текста…",
+    instrumental: "Инструментал",
+    artist: "Исполнитель",
+    album: "Альбом",
+    morning: "Доброе утро",
+    afternoon: "Добрый день",
+    evening: "Добрый вечер",
+    night: "Доброй ночи",
+    for_you: "Для вас",
+    your_mixes: "Ваши миксы",
+    recent: "Недавно прослушано",
+    your_library: "Ваша библиотека",
+    your_favorites: "Ваше избранное",
+    new_playlist: "Новый плейлист",
+    playlist: "Плейлист",
+    playlist_name: "Название плейлиста",
+    playlist_empty: "Пустой плейлист",
+    playlist_empty_text: "Добавляйте песни из открытого плеера.",
+    playlist_add: "Добавить в плейлист",
+    create: "Создать",
+    cancel: "Отмена",
+    play_all: "Слушать всё",
+    rec_title: "Распознать песню",
+    rec_listening: "Слушаю…",
+    rec_listening_text: "Поднесите микрофон к источнику музыки.",
+    rec_stop: "Стоп",
+    rec_none: "Не распознано",
+    rec_none_text: "Ничего не распознано. Подойдите ближе к музыке и попробуйте снова.",
+    rec_retry: "Ещё раз",
+    rec_failed: "Распознавание недоступно",
+    rec_failed_text: "Сервис распознавания не ответил. Проверьте подключение.",
+    rec_no_mic: "Микрофон недоступен",
+    rec_matching: "Ищем в YouTube Music…",
+    rec_added: "Добавлено в %s",
+    rec_already: "Уже есть в %s",
+    rec_not_on_youtube: "Не найдено в YouTube Music",
+    rec_play: "Слушать",
+    rec_open: "Открыть плейлист",
+    rec_close: "Закрыть",
+    found_songs: "Найденные песни",
+    mix_of: "Микс: %s",
+    mix_of_text: "%s и похожие исполнители",
+    rediscover: "Вспомнить",
+    rediscover_text: "Любимые песни, которые давно не звучали",
+    track: "трек",
+    tracks: "треков",
+    all: "Все",
+    albums: "Альбомы",
+    artists: "Исполнители",
+    playlist_add_songs: "Добавить",
+    playlist_edit: "Изменить",
+    playlist_details: "Подробности",
+    playlist_suggestions: "Предложения",
+    playlist_suggestions_hint: "Нажмите +, чтобы добавить: следующие учтут ваш выбор",
+    sort_menu: "Сортировка",
+    sort_custom: "Мой порядок",
+    sort_title: "А–Я",
+    sort_artist: "Исполнитель",
+    sort_album: "Альбом",
+    add_songs_title: "Добавить в %s",
+    add_songs_search: "Поиск песен",
+    add_songs_suggested: "Предложено по этому плейлисту",
+    add_songs_empty_hint: "Найдите песни, чтобы начать этот плейлист",
+    done: "Готово",
+    moods: "Настроения",
+    live_in: "Эфир · %s",
+    radio_none: "Нет радио",
+    live_badge: "ЭФИР",
+    effects: "Эффекты",
+    fx_hint: "Щелчок: для этой песни. Булавка: для всех песен.",
+    data: "Данные",
+    clear: "Стереть",
+    clear_history: "Стереть историю",
+    clear_history_text: "«Недавно прослушано» и статистика очистятся, а «Для вас» начнётся с нуля. Избранное и плейлисты останутся.",
+    history_cleared: "История стёрта",
+    clear_all: "Стереть все данные",
+    clear_all_text: "Избранное, плейлисты, сохранённые альбомы и исполнители, история: на этом компьютере. Аккаунт YouTube не затрагивается (если вход выполнен, его списки вернутся при следующей синхронизации).",
+    all_cleared: "Все данные стёрты",
+    yt_switch: "Сменить аккаунт",
+    yt_switch_text: "Библиотека здесь станет библиотекой этого аккаунта (то, что есть в другом аккаунте, останется там).",
+    yt_no_channel: "Нет канала YouTube: YouTube не отдаёт его списки",
+    yt_switch_wait: "Дождитесь конца синхронизации, чтобы сменить аккаунт.",
+    yt_pick: "Какой аккаунт?",
+    yt_pick_text: "В вашем браузере выполнен вход в несколько аккаунтов: MikeTune использует тот, который вы выберете (потом его можно сменить).",
+    translate: "Перевести",
+    translating: "Перевод…",
+    translate_failed: "Нет перевода (нет сети?)",
+    devices: "Устройства",
+    devices_title: "Слушать на",
+    devices_here: "На этом компьютере",
+    devices_bluetooth_hint: "Наушники Bluetooth, подключённые в настройках системы, появятся здесь",
+    devices_default: "Системный выход",
+    devices_wifi: "В сети",
+    cast_searching: "Поиск устройств в сети…",
+    cast_connecting: "Подключение…",
+    cast_playing: "Играет здесь",
+    cast_stop: "Остановить трансляцию",
+    cast_sound_only: "только звук",
+    cast_lost: "Потеряна связь с устройством Cast",
+    cast_unreachable: "Устройство не может подключиться к этому компьютеру, чтобы получить песню: вероятно, мешает брандмауэр. Откройте TCP-порт %s (для ufw: sudo ufw allow %s/tcp).",
+    download: "Скачать",
+    downloaded: "Скачано",
+    download_hint: "Хранится на этом компьютере: играет сразу, даже без сети",
+    minimize: "Свернуть плеер",
+    youtube_blocked: "YouTube хочет убедиться, что вы не робот: из этой сети недавно запрошено слишком много песен. Попробуйте чуть позже (скачанные песни по-прежнему играют).",
+    download_resting: "на паузе",
+    download_resting_hint: "YouTube попросил подтвердить, что мы не робот: загрузки продолжатся через полчаса",
+    export: "Экспорт",
+    exported: "Экспортировано",
+    export_pick: "Куда сохранить песни",
+    export_hint: "Копии скачанных песен в папке для других плееров (с названием, исполнителем, обложкой и текстом)",
+    export_open: "Открыть папку",
+    settings: "Настройки",
+    settings_general: "Общие",
+    settings_music: "Музыка",
+    settings_about: "О приложении",
+    settings_system: "Система",
+    settings_language_section: "Язык и регион",
+    settings_language: "Язык приложения",
+    settings_region: "Регион",
+    settings_region_text: "Песни, чарты и рекомендации, которые показывает YouTube Music",
+    settings_region_auto: "Автоматически",
+    settings_lyrics_section: "Текст песни",
+    settings_translate_text: "Тексты на другом языке показываются с переводом (и с чтением для других письменностей)",
+    settings_sound_section: "Качество звука",
+    settings_quality: "При прослушивании",
+    settings_quality_text: "Со следующей песни",
+    settings_download_quality: "Загрузки",
+    settings_download_quality_text: "Для песен, скачанных с этого момента",
+    quality_high: "Высокое",
+    quality_normal: "Обычное",
+    quality_low: "Экономия трафика",
+    settings_downloads_section: "Загрузки",
+    settings_downloads_size: "На этом компьютере",
+    settings_downloads_text: "Песни скачанных списков, с обложкой и текстом",
+    settings_downloads_clear_title: "Удалить загрузки",
+    settings_downloads_clear_text: "Все скачанные песни; ни один список не останется скачанным",
+    settings_downloads_clear: "Удалить",
+    settings_version_text: "Для Linux · версия",
+    settings_source: "Исходный код",
+    settings_source_text: "Свободная программа (GPL-3.0)",
+    settings_sister: "MikeTube",
+    settings_sister_text: "Родственное приложение для видео, на Android",
+    settings_credits: "Спасибо",
+    settings_open: "Открыть",
+    settings_stats: "Статистика",
+    stats_4w: "4 недели",
+    stats_6m: "6 месяцев",
+    stats_all: "Всё время",
+    stats_time: "Время прослушивания",
+    stats_summary: "Песни: %1 · исполнители: %2",
+    stats_per_day: "По дням",
+    stats_per_week: "По неделям",
+    stats_per_month: "По месяцам",
+    stats_hours: "Время суток",
+    stats_top_artists: "Топ исполнителей",
+    stats_top_tracks: "Топ песен",
+    stats_skipped: "Чаще всего пропускаете",
+    stats_empty: "Послушайте музыку: здесь появится ваша статистика.",
+    stats_since: "С %s",
+    play_next: "Играть следующим",
+    queue_add: "Добавить в очередь",
+    mix_start: "Запустить микс от этого трека",
+    favorites_remove: "Удалить из избранного",
+    playlist_remove_track: "Удалить из плейлиста",
+    playlist_rename: "Переименовать",
+    playlist_delete: "Удалить плейлист",
+    confirm_again: "Точно? Щёлкните ещё раз",
+    playlist_pin: "Закрепить сверху",
+    playlist_unpin: "Открепить",
+    save: "Сохранить",
+    saved: "Сохранено",
+    yt_sign_in: "Войти в YouTube",
+    yt_sign_in_text: "Синхронизируйте понравившиеся песни, плейлисты и альбомы с аккаунтом.",
+    yt_browser_text: "MikeTune использует аккаунт YouTube из вашего браузера: сначала войдите на youtube.com. Здесь ничего не сохраняется, он считывается при каждом запуске.",
+    yt_warning_text: "YouTube не разрешает неофициальным приложениям использовать аккаунт: он может его приостановить или закрыть. Вы действуете на свой риск; безопаснее использовать дополнительный аккаунт.",
+    yt_no_browser: "Ни в одном браузере не выполнен вход в YouTube. Войдите на youtube.com и попробуйте снова.",
+    yt_signing_in: "Вход…",
+    yt_sign_out: "Выйти",
+    yt_sync_now: "Синхронизировать",
+    yt_syncing: "Синхронизация…",
+    yt_synced: "Синхронизировано в %s",
+    yt_never: "Ещё не синхронизировано",
+    yt_sync_failed: "Ошибка синхронизации: %s",
+    yt_account_note: "Воспроизведение остаётся анонимным: аккаунт нужен только для синхронизации.",
+};
+
 pub fn texts() -> &'static Texts {
-    if language() == "fr" { &FR } else { &EN }
+    match language() {
+        "fr" => &FR,
+        "ja" => &JA,
+        "ru" => &RU,
+        _ => &EN,
+    }
 }
 
-/// The app's language: `fr` or `en` (the lyrics are translated into it).
+/// The languages the app speaks, each by its own name.
+pub const LANGUAGES: [(&str, &str); 4] = [("fr", "Français"), ("en", "English"), ("ja", "日本語"), ("ru", "Русский")];
+
+/// The app's language: a code of [`LANGUAGES`] (the lyrics are translated into it).
 pub fn language() -> &'static str {
-    match miketune_core::settings::language().as_deref() {
-        Some("fr") => return "fr",
-        Some("en") => return "en",
-        _ => {}
+    let known = |code: &str| LANGUAGES.iter().map(|(known, _)| *known).find(|known| code.starts_with(known));
+    if let Some(chosen) = miketune_core::settings::language().as_deref().and_then(known) {
+        return chosen;
     }
     let lang = std::env::var("LC_ALL").ok().filter(|v| !v.is_empty()).or_else(|| std::env::var("LANG").ok()).unwrap_or_default();
-    if lang.starts_with("fr") { "fr" } else { "en" }
+    known(&lang).unwrap_or("en")
+}
+
+/// Russian's form of a noun after `n`: 1 трек, 2 трека, 5 треков.
+fn russian<'a>(n: usize, one: &'a str, few: &'a str, many: &'a str) -> &'a str {
+    match (n % 10, n % 100) {
+        (1, h) if h != 11 => one,
+        (2..=4, h) if !(12..=14).contains(&h) => few,
+        _ => many,
+    }
 }
 
 /// A time listened: "45 min", "3 h", "3 h 05".
 pub fn duration(minutes: u64) -> String {
-    if minutes < 60 {
-        format!("{minutes} min")
-    } else if minutes.is_multiple_of(60) {
-        format!("{} h", minutes / 60)
+    let (hours, rest) = (minutes / 60, minutes % 60);
+    let (h, min) = match language() {
+        "ja" => return if hours == 0 { format!("{rest}分") } else if rest == 0 { format!("{hours}時間") } else { format!("{hours}時間{rest}分") },
+        "ru" => ("ч", "мин"),
+        _ => ("h", "min"),
+    };
+    if hours == 0 {
+        format!("{rest} {min}")
+    } else if rest == 0 {
+        format!("{hours} {h}")
     } else {
-        format!("{} h {:02}", minutes / 60, minutes % 60)
+        format!("{hours} {h} {rest:02}")
     }
 }
 
-/// A day: "3 déc. 2026" / "Dec 3, 2026".
+/// A day: "3 déc. 2026" / "Dec 3, 2026" / "2026年12月3日" / "3 дек. 2026".
 pub fn date(day: miketune_core::journal::NaiveDate) -> String {
     use miketune_core::journal::Datelike;
     const FR_MONTHS: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
     const EN_MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const RU_MONTHS: [&str; 12] = ["янв.", "февр.", "марта", "апр.", "мая", "июня", "июля", "авг.", "сент.", "окт.", "нояб.", "дек."];
     let month = day.month0() as usize;
-    if language() == "fr" { format!("{} {} {}", day.day(), FR_MONTHS[month], day.year()) } else { format!("{} {}, {}", EN_MONTHS[month], day.day(), day.year()) }
+    match language() {
+        "fr" => format!("{} {} {}", day.day(), FR_MONTHS[month], day.year()),
+        "ja" => format!("{}年{}月{}日", day.year(), month + 1, day.day()),
+        "ru" => format!("{} {} {}", day.day(), RU_MONTHS[month], day.year()),
+        _ => format!("{} {}, {}", EN_MONTHS[month], day.day(), day.year()),
+    }
 }
 
 /// A weight on the disk: "1.4 Go", "820 Mo" (French) / "1.4 GB", "820 MB".
 pub fn size(bytes: u64) -> String {
-    let french = language() == "fr";
-    let (unit, value) = if bytes >= 1 << 30 { (if french { "Go" } else { "GB" }, bytes as f64 / (1u64 << 30) as f64) } else { (if french { "Mo" } else { "MB" }, bytes as f64 / (1u64 << 20) as f64) };
+    let (giga, mega) = match language() {
+        "fr" => ("Go", "Mo"),
+        "ru" => ("ГБ", "МБ"),
+        _ => ("GB", "MB"),
+    };
+    let (unit, value) = if bytes >= 1 << 30 { (giga, bytes as f64 / (1u64 << 30) as f64) } else { (mega, bytes as f64 / (1u64 << 20) as f64) };
     let number = if value >= 10.0 { format!("{value:.0}") } else { format!("{value:.1}") };
-    format!("{} {unit}", if french { number.replace('.', ",") } else { number })
+    format!("{} {unit}", if matches!(language(), "fr" | "ru") { number.replace('.', ",") } else { number })
 }
 
 /// An audio effect's name and what it sounds like.
 pub fn preset(preset: miketune_core::effects::Preset) -> (&'static str, &'static str) {
     use miketune_core::effects::Preset;
-    let french = std::ptr::eq(texts(), &FR);
-    let (en, fr) = match preset {
-        Preset::Normal => (("Normal", "The song as it is"), ("Normal", "Le morceau tel quel")),
-        Preset::Slowed => (("Slowed + Reverb", "Slower and lower, dreamy, like a slowed-down record"), ("Slowed + Reverb", "Plus lent et plus grave, planant, comme un vinyle ralenti")),
-        Preset::SpedUp => (("Sped Up", "Faster and higher, punchy"), ("Sped Up", "Plus rapide et plus aigu, nerveux")),
-        Preset::Nightcore => (("Nightcore", "Even faster and higher"), ("Nightcore", "Encore plus rapide et plus aigu")),
-        Preset::Spatial => (("360 Spatial", "A 3D bubble of sound around your headphones, no echo"), ("Spatial 360", "Une bulle sonore 3D autour du casque, sans écho")),
-        Preset::EightD => (("8D Audio", "The sound turns around your head (headphones)"), ("Audio 8D", "Le son tourne autour de la tête (au casque)")),
-        Preset::BassBoost => (("Bass Boost", "Deep, clean bass that leaves the voice alone"), ("Basses renforcées", "Des basses profondes et propres, la voix intacte")),
-        Preset::DeepBass => (("Deep Bass", "Extra-deep sub-bass, felt more than heard (headphones, subwoofer)"), ("Deep Bass", "Des sub-basses extra profondes, qu’on sent plus qu’on n’entend (casque, caisson)")),
-        Preset::XstrmBass => (("Xstrm Bass", "Slamming bass for small speakers with passive radiators (68 Hz), voices up front"), ("Xstrm Bass", "Des basses qui crachent pour les petites enceintes à radiateurs passifs (68 Hz), voix bien devant")),
-        Preset::Crispy => (("Crispy Clear", "Crystal-clear and airy"), ("Cristallin", "Ultra net et aéré")),
-        Preset::VBalance => (("V-Balance", "Punchy bass and bright highs for everyday listening"), ("Courbe en V", "Basses et aigus mis en avant, pour l’écoute de tous les jours")),
-        Preset::Vocal => (("Vocal", "Voices up front (podcasts, acoustic)"), ("Voix", "Les voix au premier plan (podcasts, acoustique)")),
-        Preset::Warm => (("Warm", "Soft and round, for long listening"), ("Chaud et doux", "Rond et doux, sans fatigue")),
-        Preset::Wide => (("Wide Stereo", "A wider stage, no artificial echo"), ("Stéréo large", "Une scène plus large, sans écho ajouté")),
-        Preset::Muffled => (("Muffled", "Music behind a door, underwater"), ("Étouffé", "La musique derrière une porte, sous l’eau")),
-        Preset::OldRadio => (("Old Radio", "A vintage 1950s AM radio"), ("Vieille radio", "Un poste AM des années 50")),
-        Preset::LoFi => (("Lo-Fi", "The old radio, a bit slower"), ("Lo-fi", "La vieille radio, un peu ralentie")),
+    let (en, fr, ja, ru) = match preset {
+        Preset::Normal => (("Normal", "The song as it is"), ("Normal", "Le morceau tel quel"), ("標準", "曲そのまま"), ("Обычный", "Песня как есть")),
+        Preset::Slowed => (("Slowed + Reverb", "Slower and lower, dreamy, like a slowed-down record"), ("Slowed + Reverb", "Plus lent et plus grave, planant, comme un vinyle ralenti"), ("Slowed + Reverb", "遅く低く、夢見るように、スローにしたレコードのよう"), ("Slowed + Reverb", "Медленнее и ниже, мечтательно, как замедленная пластинка")),
+        Preset::SpedUp => (("Sped Up", "Faster and higher, punchy"), ("Sped Up", "Plus rapide et plus aigu, nerveux"), ("Sped Up", "速く高く、パンチのある音"), ("Sped Up", "Быстрее и выше, бодро")),
+        Preset::Nightcore => (("Nightcore", "Even faster and higher"), ("Nightcore", "Encore plus rapide et plus aigu"), ("Nightcore", "さらに速く高く"), ("Nightcore", "Ещё быстрее и выше")),
+        Preset::Spatial => (("360 Spatial", "A 3D bubble of sound around your headphones, no echo"), ("Spatial 360", "Une bulle sonore 3D autour du casque, sans écho"), ("360 Spatial", "ヘッドホンの周りに広がる3Dの音の泡、エコーなし"), ("360 Spatial", "Объёмный звук вокруг наушников, без эха")),
+        Preset::EightD => (("8D Audio", "The sound turns around your head (headphones)"), ("Audio 8D", "Le son tourne autour de la tête (au casque)"), ("8D Audio", "音が頭の周りを回ります（ヘッドホン）"), ("8D Audio", "Звук кружит вокруг головы (наушники)")),
+        Preset::BassBoost => (("Bass Boost", "Deep, clean bass that leaves the voice alone"), ("Basses renforcées", "Des basses profondes et propres, la voix intacte"), ("Bass Boost", "声はそのままに、深くクリアな低音"), ("Bass Boost", "Глубокий чистый бас, не задевающий голос")),
+        Preset::DeepBass => (("Deep Bass", "Extra-deep sub-bass, felt more than heard (headphones, subwoofer)"), ("Deep Bass", "Des sub-basses extra profondes, qu’on sent plus qu’on n’entend (casque, caisson)"), ("Deep Bass", "聴くより感じる、とても深い超低音（ヘッドホン、サブウーファー）"), ("Deep Bass", "Сверхглубокий бас, который скорее чувствуешь, чем слышишь (наушники, сабвуфер)")),
+        Preset::XstrmBass => (("Xstrm Bass", "Slamming bass for small speakers with passive radiators (68 Hz), voices up front"), ("Xstrm Bass", "Des basses qui crachent pour les petites enceintes à radiateurs passifs (68 Hz), voix bien devant"), ("Xstrm Bass", "パッシブラジエーター付きの小型スピーカー向けの強烈な低音（68 Hz）、声は前に"), ("Xstrm Bass", "Мощный бас для маленьких колонок с пассивными излучателями (68 Гц), голоса на переднем плане")),
+        Preset::Crispy => (("Crispy Clear", "Crystal-clear and airy"), ("Cristallin", "Ultra net et aéré"), ("Crispy Clear", "透き通るように澄んで軽やか"), ("Crispy Clear", "Кристально чисто и воздушно")),
+        Preset::VBalance => (("V-Balance", "Punchy bass and bright highs for everyday listening"), ("Courbe en V", "Basses et aigus mis en avant, pour l’écoute de tous les jours"), ("V-Balance", "パンチのある低音と明るい高音、ふだん使いに"), ("V-Balance", "Упругий бас и яркие верха на каждый день")),
+        Preset::Vocal => (("Vocal", "Voices up front (podcasts, acoustic)"), ("Voix", "Les voix au premier plan (podcasts, acoustique)"), ("Vocal", "声を前に（ポッドキャスト、アコースティック）"), ("Вокал", "Голоса на переднем плане (подкасты, акустика)")),
+        Preset::Warm => (("Warm", "Soft and round, for long listening"), ("Chaud et doux", "Rond et doux, sans fatigue"), ("Warm", "柔らかく丸い音、長時間のリスニングに"), ("Тёплый", "Мягко и округло, для долгого прослушивания")),
+        Preset::Wide => (("Wide Stereo", "A wider stage, no artificial echo"), ("Stéréo large", "Une scène plus large, sans écho ajouté"), ("Wide Stereo", "より広いステージ、人工的なエコーなし"), ("Широкое стерео", "Более широкая сцена, без искусственного эха")),
+        Preset::Muffled => (("Muffled", "Music behind a door, underwater"), ("Étouffé", "La musique derrière une porte, sous l’eau"), ("Muffled", "ドアの向こう、水の中の音楽"), ("Приглушённый", "Музыка за дверью, под водой")),
+        Preset::OldRadio => (("Old Radio", "A vintage 1950s AM radio"), ("Vieille radio", "Un poste AM des années 50"), ("Old Radio", "1950年代のレトロな AM ラジオ"), ("Старое радио", "Винтажное AM-радио 1950-х")),
+        Preset::LoFi => (("Lo-Fi", "The old radio, a bit slower"), ("Lo-fi", "La vieille radio, un peu ralentie"), ("Lo-Fi", "古いラジオを少しゆっくりに"), ("Lo-Fi", "Старое радио, чуть медленнее")),
     };
-    if french { fr } else { en }
+    match language() {
+        "fr" => fr,
+        "ja" => ja,
+        "ru" => ru,
+        _ => en,
+    }
 }
 
 /// A mood's name (the ids of `miketune_core::music::MOODS`).
 pub fn mood(id: &str) -> &'static str {
-    let french = std::ptr::eq(texts(), &FR);
-    let (en, fr) = match id {
-        "lofi" => ("Lofi", "Lofi"),
-        "chill" => ("Chill", "Chill"),
-        "jazz" => ("Jazz", "Jazz"),
-        "classique" => ("Classical", "Classique"),
-        "piano" => ("Piano", "Piano"),
-        "ambient" => ("Ambient", "Ambient"),
-        "synthwave" => ("Synthwave", "Synthwave"),
-        "electro" => ("Electronic", "Électro"),
-        "rap_fr" => ("French rap", "Rap FR"),
-        "rock" => ("Rock", "Rock"),
-        "jeux" => ("Video games", "Jeux vidéo"),
-        "kpop" => ("K-pop", "K-pop"),
-        _ => ("", ""),
+    let (en, fr, ja, ru) = match id {
+        "lofi" => ("Lofi", "Lofi", "Lofi", "Лоу-фай"),
+        "chill" => ("Chill", "Chill", "チル", "Чилл"),
+        "jazz" => ("Jazz", "Jazz", "ジャズ", "Джаз"),
+        "classique" => ("Classical", "Classique", "クラシック", "Классика"),
+        "piano" => ("Piano", "Piano", "ピアノ", "Фортепиано"),
+        "ambient" => ("Ambient", "Ambient", "アンビエント", "Эмбиент"),
+        "synthwave" => ("Synthwave", "Synthwave", "シンセウェイヴ", "Синтвейв"),
+        "electro" => ("Electronic", "Électro", "エレクトロ", "Электроника"),
+        "rap_fr" => ("French rap", "Rap FR", "フレンチラップ", "Французский рэп"),
+        "rock" => ("Rock", "Rock", "ロック", "Рок"),
+        "jeux" => ("Video games", "Jeux vidéo", "ゲーム音楽", "Видеоигры"),
+        "kpop" => ("K-pop", "K-pop", "K-POP", "K-pop"),
+        _ => ("", "", "", ""),
     };
-    if french { fr } else { en }
+    match language() {
+        "fr" => fr,
+        "ja" => ja,
+        "ru" => ru,
+        _ => en,
+    }
 }
 
 impl Texts {
-    /// "12 tracks", "1 titre".
+    /// "12 tracks", "1 titre", "12曲", "2 трека".
     pub fn count(&self, n: usize) -> String {
-        format!("{n} {}", if n == 1 { self.track } else { self.tracks })
+        match language() {
+            "ja" => format!("{n}{}", self.tracks),
+            "ru" => format!("{n} {}", russian(n, "трек", "трека", "треков")),
+            _ => format!("{n} {}", if n == 1 { self.track } else { self.tracks }),
+        }
     }
 
     /// "3 plays" / "3 écoutes".
     pub fn plays(&self, n: usize) -> String {
-        let french = std::ptr::eq(self, &FR);
-        match (french, n) {
-            (true, 1) => "1 écoute".into(),
-            (true, _) => format!("{n} écoutes"),
-            (false, 1) => "1 play".into(),
-            (false, _) => format!("{n} plays"),
+        match language() {
+            "fr" => format!("{n} {}", if n == 1 { "écoute" } else { "écoutes" }),
+            "ja" => format!("{n}回再生"),
+            "ru" => format!("{n} {}", russian(n, "прослушивание", "прослушивания", "прослушиваний")),
+            _ => format!("{n} {}", if n == 1 { "play" } else { "plays" }),
         }
     }
 
     /// "3 skips" / "zappé 3 fois".
     pub fn skips(&self, n: usize) -> String {
-        if std::ptr::eq(self, &FR) { format!("zappé {n} fois") } else if n == 1 { "1 skip".into() } else { format!("{n} skips") }
+        match language() {
+            "fr" => format!("zappé {n} fois"),
+            "ja" => format!("{n}回スキップ"),
+            "ru" => format!("{n} {}", russian(n, "пропуск", "пропуска", "пропусков")),
+            _ => format!("{n} {}", if n == 1 { "skip" } else { "skips" }),
+        }
     }
 
     /// Hello, by the hour (as on Android: 5–11, 12–17, 18–22, then the night).
@@ -760,5 +1220,18 @@ pub fn hour() -> u32 {
     unsafe {
         let mut tm: libc::tm = std::mem::zeroed();
         if libc::localtime_r(&now, &mut tm).is_null() { 12 } else { tm.tm_hour as u32 }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::russian;
+
+    #[test]
+    fn russian_nouns_follow_the_number() {
+        let form = |n| russian(n, "трек", "трека", "треков");
+        assert_eq!([1, 21, 101].map(form), ["трек"; 3]);
+        assert_eq!([2, 4, 33].map(form), ["трека"; 3]);
+        assert_eq!([0, 5, 11, 12, 14, 111, 112].map(form), ["треков"; 7]);
     }
 }

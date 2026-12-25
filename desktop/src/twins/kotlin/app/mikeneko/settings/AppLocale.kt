@@ -16,8 +16,8 @@ import org.w3c.dom.Element
  * parle, sinon l'anglais. Les textes sont les strings.xml / arrays.xml de l'appli, copiés à la compilation.
  */
 object AppLocale {
-    val LANGUAGES = linkedMapOf("fr" to "Français", "en" to "English", "es" to "Español", "ja" to "日本語")
-    val REGIONS = listOf("FR", "BE", "CH", "CA", "LU", "MA", "SN", "US", "GB", "IE", "AU", "DE", "ES", "MX", "AR", "CO", "IT", "PT", "BR", "JP")
+    val LANGUAGES = linkedMapOf("fr" to "Français", "en" to "English", "es" to "Español", "ja" to "日本語", "ru" to "Русский")
+    val REGIONS = listOf("FR", "BE", "CH", "CA", "LU", "MA", "SN", "US", "GB", "IE", "AU", "DE", "ES", "MX", "AR", "CO", "IT", "PT", "BR", "JP", "RU", "UA", "KZ")
 
     fun init(@Suppress("UNUSED_PARAMETER") context: Context) = applyContentLocalization()
 
@@ -29,7 +29,7 @@ object AppLocale {
 
     fun locale(): Locale = Locale.forLanguageTag(language())
 
-    fun decimalComma(): Boolean = language() == "fr" || language() == "es"
+    fun decimalComma(): Boolean = language() in setOf("fr", "es", "ru")
 
     fun region(): String {
         val chosen = runCatching { AppSettings.region.value }.getOrNull()
@@ -55,8 +55,17 @@ object AppLocale {
         val name = R.names[id]
         @Suppress("UNCHECKED_CAST")
         val forms = (texts()[name] ?: texts("en")[name]) as? Map<String, String> ?: return name
-        val one = when (language()) { "fr" -> count <= 1; "ja" -> false; else -> count == 1 }
-        val text = (if (one) forms["one"] else null) ?: forms["other"] ?: forms.values.first()
+        val form = when (language()) {
+            "fr" -> if (count <= 1) "one" else "other"
+            "ja" -> "other"
+            "ru" -> when {
+                count % 10 == 1 && count % 100 != 11 -> "one"
+                count % 10 in 2..4 && count % 100 !in 12..14 -> "few"
+                else -> "many"
+            }
+            else -> if (count == 1) "one" else "other"
+        }
+        val text = forms[form] ?: forms["other"] ?: forms.values.first()
         return String.format(locale(), text, *args.ifEmpty { arrayOf(count) })
     }
 

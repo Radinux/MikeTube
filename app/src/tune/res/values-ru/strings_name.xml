@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="comments_loading">MikeTune копается в комментариях…</string>
+    <string name="downloads_empty_text">Вставьте ссылку или поделитесь видео с MikeTune из любого приложения.</string>
+    <string name="not_interested_text">Скрывает видео, и MikeTune будет реже предлагать этот канал</string>
+    <string name="nothing_found_text">MikeTune искал везде… попробуйте другое слово.</string>
+    <string name="settings_sleep_reminder_text">MikeTune предложит перерыв, если вы давно в приложении</string>
+    <string name="sleep_goodnight">Спокойной ночи, MikeTune</string>
+    <string name="sleep_text">Вы уже давно листаете. MikeTune идёт спать… а вы?</string>
+    <string name="subs_empty_text">MikeTune дремлет в ожидании новых видео.</string>
+    <string name="sync_searching">Поиск MikeTune в этой сети Wi-Fi…</string>
+    <string name="sync_auto_text">Связанные устройства синхронизируются сами при каждом изменении, когда находятся в одной частной сети (пока MikeTune открыт).</string>
+    <string name="update_downloading">Загрузка MikeTune %1$s… %2$d%%</string>
+    <string name="update_ready_label">MikeTune %1$s готов: он установится сам, когда вы выйдете из приложения.</string>
+    <string name="update_allow_label">MikeTune %1$s готов. Разрешите MikeTune устанавливать приложения, и он будет обновляться сам.</string>
+    <string name="update_installing">Установка… MikeTune закроется.</string>
+    <string name="update_allow_hint">Разрешите MikeTune устанавливать свои обновления (один раз, дальше нажимать не нужно)</string>
+    <string name="update_pill_version">MikeTune %1$s</string>
+    <string name="backup_import_text">Файл MikeTune .xml: недостающее добавляется, ничего не стирается.</string>
+    <string name="recognize_mic_text">Чтобы распознать песню, MikeTune слушает несколько секунд. Отправляется только отпечаток звука, но не сам звук.</string>
+    <string name="tuto_welcome_title">Добро пожаловать в MikeTune</string>
+    <string name="tuto_import_3">Или резервная копия MikeTune с другого телефона. Ничего никогда не стирается.</string>
+    <string name="tuto_devices_3">Сохраните весь свой MikeTune в одном файле (Настройки › Синхронизация).</string>
+    <string name="notif_update_available">Доступен MikeTune %1$s</string>
+    <string name="notif_update_ready">MikeTune %1$s готов</string>
+    <string name="bell_denied">Разрешите уведомления MikeTune в настройках Android</string>
+    <string name="github_private_text">Ваши данные хранятся в секретном Gist вашего аккаунта и сначала шифруются на этом телефоне: GitHub видит только набор символов. MikeTune имеет доступ только к вашим Gist. Отозвать доступ можно в любой момент: GitHub › Settings › Applications.</string>
+    <string name="import_file_text">Резервная копия MikeTune, подписки (NewPipe, FreeTube, Google Takeout) или плейлисты (экспорт TuneMyMusic): MikeTune распознаёт файл и показывает найденное до импорта. Ничего не стирается.</string>
+    <string name="import_unknown">MikeTune не распознаёт этот файл</string>
+    <string name="import_backup_title">Резервная копия MikeTune</string>
+    <string name="import_backup_from">Создано в MikeTune %1$s %2$s</string>
+    <string name="whats_new_title">Что нового в MikeTune %1$s ✨</string>
+    <string name="whats_new_body">🐱 4.8: новая иконка, более плавное приложение\n\n• Новая иконка: пластинка калико и спящий кот. При запуске пластинка крутится за ним.\n• После обновления приложение больше не тормозит до ночи: начиная со следующего обновления Android оптимизирует его при установке.\n• На телевизоре: обновления ставятся при открытии приложения, звук тише, ближе к другим приложениям, а через 5 минут после выхода приложение закрывается, если музыка не играет.\n\n🔄 4.7: ваши изменения на всех устройствах\n\n• Аккаунт YouTube: синхронизация намного быстрее и больше не теряет изменения. Обновите все свои устройства.\n• Песни, добавленные из альбома, — это песни альбома, а не их клипы.\n• Трансляция: уведомление показывает, что играет на устройстве, и управляет им, включая громкость.</string>
+    <string name="about_tagline">Ваша музыка, свободно и без рекламы: поиск, плейлисты, тексты, эффекты и обложка, которая танцует под бас.</string>
+    <string name="about_sister">MikeTube, видео</string>
+    <string name="about_sister_text">Родственное приложение для видео: подписки, Shorts, SponsorBlock</string>
+</resources>

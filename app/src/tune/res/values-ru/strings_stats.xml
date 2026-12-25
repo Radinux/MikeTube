@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="genre_jpop">J-pop</string>
+    <string name="genre_kpop">K-pop</string>
+    <string name="genre_rap">Рэп и хип-хоп</string>
+    <string name="genre_rnb">R&amp;B и соул</string>
+    <string name="genre_metal">Метал</string>
+    <string name="genre_rock">Рок</string>
+    <string name="genre_electro">Электроника</string>
+    <string name="genre_chill">Чилл и лоу-фай</string>
+    <string name="genre_latin">Латино</string>
+    <string name="genre_afro">Афро</string>
+    <string name="genre_reggae">Регги</string>
+    <string name="genre_funk">Фанк и диско</string>
+    <string name="genre_jazz">Джаз и блюз</string>
+    <string name="genre_soundtrack">Саундтреки</string>
+    <string name="genre_classical">Классика</string>
+    <string name="genre_folk">Фолк и акустика</string>
+    <string name="genre_chanson">Французский шансон</string>
+    <string name="genre_pop">Поп</string>
+    <string name="sort_genre">Жанр</string>
+    <string name="sort_genre_text">По музыкальному жанру, затем по исполнителю</string>
+    <string name="mix_genre_text">Ваши любимые и похожие песни</string>
+    <string name="stats_period_4w">4 недели</string>
+    <string name="stats_period_6m">6 месяцев</string>
+    <string name="stats_period_all">Всё время</string>
+    <string name="stats_listening_time">Время прослушивания</string>
+    <string name="stats_summary">Песни: %1$d · исполнители: %2$d</string>
+    <string name="stats_per_day">По дням</string>
+    <string name="stats_per_week">По неделям</string>
+    <string name="stats_per_month">По месяцам</string>
+    <string name="stats_hours">Время суток</string>
+    <string name="stats_top_artists">Топ исполнителей</string>
+    <string name="stats_top_tracks">Топ песен</string>
+    <string name="stats_top_genres">Топ жанров</string>
+    <string name="stats_skipped">Чаще всего пропускаете</string>
+    <string name="stats_tempo">Темп и тональности</string>
+    <string name="stats_average_bpm">Средний темп: %1$d BPM</string>
+    <string name="stats_top_keys">Любимые тональности: %1$s</string>
+    <string name="stats_empty">Послушайте музыку: здесь появится ваша статистика.</string>
+    <string name="stats_genres_pending">Жанры известны для %1$d из %2$d исполнителей (ищутся в MusicBrainz в фоне).</string>
+    <string name="stats_no_tempo">Темп песни становится известен после прослушивания с включённым анализом.</string>
+    <string name="stats_since">С %1$s</string>
+    <plurals name="stats_plays">
+        <item quantity="one">%1$d прослушивание</item>
+        <item quantity="few">%1$d прослушивания</item>
+        <item quantity="many">%1$d прослушиваний</item>
+        <item quantity="other">%1$d прослушивания</item>
+    </plurals>
+    <plurals name="stats_skips">
+        <item quantity="one">%1$d пропуск</item>
+        <item quantity="few">%1$d пропуска</item>
+        <item quantity="many">%1$d пропусков</item>
+        <item quantity="other">%1$d пропуска</item>
+    </plurals>
+    <string name="lyrics_translation_genius">Перевод: сообщество Genius</string>
+</resources>

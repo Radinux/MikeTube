@@ -51,7 +51,7 @@ lives in both repositories, [Radinux/MikeTune](https://github.com/Radinux/MikeTu
   black background for OLED screens, and Material 3 buttons.
 - 🔔 **Notifications**: a bell next to Subscribe for a channel's new videos, and a heads-up when an
   update is available.
-- 🍥 **Automatic updates** from GitHub, in 🇬🇧 English, 🇫🇷 French, 🇪🇸 Spanish and 🇯🇵 Japanese.
+- 🍥 **Automatic updates** from GitHub, in 🇬🇧 English, 🇫🇷 French, 🇪🇸 Spanish, 🇯🇵 Japanese and 🇷🇺 Russian (from MikeTune 4.9 and MikeTube 4.6).
 
 ## 🎴 Install (｀・ω・´)ゞ
 
@@ -884,7 +884,7 @@ into `…Content` (what scrolls) and `…Overlay` (what is made of glass).
 
 ## 🗾 Languages
 
-The app is in English, French, Spanish and Japanese (English is the default everywhere else). To add
+The app is in English, French, Spanish, Japanese and Russian (English is the default everywhere else). To add
 a language (German, for example):
 
 1. Copy `app/src/main/res/values/strings.xml` and `arrays.xml` to `app/src/main/res/values-de/`, and each
@@ -974,7 +974,7 @@ Code comments are in French. Ideas and bug reports are welcome in the issues.
 - [MusicBrainz](https://musicbrainz.org) (open music database, CC0 data): the music genre of artists (MikeTune).
 - [ZXing](https://github.com/zxing/zxing) (Apache-2.0): the sign-in QR code MikeTube shows on TV.
 - **M PLUS Rounded 1c** font (The M+ FONTS Project Authors), SIL Open Font License 1.1, trimmed to
-  Latin, kana and "三毛猫".
+  Latin, Cyrillic, kana and "三毛猫".
 
 ## 📄 License
 

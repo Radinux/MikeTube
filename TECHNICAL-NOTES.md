@@ -2072,7 +2072,7 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - **Layout** = Android's `WideLayout.kt` (sidebar 236 px radius 30, player bar 80 px radius 28, open player
   46/54 split): `pages.rs` (sidebar + pages), `bar.rs`, `player.rs`, shared pieces in `widgets.rs`. Icons are
   `MkIcons`' paths (`icons.rs`), the mascot is `ic_mikeneko.xml` converted to `assets/mascot.svg`, the font is the
-  app's M PLUS Rounded (`assets/fonts`; each weight is its own family name, see `style.rs`). `backdrop::art` decodes a
+  app's M PLUS Rounded (`assets/fonts`, same files as `res/font`: the Google Fonts originals subset with fontTools, U+0400–045F added for Russian; each weight is its own family name, see `style.rs`). `backdrop::art` decodes a
   cover once: picture, blurred copy, dominant color (port of `CoverColor.kt`).
 - **Library** (`core/src/library.rs`): the Android app's files and format, in `~/.local/share/miketune-rs/prefs`:
   `favoris.json`, `playlists.json`, `musique_recente.json` (30 songs), `bibliotheque_musique.json` (saved albums

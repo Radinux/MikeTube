@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tuto_tune_welcome_1">Музыка с YouTube без рекламы и без аккаунта.</string>
+    <string name="tuto_tune_lyrics_title">Тексты песен</string>
+    <string name="tuto_tune_lyrics_1">Тексты следуют за песней строка за строкой.</string>
+    <string name="tuto_tune_lyrics_2">Японский, корейский и китайский показываются и латиницей.</string>
+    <string name="tuto_tune_lyrics_3">Кнопка перевода показывает их на вашем языке, с переводами сообщества Genius, когда они есть.</string>
+    <string name="tuto_tune_sound_title">Звук</string>
+    <string name="tuto_tune_sound_1">Эффекты в одно касание в плеере: Slowed + Reverb, Sped Up, Nightcore, 8D audio…</string>
+    <string name="tuto_tune_sound_2">Плавный переход: одна песня перетекает в другую (Настройки).</string>
+    <string name="tuto_tune_stats">Ваша статистика: любимые исполнители, песни и жанры.</string>
+    <string name="tuto_tune_ready_1">Включите песню: главная страница и миксы учатся на том, что вы слушаете.</string>
+</resources>

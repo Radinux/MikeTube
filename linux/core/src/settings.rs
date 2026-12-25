@@ -66,6 +66,9 @@ pub const REGIONS: &[(&str, &str)] = &[
     ("KR", "한국"),
     ("RO", "România"),
     ("MA", "Maroc"),
+    ("RU", "Россия"),
+    ("UA", "Україна"),
+    ("KZ", "Қазақстан"),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

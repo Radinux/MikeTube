@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="surprise_topics">
+        <item>документальный фильм астрономия</item>
+        <item>уличная еда</item>
+        <item>столярная мастерская</item>
+        <item>история просто о сложном</item>
+        <item>архитектура экскурсия</item>
+        <item>глубоководные существа</item>
+        <item>оригами урок</item>
+        <item>скейтбординг</item>
+        <item>джаз живой концерт</item>
+        <item>короткометражный мультфильм</item>
+        <item>химический эксперимент</item>
+        <item>реставрация</item>
+        <item>поход в горы</item>
+        <item>философия просто о сложном</item>
+        <item>городские исследования заброшенные места</item>
+        <item>секрет фокуса</item>
+        <item>рисование таймлапс</item>
+        <item>выживание в дикой природе</item>
+        <item>интересная география</item>
+        <item>выпечка хлеба</item>
+        <item>история ретро игр</item>
+        <item>дикая природа документальный</item>
+        <item>гончарный круг</item>
+        <item>путешествие в Японию</item>
+        <item>физика просто о сложном</item>
+        <item>модели поездов</item>
+        <item>спидран разбор</item>
+        <item>изучение языков</item>
+        <item>стендап</item>
+        <item>сад и огород</item>
+    </string-array>
+    <string-array name="taste_q_cooking">
+        <item>простые рецепты</item>
+        <item>уличная еда</item>
+        <item>домашний хлеб и выпечка</item>
+    </string-array>
+    <string-array name="taste_q_gaming">
+        <item>обзор видеоигры</item>
+        <item>инди игры</item>
+        <item>спидран разбор</item>
+    </string-array>
+    <string-array name="taste_q_science">
+        <item>наука просто о сложном</item>
+        <item>физический эксперимент</item>
+        <item>биология документальный фильм</item>
+    </string-array>
+    <string-array name="taste_q_tech">
+        <item>обзор техники</item>
+        <item>как работает компьютер</item>
+        <item>программирование урок</item>
+    </string-array>
+    <string-array name="taste_q_music">
+        <item>живое выступление музыка</item>
+        <item>как создают музыку</item>
+        <item>акустический кавер</item>
+    </string-array>
+    <string-array name="taste_q_comedy">
+        <item>юмор скетч</item>
+        <item>стендап</item>
+        <item>смешная короткометражка</item>
+    </string-array>
+    <string-array name="taste_q_sport">
+        <item>лучшие моменты спорт</item>
+        <item>футбол разбор тактики</item>
+        <item>экстремальный спорт</item>
+    </string-array>
+    <string-array name="taste_q_travel">
+        <item>влог путешествие</item>
+        <item>прогулка по городу</item>
+        <item>путешествие на машине</item>
+    </string-array>
+    <string-array name="taste_q_nature">
+        <item>дикая природа документальный</item>
+        <item>милые животные</item>
+        <item>жизнь в океане</item>
+    </string-array>
+    <string-array name="taste_q_history">
+        <item>история просто о сложном</item>
+        <item>древние цивилизации</item>
+        <item>мировая война документальный фильм</item>
+    </string-array>
+    <string-array name="taste_q_diy">
+        <item>столярная мастерская</item>
+        <item>реставрация предметов</item>
+        <item>своими руками для дома</item>
+    </string-array>
+    <string-array name="taste_q_art">
+        <item>рисование таймлапс</item>
+        <item>урок живописи</item>
+        <item>цифровой рисунок процесс</item>
+    </string-array>
+    <string-array name="taste_q_cars">
+        <item>обзор автомобиля</item>
+        <item>реставрация автомобиля</item>
+        <item>автоспорт лучшие моменты</item>
+    </string-array>
+    <string-array name="taste_q_movies">
+        <item>разбор фильма</item>
+        <item>обзор фильма</item>
+        <item>как снимали фильм</item>
+    </string-array>
+    <string-array name="taste_q_anime">
+        <item>обзор аниме</item>
+        <item>манга разбор</item>
+        <item>аниме опенинг</item>
+    </string-array>
+    <string-array name="taste_q_fitness">
+        <item>тренировка дома</item>
+        <item>воркаут</item>
+        <item>советы по бегу</item>
+    </string-array>
+    <string-array name="taste_q_space">
+        <item>космос документальный фильм</item>
+        <item>запуск ракеты</item>
+        <item>астрономия просто о сложном</item>
+    </string-array>
+    <string-array name="taste_q_podcasts">
+        <item>большое интервью</item>
+        <item>подкаст выпуск</item>
+        <item>дебаты</item>
+    </string-array>
+    <string-array name="taste_q_fashion">
+        <item>модные покупки обзор</item>
+        <item>макияж урок</item>
+        <item>уход за кожей</item>
+    </string-array>
+    <string-array name="taste_q_learning">
+        <item>изучение языков</item>
+        <item>как это сделано</item>
+        <item>полезные лайфхаки</item>
+    </string-array>
+</resources>

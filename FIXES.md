@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] Both apps (next versions, MikeTune 4.9.0 and MikeTube 4.6.0): **Russian**, with its plurals, its searches for the topics of
+  *For you*, and Russia, Ukraine and Kazakhstan among the regions. The apps' rounded font now has the Cyrillic letters.
+- [x] MikeTune for Linux: **Japanese and Russian**, next to English and French (Settings › General).
 - [x] New icons for both apps (next versions, MikeTune 4.8.0 and MikeTube 4.5.0; MikeTune for Linux too): a play button and a
   record in calico fur, each with the same sleeping cat. TV banners, themed icons and MikeTune's boot screen follow: the
   record spins behind the cat, which stays still.

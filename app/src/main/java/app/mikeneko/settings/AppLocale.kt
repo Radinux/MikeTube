@@ -18,10 +18,10 @@ import org.schabi.newpipe.extractor.localization.Localization
  */
 object AppLocale {
     /** Langues proposées : code → nom dans sa propre langue. */
-    val LANGUAGES = linkedMapOf("fr" to "Français", "en" to "English", "es" to "Español", "ja" to "日本語")
+    val LANGUAGES = linkedMapOf("fr" to "Français", "en" to "English", "es" to "Español", "ja" to "日本語", "ru" to "Русский")
 
     /** Régions des contenus proposées (codes pays). */
-    val REGIONS = listOf("FR", "BE", "CH", "CA", "LU", "MA", "SN", "US", "GB", "IE", "AU", "DE", "ES", "MX", "AR", "CO", "IT", "PT", "BR", "JP")
+    val REGIONS = listOf("FR", "BE", "CH", "CA", "LU", "MA", "SN", "US", "GB", "IE", "AU", "DE", "ES", "MX", "AR", "CO", "IT", "PT", "BR", "JP", "RU", "UA", "KZ")
 
     private lateinit var appContext: Context
     private var localized: Context? = null
@@ -32,7 +32,7 @@ object AppLocale {
         applyContentLocalization()
     }
 
-    /** La langue réellement utilisée (« fr », « en », « es » ou « ja »). */
+    /** La langue réellement utilisée (« fr », « en », « es », « ja » ou « ru »). */
     fun language(): String {
         val chosen = AppSettings.language.value
         if (chosen != AppSettings.LANGUAGE_SYSTEM && chosen in LANGUAGES) return chosen
@@ -45,7 +45,7 @@ object AppLocale {
     /** La langue écrit les décimales avec une virgule (« 1,5 k » en français, « 1,5 mil » en espagnol). */
     fun decimalComma(): Boolean = language() in COMMA_LANGUAGES
 
-    private val COMMA_LANGUAGES = setOf("fr", "es")
+    private val COMMA_LANGUAGES = setOf("fr", "es", "ru")
 
     /** Le pays des contenus : celui choisi, sinon celui du téléphone. */
     fun region(): String {

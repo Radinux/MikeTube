@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="comments_loading">MikeTube копается в комментариях…</string>
+    <string name="downloads_empty_text">Вставьте ссылку или поделитесь видео с MikeTube из любого приложения.</string>
+    <string name="not_interested_text">Скрывает видео, и MikeTube будет реже предлагать этот канал</string>
+    <string name="nothing_found_text">MikeTube искал везде… попробуйте другое слово.</string>
+    <string name="settings_sleep_reminder_text">MikeTube предложит перерыв, если вы давно в приложении</string>
+    <string name="sleep_goodnight">Спокойной ночи, MikeTube</string>
+    <string name="sleep_text">Вы уже давно листаете. MikeTube идёт спать… а вы?</string>
+    <string name="subs_empty_text">MikeTube дремлет в ожидании новых видео.</string>
+    <string name="sync_searching">Поиск MikeTube в этой сети Wi-Fi…</string>
+    <string name="sync_auto_text">Связанные устройства синхронизируются сами при каждом изменении, когда находятся в одной частной сети (пока MikeTube открыт).</string>
+    <string name="update_downloading">Загрузка MikeTube %1$s… %2$d%%</string>
+    <string name="update_ready_label">MikeTube %1$s готов: он установится сам, когда вы выйдете из приложения.</string>
+    <string name="update_allow_label">MikeTube %1$s готов. Разрешите MikeTube устанавливать приложения, и он будет обновляться сам.</string>
+    <string name="update_installing">Установка… MikeTube закроется.</string>
+    <string name="update_allow_hint">Разрешите MikeTube устанавливать свои обновления (один раз, дальше нажимать не нужно)</string>
+    <string name="update_pill_version">MikeTube %1$s</string>
+    <string name="backup_import_text">Файл MikeTube .xml: недостающее добавляется, ничего не стирается.</string>
+    <string name="recognize_mic_text">Чтобы распознать песню, MikeTube слушает несколько секунд. Отправляется только отпечаток звука, но не сам звук.</string>
+    <string name="tuto_welcome_title">Добро пожаловать в MikeTube</string>
+    <string name="tuto_import_3">Или резервная копия MikeTube с другого телефона. Ничего никогда не стирается.</string>
+    <string name="tuto_devices_3">Сохраните весь свой MikeTube в одном файле (Настройки › Синхронизация).</string>
+    <string name="notif_update_available">Доступен MikeTube %1$s</string>
+    <string name="notif_update_ready">MikeTube %1$s готов</string>
+    <string name="bell_denied">Разрешите уведомления MikeTube в настройках Android</string>
+    <string name="github_private_text">Ваши данные хранятся в секретном Gist вашего аккаунта и сначала шифруются на этом телефоне: GitHub видит только набор символов. MikeTube имеет доступ только к вашим Gist. Отозвать доступ можно в любой момент: GitHub › Settings › Applications.</string>
+    <string name="import_file_text">Резервная копия MikeTube, подписки (NewPipe, FreeTube, Google Takeout) или плейлисты (экспорт TuneMyMusic): MikeTube распознаёт файл и показывает найденное до импорта. Ничего не стирается.</string>
+    <string name="import_unknown">MikeTube не распознаёт этот файл</string>
+    <string name="import_backup_title">Резервная копия MikeTube</string>
+    <string name="import_backup_from">Создано в MikeTube %1$s %2$s</string>
+    <string name="whats_new_title">Что нового в MikeTube %1$s ✨</string>
+    <string name="whats_new_body">🐱 4.5: Shorts на телевизоре, новая иконка\n\n• Новая иконка: кнопка воспроизведения калико и спящий кот.\n• На телевизоре: у Shorts свой ряд на главной и свой плеер (вверх и вниз — другое видео, вправо — кнопки), а у категорий своя вкладка.\n• На телевизоре: обновления ставятся при открытии приложения, звук тише, ближе к другим приложениям, а через 5 минут после выхода приложение закрывается.\n• Shorts снова находятся в поиске, на телефоне тоже.\n• Аккаунт YouTube: избранные песни MikeTune больше не попадают в понравившиеся видео.\n\n🔄 4.4: ваши изменения на всех устройствах\n\n• Аккаунт YouTube: синхронизация намного быстрее и больше не теряет изменения. Обновите все свои устройства.\n• Трансляция: уведомление показывает, что играет на устройстве, и управляет им, включая громкость.</string>
+    <string name="about_tagline">YouTube, свободно и без рекламы: подписки, Shorts, пропуск спонсоров, загрузки и «Для вас», которое учится вашим вкусам.</string>
+    <string name="about_sister">MikeTune, музыка</string>
+    <string name="about_sister_text">Родственное приложение для музыки: плейлисты, тексты, эффекты</string>
+</resources>

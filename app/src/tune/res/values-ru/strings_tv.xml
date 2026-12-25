@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_shuffle">Вперемешку</string>
+    <string name="tv_go_artist">К исполнителю</string>
+    <string name="tv_go_album">К альбому</string>
+</resources>
