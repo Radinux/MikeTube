@@ -31,13 +31,13 @@ fn fill(path: &str) -> Handle {
 /// Long and flat (the arrow that lowers the open player), on a 64 × 16 grid.
 fn wide(path: &str) -> Handle {
     Handle::from_memory(
-        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 14"><path fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="{path}"/></svg>"#).into_bytes(),
+        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 16"><path transform="translate(2 1.5) scale(.8125)" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="{path}"/></svg>"#).into_bytes(),
     )
 }
 
-/// The notch that comes down from the top edge (124 × 30), its joins with the edge rounded inwards.
+/// The notch that comes down from the top edge (124 × 30, in a box of 124 × 32), its joins with the edge rounded inwards.
 fn notch_shape(path: &str) -> Handle {
-    Handle::from_memory(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 30"><path fill="white" d="{path}"/></svg>"#).into_bytes())
+    Handle::from_memory(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 32"><path fill="white" d="{path}"/></svg>"#).into_bytes())
 }
 
 macro_rules! icons {
@@ -91,7 +91,7 @@ icons! {
     chevron_down = stroke("M6 9l6 6 6-6");
     settings = stroke("M4 7h9M17 7h3M4 17h3M11 17h9 M15 5a2 2 0 1 1 0 4a2 2 0 1 1 0-4z M9 15a2 2 0 1 1 0 4a2 2 0 1 1 0-4z");
     export = stroke("M12 15V3 M7 8l5-5 5 5 M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6");
-    chevron_wide = wide("M5 3L17.6 10Q20 11.3 22.4 10L35 3");
+    chevron_wide = wide("M3 4l29 8 29-8");
     notch = notch_shape("M0 0H124Q112 0 112 12V16.5Q112 30 98.5 30H25.5Q12 30 12 16.5V12Q12 0 0 0Z");
     queue = stroke("M7 2h10 M5 6h14 M5 10h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z");
     lyrics = stroke("M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3");

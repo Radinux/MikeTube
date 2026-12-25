@@ -4,7 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
-- [x] MikeTune for Linux: the arrow that closes the player was too flat, with a sharp kink. Redrawn, smaller, with a rounded tip.
+- [x] MikeTune for Linux: the arrow that closes the player was jagged on a screen at 125 %: its height fell between two
+  pixels, and a row of it was dropped. Same shape, now drawn on whole pixels.
 - [x] MikeTube (next version, 4.4.1): MikeTune's favorites showed up in the liked videos. A heart in MikeTune is a like on the
   account, and YouTube keeps all likes in one list. What YouTube Music counts as music no longer comes into MikeTube, and
   songs that already came leave its list, without touching the likes on the account (MikeTune's favorites stay). A clip
