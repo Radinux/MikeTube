@@ -617,7 +617,7 @@ impl App {
         self.start_motions(open, place, panel, sheet);
         // The sound is only looked at while its wave shows
         if let Some(player) = &self.player {
-            player.spectrum().listen(liquid::on() && self.player_open && player.is_playing() && player.casting().is_none());
+            player.spectrum().listen(liquid::on() && self.player_open && player.is_playing());
         }
         Task::batch([task, follow])
     }

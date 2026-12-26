@@ -493,7 +493,7 @@ impl Player {
         if self.loaded && !casting {
             let _ = self.playbin.set_state(gst::State::Paused);
         }
-        let session = cast::Session::start(device);
+        let session = cast::Session::start(device, self.tap.clone());
         // (the next song on its way: it goes to the device when it's there, not the last one)
         if let Some(stream) = self.stream.as_ref().filter(|_| self.loaded) {
             session.load(stream, self.effects.get(), &self.meta, if stream.live { 0.0 } else { at }, playing);
@@ -505,6 +505,7 @@ impl Player {
     /// Back on this computer, where the device was.
     pub fn stop_cast(&mut self) {
         let Some(session) = self.cast.take() else { return };
+        self.tap.follow(None);
         let (at, playing) = (session.position(), session.is_playing());
         drop(session);
         // (the next song on its way will play here)
@@ -526,6 +527,7 @@ impl Player {
     }
 
     fn stop_cast_quietly(&mut self) {
+        self.tap.follow(None);
         self.cast = None;
     }
 }

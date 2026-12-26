@@ -2411,7 +2411,8 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - `SCENE` (static) carries the backdrop's and the cover's places and the sound's levels from the widgets to the shader.
 - The sound: the probe of `audio_filter` notes the last 2.7 s after the effects, dated with the segment's running time (already the
   time heard: the segment's rate is the effect's speed, applied after the probe), and the bass hits before them. The screen reads the moment `current_running_time` gives. Only
-  while the open player shows a song playing on the computer: nothing while casting, the wave then lies flat.
+  while the open player shows a song playing. Casting: `cast::watch` decodes the song once more, silently, around the place the
+  device tells, and `Tap::follow` gives that place as the clock.
 - 60 redraws a second only then (`request_redraw_at`); they don't rebuild the view.
 - `app/src/shots.rs` (ignored test) draws the screens to PNG files without a window. It needs `XDG_DATA_HOME` on an empty folder, and
   writes an empty `favoris.json` there first: `Library::open` otherwise copies the former app's library from the home folder.

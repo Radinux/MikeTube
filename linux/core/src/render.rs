@@ -12,7 +12,7 @@ use gstreamer_app as gst_app;
 use crate::effects::{Preset, Shared};
 use crate::music::Stream;
 
-const RATE: u64 = 48_000;
+pub(crate) const RATE: u64 = 48_000;
 /// 16-bit stereo.
 const FRAME: u64 = 4;
 const SECOND: u64 = RATE * FRAME;
@@ -91,6 +91,22 @@ impl Rendering {
             parts.remove(0).stop();
         }
         part
+    }
+
+    /// `count` stereo frames from `frame`, as the filter's samples (fewer at the end of the song).
+    pub(crate) fn frames(&self, frame: u64, count: u64) -> Result<Vec<f32>, String> {
+        let start = HEADER + frame * FRAME;
+        let size = self.size(start)?;
+        let end = (start + count * FRAME).min(size);
+        let mut samples = Vec::with_capacity(count as usize * 2);
+        let mut at = start;
+        while at < end {
+            let bytes = self.read(at, (end - at) as usize, size)?;
+            // (whole frames: what's ready always is)
+            samples.extend(bytes.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b) as f32 / 32768.0));
+            at += bytes.len() as u64;
+        }
+        Ok(samples)
     }
 
     /// The size of the file, when it's read from `offset`.

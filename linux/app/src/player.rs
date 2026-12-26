@@ -39,7 +39,7 @@ impl App {
         let mut layers = stack![background];
         if crate::liquid::on() {
             let live = self.current().is_some_and(|t| t.live);
-            let here = self.player.as_ref().filter(|p| p.casting().is_none() && !live);
+            let here = self.player.as_ref().filter(|_| !live);
             let grid = self.art.as_ref().filter(|_| !live).map(|a| a.grid.clone());
             layers = layers.push(crate::liquid::player(rounded.radius.bottom_left, color, grid, here.map(|p| p.spectrum()), here.is_some() && self.playing()));
         }

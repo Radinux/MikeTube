@@ -19,7 +19,8 @@ use serde_json::{Value, json};
 use crate::effects::Preset;
 use crate::music::Stream;
 use crate::player::RangeReader;
-use crate::render::Rendering;
+use crate::render::{RATE, Rendering};
+use crate::spectrum::{Clock, Tap};
 
 /// A Cast device found on the network.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -467,7 +468,6 @@ pub struct Meta {
     pub image: Option<String>,
 }
 
-#[derive(Debug, Clone)]
 struct Status {
     phase: Phase,
     /// Playing (or about to: the device buffers), as last told.
@@ -482,13 +482,15 @@ struct Status {
     volume_asked: Option<Instant>,
     /// Its volume can't be changed (it's set on the TV or the amplifier): the song's own is, instead.
     volume_fixed: bool,
+    /// The song once more, for the wave of the open player: the device plays it, nothing of it is heard here.
+    sound: Option<Arc<Rendering>>,
     /// The effect's speed: `position` and `duration` are the device's, in played time.
     speed: f64,
 }
 
 impl Status {
     fn new(phase: Phase) -> Status {
-        Status { phase, playing: false, position: 0.0, at: Instant::now(), duration: None, ended: false, error: None, device_volume: None, volume_asked: None, volume_fixed: false, speed: 1.0 }
+        Status { phase, playing: false, position: 0.0, at: Instant::now(), duration: None, ended: false, error: None, device_volume: None, volume_asked: None, volume_fixed: false, sound: None, speed: 1.0 }
     }
 }
 
@@ -508,9 +510,10 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn start(device: CastDevice) -> Session {
+    pub fn start(device: CastDevice, tap: Arc<Tap>) -> Session {
         let (commands, receiver) = mpsc::channel();
         let status = Arc::new(Mutex::new(Status::new(Phase::Connecting)));
+        watch(&status, tap);
         let server = Server::start();
         let hits = server.as_ref().map(|s| s.hits.clone()).unwrap_or_default();
         let (target, shared) = (device.clone(), status.clone());
@@ -567,6 +570,7 @@ impl Session {
             status.duration = None;
             status.ended = false;
             status.speed = speed;
+            status.sound = (!stream.live).then(|| Arc::new(Rendering::new(stream.clone(), preset)));
         }
         let _ = self.commands.send(Command::Load { media, start, autoplay });
     }
@@ -633,6 +637,52 @@ impl Session {
     pub fn take_error(&self) -> Option<String> {
         self.status.lock().unwrap().error.take()
     }
+}
+
+/// Gives the wave of the open player the sound the device plays, at the place it plays it (only while it's looked at).
+fn watch(status: &Arc<Mutex<Status>>, tap: Arc<Tap>) {
+    let known = Arc::downgrade(status);
+    let told = known.clone();
+    let clock: Clock = Arc::new(move || told.upgrade().map_or(0.0, |s| position(&s.lock().unwrap())));
+    tap.follow(Some(clock.clone()));
+    std::thread::spawn(move || {
+        const LEAD: u64 = RATE * 3 / 10;
+        const BEFORE: u64 = RATE * 3 / 20;
+        let mut last: Option<Arc<Rendering>> = None;
+        let mut next = 0u64;
+        while tap.follows(&clock) {
+            std::thread::sleep(Duration::from_millis(40));
+            // (the session is over)
+            let Some(status) = known.upgrade() else { return };
+            let (sound, at) = {
+                let status = status.lock().unwrap();
+                let sound = status.sound.clone().filter(|_| status.playing && status.phase == Phase::Connected);
+                (sound, (position(&status) * RATE as f64) as u64)
+            };
+            drop(status);
+            let Some(sound) = sound.filter(|_| tap.listening()) else { continue };
+            // Another song, or a jump
+            if !last.as_ref().is_some_and(|l| Arc::ptr_eq(l, &sound)) || next < at || next > at + 2 * LEAD {
+                tap.set_rate(RATE as u32);
+                tap.flush();
+                next = at.saturating_sub(BEFORE);
+                last = Some(sound.clone());
+            }
+            if next >= at + LEAD {
+                continue;
+            }
+            match sound.frames(next, at + LEAD - next) {
+                Ok(samples) if !samples.is_empty() && tap.follows(&clock) => {
+                    tap.before(&samples);
+                    tap.after(&samples, Some(next as f64 / RATE as f64), 1.0);
+                    next += samples.len() as u64 / 2;
+                }
+                Ok(_) => {}
+                // No wave for this song, or not now: tried again a little later
+                Err(_) => std::thread::sleep(Duration::from_secs(3)),
+            }
+        }
+    });
 }
 
 fn position(status: &Status) -> f64 {
@@ -907,6 +957,39 @@ mod tests {
 #[cfg(test)]
 mod following {
     use super::*;
+
+    /// The wave sees the kicks when the device plays them, after a jump and with a speed effect too.
+    #[test]
+    fn the_wave_follows_the_device() {
+        let file = std::env::temp_dir().join(format!("miketune-wave-{}.wav", std::process::id()));
+        crate::player::kicks(&file);
+        let size = std::fs::metadata(&file).unwrap().len();
+        let stream = Stream { url: format!("file://{}", file.display()), size, user_agent: String::new(), available_at: None, live: false, sound: Default::default(), source: None };
+        let status = Arc::new(Mutex::new(Status::new(Phase::Connected)));
+        let tap = Arc::new(Tap::new());
+        tap.listen(true);
+        watch(&status, tap.clone());
+        for (from, preset) in [(0.0, Preset::Normal), (2.3, Preset::Normal), (1.0, Preset::SpedUp)] {
+            {
+                let mut s = status.lock().unwrap();
+                s.sound = Some(Arc::new(Rendering::new(stream.clone(), preset)));
+                (s.playing, s.position, s.at) = (true, from, Instant::now());
+            }
+            let every = 0.5 / preset.speed();
+            // (not the first moments: the sound that comes in is a rise too)
+            let (start, mut bands, mut hits) = (Instant::now(), [0.0; crate::spectrum::BANDS], Vec::new());
+            while start.elapsed() < Duration::from_millis(2300) {
+                if tap.heard(&mut bands).is_some_and(|hit| hit > 0.0) && start.elapsed() > Duration::from_millis(300) {
+                    let at = position(&status.lock().unwrap());
+                    hits.push((at + every / 2.0) % every - every / 2.0);
+                }
+                std::thread::sleep(Duration::from_millis(8));
+            }
+            println!("{preset:?} from {from}: {hits:?}");
+            assert!(hits.len() >= 3 && hits.iter().all(|off| (-0.03..0.09).contains(off)), "{hits:?}");
+        }
+        let _ = std::fs::remove_file(&file);
+    }
 
     fn after(messages: &[Value]) -> (u64, Status) {
         let mut status = Status { playing: true, ..Status::new(Phase::Connected) };

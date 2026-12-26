@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 use std::f32::consts::PI;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -15,10 +15,15 @@ const N: usize = 1024;
 /// ~2.7 s at 48 kHz: more than what waits between here and the speakers.
 const RING: usize = 1 << 17;
 
+/// Tells the time (in seconds) of what is heard elsewhere: on a Cast device.
+pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
+
 /// The sound going by, between the audio thread and the screen.
 pub struct Tap {
     listening: AtomicBool,
     pipeline: Mutex<gst::glib::WeakRef<gst::Element>>,
+    /// The time to follow instead of the pipeline's.
+    clock: Mutex<Option<Clock>>,
     sound: Mutex<Sound>,
 }
 
@@ -36,12 +41,23 @@ impl Tap {
         Tap {
             listening: AtomicBool::new(false),
             pipeline: Mutex::new(Default::default()),
+            clock: Mutex::new(None),
             sound: Mutex::new(Sound { rate: 48_000, ring: Vec::new(), written: 0, anchor: None, beats: Beats::new(48_000) }),
         }
     }
 
     pub fn attach(&self, pipeline: &gst::Element) {
         *self.pipeline.lock().unwrap() = pipeline.downgrade();
+    }
+
+    /// Follows a Cast device, or the local pipeline again.
+    pub fn follow(&self, clock: Option<Clock>) {
+        *self.clock.lock().unwrap() = clock;
+        self.flush();
+    }
+
+    pub fn follows(&self, clock: &Clock) -> bool {
+        self.clock.lock().unwrap().as_ref().is_some_and(|c| Arc::ptr_eq(c, clock))
     }
 
     /// Set by the screen that shows the sound.
@@ -96,8 +112,11 @@ impl Tap {
 
     // ------------------------------------------------------------------ screen
 
-    /// The pipeline's time, in seconds.
+    /// The time of what is heard, in seconds.
     fn now(&self) -> Option<f64> {
+        if let Some(clock) = &*self.clock.lock().unwrap() {
+            return Some(clock());
+        }
         let pipeline = self.pipeline.lock().unwrap().upgrade()?;
         let time = pipeline.current_running_time()?;
         Some(time.nseconds() as f64 / 1e9)
