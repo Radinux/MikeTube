@@ -35,6 +35,7 @@ object PlayerHolder {
     val repeat = MutableStateFlow(Repeat.Off)
     val shuffle = MutableStateFlow(false)
     val autoMix = MutableStateFlow(true)
+    val autoMixOffered = MutableStateFlow(true)
     val qualities = MutableStateFlow<List<Int>>(emptyList())
     val quality = MutableStateFlow<Int?>(null)
     val playingQuality = MutableStateFlow(0)
@@ -132,6 +133,7 @@ object PlayerHolder {
         mixJob?.cancel()
         mixContinuation = null
         autoMixOn = mix || autoMix.value
+        autoMixOffered.value = mix || items.size <= 1
         unshuffled = null
         queueSource = items.mapTo(HashSet()) { QueueSource.keyOf(it.url) }
         if (shuffle.value && items.size > 1) {

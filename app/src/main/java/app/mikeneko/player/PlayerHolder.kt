@@ -177,6 +177,12 @@ object PlayerHolder {
     private var queueSource: Set<String> = emptySet()
     /** Mix auto : la file se remplit toute seule de titres proches quand on arrive au bout. */
     val autoMix = MutableStateFlow(false)
+
+    /**
+     * Si la file propose le Mix auto (4.9.0) : lancée d'un seul morceau ou d'un mix. Pas d'une playlist, d'un album
+     * ou des favoris : on a choisi ces morceaux-là, rien ne doit s'y ajouter.
+     */
+    val autoMixOffered = MutableStateFlow(true)
     /** Le mix en cours de YouTube (morceau de départ + page suivante), pour continuer la même suite. */
     private var mixSeed: String? = null
     private var mixNext: Page? = null
@@ -461,6 +467,7 @@ object PlayerHolder {
         val start = if (chosen == null) first else items.indexOfFirst { it.url == chosen.url }
         mixJob?.cancel()
         autoMix.value = mix
+        autoMixOffered.value = mix || items.size <= 1
         mixSeed = null
         mixNext = null
         queueSource = items.mapTo(HashSet()) { QueueSource.keyOf(it.url) }

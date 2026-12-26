@@ -91,6 +91,7 @@ internal fun QueuePanel(
     val queue by PlayerHolder.queue.collectAsState()
     val current by PlayerHolder.queueIndex.collectAsState()
     val mix by PlayerHolder.autoMix.collectAsState()
+    val mixOffered by PlayerHolder.autoMixOffered.collectAsState()
     val list = rememberLazyListState()
     val reorder = remember { ReorderState(list, firstIndex = 0, count = { PlayerHolder.queue.value.size }) { from, to -> PlayerHolder.moveInQueue(from, to) } }
     LaunchedEffect(visible) { if (visible && current > 0) list.scrollToItem((current - 1).coerceAtLeast(0)) }
@@ -98,21 +99,23 @@ internal fun QueuePanel(
     frame({ reorder.dragging == null }) { handle ->
         Row(Modifier.fillMaxWidth().then(handle).padding(start = 22.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.queue), Modifier.weight(1f).semantics { heading() }, color = Pelage.Texte, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-            // Mix auto : une petite pastille qui s'allume
-            Row(
-                Modifier.clip(RoundedCornerShape(18.dp))
-                    .background(if (mix) Pelage.Roux else Color.White.copy(alpha = 0.1f))
-                    .clickable(role = Role.Switch, onClickLabel = stringResource(R.string.mix_auto)) {
-                        PlayerHolder.setAutoMix(!mix)
-                        if (!mix) Toast.makeText(context, context.getString(R.string.mix_auto_on), Toast.LENGTH_SHORT).show()
-                    }
-                    .semantics { stateDescription = if (mix) "✓" else "" }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(MkIcons.Mix, null, tint = if (mix) Pelage.Encre else Color.White, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.mix_auto), color = if (mix) Pelage.Encre else Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            // Mix auto : une petite pastille qui s'allume (pas sur une playlist ou un album)
+            if (mixOffered) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(18.dp))
+                        .background(if (mix) Pelage.Roux else Color.White.copy(alpha = 0.1f))
+                        .clickable(role = Role.Switch, onClickLabel = stringResource(R.string.mix_auto)) {
+                            PlayerHolder.setAutoMix(!mix)
+                            if (!mix) Toast.makeText(context, context.getString(R.string.mix_auto_on), Toast.LENGTH_SHORT).show()
+                        }
+                        .semantics { stateDescription = if (mix) "✓" else "" }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(MkIcons.Mix, null, tint = if (mix) Pelage.Encre else Color.White, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.mix_auto), color = if (mix) Pelage.Encre else Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
             if (onClose != null) {
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
