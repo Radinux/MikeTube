@@ -86,10 +86,12 @@ impl App {
         // Add to a playlist, and the heart (as on Android, next to the title)
         let liked = now.is_some_and(|n| self.library.is_favorite(&n.id));
         let tonal = style::mix(base, Color::WHITE, 0.1);
+        let menu = self.index.filter(|_| now.is_some()).map(|i| Message::TrackMenu(crate::List::Queue, i));
         let title = row![
             title,
             disc(icons::playlist_add(), 44.0, 22.0, tonal, TEXTE, now.map(|_| Message::AddToPlaylist)),
             disc(if liked { icons::heart_filled() } else { icons::heart() }, 44.0, 22.0, tonal, if liked { style::ROSE } else { Color::WHITE }, now.map(|_| Message::Favorite)),
+            disc(icons::more(), 44.0, 22.0, tonal, TEXTE, menu),
         ]
         .spacing(10)
         .align_y(Alignment::Center);
@@ -140,7 +142,18 @@ impl App {
             .padding([6, 12])
             .style(style::capsule(false));
         let sound = self.sound.as_ref().map(|s| s.line()).unwrap_or_default();
-        left = left.push(row![text(sound).size(12).font(style::BOLD).color(BRUME), space::horizontal(), devices].align_y(Alignment::Center).padding(Padding { top: 6.0, ..Padding::ZERO }));
+        // The sleep timer: the minutes left
+        let resting = match self.sleep {
+            Some(crate::queue::Sleep::At(at)) => i18n::duration(at.saturating_duration_since(std::time::Instant::now()).as_secs().div_ceil(60)),
+            Some(crate::queue::Sleep::EndOfSong) => t.sleep_end_of_song.to_string(),
+            None => t.sleep_timer.to_string(),
+        };
+        let moon = if self.sleep.is_some() { style::ROUX_CLAIR } else { BRUME };
+        let sleep = button(row![icon(icons::moon(), 16.0, moon), text(resting).size(12).font(style::BOLD).color(moon)].spacing(6).align_y(Alignment::Center))
+            .on_press(Message::SleepMenu)
+            .padding([6, 12])
+            .style(style::capsule(false));
+        left = left.push(row![text(sound).size(12).font(style::BOLD).color(BRUME), space::horizontal(), sleep, devices].spacing(6).align_y(Alignment::Center).padding(Padding { top: 6.0, ..Padding::ZERO }));
         left.height(Length::Fill).align_x(Alignment::Center)
     }
 
@@ -276,7 +289,12 @@ impl App {
             (None, _) => empty_cat(t.pick, t.queue_empty),
             (Some(now), Panel::Lyrics) => self.lyrics_view(now),
             (Some(_), Panel::Queue) => {
-                let rows = self.queue.iter().enumerate().map(|(i, track)| self.track_row(track, self.index == Some(i), Message::Jump(i), None));
+                let rows = self.queue.iter().enumerate().map(|(i, track)| {
+                    let playing = self.index == Some(i);
+                    let line = self.track_row(track, playing, Message::Jump(i), Some(Message::TrackMenu(crate::List::Queue, i)));
+                    let remove: Element<'_, Message> = if playing { Space::new().width(32).into() } else { symbol(icons::close(), 32.0, 16.0, GRIS, Some(Message::QueueRemove(i))) };
+                    row![line, remove].align_y(Alignment::Center).into()
+                });
                 scrollable(column(rows).spacing(2).padding([12, 14])).style(style::scrollbar).height(Length::Fill).into()
             }
             (Some(_), Panel::Effects) => self.effects_view(),
@@ -284,9 +302,13 @@ impl App {
                 let fact = |label: &'static str, value: &str| {
                     column![text(label).size(13).font(style::EXTRABOLD).color(GRIS), text(value.to_string()).size(17).font(style::BOLD).color(TEXTE)].spacing(4)
                 };
-                let mut facts = column![fact(t.artist, &now.artists)].spacing(18).padding(24);
+                // (a click opens the artist's or the album's page)
+                let link = |label: &'static str, value: &str, place: Option<crate::Place>| {
+                    button(fact(label, value)).on_press_maybe(place.map(Message::Go)).padding([10, 14]).width(Length::Fill).style(style::item(false, 14.0))
+                };
+                let mut facts = column![link(t.artist, &now.artists, now.artist_id.clone().map(crate::Place::Artist))].spacing(6).padding(12);
                 if let Some(album) = &now.album {
-                    facts = facts.push(fact(t.album, album));
+                    facts = facts.push(link(t.album, album, now.album_id.clone().map(crate::Place::Album)));
                 }
                 scrollable(facts).style(style::scrollbar).height(Length::Fill).into()
             }

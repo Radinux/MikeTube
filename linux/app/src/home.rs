@@ -319,26 +319,33 @@ impl App {
         let artists = if all || shown == Shown::Artists { library.artists.as_slice() } else { &[] };
         for album in albums {
             let o = fade(cards.len());
-            let url = album.thumbnail.as_deref().map(card_size);
-            let art = self.art_faded(url.as_deref(), CARD, 12.0.into(), icons::album(), o);
-            let on_press = album.id.clone().map(|id| Message::Go(Place::Album(id))).unwrap_or(Message::Go(Place::Library));
-            cards.push(self.card(art, &album.title, album.artist.clone(), false, false, o, on_press));
+            cards.push(self.album_card(album, o));
         }
         for artist in artists {
             let o = fade(cards.len());
-            let art = self.art_faded(artist.avatar.as_deref(), CARD, (CARD / 2.0).into(), icons::person(), o);
-            let on_press = artist.id.clone().map(|id| Message::Go(Place::Artist(id))).unwrap_or(Message::Go(Place::Library));
-            cards.push(self.card(art, &artist.name, t.artist.to_string(), false, true, o, on_press));
+            cards.push(self.artist_card(artist, o));
         }
         cards
     }
 
-    /// Everything you keep, in a grid.
-    pub fn library_page(&self) -> Element<'_, Message> {
-        let t = i18n::texts();
+    pub fn album_card<'a>(&'a self, album: &'a miketune_core::Album, o: f32) -> Element<'a, Message> {
+        let url = album.thumbnail.as_deref().map(card_size);
+        let art = self.art_faded(url.as_deref(), CARD, 12.0.into(), icons::album(), o);
+        let on_press = album.id.clone().map(|id| Message::Go(Place::Album(id))).unwrap_or(Message::Go(Place::Library));
+        self.card(art, &album.title, album.artist.clone(), false, false, o, on_press)
+    }
+
+    pub fn artist_card<'a>(&'a self, artist: &'a miketune_core::Artist, o: f32) -> Element<'a, Message> {
+        let art = self.art_faded(artist.avatar.as_deref(), CARD, (CARD / 2.0).into(), icons::person(), o);
+        let on_press = artist.id.clone().map(|id| Message::Go(Place::Artist(id))).unwrap_or(Message::Go(Place::Library));
+        self.card(art, &artist.name, i18n::texts().artist.to_string(), false, true, o, on_press)
+    }
+
+    /// Cards in as many columns as the page holds.
+    pub fn grid<'a>(&self, cards: Vec<Element<'a, Message>>) -> Column<'a, Message> {
         let columns = (((self.page_width() - 40.0) + 14.0) / (CARD + 12.0 + 14.0)).floor().max(1.0) as usize;
         let mut grid = Column::new().spacing(14).padding([0, 14]);
-        let mut cards = self.library_cards(|_| 1.0, self.shown).into_iter().peekable();
+        let mut cards = cards.into_iter().peekable();
         while cards.peek().is_some() {
             let mut line = row![].spacing(14);
             for card in cards.by_ref().take(columns) {
@@ -346,6 +353,13 @@ impl App {
             }
             grid = grid.push(line);
         }
+        grid
+    }
+
+    /// Everything you keep, in a grid.
+    pub fn library_page(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let grid = self.grid(self.library_cards(|_| 1.0, self.shown));
         let title = container(text(t.your_library).size(30).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]);
         let chip = |shown: Shown, label: &'static str| {
             let on = self.shown == shown;
@@ -476,6 +490,10 @@ impl App {
         }
         let header = row![cover, about].spacing(22).align_y(Alignment::End).padding(Padding { top: 24.0, left: 24.0, right: 24.0, bottom: 14.0 });
         let mut header = column![header];
+        if matches!(place, Place::Album(_) | Place::Artist(_) | Place::Mix(_)) && !self.back.is_empty() {
+            let back = button(row![icon(icons::chevron_left(), 18.0, TEXTE), text(t.back).size(14).font(style::BOLD)].spacing(6).align_y(Alignment::Center)).on_press(Message::Back).padding([8, 14]).style(style::capsule(false));
+            header = column![container(back).padding(Padding { top: 16.0, left: 20.0, ..Padding::ZERO }), header];
+        }
         if let Place::Playlist(id) = place
             && !editing
         {
@@ -501,6 +519,14 @@ impl App {
             && let Some(suggestions) = self.suggestions_section(id)
         {
             page = page.push(suggestions);
+        }
+        // An artist's albums, under their songs
+        if let Place::Artist(id) = place
+            && let Some(Ok(c)) = self.collections.get(id)
+            && !c.albums.is_empty()
+        {
+            let title = container(text(t.albums).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([4, 24]);
+            page = page.push(column![title, self.grid(c.albums.iter().map(|a| self.album_card(a, 1.0)).collect())].spacing(10).padding(Padding { bottom: 24.0, ..Padding::ZERO }));
         }
         panel(scrollable(page).style(style::scrollbar).height(Length::Fill).into())
     }

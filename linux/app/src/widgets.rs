@@ -61,6 +61,25 @@ pub fn empty_cat<'a>(title: &'a str, line: &'a str) -> Element<'a, Message> {
     .into()
 }
 
+/// A problem, told for a while above the player bar.
+pub fn toast(message: &str) -> Element<'_, Message> {
+    let close = symbol(crate::icons::close(), 30.0, 16.0, GRIS, Some(Message::DismissError));
+    let line = iced::widget::row![
+        icon(crate::icons::info(), 20.0, style::ROUX_CLAIR),
+        container(text(message).size(14).font(style::BOLD).color(TEXTE)).max_width(520),
+        close
+    ]
+    .spacing(12)
+    .align_y(Alignment::Center);
+    let card = container(line).padding([10, 16]).style(|_| container::Style {
+        background: Some(iced::Background::Color(Color::from_rgba8(0x1F, 0x1B, 0x18, 0.97))),
+        border: iced::Border { color: style::white(0.12), width: 1.0, radius: 22.0.into() },
+        shadow: iced::Shadow { color: style::alpha(Color::BLACK, 0.45), offset: iced::Vector::new(0.0, 8.0), blur_radius: 24.0 },
+        ..container::Style::default()
+    });
+    container(card).center_x(Length::Fill).align_bottom(Length::Fill).padding(iced::Padding { bottom: 108.0, ..iced::Padding::ZERO }).into()
+}
+
 impl App {
     /// A rounded cover, or a music note on glass while it loads.
     pub fn cover(&self, url: Option<&str>, size: f32, radius: f32) -> Element<'_, Message> {

@@ -100,7 +100,7 @@ impl App {
         };
         let tabs = row![chip(Tab::General, t.settings_general), chip(Tab::Music, t.settings_music), chip(Tab::Stats, t.settings_stats), chip(Tab::About, t.settings_about)].spacing(8);
         let sections: Vec<Element<'_, Message>> = match self.settings_tab {
-            Tab::General => vec![self.language_section(), self.lyrics_section()],
+            Tab::General => vec![self.language_section(), self.lyrics_section(), shortcuts_section()],
             Tab::Music => vec![self.quality_section(), self.downloads_section()],
             Tab::Stats => self.stats_sections(),
             Tab::About => vec![self.about_section()],
@@ -273,6 +273,12 @@ fn ranking<'a>(title: String, subtitle: Option<String>, value: String, share: Op
         line = line.push(container(bar).width(Length::Fill).style(style::filled(style::white(0.08), 3.0)));
     }
     line.into()
+}
+
+fn shortcuts_section<'a>() -> Element<'a, Message> {
+    let key = |label: &'static str| text(label).size(13).font(style::EXTRABOLD).color(style::ROUX_CLAIR);
+    let lines = crate::shortcuts::list().into_iter().map(|(keys, what)| row![container(key(keys)).width(110), text(what).size(14).font(style::BOLD).color(TEXTE)].align_y(Alignment::Center).into()).collect();
+    card(i18n::texts().shortcuts, lines)
 }
 
 fn quality_label(quality: Quality) -> &'static str {

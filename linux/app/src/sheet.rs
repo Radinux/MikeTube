@@ -45,6 +45,7 @@ impl App {
             Sheet::Finder(step) => self.finder(step),
             Sheet::Sort(id) => self.sort_sheet(id),
             Sheet::Devices => self.devices_sheet(),
+            Sheet::Sleep => self.sleep_sheet(),
             Sheet::Track { track, list } => {
                 let head = row![
                     self.art(track.thumbnail.as_deref(), 52.0, 12.0.into(), icons::music()),
@@ -67,7 +68,18 @@ impl App {
                 if !track.live {
                     items = items.push(menu_row(icons::mix(), t.mix_start, Message::StartMix(track.clone())));
                 }
+                if let Some(id) = &track.artist_id {
+                    items = items.push(menu_row(icons::person(), t.go_artist, Message::Go(crate::Place::Artist(id.clone()))));
+                }
+                if let Some(id) = &track.album_id {
+                    items = items.push(menu_row(icons::album(), t.go_album, Message::Go(crate::Place::Album(id.clone()))));
+                }
                 match list {
+                    crate::List::Queue => {
+                        if let Some(i) = self.queue.iter().position(|t| t.id == track.id).filter(|i| self.index != Some(*i)) {
+                            items = items.push(menu_row(icons::trash(), t.queue_remove, Message::QueueRemove(i)));
+                        }
+                    }
                     crate::List::Page(crate::Place::Favorites) => items = items.push(menu_row(icons::trash(), t.favorites_remove, Message::RemoveTrack(list.clone(), track.id.clone()))),
                     crate::List::Page(crate::Place::Playlist(_)) => items = items.push(menu_row(icons::trash(), t.playlist_remove_track, Message::RemoveTrack(list.clone(), track.id.clone()))),
                     _ => {}
@@ -231,6 +243,34 @@ impl App {
 
 /// A line of a menu: its symbol and what it does.
 impl App {
+    /// The sleep timer: after how long the music pauses.
+    fn sleep_sheet(&self) -> Element<'_, Message> {
+        use crate::queue::Sleep;
+        let t = i18n::texts();
+        let line = |label: String, on: bool, sleep: Option<Sleep>| {
+            let color = if on { style::ROUX_CLAIR } else { TEXTE };
+            let check: Element<'_, Message> = if on { icon(icons::check(), 20.0, style::ROUX_CLAIR).into() } else { space().width(20).into() };
+            button(row![text(label).size(15).font(style::BOLD).color(color).width(Length::Fill), check].align_y(Alignment::Center))
+                .on_press(Message::Sleep(sleep))
+                .padding([11, 14])
+                .width(Length::Fill)
+                .style(style::item(false, 14.0))
+        };
+        let now = std::time::Instant::now();
+        let mut list = Column::new().spacing(2);
+        for minutes in [15, 30, 45, 60, 90] {
+            list = list.push(line(i18n::duration(minutes), false, Some(Sleep::At(now + std::time::Duration::from_secs(minutes * 60)))));
+        }
+        list = list.push(line(t.sleep_end_of_song.to_string(), self.sleep == Some(Sleep::EndOfSong), Some(Sleep::EndOfSong)));
+        list = list.push(line(t.sleep_off.to_string(), self.sleep.is_none(), None));
+        let mut page = column![row![icon(icons::moon(), 22.0, style::ROUX_CLAIR), text(t.sleep_timer).size(20).font(style::EXTRABOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center)].spacing(14);
+        if let Some(Sleep::At(at)) = self.sleep {
+            let left = i18n::duration(at.saturating_duration_since(now).as_secs().div_ceil(60));
+            page = page.push(text(t.sleep_stops_in.replace("%s", &left)).size(14).font(style::BOLD).color(style::ROUX_CLAIR));
+        }
+        page.push(list).into()
+    }
+
     /// "Listen on" (the Android app's Devices button): this computer's outputs (a Bluetooth headset among them once
     /// paired), then the Cast devices on the network.
     fn devices_sheet(&self) -> Element<'_, Message> {

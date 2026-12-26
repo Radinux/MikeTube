@@ -466,7 +466,7 @@ fn write_pref(file: &Path, key: &str, value: String) {
 }
 
 /// Writes a file through a temporary one (never half written).
-fn replace(file: &Path, content: String) {
+pub(crate) fn replace(file: &Path, content: String) {
     let temporary = file.with_extension("json.tmp");
     if std::fs::write(&temporary, content).is_ok() {
         let _ = std::fs::rename(&temporary, file);

@@ -4,6 +4,15 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: the queue, the volume, shuffle, repeat, the window's size and the place in the song are found again at the
+  next launch, paused, ready to go on.
+- [x] MikeTune for Linux: shuffle plays every song once before any comes back, and *previous* returns to the song really heard before.
+  *Play next* was ignored in shuffle; songs of the queue can now be removed, and follow the playlist they come from.
+- [x] MikeTune for Linux: search finds albums and artists too, an artist's page lists their albums, and a song's menu leads to
+  its artist and album. *Back* (button, Alt ←, the mouse's back button).
+- [x] MikeTune for Linux: keyboard shortcuts (listed in Settings › General), sleep timer, volume with the mouse wheel.
+- [x] MikeTune for Linux: a playback error only showed on the Search page; it now shows above the player bar everywhere. Closing the
+  app while casting stops the speaker (not tested on a device yet).
 - [x] MikeTune (next version, 4.9.0): the queue no longer offers *Auto mix* while a playlist, an album or the favorites play. It
   stays for a song started alone and for a mix. To check on the phone.
 - [x] MikeTune (next version, 4.9.0): the record of the boot screen stuttered, above all on a TV: it was animated on the thread that

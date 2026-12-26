@@ -3,6 +3,8 @@
 use rustypipe::client::RustyPipe;
 use rustypipe::model::{Thumbnail, TrackItem};
 
+use crate::library::{Album, Artist};
+
 /// A song as the app shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Track {
@@ -83,6 +85,19 @@ pub struct Collection {
     /// An album's playlist (`OLAK5uy_…`) and first artist, to save it in the library.
     pub playlist_id: Option<String>,
     pub artist_id: Option<String>,
+    /// An artist's albums.
+    pub albums: Vec<Album>,
+}
+
+fn album_of(item: rustypipe::model::AlbumItem) -> Album {
+    Album {
+        artist: item.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", "),
+        thumbnail: item.cover.iter().max_by_key(|t| t.width).map(|t| t.url.clone()),
+        url: format!("https://music.youtube.com/browse/{}", item.id),
+        artist_id: item.artist_id.or_else(|| item.artists.iter().find_map(|a| a.id.clone())),
+        title: item.name,
+        id: Some(item.id),
+    }
 }
 
 /// An audio stream: its URL and its size in bytes (the server only answers bounded byte ranges).
@@ -238,6 +253,23 @@ impl Music {
         Ok(result.items.items.into_iter().map(Track::from).collect())
     }
 
+    /// Albums matching `query`, best first.
+    pub async fn search_albums(&self, query: &str) -> Result<Vec<Album>, String> {
+        let result = self.query().music_search_albums(query).await.map_err(|e| e.to_string())?;
+        Ok(result.items.items.into_iter().map(album_of).collect())
+    }
+
+    /// Artists matching `query`, best first.
+    pub async fn search_artists(&self, query: &str) -> Result<Vec<Artist>, String> {
+        let result = self.query().music_search_artists(query).await.map_err(|e| e.to_string())?;
+        Ok(result
+            .items
+            .items
+            .into_iter()
+            .map(|a| Artist { avatar: a.avatar.iter().max_by_key(|t| t.width).map(|t| sized(&t.url, 288)), name: a.name, id: Some(a.id) })
+            .collect())
+    }
+
     /// The best audio stream of a track (opus or m4a), ready for the player.
     ///
     /// Asked straight from YouTube ([`crate::direct`], about 0.3 s). When that fails, resolved by yt-dlp, which is
@@ -337,7 +369,7 @@ impl Music {
             .collect();
         let artists = album.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
         let artist_id = album.artist_id.clone().or_else(|| album.artists.iter().find_map(|a| a.id.clone()));
-        Ok(Collection { title: album.name, subtitle: artists, cover: cover.as_deref().map(large), tracks, playlist_id: album.playlist_id, artist_id })
+        Ok(Collection { title: album.name, subtitle: artists, cover: cover.as_deref().map(large), tracks, playlist_id: album.playlist_id, artist_id, albums: Vec::new() })
     }
 
     /// An artist: their name, picture and best songs.
@@ -345,7 +377,8 @@ impl Music {
         let artist = self.query().music_artist(id, false).await.map_err(|e| e.to_string())?;
         let cover = artist.header_image.iter().max_by_key(|t| t.width).map(|t| t.url.clone());
         let tracks = artist.tracks.into_iter().map(Track::from).collect();
-        Ok(Collection { title: artist.name, subtitle: String::new(), cover, tracks, playlist_id: None, artist_id: None })
+        let albums = artist.albums.into_iter().map(album_of).collect();
+        Ok(Collection { title: artist.name, subtitle: String::new(), cover, tracks, playlist_id: None, artist_id: None, albums })
     }
 
     /// Search suggestions while typing: the completed searches YouTube Music proposes.

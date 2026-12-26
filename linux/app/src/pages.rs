@@ -6,7 +6,7 @@ use miketune_core::Track;
 
 use crate::style::{self, GRIS, TEXTE};
 use crate::widgets::{empty_cat, icon};
-use crate::{App, List, Message, Place, clock, i18n, icons};
+use crate::{App, Kind, List, Message, Place, clock, i18n, icons};
 
 /// Width of the sidebar.
 const SIDEBAR_WIDTH: f32 = 236.0;
@@ -83,8 +83,8 @@ impl App {
                 if let Some(panel) = self.suggestions_panel() {
                     page = page.push(panel);
                 }
-                if let Some(error) = &self.error {
-                    page = page.push(text(error.clone()).size(13).color(style::ROUX_CLAIR));
+                if !self.asked.is_empty() {
+                    page = page.push(self.kinds());
                 }
                 page.push(self.results_panel()).into()
             }
@@ -137,9 +137,33 @@ impl App {
         Some(container(list).padding(8).width(Length::Fill).style(style::glass(24.0)).into())
     }
 
+    /// Songs | Albums | Artists.
+    fn kinds(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let chip = |kind: Kind, label: &'static str| {
+            let on = self.kind == kind;
+            button(text(label).size(14).font(if on { style::EXTRABOLD } else { style::BOLD })).on_press(Message::Kind(kind)).padding([8, 18]).style(style::capsule(on))
+        };
+        row![chip(Kind::Songs, t.songs), chip(Kind::Albums, t.albums), chip(Kind::Artists, t.artists)].spacing(8).into()
+    }
+
+    /// The cards found, or the wait, or nothing found.
+    fn found_cards<'a>(&self, found: Option<Vec<Element<'a, Message>>>) -> Element<'a, Message> {
+        let t = i18n::texts();
+        match found {
+            None => container(text(t.searching).size(15).color(GRIS)).center(Length::Fill).into(),
+            Some(cards) if cards.is_empty() => empty_cat(t.no_results, ""),
+            Some(cards) => scrollable(self.grid(cards).padding([14, 14])).style(style::scrollbar).height(Length::Fill).width(Length::Fill).into(),
+        }
+    }
+
     fn results_panel(&self) -> Element<'_, Message> {
         let t = i18n::texts();
-        let inner: Element<'_, Message> = if self.searching {
+        let inner: Element<'_, Message> = if self.kind == Kind::Albums && !self.asked.is_empty() {
+            self.found_cards(self.found_albums.as_ref().map(|list| list.iter().map(|a| self.album_card(a, 1.0)).collect()))
+        } else if self.kind == Kind::Artists && !self.asked.is_empty() {
+            self.found_cards(self.found_artists.as_ref().map(|list| list.iter().map(|a| self.artist_card(a, 1.0)).collect()))
+        } else if self.searching {
             container(text(t.searching).size(15).color(GRIS)).center(Length::Fill).into()
         } else if self.results.is_empty() {
             empty_cat(if self.searched { t.no_results } else { t.pick }, if self.searched { "" } else { t.empty })

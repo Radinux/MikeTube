@@ -465,6 +465,13 @@ impl Player {
         }
     }
 
+    /// Before leaving the app: the device stops (it plays what this computer serves). Waits for it, 1.5 s at most.
+    pub fn close(&mut self) {
+        if let Some(session) = self.cast.take() {
+            session.close(std::time::Duration::from_millis(1500));
+        }
+    }
+
     fn stop_cast_quietly(&mut self) {
         self.cast = None;
     }

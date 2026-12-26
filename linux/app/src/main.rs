@@ -16,8 +16,10 @@ mod icons;
 mod mpris;
 mod pages;
 mod player;
+mod queue;
 mod settings;
 mod sheet;
+mod shortcuts;
 mod style;
 mod widgets;
 
@@ -38,6 +40,7 @@ use miketune_core::{Collection, Heard, Library, Lyrics, Music, Player, PlayerEve
 use style::TEXTE;
 
 fn main() -> iced::Result {
+    let session = miketune_core::session::Session::load(&miketune_core::data_dir());
     let mut app = iced::application(App::new, App::update, App::view)
         .title("MikeTune")
         .subscription(App::subscription)
@@ -46,7 +49,8 @@ fn main() -> iced::Result {
         .style(|_: &App, _: &Theme| iced::theme::Style { background_color: iced::Color::TRANSPARENT, text_color: TEXTE })
         .default_font(style::REGULAR)
         .window(iced::window::Settings {
-            size: Size::new(1280.0, 800.0),
+            size: Size::new(session.width, session.height),
+            maximized: session.maximized,
             min_size: Some(Size::new(900.0, 560.0)),
             // The app draws its own frame in the GTK theme's colors (see frame.rs); transparent for the round corners
             decorations: false,
@@ -92,6 +96,8 @@ pub enum List {
     Results,
     Recent,
     Suggested,
+    /// The queue itself.
+    Queue,
     /// The songs of a page: favorites, a playlist, a mix, an album, an artist, the Add page's songs.
     Page(Place),
     /// The suggestions under a playlist (its id).
@@ -115,6 +121,8 @@ pub enum Sheet {
     Finder(Finder),
     /// Where the sound goes: this computer's outputs, the Cast devices.
     Devices,
+    /// The sleep timer.
+    Sleep,
 }
 
 /// Recognizing the song playing around, step by step (one at a time: the size of `Found` doesn't matter).
@@ -149,6 +157,15 @@ pub enum Shown {
     Artists,
 }
 
+/// What the search page lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Kind {
+    #[default]
+    Songs,
+    Albums,
+    Artists,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Repeat {
     #[default]
@@ -160,8 +177,21 @@ pub enum Repeat {
 struct App {
     music: Option<Music>,
     player: Option<Player>,
-    /// The last problem, shown under the search bar.
+    /// The last problem, shown above the player bar for a while (`toast`: which one, and since when).
     error: Option<String>,
+    toast: Option<(String, std::time::Instant)>,
+    /// The pages opened before this one.
+    back: Vec<Place>,
+    going_back: bool,
+    /// The order the queue plays in, the songs its list gave, and the library's revision they were checked at.
+    order: miketune_core::queue::Order,
+    source: HashSet<String>,
+    source_at: u64,
+    /// What was saved for the next launch, and the window's size when it isn't maximized.
+    kept: queue::Kept,
+    normal_size: Size,
+    size: Size,
+    sleep: Option<queue::Sleep>,
     place: Place,
     /// The player open in full window, and what its right side shows.
     player_open: bool,
@@ -173,6 +203,11 @@ struct App {
     /// Whether a search was done (to tell "no results" from "nothing searched yet").
     searched: bool,
     results: Vec<Track>,
+    /// The search's albums and artists, asked when their tab opens (`asked`: the words searched).
+    kind: Kind,
+    asked: String,
+    found_albums: Option<Vec<miketune_core::Album>>,
+    found_artists: Option<Vec<miketune_core::Artist>>,
     /// What plays: the results list it was started from, and the place in it.
     queue: Vec<Track>,
     index: Option<usize>,
@@ -284,6 +319,7 @@ struct App {
 #[derive(Debug, Clone)]
 enum Message {
     Go(Place),
+    Back,
     OpenPlayer(Option<Panel>),
     ClosePlayer,
     /// The window's scale (125 %: 1.25).
@@ -295,8 +331,13 @@ enum Message {
     Query(String),
     Search,
     Results(Result<Vec<Track>, String>),
+    /// The search's tab, and what it found (for those words).
+    Kind(Kind),
+    FoundAlbums(String, Result<Vec<miketune_core::Album>, String>),
+    FoundArtists(String, Result<Vec<miketune_core::Artist>, String>),
     Thumbnail(String, Result<Vec<u8>, String>),
-    Backdrop(u64, Result<Vec<u8>, String>),
+    /// The cover of a song (its id).
+    Backdrop(String, Result<Vec<u8>, String>),
     /// A song of a list (the list becomes the queue).
     Play(List, usize),
     /// The radio of a song of a list (a recently played song plays again with its mix).
@@ -307,6 +348,11 @@ enum Message {
     ShuffleAll(List),
     /// A song of the queue.
     Jump(usize),
+    QueueRemove(usize),
+    /// The sleep timer's window, and its choice (`None`: off).
+    SleepMenu,
+    Sleep(Option<queue::Sleep>),
+    DismissError,
     /// The playing song in or out of the favorites.
     Favorite,
     Suggested(String, Suggestions),
@@ -384,6 +430,8 @@ enum Message {
     Drag(f64),
     Release,
     Volume(f32),
+    VolumeBy(f32),
+    SeekBy(f64),
     Mute,
     Tick,
     /// A frame of the screen while something moves.
@@ -403,10 +451,26 @@ impl App {
         let music = Music::new().map_err(|e| error = Some(e)).ok();
         let player = Player::new().map_err(|e| error = Some(e)).ok();
         let library = Library::open();
+        let session = miketune_core::session::Session::load(&miketune_core::data_dir());
+        let size = Size::new(session.width, session.height);
         let mut app = App {
             music,
             player,
             error,
+            toast: None,
+            back: Vec::new(),
+            going_back: false,
+            order: Default::default(),
+            source: HashSet::new(),
+            source_at: 0,
+            kept: queue::Kept::new(session.clone()),
+            normal_size: size,
+            size,
+            sleep: None,
+            kind: Kind::default(),
+            asked: String::new(),
+            found_albums: None,
+            found_artists: None,
             place: Place::Home,
             player_open: false,
             motion: motion::Motions::new(),
@@ -418,8 +482,12 @@ impl App {
             queue: Vec::new(),
             index: None,
             from: None,
-            shuffle: false,
-            repeat: Repeat::Off,
+            shuffle: session.shuffle,
+            repeat: match session.repeat {
+                1 => Repeat::All,
+                2 => Repeat::One,
+                _ => Repeat::Off,
+            },
             loading: false,
             request: 0,
             retried: None,
@@ -427,8 +495,8 @@ impl App {
             position: 0.0,
             duration: 0.0,
             dragging: None,
-            volume: 0.8,
-            unmuted: 0.8,
+            volume: session.volume,
+            unmuted: if session.volume > 0.0 { session.volume } else { 0.8 },
             thumbnails: HashMap::new(),
             mosaics: HashMap::new(),
             lyrics: HashMap::new(),
@@ -468,12 +536,12 @@ impl App {
             terms: Vec::new(),
             typing: false,
             shelves: HashMap::new(),
-            width: 1280.0,
+            width: session.width,
             art: None,
             frame: frame::Look::load(),
             window: None,
             focused: true,
-            maximized: false,
+            maximized: session.maximized,
             mpris: None,
             account: account::Account::default(),
             shown: Shown::All,
@@ -494,7 +562,9 @@ impl App {
         // The mosaics of playlists that don't exist any more are deleted
         let keys: Vec<String> = app.library.playlists.iter().map(|p| home::thumbs(&p.items)).filter(|u| u.len() == 4).map(|u| mosaic::key(&u)).collect();
         let prune = Task::perform(async move { tokio::task::spawn_blocking(move || mosaic::prune(&keys)).await }, |_| Message::Tick);
-        let start = Task::batch([app.suggest(), app.library_images(), prune, app.account_start(), app.load_lives()]);
+        let saved = miketune_core::session::Queue::load(&miketune_core::data_dir(), session.song.as_deref());
+        let queue = app.restore(session.position, saved);
+        let start = Task::batch([queue, app.suggest(), app.library_images(), prune, app.account_start(), app.load_lives()]);
         (app, start)
     }
 
@@ -526,8 +596,17 @@ impl App {
         let sheet = self.sheet.as_ref().map(std::mem::discriminant);
         let task = self.react(message);
         self.refresh_order();
+        let follow = self.follow_source();
+        if place != self.place && !std::mem::take(&mut self.going_back) {
+            if self.back.last() != Some(&place) {
+                self.back.push(place.clone());
+            }
+            if self.back.len() > 50 {
+                self.back.remove(0);
+            }
+        }
         self.start_motions(open, place, panel, sheet);
-        task
+        Task::batch([task, follow])
     }
 
     /// Starts the movements for what just changed: the player going up or down, a new page, a new panel, a
@@ -583,17 +662,24 @@ impl App {
                     iced::window::Event::Unfocused => self.focused = false,
                     iced::window::Event::Opened { size, .. } => {
                         self.width = size.width;
+                        self.size = size;
                         return iced::window::scale_factor(id).map(Message::Scale);
                     }
                     iced::window::Event::Rescaled(scale) => crisp::set_scale(scale),
                     iced::window::Event::Resized(size) => {
                         self.width = size.width;
+                        self.size = size;
                         return iced::window::is_maximized(id).map(Message::Maximized);
                     }
                     _ => {}
                 }
             }
-            Message::Maximized(maximized) => self.maximized = maximized,
+            Message::Maximized(maximized) => {
+                self.maximized = maximized;
+                if !maximized {
+                    self.normal_size = self.size;
+                }
+            }
             Message::Mpris(mpris::Event::Ready(link)) => self.mpris = Some(link),
             Message::Mpris(mpris::Event::Command(command)) => {
                 use mpris::Command;
@@ -602,8 +688,14 @@ impl App {
                     Command::Next => return self.update(Message::Next),
                     Command::Previous => return self.update(Message::Previous),
                     Command::Volume(volume) => return self.update(Message::Volume(volume as f32)),
-                    Command::Shuffle(shuffle) => self.shuffle = shuffle,
-                    Command::Loop(repeat) => self.repeat = repeat,
+                    Command::Shuffle(shuffle) => {
+                        self.shuffle = shuffle;
+                        return self.repick();
+                    }
+                    Command::Loop(repeat) => {
+                        self.repeat = repeat;
+                        return self.repick();
+                    }
                     Command::Raise => return self.window.map(iced::window::gain_focus).unwrap_or_else(Task::none),
                     Command::Quit => return self.leave(),
                     Command::Play | Command::Pause | Command::Stop => {
@@ -650,7 +742,11 @@ impl App {
                 self.searching = true;
                 self.typing = false;
                 self.error = None;
-                return Task::perform(async move { music.search(&query).await }, Message::Results);
+                self.asked = query.clone();
+                self.found_albums = None;
+                self.found_artists = None;
+                let others = self.search_kind();
+                return Task::batch([Task::perform(async move { music.search(&query).await }, Message::Results), others]);
             }
             Message::Results(result) => {
                 self.searching = false;
@@ -663,6 +759,29 @@ impl App {
                     Err(e) => self.error = Some(e),
                 }
             }
+            Message::Kind(kind) => {
+                self.kind = kind;
+                return self.search_kind();
+            }
+            Message::FoundAlbums(asked, result) if asked == self.asked => {
+                let albums = result.unwrap_or_else(|e| {
+                    self.error = Some(e);
+                    Vec::new()
+                });
+                let urls = albums.iter().filter_map(|a| a.thumbnail.as_deref()).map(home::card_size).collect();
+                self.found_albums = Some(albums);
+                return self.fetch(urls);
+            }
+            Message::FoundArtists(asked, result) if asked == self.asked => {
+                let artists = result.unwrap_or_else(|e| {
+                    self.error = Some(e);
+                    Vec::new()
+                });
+                let urls = artists.iter().filter_map(|a| a.avatar.clone()).collect();
+                self.found_artists = Some(artists);
+                return self.fetch(urls);
+            }
+            Message::FoundAlbums(..) | Message::FoundArtists(..) => {}
             Message::Account(event) => return self.account_event(event),
             Message::Thumbnail(url, Ok(bytes)) => {
                 self.thumbnails.insert(url, image::Handle::from_bytes(bytes));
@@ -773,7 +892,7 @@ impl App {
             }
             Message::Collection(id, result) => {
                 let urls = match &result {
-                    Ok(c) => c.tracks.iter().filter_map(|t| t.thumbnail.clone()).chain(c.cover.as_deref().map(home::header_size)).collect(),
+                    Ok(c) => c.tracks.iter().filter_map(|t| t.thumbnail.clone()).chain(c.cover.as_deref().map(home::header_size)).chain(c.albums.iter().filter_map(|a| a.thumbnail.as_deref()).map(home::card_size)).collect(),
                     Err(_) => Vec::new(),
                 };
                 self.collections.insert(id, result);
@@ -805,22 +924,16 @@ impl App {
             }
             Message::PlayNext(track) => {
                 self.sheet = None;
-                match self.index {
-                    Some(i) => self.queue.insert(i + 1, track),
-                    None => {
-                        self.queue = vec![track];
-                        self.from = None;
-                        return self.start(0);
-                    }
-                }
+                return self.play_next(track);
             }
             Message::Enqueue(track) => {
                 self.sheet = None;
-                self.queue.push(track);
                 if self.index.is_none() {
-                    self.from = None;
-                    return self.start(self.queue.len() - 1);
+                    self.new_queue(vec![track], None);
+                    return self.start(0);
                 }
+                self.queue.push(track);
+                return self.repick();
             }
             Message::StartMix(track) => {
                 self.sheet = None;
@@ -1000,7 +1113,7 @@ impl App {
             Message::Shelf(key, offset) => {
                 self.shelves.insert(key, offset);
             }
-            Message::Backdrop(request, Ok(bytes)) if request == self.request => {
+            Message::Backdrop(id, Ok(bytes)) if self.current().is_some_and(|t| t.id == id) => {
                 self.art = backdrop::art(&bytes);
             }
             Message::Backdrop(..) => {}
@@ -1010,8 +1123,8 @@ impl App {
                 // of the song moves with them
                 let live = tracks.get(i).is_some_and(|t| t.live);
                 let skipped = tracks.iter().take(i).filter(|t| t.live != live).count();
-                self.queue = tracks.iter().filter(|t| t.live == live).cloned().collect();
-                self.from = Some(list);
+                let queue = tracks.iter().filter(|t| t.live == live).cloned().collect();
+                self.new_queue(queue, Some(list));
                 return self.start(i.saturating_sub(skipped));
             }
             Message::Radio(list, i) => {
@@ -1022,23 +1135,55 @@ impl App {
                 // Still the queue that radio was asked for
                 if self.from.is_none() && self.queue.first().is_some_and(|t| t.id == seed) {
                     self.queue.extend(tracks.into_iter().filter(|t| t.id != seed && !t.live));
-                    return self.fetch(self.queue.iter().filter_map(|t| t.thumbnail.clone()).collect());
+                    let pictures = self.fetch(self.queue.iter().filter_map(|t| t.thumbnail.clone()).collect());
+                    return Task::batch([pictures, self.repick()]);
                 }
             }
             Message::RadioTracks(_, Err(e)) => self.error = Some(e),
             Message::ShuffleAll(list) => {
                 let Some(tracks) = self.tracks_of(&list) else { return Task::none() };
-                self.queue = tracks.iter().filter(|t| !t.live).cloned().collect();
-                if self.queue.is_empty() {
+                let queue: Vec<Track> = tracks.iter().filter(|t| !t.live).cloned().collect();
+                if queue.is_empty() {
                     return Task::none();
                 }
                 self.shuffle = true;
-                self.from = Some(list);
+                self.new_queue(queue, Some(list));
                 let i = random(self.queue.len());
                 return self.start(i);
             }
             Message::Jump(i) => return self.start(i),
+            Message::QueueRemove(i) => {
+                self.sheet = None;
+                return self.remove_from_queue(i);
+            }
+            Message::SleepMenu => self.sheet = Some(Sheet::Sleep),
+            Message::Sleep(sleep) => {
+                self.sleep = sleep;
+                self.sheet = None;
+            }
+            Message::DismissError => {
+                self.error = None;
+                self.toast = None;
+            }
+            Message::Back => {
+                if self.player_open {
+                    self.player_open = false;
+                    return Task::none();
+                }
+                while let Some(place) = self.back.pop() {
+                    // (a playlist deleted since, the page already open)
+                    let gone = matches!(&place, Place::Playlist(id) | Place::AddSongs(id) if self.library.playlist(id).is_none());
+                    if !gone && place != self.place {
+                        self.going_back = true;
+                        self.place = place.clone();
+                        return self.open(&place);
+                    }
+                }
+            }
             Message::Go(place) => {
+                if self.sheet.is_some() {
+                    self.close_sheet();
+                }
                 self.player_open = false;
                 self.place = place.clone();
                 return self.open(&place);
@@ -1072,7 +1217,7 @@ impl App {
             }
             Message::Shuffle => {
                 self.shuffle = !self.shuffle;
-                return self.prefetch_next();
+                return self.repick();
             }
             Message::Repeat => {
                 self.repeat = match self.repeat {
@@ -1080,7 +1225,7 @@ impl App {
                     Repeat::All => Repeat::One,
                     Repeat::One => Repeat::Off,
                 };
-                return self.prefetch_next();
+                return self.repick();
             }
             Message::Mute => {
                 // The speaker cuts the sound, and gives back the level it had
@@ -1094,22 +1239,7 @@ impl App {
                 };
                 return self.update(Message::Volume(volume));
             }
-            Message::Key(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape), .. }) => {
-                if self.sheet.is_some() {
-                    self.close_sheet();
-                } else {
-                    self.player_open = false;
-                }
-            }
-            Message::Key(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Character(c), modifiers, .. }) if modifiers.command() && c.as_str() == "f" => {
-                // The field is on the Home and the Search page: elsewhere, the Search page opens
-                self.player_open = false;
-                if !matches!(self.place, Place::Home | Place::Search) {
-                    self.place = Place::Search;
-                }
-                return iced::widget::operation::focus(SEARCH);
-            }
-            Message::Key(_) => {}
+            Message::Key(event) => return self.key(event),
             Message::Stream(request, result) if request == self.request => match result {
                 Ok(stream) => {
                     let prefetch = self.prefetch_next();
@@ -1138,11 +1268,13 @@ impl App {
             Message::Previous => {
                 // Back to the start of the song after a few seconds, else the song before
                 match self.index {
-                    Some(i) if self.position < 4.0 && i > 0 => return self.start(i - 1),
-                    Some(_) => {
-                        if let Some(player) = &mut self.player {
-                            player.seek(0.0);
+                    Some(i) => {
+                        if self.position < 4.0
+                            && let Some(before) = self.order.before(&self.queue, i, self.shuffle)
+                        {
+                            return self.start(before);
                         }
+                        self.seek_to(0.0);
                     }
                     None => {}
                 }
@@ -1160,8 +1292,13 @@ impl App {
                     player.set_volume(volume as f64);
                 }
             }
+            Message::VolumeBy(step) => return self.react(Message::Volume((self.volume + step).clamp(0.0, 1.0))),
+            Message::SeekBy(step) => self.seek_to(self.position + step),
             Message::Animate(_) => {}
             Message::Tick => {
+                self.keep(false);
+                self.sleep_tick();
+                self.toast_tick();
                 if self.frame.stale() {
                     self.frame = frame::Look::load();
                 }
@@ -1176,7 +1313,9 @@ impl App {
                 let events = player.poll();
                 // (a stopped player answers 0: an error keeps the last place known)
                 let reached = self.position;
-                self.position = player.position();
+                if player.is_loaded() {
+                    self.position = player.position();
+                }
                 // The time really heard: the position going forward bit by bit (not paused, not a seek)
                 let playing = self.index.and_then(|i| self.queue.get(i)).map(|t| t.id.clone());
                 if let Some((track, ms, last)) = &mut self.heard
@@ -1188,7 +1327,7 @@ impl App {
                     }
                     *last = self.position;
                 }
-                if let Some(duration) = player.duration().filter(|_| !live) {
+                if let Some(duration) = player.duration().filter(|_| !live && player.is_loaded()) {
                     self.duration = duration;
                 }
                 // (paused while it was on its way: it's there, and waits)
@@ -1214,7 +1353,17 @@ impl App {
                 let follow = self.follow_lyrics();
                 for event in events {
                     match event {
-                        PlayerEvent::Ended => return self.advance(true),
+                        PlayerEvent::Ended => {
+                            let next = self.advance(true);
+                            // The sleep timer waited for this: the next song is ready, and paused
+                            if self.sleep == Some(queue::Sleep::EndOfSong) {
+                                self.sleep = None;
+                                if let Some(player) = &mut self.player {
+                                    player.set_playing(false);
+                                }
+                            }
+                            return next;
+                        }
                         PlayerEvent::Error(e) => {
                             // Once more by itself, from where it was
                             if e != miketune_core::cast::UNREACHABLE && self.retried != Some(self.request) && self.current().is_some_and(|t| !self.offline.has(&t.id)) {
@@ -1303,10 +1452,11 @@ impl App {
 
     /// Plays the song at `i` of the queue: its stream, and its cover for the backdrop.
     fn start(&mut self, i: usize) -> Task<Message> {
-        let (Some(music), Some(track)) = (self.music.clone(), self.queue.get(i).cloned()) else { return Task::none() };
+        let Some(track) = self.queue.get(i).cloned().filter(|_| self.music.is_some()) else { return Task::none() };
         self.note_listen();
         self.heard = Some((track.clone(), 0.0, 0.0));
         self.index = Some(i);
+        self.order.started(&track.id);
         self.request += 1;
         self.sound = None;
         // Silent first: a speed changed below isn't heard on the last song
@@ -1326,7 +1476,15 @@ impl App {
         self.resume_from = None;
         self.position = 0.0;
         self.duration = track.duration.unwrap_or(0) as f64;
-        let request = self.request;
+        self.awaiting = None;
+        self.next_pick = None;
+        let stream = self.fetch_stream();
+        Task::batch([stream, self.dress(&track)])
+    }
+
+    /// What shows around the playing song: its cover, its color, its lyrics.
+    fn dress(&mut self, track: &Track) -> Task<Message> {
+        let Some(music) = self.music.clone() else { return Task::none() };
         self.lyric_line = None;
         // A downloaded song: its lyrics and cover from the disk
         if let Some(saved) = self.offline.lyrics(&track.id) {
@@ -1339,16 +1497,14 @@ impl App {
         } else {
             Task::none()
         };
-        self.awaiting = None;
-        self.next_pick = None;
-        let stream = self.fetch_stream();
         let saved = self.offline.cover(&track.id);
-        let cover = match track.cover.or(track.thumbnail) {
-            _ if saved.is_some() => Task::done(Message::Backdrop(request, Ok(saved.unwrap_or_default()))),
-            Some(url) => Task::perform(async move { music.image(&url).await }, move |r| Message::Backdrop(request, r)),
+        let id = track.id.clone();
+        let cover = match track.cover.clone().or_else(|| track.thumbnail.clone()) {
+            _ if saved.is_some() => Task::done(Message::Backdrop(id, Ok(saved.unwrap_or_default()))),
+            Some(url) => Task::perform(async move { music.image(&url).await }, move |r| Message::Backdrop(id.clone(), r)),
             None => Task::none(),
         };
-        Task::batch([stream, cover, lyrics, self.translate_lyrics()])
+        Task::batch([cover, lyrics, self.translate_lyrics()])
     }
 
     /// The playing song's lyrics translated, when the button is on (once per song; again after a failure when the
@@ -1380,7 +1536,10 @@ impl App {
         let Some(player) = &mut self.player else { return Task::none() };
         if play && !self.loading && !player.is_loaded() {
             self.error = None;
-            return self.retry(self.position);
+            let task = self.retry(self.position);
+            // (asked by hand: one more try by itself is allowed)
+            self.retried = None;
+            return task;
         }
         player.set_playing(play);
         Task::none()
@@ -1395,9 +1554,6 @@ impl App {
         self.awaiting = None;
         if let Some(player) = &mut self.player {
             player.stop(true);
-        }
-        if let Some(id) = self.current().map(|t| t.id.clone()) {
-            self.streams.remove(&id);
         }
         self.fetch_stream()
     }
@@ -1428,18 +1584,10 @@ impl App {
     /// Picks the next song now and resolves its stream while this one plays: the change of song is then immediate.
     fn prefetch_next(&mut self) -> Task<Message> {
         let (Some(music), Some(i)) = (self.music.clone(), self.index) else { return Task::none() };
-        let n = self.queue.len();
-        let next = if self.repeat == Repeat::One {
+        if self.repeat == Repeat::One {
             return Task::none();
-        } else if self.shuffle && n > 1 {
-            (i + 1 + random(n - 1)) % n
-        } else if i + 1 < n {
-            i + 1
-        } else if self.repeat == Repeat::All && n > 1 {
-            0
-        } else {
-            return Task::none();
-        };
+        }
+        let Some(next) = self.pick_after(i).filter(|next| *next != i) else { return Task::none() };
         let track = self.queue[next].clone();
         self.next_pick = Some((next, track.id.clone()));
         self.streams.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(3600));
@@ -1470,8 +1618,7 @@ impl App {
     /// Plays `track` then its radio.
     fn radio(&mut self, track: Track) -> Task<Message> {
         let Some(music) = self.music.clone() else { return Task::none() };
-        self.queue = vec![track.clone()];
-        self.from = None;
+        self.new_queue(vec![track.clone()], None);
         let id = track.id.clone();
         let radio = Task::perform(async move { music.radio(&id).await }, move |r| Message::RadioTracks(track.id.clone(), r));
         Task::batch([self.start(0), radio])
@@ -1528,6 +1675,7 @@ impl App {
     fn tracks_of(&self, list: &List) -> Option<&[Track]> {
         match list {
             List::Results => Some(&self.results),
+            List::Queue => Some(&self.queue),
             List::Recent => Some(&self.library.recent),
             List::Suggested => Some(&self.suggestions.tracks),
             List::Lives => self.lives.get(&self.mood).and_then(|l| l.as_deref()),
@@ -1651,7 +1799,17 @@ impl App {
         urls
     }
 
-    /// Asks for "For you" again when its seeds changed (one request at a time).
+    /// The albums or artists of the search, when their tab is open and they weren't asked yet.
+    fn search_kind(&self) -> Task<Message> {
+        let (Some(music), asked) = (self.music.clone(), self.asked.clone()) else { return Task::none() };
+        match self.kind {
+            _ if asked.is_empty() => Task::none(),
+            Kind::Albums if self.found_albums.is_none() => Task::perform(async move { (asked.clone(), music.search_albums(&asked).await) }, |(q, r)| Message::FoundAlbums(q, r)),
+            Kind::Artists if self.found_artists.is_none() => Task::perform(async move { (asked.clone(), music.search_artists(&asked).await) }, |(q, r)| Message::FoundArtists(q, r)),
+            _ => Task::none(),
+        }
+    }
+
     /// The live radios of the Home's mood, once a session.
     fn load_lives(&mut self) -> Task<Message> {
         if self.lives.contains_key(&self.mood) {
@@ -1664,6 +1822,7 @@ impl App {
         Task::perform(async move { music.lives(query).await }, move |r| Message::Lives(mood.clone(), r))
     }
 
+    /// Asks for "For you" again when its seeds changed (one request at a time).
     fn suggest(&mut self) -> Task<Message> {
         let seeds = foryou::seeds(&self.library.recent, &self.library.favorites);
         let key = foryou::key(&seeds);
@@ -1691,7 +1850,6 @@ impl App {
             }
             return Task::none();
         }
-        let n = self.queue.len();
         // The one picked ahead (its stream may be ready), if it's still there
         if let Some((next, id)) = self.next_pick.take()
             && self.queue.get(next).is_some_and(|t| t.id == id)
@@ -1699,16 +1857,10 @@ impl App {
         {
             return self.start(next);
         }
-        let next = if self.shuffle && n > 1 {
-            (i + 1 + random(n - 1)) % n
-        } else if i + 1 < n {
-            i + 1
-        } else if self.repeat == Repeat::All {
-            0
-        } else {
-            return Task::none();
-        };
-        self.start(next)
+        match self.pick_after(i) {
+            Some(next) => self.start(next),
+            None => Task::none(),
+        }
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -1717,6 +1869,11 @@ impl App {
             iced::time::every(Duration::from_millis(if self.loading { 50 } else if self.player_open && self.panel == Panel::Lyrics { 100 } else { 250 })).map(|_| Message::Tick),
             iced::window::events().map(|(id, event)| Message::Window(id, event)),
             iced::keyboard::listen().map(Message::Key),
+            // The mouse's "back" button
+            iced::event::listen_with(|event, _, _| match event {
+                iced::Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Back)) => Some(Message::Back),
+                _ => None,
+            }),
             // Every frame of the screen, only while something moves
             if self.motion.moving() { iced::window::frames().map(Message::Animate) } else { Subscription::none() },
             Subscription::run(mpris::events).map(Message::Mpris),
@@ -1753,6 +1910,9 @@ impl App {
         };
         let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];
         let mut layers = stack![window];
+        if let Some(error) = &self.error {
+            layers = layers.push(widgets::toast(error));
+        }
         // The centered window grows in over a veil that darkens; once closed, the veil fades out
         let shown = self.motion.sheet.interpolate(0.0f32, 1.0, self.motion.now);
         if let Some(sheet) = &self.sheet {

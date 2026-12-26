@@ -469,6 +469,17 @@ impl Session {
         Session { device, commands, status, server }
     }
 
+    /// Ends the connection and waits, `most` at most, until the device was told to stop.
+    pub fn close(self, most: Duration) {
+        let Session { commands, status, server, .. } = self;
+        drop(commands);
+        let until = Instant::now() + most;
+        while Instant::now() < until && !matches!(status.lock().unwrap().phase, Phase::Closed | Phase::Failed(_)) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        drop(server);
+    }
+
     /// Plays `stream` on the device from `start` seconds.
     pub fn load(&self, stream: &Stream, meta: &Meta, start: f64, autoplay: bool) {
         let (url, mime, kind) = if stream.live {

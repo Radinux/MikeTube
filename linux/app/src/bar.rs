@@ -58,10 +58,21 @@ impl App {
         let middle = column![controls, self.progress_line()].align_x(Alignment::Center).padding([0, 12]).width(Length::FillPortion(5));
 
         let away = self.player.as_ref().is_some_and(|p| p.casting().is_some());
-        let volume = row![
-            symbol(icons::devices(), 40.0, 21.0, if away { style::ROUX_CLAIR } else { style::white(0.9) }, Some(Message::Devices)),
+        let level = iced::widget::mouse_area(row![
             symbol(icons::speaker(), 40.0, 20.0, style::white(0.9), Some(Message::Mute)),
             container(slider(0.0..=1.0, self.volume, Message::Volume).step(0.01_f32).style(style::bar(style::ROUX_CLAIR))).width(104).padding([0, 6]),
+        ].align_y(Alignment::Center))
+        // The wheel over the speaker or its bar: louder, lower
+        .on_scroll(|delta| {
+            let y = match delta {
+                iced::mouse::ScrollDelta::Lines { y, .. } => y * 0.05,
+                iced::mouse::ScrollDelta::Pixels { y, .. } => y / 600.0,
+            };
+            Message::VolumeBy(y)
+        });
+        let volume = row![
+            symbol(icons::devices(), 40.0, 21.0, if away { style::ROUX_CLAIR } else { style::white(0.9) }, Some(Message::Devices)),
+            level,
         ]
         .align_y(Alignment::Center);
         let right = row![

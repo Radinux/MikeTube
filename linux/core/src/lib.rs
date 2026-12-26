@@ -17,6 +17,8 @@ pub mod music;
 mod order;
 pub mod offline;
 pub mod player;
+pub mod queue;
+pub mod session;
 pub mod recognize;
 pub mod sync;
 

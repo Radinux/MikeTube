@@ -413,6 +413,10 @@ impl App {
     }
 
     fn exit(&mut self) -> Task {
+        self.keep(true);
+        if let Some(player) = &mut self.player {
+            player.close();
+        }
         self.library.flush();
         // (a sync cut in the middle isn't followed by another: it could send the same songs twice)
         if !self.account.running && self.signed_in() && self.library.revision() != self.account.sent
@@ -470,6 +474,7 @@ impl App {
             }
             Clear::All => {
                 self.library.clear_all();
+                self.forget_queue();
                 self.library.flush();
                 self.journal.clear();
                 self.stats = None;
