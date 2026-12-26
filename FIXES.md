@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: casting **ignored the audio effects**. The computer now makes the sound with its effect and sends that to
+  the device (not on live radios). Picking another effect while casting starts the song again from where it was.
+- [x] MikeTune for Linux: changing the **volume while casting** ended the session on devices whose answer doesn't list their apps, and
+  the slider showed the computer's volume. It now shows and sets the device's own. Both checked on a simulated device only.
 - [x] MikeTune for Linux: **the phone's visual effects**. Panels in liquid glass (bent edges, light on the rim, a glow under the
   pointer); in the open player, the sound's wave, the cover's light behind it, and a cover that beats with the bass. Drawn by
   the graphics card, still when nothing plays; a switch in Settings › General. To check on screen: smoothness and sync.

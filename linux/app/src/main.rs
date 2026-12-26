@@ -580,6 +580,11 @@ impl App {
         self.current().is_some() && self.player.as_ref().is_some_and(|p| p.is_playing())
     }
 
+    /// The volume shown and changed: this computer's, or the Cast device's.
+    fn level(&self) -> f32 {
+        self.player.as_ref().and_then(|p| p.cast_volume()).map_or(self.volume, |v| v as f32)
+    }
+
     /// The playing song's color (a warm dark one without a cover).
     fn cover_color(&self) -> iced::Color {
         self.art.as_ref().map(|a| a.color).unwrap_or(style::ROUX_NUIT)
@@ -1237,8 +1242,9 @@ impl App {
             }
             Message::Mute => {
                 // The speaker cuts the sound, and gives back the level it had
-                let volume = if self.volume > 0.0 {
-                    self.unmuted = self.volume;
+                let level = self.level();
+                let volume = if level > 0.0 {
+                    self.unmuted = level;
                     0.0
                 } else if self.unmuted > 0.0 {
                     self.unmuted
@@ -1295,12 +1301,15 @@ impl App {
                 }
             }
             Message::Volume(volume) => {
-                self.volume = volume;
+                // (casting: the device's volume, this computer's stays as it was)
+                if self.player.as_ref().is_none_or(|p| p.casting().is_none()) {
+                    self.volume = volume;
+                }
                 if let Some(player) = &self.player {
                     player.set_volume(volume as f64);
                 }
             }
-            Message::VolumeBy(step) => return self.react(Message::Volume((self.volume + step).clamp(0.0, 1.0))),
+            Message::VolumeBy(step) => return self.react(Message::Volume((self.level() + step).clamp(0.0, 1.0))),
             Message::SeekBy(step) => self.seek_to(self.position + step),
             Message::Animate(_) => {}
             Message::Tick => {
@@ -1353,7 +1362,7 @@ impl App {
                         length: self.duration,
                         playing: player.is_playing(),
                         position: self.position,
-                        volume: self.volume as f64,
+                        volume: self.level() as f64,
                         shuffle: self.shuffle,
                         repeat: self.repeat,
                     });

@@ -18,6 +18,7 @@ mod order;
 pub mod offline;
 pub mod player;
 pub mod queue;
+mod render;
 pub mod session;
 pub mod spectrum;
 pub mod recognize;

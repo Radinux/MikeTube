@@ -60,7 +60,7 @@ impl App {
         let away = self.player.as_ref().is_some_and(|p| p.casting().is_some());
         let level = iced::widget::mouse_area(row![
             symbol(icons::speaker(), 40.0, 20.0, style::white(0.9), Some(Message::Mute)),
-            container(slider(0.0..=1.0, self.volume, Message::Volume).step(0.01_f32).style(style::bar(style::ROUX_CLAIR))).width(104).padding([0, 6]),
+            container(slider(0.0..=1.0, self.level(), Message::Volume).step(0.01_f32).style(style::bar(style::ROUX_CLAIR))).width(104).padding([0, 6]),
         ].align_y(Alignment::Center))
         // The wheel over the speaker or its bar: louder, lower
         .on_scroll(|delta| {

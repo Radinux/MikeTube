@@ -71,7 +71,7 @@ pub struct Player {
 
 /// The audio filter: stereo float frames through the effects ([`Processor`]), then the speed (`pitch`), then the
 /// volume.
-fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>, tap: Arc<Tap>) -> Result<(gst::Element, Option<gst::Element>, gst::Element), String> {
+pub(crate) fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>, tap: Arc<Tap>) -> Result<(gst::Element, Option<gst::Element>, gst::Element), String> {
     let make = |name: &str| gst::ElementFactory::make(name).build().map_err(|e| e.to_string());
     let bin = gst::Bin::new();
     let convert = make("audioconvert")?;
@@ -216,7 +216,7 @@ impl Player {
         self.stream = Some(stream.clone());
         let at = if stream.live { 0.0 } else { at };
         if let Some(session) = &self.cast {
-            session.load(&stream, &self.meta, at, self.playing);
+            session.load(&stream, self.effects.get(), &self.meta, at, self.playing);
             self.live = stream.live;
             self.loaded = true;
             return;
@@ -325,10 +325,18 @@ impl Player {
         let _ = self.playbin.seek(self.applied, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, target, gst::SeekType::None, gst::ClockTime::NONE);
     }
 
-    /// The audio effects' preset: its effects at once (with a 2 s crossfade), its speed with a short flush.
+    /// The audio effects' preset: its effects at once (with a 2 s crossfade), its speed with a short flush. On a Cast
+    /// device, the song starts again with it from where it was.
     pub fn set_preset(&mut self, preset: Preset) {
+        let same = self.effects.get() == preset;
         self.effects.set(preset);
         self.speed = preset.speed();
+        if let Some(session) = &self.cast {
+            if !same && self.loaded && !self.live && let Some(stream) = &self.stream {
+                session.load(stream, preset, &self.meta, session.position(), session.is_playing());
+            }
+            return;
+        }
         if self.loaded && !self.starting {
             self.apply_speed(None);
         }
@@ -375,6 +383,11 @@ impl Player {
         }
         let v = volume.clamp(0.0, 1.0);
         self.volume.set_property("volume", v * v * v);
+    }
+
+    /// The Cast device's own volume (0 to 1), when casting and once it's known.
+    pub fn cast_volume(&self) -> Option<f64> {
+        self.cast.as_ref()?.device_volume()
     }
 
     /// Messages from GStreamer since the last call (end of track, errors).
@@ -483,7 +496,7 @@ impl Player {
         let session = cast::Session::start(device);
         // (the next song on its way: it goes to the device when it's there, not the last one)
         if let Some(stream) = self.stream.as_ref().filter(|_| self.loaded) {
-            session.load(stream, &self.meta, if stream.live { 0.0 } else { at }, playing);
+            session.load(stream, self.effects.get(), &self.meta, if stream.live { 0.0 } else { at }, playing);
         }
         self.starting = false;
         self.cast = Some(session);
@@ -653,7 +666,7 @@ pub(crate) fn agent_for(url: &str) -> ureq::Agent {
 }
 
 /// Wires an `appsrc` to a [`RangeReader`]: random access (GStreamer seeks by byte offset), pulled on demand.
-fn feed(appsrc: &gst_app::AppSrc, stream: Stream) {
+pub(crate) fn feed(appsrc: &gst_app::AppSrc, stream: Stream) {
     appsrc.set_stream_type(gst_app::AppStreamType::RandomAccess);
     appsrc.set_size(stream.size as i64);
     appsrc.set_format(gst::Format::Bytes);
@@ -747,7 +760,22 @@ mod back_from_cast {
         wait(&mut player, "goes on", &|p| p.is_playing() && p.position() > at + 0.3);
         player.seek(50.0);
         wait(&mut player, "moves", &|p| p.position() > 50.5);
-        player.set_volume(0.3);
+        // The volume, as a slider moves it: the session stays, and the level asked is kept
+        for step in 0..60 {
+            player.set_volume(0.3 + step as f64 / 200.0);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        wait(&mut player, "keeps playing", &|p| p.position() > 53.0);
+        assert!(player.casting().is_some() && player.cast_volume().is_some_and(|v| (v - 0.595).abs() < 0.01), "{:?}", player.cast_volume());
+        // An effect that changes the speed: the song goes on from there, in its own time
+        let at = player.position();
+        player.set_preset(Preset::SpedUp);
+        wait(&mut player, "with an effect", &|p| p.is_playing() && p.position() > at + 2.0 && p.duration().is_some_and(|d| (d - 100.0).abs() < 0.2));
+        assert!(player.position() < at + 6.0, "{at} {}", player.position());
+        player.seek(20.0);
+        wait(&mut player, "moves with an effect", &|p| p.position() > 21.0 && p.position() < 25.0);
+        player.set_preset(Preset::Normal);
+        wait(&mut player, "without", &|p| p.is_playing() && p.position() > 23.0 && p.position() < 30.0);
         // The next song, twice in a row
         player.stop(true);
         player.load(song.clone(), 0.0);
@@ -852,36 +880,37 @@ mod back_from_cast {
     }
 }
 
+/// A 60 Hz kick every half second for 6 seconds, as a WAV file (for the tests).
+#[cfg(test)]
+pub(crate) fn kicks(file: &std::path::Path) {
+    let rate = 44_100u32;
+    let data: Vec<u8> = (0..rate * 6)
+        .flat_map(|i| {
+            let since = (i % (rate / 2)) as f32 / rate as f32;
+            let x = 0.8 * (-since * 18.0).exp() * (std::f32::consts::TAU * 60.0 * since).sin();
+            ((x * 32767.0) as i16).to_le_bytes()
+        })
+        .collect();
+    let mut wav = Vec::new();
+    wav.extend(b"RIFF");
+    wav.extend((36 + data.len() as u32).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend(16u32.to_le_bytes());
+    wav.extend([1, 0, 1, 0]);
+    wav.extend(rate.to_le_bytes());
+    wav.extend((rate * 2).to_le_bytes());
+    wav.extend([2, 0, 16, 0]);
+    wav.extend(b"data");
+    wav.extend((data.len() as u32).to_le_bytes());
+    wav.extend(data);
+    std::fs::write(file, wav).unwrap();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::spectrum::BANDS;
     use std::time::{Duration, Instant};
-
-    /// A 60 Hz kick every half second, as a WAV file.
-    fn kicks(file: &std::path::Path) {
-        let rate = 44_100u32;
-        let data: Vec<u8> = (0..rate * 6)
-            .flat_map(|i| {
-                let since = (i % (rate / 2)) as f32 / rate as f32;
-                let x = 0.8 * (-since * 18.0).exp() * (std::f32::consts::TAU * 60.0 * since).sin();
-                ((x * 32767.0) as i16).to_le_bytes()
-            })
-            .collect();
-        let mut wav = Vec::new();
-        wav.extend(b"RIFF");
-        wav.extend((36 + data.len() as u32).to_le_bytes());
-        wav.extend(b"WAVEfmt ");
-        wav.extend(16u32.to_le_bytes());
-        wav.extend([1, 0, 1, 0]);
-        wav.extend(rate.to_le_bytes());
-        wav.extend((rate * 2).to_le_bytes());
-        wav.extend([2, 0, 16, 0]);
-        wav.extend(b"data");
-        wav.extend((data.len() as u32).to_le_bytes());
-        wav.extend(data);
-        std::fs::write(file, wav).unwrap();
-    }
 
     /// The lights see the kicks when they're heard, after a jump in the song and at another speed too (no sound out).
     #[test]

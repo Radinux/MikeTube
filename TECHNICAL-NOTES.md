@@ -2422,3 +2422,14 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   comes back paused.
 - `Order` is the shuffle: what was heard and what comes, so a song returns only when all have played and *previous* goes back in it.
   *Play next* goes before the shuffled order.
+
+## MikeTune for Linux: effects and volume on a Cast device (`core/src/render.rs`, `core/src/cast.rs`)
+
+- With a preset other than Normal, the song published is a `Rendering`: decoded, through the local player's `audio_filter`, served as
+  a 48 kHz 16-bit WAV. A byte is a time and the size is known from the start, so the device can jump: a request away from what's
+  ready starts another pipeline there. About 50 s are kept per place read, 3 places at most.
+- The speed is `pitch`'s `rate` property there (the local player uses a seek's rate, to change it while playing). The device counts in
+  played time: `Session` converts with `Status.speed`.
+- `RECEIVER_STATUS` without `applications` (some answers to `SET_VOLUME`) says nothing about our app: only a list without it closes
+  the session. `SET_VOLUME` goes out every 150 ms at most, and the levels told within 1 s of a change are ignored.
+- `controlType: fixed`: the volume is asked from the media channel instead (not tried on such a device).

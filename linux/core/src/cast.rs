@@ -3,7 +3,8 @@
 //! each message a length-prefixed `CastMessage` protobuf carrying JSON in a namespace). Their default media
 //! receiver (`CC1AD845`) plays what this computer serves it on the network ([`Server`]): YouTube's servers only
 //! answer bounded ranges, which the device doesn't ask for, so the stream goes through the same reader as the
-//! local player. A live stream's HLS playlist is given to the device as it is.
+//! local player. With an audio effect, the sound is made here ([`Rendering`]). A live stream's HLS playlist is given to
+//! the device as it is.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -15,8 +16,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::effects::Preset;
 use crate::music::Stream;
 use crate::player::RangeReader;
+use crate::render::Rendering;
 
 /// A Cast device found on the network.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,10 +96,29 @@ impl Drop for Discovery {
 /// a song when the next one is already sent.
 struct Server {
     port: u16,
-    served: Arc<Mutex<Vec<(String, Stream)>>>,
+    served: Arc<Mutex<Vec<(String, Arc<Song>)>>>,
     closed: Arc<AtomicBool>,
     /// Connections the device made so far (none after a load: something stops it from reaching us).
     hits: Arc<AtomicUsize>,
+}
+
+/// What the device is given: the stream as it is, or with an effect.
+enum Song {
+    Plain(Stream),
+    Effect(Rendering),
+}
+
+impl Song {
+    fn new(stream: &Stream, preset: Preset) -> Song {
+        if preset == Preset::Normal { Song::Plain(stream.clone()) } else { Song::Effect(Rendering::new(stream.clone(), preset)) }
+    }
+
+    fn mime(&self) -> &'static str {
+        match self {
+            Song::Plain(stream) => mime_of(stream),
+            Song::Effect(_) => "audio/wav",
+        }
+    }
 }
 
 /// The port the device fetches the songs from, the one to open in a firewall (another one if it's taken).
@@ -109,7 +131,7 @@ impl Server {
     fn start() -> Option<Server> {
         let listener = TcpListener::bind(("0.0.0.0", PORT)).or_else(|_| TcpListener::bind("0.0.0.0:0")).ok()?;
         let port = listener.local_addr().ok()?.port();
-        let served: Arc<Mutex<Vec<(String, Stream)>>> = Arc::default();
+        let served: Arc<Mutex<Vec<(String, Arc<Song>)>>> = Arc::default();
         let closed: Arc<AtomicBool> = Arc::default();
         let hits: Arc<AtomicUsize> = Arc::default();
         let (shared, over, count) = (served.clone(), closed.clone(), hits.clone());
@@ -124,7 +146,7 @@ impl Server {
                 if logging() {
                     eprintln!("⇐ connection from {:?}", connection.peer_addr());
                 }
-                let served = shared.lock().unwrap().clone();
+                let served = shared.clone();
                 std::thread::spawn(move || {
                     let _ = serve(connection, &served);
                 });
@@ -133,13 +155,17 @@ impl Server {
         Some(Server { port, served, closed, hits })
     }
 
-    /// Serves `stream` and gives its address as the device sees it.
-    fn publish(&self, stream: &Stream, device: IpAddr) -> Option<String> {
+    /// Serves `song` and gives its address as the device sees it.
+    fn publish(&self, song: Song, device: IpAddr) -> Option<String> {
         let ip = local_address(device)?;
         let token = format!("{:016x}", rand_u64());
-        let extension = if mime_of(stream) == "audio/webm" { "webm" } else { "m4a" };
+        let extension = match song.mime() {
+            "audio/webm" => "webm",
+            "audio/wav" => "wav",
+            _ => "m4a",
+        };
         let mut served = self.served.lock().unwrap();
-        served.push((token.clone(), stream.clone()));
+        served.push((token.clone(), Arc::new(song)));
         let old = served.len().saturating_sub(4);
         served.drain(..old);
         let host = if ip.is_ipv6() { format!("[{ip}]") } else { ip.to_string() };
@@ -175,7 +201,7 @@ fn mime_of(stream: &Stream) -> &'static str {
 }
 
 /// One request: `GET`/`HEAD` of the published stream, a byte range or all of it.
-fn serve(mut connection: TcpStream, served: &[(String, Stream)]) -> std::io::Result<()> {
+fn serve(mut connection: TcpStream, served: &Mutex<Vec<(String, Arc<Song>)>>) -> std::io::Result<()> {
     connection.set_read_timeout(Some(Duration::from_secs(10)))?;
     let mut head = Vec::new();
     let mut byte = [0u8; 1];
@@ -198,12 +224,24 @@ fn serve(mut connection: TcpStream, served: &[(String, Stream)]) -> std::io::Res
         return connection.write_all(format!("HTTP/1.1 204 No Content\r\n{CORS}Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes());
     }
     let token = path.trim_start_matches('/').split('.').next().unwrap_or_default();
-    let Some((_, stream)) = served.iter().find(|(t, _)| t == token).cloned() else {
+    let song = served.lock().unwrap().iter().find(|(t, _)| t == token).map(|(_, song)| song.clone());
+    let Some(song) = song else {
         return connection.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
     };
-    let size = stream.size;
     // "bytes=a-b", "bytes=a-" (the end is then the file's)
     let range = headers.get("range").and_then(|r| r.strip_prefix("bytes=")).and_then(|r| r.split_once('-'));
+    let size = match &*song {
+        Song::Plain(stream) => stream.size,
+        Song::Effect(sound) => match sound.size(range.and_then(|(a, _)| a.parse().ok()).unwrap_or(0)) {
+            Ok(size) => size,
+            Err(e) => {
+                if logging() {
+                    eprintln!("⇐ no sound: {e}");
+                }
+                return connection.write_all(b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            }
+        },
+    };
     let (start, end, partial) = match range {
         Some((a, b)) if !a.is_empty() => {
             let a: u64 = a.parse().unwrap_or(0);
@@ -218,18 +256,29 @@ fn serve(mut connection: TcpStream, served: &[(String, Stream)]) -> std::io::Res
     let length = end - start + 1;
     let status = if partial { "206 Partial Content" } else { "200 OK" };
     let content_range = if partial { format!("Content-Range: bytes {start}-{end}/{size}\r\n") } else { String::new() };
-    let mime = mime_of(&stream);
+    let mime = song.mime();
     connection.write_all(format!("HTTP/1.1 {status}\r\n{CORS}Content-Type: {mime}\r\nAccept-Ranges: bytes\r\n{content_range}Content-Length: {length}\r\nConnection: close\r\n\r\n").as_bytes())?;
     if method == "HEAD" {
         return Ok(());
     }
-    let mut reader = RangeReader::new(stream);
-    reader.offset = start;
     let mut left = length;
-    while left > 0 {
-        let Ok(Some(bytes)) = reader.next(left.min(64 * 1024) as usize) else { break };
-        left -= bytes.len() as u64;
-        connection.write_all(&bytes)?;
+    match &*song {
+        Song::Plain(stream) => {
+            let mut reader = RangeReader::new(stream.clone());
+            reader.offset = start;
+            while left > 0 {
+                let Ok(Some(bytes)) = reader.next(left.min(64 * 1024) as usize) else { break };
+                left -= bytes.len() as u64;
+                connection.write_all(&bytes)?;
+            }
+        }
+        Song::Effect(sound) => {
+            while left > 0 {
+                let Ok(bytes) = sound.read(start + length - left, left.min(64 * 1024) as usize, size) else { break };
+                left -= bytes.len() as u64;
+                connection.write_all(&bytes)?;
+            }
+        }
     }
     Ok(())
 }
@@ -428,8 +477,19 @@ struct Status {
     duration: Option<f64>,
     ended: bool,
     error: Option<String>,
-    /// The device's own volume (0 to 1), as last told.
+    /// The device's own volume (0 to 1), as last told, or asked from here (and when).
     device_volume: Option<f64>,
+    volume_asked: Option<Instant>,
+    /// Its volume can't be changed (it's set on the TV or the amplifier): the song's own is, instead.
+    volume_fixed: bool,
+    /// The effect's speed: `position` and `duration` are the device's, in played time.
+    speed: f64,
+}
+
+impl Status {
+    fn new(phase: Phase) -> Status {
+        Status { phase, playing: false, position: 0.0, at: Instant::now(), duration: None, ended: false, error: None, device_volume: None, volume_asked: None, volume_fixed: false, speed: 1.0 }
+    }
 }
 
 enum Command {
@@ -450,7 +510,7 @@ pub struct Session {
 impl Session {
     pub fn start(device: CastDevice) -> Session {
         let (commands, receiver) = mpsc::channel();
-        let status = Arc::new(Mutex::new(Status { phase: Phase::Connecting, playing: false, position: 0.0, at: Instant::now(), duration: None, ended: false, error: None, device_volume: None }));
+        let status = Arc::new(Mutex::new(Status::new(Phase::Connecting)));
         let server = Server::start();
         let hits = server.as_ref().map(|s| s.hits.clone()).unwrap_or_default();
         let (target, shared) = (device.clone(), status.clone());
@@ -480,13 +540,16 @@ impl Session {
         drop(server);
     }
 
-    /// Plays `stream` on the device from `start` seconds.
-    pub fn load(&self, stream: &Stream, meta: &Meta, start: f64, autoplay: bool) {
-        let (url, mime, kind) = if stream.live {
-            (Some(stream.url.clone()), "application/x-mpegURL", "LIVE")
+    /// Plays `stream` on the device from `start` seconds, with the effect `preset` (not on a live stream).
+    pub fn load(&self, stream: &Stream, preset: Preset, meta: &Meta, start: f64, autoplay: bool) {
+        let (url, mime, kind, speed) = if stream.live {
+            (Some(stream.url.clone()), "application/x-mpegURL", "LIVE", 1.0)
         } else {
-            (self.server.as_ref().and_then(|s| s.publish(stream, self.device.host)), mime_of(stream), "BUFFERED")
+            let song = Song::new(stream, preset);
+            let mime = song.mime();
+            (self.server.as_ref().and_then(|s| s.publish(song, self.device.host)), mime, "BUFFERED", crate::render::speed(preset))
         };
+        let start = start / speed;
         let Some(url) = url else {
             self.status.lock().unwrap().error = Some("no local network address".into());
             return;
@@ -503,6 +566,7 @@ impl Session {
             status.playing = autoplay;
             status.duration = None;
             status.ended = false;
+            status.speed = speed;
         }
         let _ = self.commands.send(Command::Load { media, start, autoplay });
     }
@@ -526,30 +590,38 @@ impl Session {
     }
 
     pub fn seek(&self, seconds: f64) {
-        {
+        let seconds = {
             let mut status = self.status.lock().unwrap();
-            status.position = seconds;
+            status.position = seconds / status.speed;
             status.at = Instant::now();
-        }
+            status.position
+        };
         let _ = self.commands.send(Command::Seek(seconds));
     }
 
-    /// The device's own volume, from 0 to 1.
     /// The device's volume (0 to 1), once it has told it.
     pub fn device_volume(&self) -> Option<f64> {
         self.status.lock().unwrap().device_volume
     }
 
     pub fn set_volume(&self, level: f64) {
-        let _ = self.commands.send(Command::Volume(level.clamp(0.0, 1.0)));
+        let level = level.clamp(0.0, 1.0);
+        {
+            let mut status = self.status.lock().unwrap();
+            status.device_volume = Some(level);
+            status.volume_asked = Some(Instant::now());
+        }
+        let _ = self.commands.send(Command::Volume(level));
     }
 
     pub fn position(&self) -> f64 {
-        position(&self.status.lock().unwrap())
+        let status = self.status.lock().unwrap();
+        position(&status) * status.speed
     }
 
     pub fn duration(&self) -> Option<f64> {
-        self.status.lock().unwrap().duration
+        let status = self.status.lock().unwrap();
+        status.duration.map(|d| d * status.speed)
     }
 
     /// The song played to its end (once).
@@ -567,6 +639,27 @@ fn position(status: &Status) -> f64 {
     let elapsed = if status.playing && status.phase == Phase::Connected { status.at.elapsed().as_secs_f64() } else { 0.0 };
     let at = status.position + elapsed;
     status.duration.map_or(at, |d| at.min(d))
+}
+
+/// What the device tells of its volume (not while it's being set here: its answers come late, and the slider would
+/// jump back).
+fn hear_volume(payload: &Value, status: &mut Status) {
+    let volume = &payload["status"]["volume"];
+    if let Some(kind) = volume["controlType"].as_str() {
+        status.volume_fixed = kind == "fixed";
+    }
+    if status.volume_fixed || status.volume_asked.is_some_and(|at| at.elapsed() < Duration::from_secs(1)) {
+        return;
+    }
+    if let Some(level) = volume["level"].as_f64() {
+        status.device_volume = Some(level.clamp(0.0, 1.0));
+    }
+}
+
+/// Whether the status of the device says our player was closed. Some answers (to a change of volume) don't list the
+/// apps: they say nothing about it.
+fn closed(payload: &Value, session: Option<&str>) -> bool {
+    payload["status"]["applications"].as_array().is_some_and(|apps| !apps.iter().any(|a| a["appId"] == DEFAULT_RECEIVER && session.is_none_or(|s| a["sessionId"] == s)))
 }
 
 /// What the device tells of a song. `session`: the song playing there (0: none yet); `floor`: the ones below are over;
@@ -630,6 +723,9 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
     let mut song = String::new();
     let mut wanted: Option<bool> = None;
     let mut pending: Vec<Command> = Vec::new();
+    // The volume to set, and when the last one was sent (a slider gives one per pixel)
+    let mut volume: Option<f64> = None;
+    let mut volume_sent: Option<Instant> = None;
     let mut beat = Instant::now();
     // A song sent from here: when, and the device's connections then (it should come for the song soon after)
     let mut fetch: Option<(Instant, usize)> = None;
@@ -662,9 +758,7 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
             match (message.namespace.as_str(), kind) {
                 (NS_HEARTBEAT, "PING") => send(&mut link, &message.source, NS_HEARTBEAT, &json!({ "type": "PONG" })).map_err(io)?,
                 (NS_RECEIVER, "RECEIVER_STATUS") => {
-                    if let Some(level) = payload["status"]["volume"]["level"].as_f64() {
-                        status.lock().unwrap().device_volume = Some(level);
-                    }
+                    hear_volume(&payload, &mut status.lock().unwrap());
                     let apps = payload["status"]["applications"].as_array().cloned().unwrap_or_default();
                     let ours = apps.iter().find(|a| a["appId"] == DEFAULT_RECEIVER && app_session.as_ref().is_none_or(|s| a["sessionId"] == s.as_str()));
                     match (ours, &transport) {
@@ -676,7 +770,7 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
                             status.lock().unwrap().phase = Phase::Connected;
                         }
                         // Another app took the device (or it was stopped from elsewhere)
-                        (None, Some(_)) => {
+                        (None, Some(_)) if closed(&payload, app_session.as_deref()) => {
                             status.lock().unwrap().phase = Phase::Closed;
                             return Ok(());
                         }
@@ -722,6 +816,7 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
         // What the app asks (kept until the receiver is up)
         loop {
             match commands.try_recv() {
+                Ok(Command::Volume(level)) => volume = Some(level),
                 Ok(command) => pending.push(command),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
@@ -761,10 +856,24 @@ fn run(device: &CastDevice, commands: &Receiver<Command>, status: &Mutex<Status>
                     Command::Seek(at) => {
                         send(&mut link, &to, NS_MEDIA, &json!({ "type": "SEEK", "mediaSessionId": media_session, "currentTime": at, "requestId": id() })).map_err(io)?;
                     }
-                    Command::Volume(level) => {
-                        send(&mut link, RECEIVER, NS_RECEIVER, &json!({ "type": "SET_VOLUME", "volume": { "level": level }, "requestId": id() })).map_err(io)?;
-                    }
+                    Command::Volume(level) => volume = Some(level),
                 }
+            }
+        }
+
+        if let (Some(level), Some(to)) = (volume, &transport)
+            && volume_sent.is_none_or(|at| at.elapsed() >= Duration::from_millis(150))
+        {
+            let fixed = status.lock().unwrap().volume_fixed;
+            if !fixed {
+                send(&mut link, RECEIVER, NS_RECEIVER, &json!({ "type": "SET_VOLUME", "volume": { "level": level }, "requestId": next_id })).map_err(io)?;
+            } else if media_session != 0 {
+                send(&mut link, to, NS_MEDIA, &json!({ "type": "SET_VOLUME", "mediaSessionId": media_session, "volume": { "level": level }, "requestId": next_id })).map_err(io)?;
+            }
+            if !fixed || media_session != 0 {
+                next_id += 1;
+                volume = None;
+                volume_sent = Some(Instant::now());
             }
         }
 
@@ -800,7 +909,7 @@ mod following {
     use super::*;
 
     fn after(messages: &[Value]) -> (u64, Status) {
-        let mut status = Status { phase: Phase::Connected, playing: true, position: 0.0, at: Instant::now(), duration: None, ended: false, error: None, device_volume: None };
+        let mut status = Status { playing: true, ..Status::new(Phase::Connected) };
         let (mut session, mut floor) = (0, 1);
         messages.iter().for_each(|m| follow(m, "a", &mut session, &mut floor, &mut status));
         (session, status)
@@ -817,6 +926,26 @@ mod following {
         assert_eq!((session, status.playing, status.position, status.duration), (1, true, 127.8, Some(152.7)));
         let (session, status) = after(&[playing, json!({ "mediaSessionId": 1, "playerState": "PAUSED", "currentTime": 130 })]);
         assert_eq!((session, status.playing, status.position), (1, false, 130.0));
+    }
+
+    /// Changing the volume ended the session: the answer of some devices doesn't list their apps.
+    #[test]
+    fn an_answer_about_the_volume_closes_nothing() {
+        assert!(!closed(&json!({ "status": { "volume": { "level": 0.4 } } }), Some("s")));
+        assert!(!closed(&json!({ "status": { "applications": [{ "appId": DEFAULT_RECEIVER, "sessionId": "s" }] } }), Some("s")));
+        assert!(closed(&json!({ "status": { "applications": [{ "appId": "other", "sessionId": "t" }] } }), Some("s")));
+    }
+
+    #[test]
+    fn the_volume_is_the_device_s() {
+        let told = |level: f64| json!({ "status": { "volume": { "level": level, "controlType": "attenuation" } } });
+        let mut status = Status::new(Phase::Connected);
+        hear_volume(&told(0.3), &mut status);
+        assert_eq!(status.device_volume, Some(0.3));
+        // Being set from here: a late answer doesn't move it back
+        (status.device_volume, status.volume_asked) = (Some(0.6), Some(Instant::now()));
+        hear_volume(&told(0.3), &mut status);
+        assert_eq!(status.device_volume, Some(0.6));
     }
 
     #[test]
@@ -851,7 +980,7 @@ mod serving {
     async fn serves_ranges() {
         let stream = crate::Music::new().unwrap().stream("lTRiuFIWV54").await.unwrap();
         let server = Server::start().unwrap();
-        let url = server.publish(&stream, "127.0.0.1".parse().unwrap()).unwrap();
+        let url = server.publish(Song::new(&stream, Preset::Normal), "127.0.0.1".parse().unwrap()).unwrap();
         eprintln!("size {}", stream.size);
         for range in ["bytes=0-", "bytes=524288-", "bytes=524288-", "bytes=2000000-"] {
             let url = url.clone();
