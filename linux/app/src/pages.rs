@@ -52,11 +52,12 @@ impl App {
         }
         let list = scrollable(items).style(style::scrollbar).height(Length::Fill);
 
-        container(column![header, tabs, divider, playlists, list])
+        let tint = iced::Color::from_rgba8(0x10, 0x0D, 0x0B, 0.4);
+        let content = container(column![header, tabs, divider, playlists, list]).width(Length::Fill).height(Length::Fill).padding([14, 10]);
+        container(crate::liquid::glass(content, 30.0, tint))
             .width(SIDEBAR_WIDTH)
             .height(Length::Fill)
-            .padding([14, 10])
-            .style(style::tinted(30.0, iced::Color::from_rgba8(0x10, 0x0D, 0x0B, 0.4)))
+            .style(style::tinted(30.0, tint))
             .into()
     }
 
@@ -107,11 +108,11 @@ impl App {
             .size(16)
             .padding(4)
             .style(style::search);
-        container(row![icon(icons::search(), 21.0, GRIS), field].spacing(12).align_y(Alignment::Center))
+        let content = container(row![icon(icons::search(), 21.0, GRIS), field].spacing(12).align_y(Alignment::Center)).padding([0, 18]).center_y(Length::Fill).width(Length::Fill);
+        // (on the Home it lies on the page's panel: glass on glass, a little lighter)
+        container(crate::liquid::glass(content, 24.0, style::white(0.09)))
             .height(48)
             .width(Length::Fill)
-            .padding([0, 18])
-            .align_y(Alignment::Center)
             .style(style::glass(24.0))
             .into()
     }
@@ -172,7 +173,7 @@ impl App {
             let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(track, playing_id == Some(track.id.as_str()), Message::Play(List::Results, i), Some(Message::TrackMenu(List::Results, i))));
             scrollable(column(rows).spacing(2).padding([10, 14])).style(style::scrollbar).height(Length::Fill).into()
         };
-        container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(24.0)).style(style::glass(24.0)).into()
+        crate::liquid::panel(inner)
     }
 
     /// A song in a list: cover, title, artist · album, duration.

@@ -14,3 +14,7 @@ mpris-server = { version = "0.11", features = ["tokio"] }
 tokio = { version = "1", features = ["rt", "sync"] }
 libc = "0.2"
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+
+[dev-dependencies]
+# The screens drawn to pictures, without a window (src/shots.rs)
+iced_runtime = "0.14"

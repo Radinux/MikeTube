@@ -2399,3 +2399,26 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   `ERROR` close a `mediaSessionId` for good. A status whose `contentId` isn't the song asked last is ignored.
 - The server keeps the last 4 songs published: the device may ask for one when the next is already sent.
 - Test `casts_and_obeys` (ignored): needs a simulated CASTV2 device on `CAST_PORT`.
+
+## MikeTune for Linux: the visual effects (`app/src/liquid.wgsl`, `liquid.rs`, `core/src/spectrum.rs`)
+
+- One shader for four shapes: the pages' backdrop, a pane of glass on it, the open player's backdrop (cover color, light, wave),
+  a pane of glass on that one. iced gives a shader no access to what's drawn under it: the glass computes the backdrop again
+  where its edge sends the light. So only the backdrop is refracted, never the content: no glass on sheets and menus.
+- A pane is the first child of a `stack!` in a container that keeps its plain style (`liquid::glass`): with the software renderer,
+  which ignores shaders, or with the effects off, that style shows.
+- The cover's light: the cover in 8 x 8 colors joined by a cubic B-spline in the shader, no blurred texture.
+- `SCENE` (static) carries the backdrop's and the cover's places and the sound's levels from the widgets to the shader.
+- The sound: the probe of `audio_filter` notes the last 2.7 s after the effects, dated with the segment's running time (already the
+  time heard: the segment's rate is the effect's speed, applied after the probe), and the bass hits before them. The screen reads the moment `current_running_time` gives. Only
+  while the open player shows a song playing on the computer: nothing while casting, the wave then lies flat.
+- 60 redraws a second only then (`request_redraw_at`); they don't rebuild the view.
+- `app/src/shots.rs` (ignored test) draws the screens to PNG files without a window. It needs `XDG_DATA_HOME` on an empty folder, and
+  writes an empty `favoris.json` there first: `Library::open` otherwise copies the former app's library from the home folder.
+
+## MikeTune for Linux: the session and the queue (`core/src/session.rs`, `core/src/queue.rs`, `app/src/queue.rs`)
+
+- `session.json` (volume, shuffle, repeat, window, song, place) and `queue.json` (500 songs at most) in the data folder; the song
+  comes back paused.
+- `Order` is the shuffle: what was heard and what comes, so a song returns only when all have played and *previous* goes back in it.
+  *Play next* goes before the shuffled order.

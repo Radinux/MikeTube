@@ -12,6 +12,7 @@ use gstreamer_app as gst_app;
 use crate::cast::{self, CastDevice, Meta, Phase};
 use crate::effects::{Preset, Processor, Shared};
 use crate::music::Stream;
+use crate::spectrum::Tap;
 
 /// What happened since the last [`Player::poll`].
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +44,8 @@ pub struct Player {
     starting: bool,
     /// The stream the next `appsrc` will read (set before each load).
     source: Arc<Mutex<Option<Stream>>>,
+    /// The sound going by, for the lights of the open player.
+    tap: Arc<Tap>,
     /// The audio effects' preset, read by the audio thread.
     effects: Arc<Shared>,
     /// The preset's speed (and pitch), wanted and applied: GStreamer's `pitch` (SoundTouch) takes the rate of a
@@ -68,7 +71,7 @@ pub struct Player {
 
 /// The audio filter: stereo float frames through the effects ([`Processor`]), then the speed (`pitch`), then the
 /// volume.
-fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::Element, Option<gst::Element>, gst::Element), String> {
+fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>, tap: Arc<Tap>) -> Result<(gst::Element, Option<gst::Element>, gst::Element), String> {
     let make = |name: &str| gst::ElementFactory::make(name).build().map_err(|e| e.to_string());
     let bin = gst::Bin::new();
     let convert = make("audioconvert")?;
@@ -92,8 +95,9 @@ fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::
         processor: Processor,
         rate: u32,
         samples: Vec<f32>,
+        segment: gst::FormattedSegment<gst::ClockTime>,
     }
-    let state = Mutex::new(State { processor: Processor::default(), rate: 48_000, samples: Vec::new() });
+    let state = Mutex::new(State { processor: Processor::default(), rate: 48_000, samples: Vec::new(), segment: gst::FormattedSegment::new() });
     let pad = filter.static_pad("src").ok_or("no src pad")?;
     pad.add_probe(gst::PadProbeType::BUFFER | gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::EVENT_FLUSH, move |_, info| {
         let mut state = state.lock().unwrap();
@@ -101,17 +105,33 @@ fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::
             Some(gst::PadProbeData::Buffer(buffer)) => {
                 let preset = effects.get();
                 let state = &mut *state;
+                let seen = tap.listening();
+                let time = seen.then(|| state.segment.to_running_time(buffer.pts()?)).flatten().map(|t| t.nseconds() as f64 / 1e9);
+                let read = |bytes: &[u8], samples: &mut Vec<f32>| {
+                    samples.clear();
+                    samples.extend(bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)));
+                };
                 // "Normal" with nothing fading out: the sound as it is
                 if preset == Preset::Normal && state.processor.idle() {
                     state.processor.process(preset, state.rate, &mut []);
+                    if seen && let Ok(map) = buffer.map_readable() {
+                        read(map.as_slice(), &mut state.samples);
+                        tap.before(&state.samples);
+                        tap.after(&state.samples, time, state.segment.rate());
+                    }
                     return gst::PadProbeReturn::Ok;
                 }
                 let buffer = buffer.make_mut();
                 let Ok(mut map) = buffer.map_writable() else { return gst::PadProbeReturn::Ok };
                 let bytes = map.as_mut_slice();
-                state.samples.clear();
-                state.samples.extend(bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)));
+                read(bytes, &mut state.samples);
+                if seen {
+                    tap.before(&state.samples);
+                }
                 state.processor.process(preset, state.rate, &mut state.samples);
+                if seen {
+                    tap.after(&state.samples, time, state.segment.rate());
+                }
                 for (b, x) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(&state.samples) {
                     b.copy_from_slice(&x.to_le_bytes());
                 }
@@ -120,11 +140,25 @@ fn audio_filter(effects: Arc<Shared>, gliding: Arc<AtomicBool>) -> Result<(gst::
                 gst::EventView::Caps(caps) => {
                     if let Some(rate) = caps.caps().structure(0).and_then(|s| s.get::<i32>("rate").ok()) {
                         state.rate = rate.max(1) as u32;
+                        tap.set_rate(state.rate);
                     }
                 }
                 // Another song: nothing of the last one's tails in it
-                gst::EventView::StreamStart(_) => state.processor.flush(),
-                gst::EventView::FlushStop(_) if !gliding.swap(false, Ordering::Relaxed) => state.processor.flush(),
+                gst::EventView::StreamStart(_) => {
+                    state.processor.flush();
+                    tap.flush();
+                }
+                gst::EventView::FlushStop(_) => {
+                    tap.flush();
+                    if !gliding.swap(false, Ordering::Relaxed) {
+                        state.processor.flush();
+                    }
+                }
+                gst::EventView::Segment(event) => {
+                    if let Some(segment) = event.segment().downcast_ref::<gst::ClockTime>() {
+                        state.segment = segment.clone();
+                    }
+                }
                 _ => {}
             },
             _ => {}
@@ -143,7 +177,9 @@ impl Player {
         playbin.set_property("video-sink", &fakesink);
         let effects = Arc::new(Shared::default());
         let gliding = Arc::new(AtomicBool::new(false));
-        let (filter, pitch, volume) = audio_filter(effects.clone(), gliding.clone())?;
+        let tap = Arc::new(Tap::new());
+        tap.attach(&playbin);
+        let (filter, pitch, volume) = audio_filter(effects.clone(), gliding.clone(), tap.clone())?;
         playbin.set_property("audio-filter", &filter);
         let source: Arc<Mutex<Option<Stream>>> = Arc::new(Mutex::new(None));
         let pending = source.clone();
@@ -162,7 +198,11 @@ impl Player {
             sink.set_property("volume", 1.0f64);
             playbin.set_property("audio-sink", sink);
         }
-        Ok(Player { playbin, playing: false, loaded: false, starting: false, source, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding, sink, volume, stream: None, meta: Meta::default(), cast: None, resume_at: None })
+        Ok(Player { playbin, playing: false, loaded: false, starting: false, source, tap, effects, pitch, speed: 1.0, applied: 1.0, live: false, gliding, sink, volume, stream: None, meta: Meta::default(), cast: None, resume_at: None })
+    }
+
+    pub fn spectrum(&self) -> Arc<Tap> {
+        self.tap.clone()
     }
 
     /// What the Cast device shows of the next song (title, artist, cover).
@@ -809,5 +849,85 @@ mod back_from_cast {
             wait(&mut player, 4, "output picked");
         }
         player.stop(true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spectrum::BANDS;
+    use std::time::{Duration, Instant};
+
+    /// A 60 Hz kick every half second, as a WAV file.
+    fn kicks(file: &std::path::Path) {
+        let rate = 44_100u32;
+        let data: Vec<u8> = (0..rate * 6)
+            .flat_map(|i| {
+                let since = (i % (rate / 2)) as f32 / rate as f32;
+                let x = 0.8 * (-since * 18.0).exp() * (std::f32::consts::TAU * 60.0 * since).sin();
+                ((x * 32767.0) as i16).to_le_bytes()
+            })
+            .collect();
+        let mut wav = Vec::new();
+        wav.extend(b"RIFF");
+        wav.extend((36 + data.len() as u32).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        wav.extend([1, 0, 1, 0]);
+        wav.extend(rate.to_le_bytes());
+        wav.extend((rate * 2).to_le_bytes());
+        wav.extend([2, 0, 16, 0]);
+        wav.extend(b"data");
+        wav.extend((data.len() as u32).to_le_bytes());
+        wav.extend(data);
+        std::fs::write(file, wav).unwrap();
+    }
+
+    /// The lights see the kicks when they're heard, after a jump in the song and at another speed too (no sound out).
+    #[test]
+    fn the_lights_follow_the_song() {
+        let file = std::env::temp_dir().join(format!("miketune-kicks-{}.wav", std::process::id()));
+        kicks(&file);
+        let player = Player::new().unwrap();
+        let sink = gst::ElementFactory::make("fakesink").property("sync", true).build().unwrap();
+        player.playbin.set_property("audio-sink", &sink);
+        player.playbin.set_property("uri", format!("file://{}", file.display()));
+        let tap = player.spectrum();
+        tap.listen(true);
+        let play = |from: f64, speed: f64| {
+            player.playbin.set_state(gst::State::Paused).unwrap();
+            let _ = player.playbin.state(gst::ClockTime::from_seconds(5));
+            if let Some(pitch) = player.pitch.as_ref().filter(|_| speed != 1.0) {
+                pitch.set_property("pitch", speed as f32);
+            }
+            if from > 0.0 || speed != 1.0 {
+                let at = gst::ClockTime::from_mseconds((from * 1000.0) as u64);
+                player.playbin.seek(speed, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, at, gst::SeekType::None, gst::ClockTime::NONE).unwrap();
+                let _ = player.playbin.state(gst::ClockTime::from_seconds(5));
+            }
+            player.playbin.set_state(gst::State::Playing).unwrap();
+            // Where in the half second each hit is seen, by the song's own position
+            let (start, mut bands, mut hits, mut loudest) = (Instant::now(), [0.0; BANDS], Vec::new(), 0f32);
+            while start.elapsed() < Duration::from_millis(2200) {
+                if let Some(hit) = tap.heard(&mut bands) {
+                    loudest = loudest.max(bands[2]);
+                    if hit > 0.0 {
+                        let at = player.playbin.query_position::<gst::ClockTime>().unwrap().mseconds() as f64 / 1000.0;
+                        hits.push((at + 0.25) % 0.5 - 0.25);
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(8));
+            }
+            (hits, loudest)
+        };
+        let runs = [play(0.0, 1.0), play(1.3, 1.0), play(0.0, 0.8)];
+        player.playbin.set_state(gst::State::Null).unwrap();
+        let _ = std::fs::remove_file(&file);
+        println!("{runs:?}");
+        for (hits, loudest) in runs {
+            assert!((3..=5).contains(&hits.len()), "{hits:?}");
+            assert!(hits.iter().all(|off| (-0.03..0.09).contains(off)), "{hits:?}");
+            assert!(loudest > 0.6);
+        }
     }
 }

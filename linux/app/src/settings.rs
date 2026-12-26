@@ -29,6 +29,7 @@ pub enum Change {
     Region(Option<String>),
     Quality(Quality),
     DownloadQuality(Quality),
+    Effects(bool),
     /// Deletes every downloaded song: on the second click.
     ClearDownloads,
     Open(&'static str),
@@ -72,6 +73,10 @@ impl App {
             }
             Change::Quality(quality) => self.settings.quality = quality,
             Change::DownloadQuality(quality) => self.settings.download_quality = quality,
+            Change::Effects(on) => {
+                self.settings.effects = on;
+                crate::liquid::set_on(on);
+            }
             Change::ClearDownloads => {
                 if self.downloads_confirm {
                     self.offline.clear();
@@ -100,7 +105,7 @@ impl App {
         };
         let tabs = row![chip(Tab::General, t.settings_general), chip(Tab::Music, t.settings_music), chip(Tab::Stats, t.settings_stats), chip(Tab::About, t.settings_about)].spacing(8);
         let sections: Vec<Element<'_, Message>> = match self.settings_tab {
-            Tab::General => vec![self.language_section(), self.lyrics_section(), shortcuts_section()],
+            Tab::General => vec![self.language_section(), self.effects_section(), self.lyrics_section(), shortcuts_section()],
             Tab::Music => vec![self.quality_section(), self.downloads_section()],
             Tab::Stats => self.stats_sections(),
             Tab::About => vec![self.about_section()],
@@ -109,12 +114,7 @@ impl App {
         for section in sections {
             content = content.push(section);
         }
-        container(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .padding(style::inset(24.0))
-            .style(style::glass(24.0))
-            .into()
+        crate::liquid::panel(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
     }
 
     fn language_section(&self) -> Element<'_, Message> {
@@ -138,6 +138,12 @@ impl App {
     fn lyrics_section(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         card(t.settings_lyrics_section, vec![line(t.translate, Some(t.settings_translate_text), switch(self.translate_on, Message::Translate))])
+    }
+
+    fn effects_section(&self) -> Element<'_, Message> {
+        let t = i18n::texts();
+        let on = self.settings.effects;
+        card(t.visual_effects, vec![line(t.liquid_glass, Some(t.liquid_glass_text), switch(on, Message::Setting(Change::Effects(!on))))])
     }
 
     fn quality_section(&self) -> Element<'_, Message> {

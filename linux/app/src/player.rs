@@ -36,7 +36,14 @@ impl App {
         ]
         .spacing(36)
         .padding(Padding { top: 38.0, right: 28.0, bottom: 18.0, left: 28.0 });
-        stack![background, content, container(self.notch(color)).center_x(Length::Fill)].into()
+        let mut layers = stack![background];
+        if crate::liquid::on() {
+            let live = self.current().is_some_and(|t| t.live);
+            let here = self.player.as_ref().filter(|p| p.casting().is_none() && !live);
+            let grid = self.art.as_ref().filter(|_| !live).map(|a| a.grid.clone());
+            layers = layers.push(crate::liquid::player(rounded.radius.bottom_left, color, grid, here.map(|p| p.spectrum()), here.is_some() && self.playing()));
+        }
+        layers.push(content).push(container(self.notch(color)).center_x(Length::Fill)).into()
     }
 
     /// The arrow that lowers the player (Android's notch): long and flat, in a dark notch of the cover's color that
@@ -75,7 +82,7 @@ impl App {
                 shadow: Shadow { color: style::alpha(Color::BLACK, 0.45), offset: Vector::new(0.0, 12.0), blur_radius: 30.0 },
                 ..container::Style::default()
             });
-            container(framed).center(Length::Fill).into()
+            container(crate::liquid::pulse(framed)).center(Length::Fill).into()
         });
 
         let title = column![
@@ -315,8 +322,11 @@ impl App {
         };
         // A new panel rises into place
         let inner = crate::motion::rise(inner, crate::motion::at(&self.motion.panel, self.motion.now), 14.0);
-        let panel = container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(28.0)).style(|_| container::Style {
-            background: Some(Background::Color(style::alpha(Color::BLACK, 0.24))),
+        let shade = style::alpha(Color::BLACK, 0.24);
+        let grid = self.art.as_ref().filter(|_| !self.current().is_some_and(|t| t.live)).map(|a| a.grid.clone());
+        let inner = container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(28.0));
+        let panel = container(crate::liquid::glass_on_player(inner, 28.0, shade, self.cover_color(), grid)).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
+            background: Some(Background::Color(shade)),
             border: Border { color: style::white(0.08), width: 1.0, radius: 28.0.into() },
             ..container::Style::default()
         });

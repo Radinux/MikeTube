@@ -13,12 +13,15 @@ mod frame;
 mod home;
 mod i18n;
 mod icons;
+mod liquid;
 mod mpris;
 mod pages;
 mod player;
 mod queue;
 mod settings;
 mod sheet;
+#[cfg(test)]
+mod shots;
 mod shortcuts;
 mod style;
 mod widgets;
@@ -552,6 +555,7 @@ impl App {
             effect_for: None,
             sound: None,
         };
+        liquid::set_on(app.settings.effects);
         app.mood = app.library.mood();
         if !miketune_core::music::MOODS.iter().any(|(id, _)| *id == app.mood) {
             app.mood = miketune_core::music::MOODS[0].0.to_string();
@@ -606,6 +610,10 @@ impl App {
             }
         }
         self.start_motions(open, place, panel, sheet);
+        // The sound is only looked at while its wave shows
+        if let Some(player) = &self.player {
+            player.spectrum().listen(liquid::on() && self.player_open && player.is_playing() && player.casting().is_none());
+        }
         Task::batch([task, follow])
     }
 
@@ -1905,7 +1913,11 @@ impl App {
             let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style { border: rounded, ..style::veil(theme) });
             let page = motion::rise(self.page(), motion::at(&self.motion.page, self.motion.now), 18.0);
             let layout = column![row![self.sidebar(), page].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
-            let main = stack![backdrop, veil, layout];
+            let mut main = stack![backdrop, veil];
+            if liquid::on() {
+                main = main.push(liquid::backdrop(radius));
+            }
+            let main = main.push(layout);
             if up > 0.0 { main.push(motion::slide_up(self.full_player(rounded), up)).into() } else { main.into() }
         };
         let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];

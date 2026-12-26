@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: **the phone's visual effects**. Panels in liquid glass (bent edges, light on the rim, a glow under the
+  pointer); in the open player, the sound's wave, the cover's light behind it, and a cover that beats with the bass. Drawn by
+  the graphics card, still when nothing plays; a switch in Settings › General. To check on screen: smoothness and sync.
 - [x] MikeTune for Linux: the queue, the volume, shuffle, repeat, the window's size and the place in the song are found again at the
   next launch, paused, ready to go on.
 - [x] MikeTune for Linux: shuffle plays every song once before any comes back, and *previous* returns to the song really heard before.

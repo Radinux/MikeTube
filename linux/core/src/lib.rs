@@ -19,6 +19,7 @@ pub mod offline;
 pub mod player;
 pub mod queue;
 pub mod session;
+pub mod spectrum;
 pub mod recognize;
 pub mod sync;
 

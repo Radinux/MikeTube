@@ -79,6 +79,8 @@ pub struct Settings {
     pub region: Option<String>,
     pub quality: Quality,
     pub download_quality: Quality,
+    /// The liquid glass, the wave and the lights of the open player.
+    pub effects: bool,
 }
 
 static LANGUAGE: RwLock<Option<String>> = RwLock::new(None);
@@ -95,6 +97,7 @@ impl Settings {
             region: saved["region"].as_str().map(str::to_string),
             quality: Quality::from_key(saved["qualite"].as_str()),
             download_quality: Quality::from_key(saved["qualite_telechargements"].as_str()),
+            effects: saved["effets"].as_bool().unwrap_or(true),
         };
         settings.apply();
         settings
@@ -108,6 +111,7 @@ impl Settings {
             "region": self.region,
             "qualite": self.quality.key(),
             "qualite_telechargements": self.download_quality.key(),
+            "effets": self.effects,
         });
         let _ = std::fs::create_dir_all(crate::data_dir());
         let _ = std::fs::write(crate::data_dir().join("reglages.json"), text.to_string());

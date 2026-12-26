@@ -84,10 +84,10 @@ impl App {
         ]
         .align_y(Alignment::Center);
 
-        container(row![song, middle, container(right).align_right(Length::FillPortion(4))].align_y(Alignment::Center).padding([0, 10]))
+        let content = container(row![song, middle, container(right).align_right(Length::FillPortion(4))].align_y(Alignment::Center).padding([0, 10])).width(Length::Fill).center_y(Length::Fill);
+        container(crate::liquid::glass(content, 28.0, style::alpha(self.cover_color(), 0.5)))
             .height(HEIGHT)
             .width(Length::Fill)
-            .center_y(HEIGHT)
             .style(style::tinted(28.0, style::alpha(self.cover_color(), 0.6)))
             .into()
     }

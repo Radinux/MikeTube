@@ -664,12 +664,7 @@ impl App {
         };
         // The title on the left, as on the other pages; the rest in the middle of the panel
         let content = column![title, body, self.data_section()].spacing(24).padding([28, 34]).width(Length::Fill);
-        container(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .padding(style::inset(24.0))
-            .style(style::glass(24.0))
-            .into()
+        crate::liquid::panel(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
     }
 }
 

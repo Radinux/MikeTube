@@ -70,10 +70,10 @@ MikeTune for Linux is being rewritten in Rust in `linux/`: an [iced](https://ice
 window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`): YouTube Music search through
 [rustypipe](https://codeberg.org/ThetaDev/rustypipe), playback through GStreamer. Stream addresses come from
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) (with Node.js), which keeps up with YouTube's player changes. First
-So far: the Android app's wide layout (sidebar, player bar, open player) in frosted glass (the player bar tinted by the cover),
-search with suggestions, Home (For you, your mixes, recently played, your library), favorites and playlists (same
+So far: the Android app's wide layout (sidebar, player bar, open player) in liquid glass (the player bar tinted by the cover), with the sound's wave and the cover's light in the
+open player (Settings › General turns the effects off), search with suggestions, songs, albums and artists, Home (For you, your mixes, recently played, your library), favorites and playlists (same
 file format as the Android app; add songs from suggestions, edit, sort), album and artist pages, synced lyrics (YouTube Music, LRCLIB), song recognition from the microphone (into "Found
-songs"), moods with live radios, lyrics translation, sound outputs (Bluetooth included) and Cast, downloads (playlists, favorites, albums), the phone's 17 audio effects (Slowed + Reverb, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), and an optional YouTube account (the one of your web browser) synced
+songs"), moods with live radios, lyrics translation, sound outputs (Bluetooth included) and Cast, downloads (playlists, favorites, albums), the phone's 17 audio effects (Slowed + Reverb, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), keyboard shortcuts, a sleep timer, the queue found again at the next launch, and an optional YouTube account (the one of your web browser) synced
 both ways with your favorites, playlists and albums.
 
 Cast: the device fetches the song from the computer on TCP port 47100. If a firewall is on, open that port (with
