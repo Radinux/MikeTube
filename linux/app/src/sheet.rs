@@ -334,7 +334,7 @@ impl App {
         .spacing(14);
         if casting.is_some() {
             let stop = button(text(t.cast_stop).size(14).font(style::EXTRABOLD)).on_press(Message::StopCast).padding([10, 22]).style(style::pill);
-            page = page.push(row![space::horizontal(), stop]);
+            page = page.push(row![self.volume_bar(Length::Fill), stop].spacing(16).align_y(Alignment::Center));
         }
         page.into()
     }

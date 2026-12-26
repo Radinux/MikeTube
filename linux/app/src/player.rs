@@ -160,7 +160,9 @@ impl App {
             .on_press(Message::SleepMenu)
             .padding([6, 12])
             .style(style::capsule(false));
-        left = left.push(row![text(sound).size(12).font(style::BOLD).color(BRUME), space::horizontal(), sleep, devices].spacing(6).align_y(Alignment::Center).padding(Padding { top: 6.0, ..Padding::ZERO }));
+        // The player bar is hidden under this page: its volume is here too (it gives way to the rest in a narrow window)
+        let volume = container(container(self.volume_bar(Length::Fill)).max_width(200)).align_right(Length::Fill);
+        left = left.push(row![text(sound).size(12).font(style::BOLD).color(BRUME), volume, sleep, devices].spacing(6).align_y(Alignment::Center).padding(Padding { top: 6.0, ..Padding::ZERO }));
         left.height(Length::Fill).align_x(Alignment::Center)
     }
 

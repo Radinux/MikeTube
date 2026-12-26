@@ -131,6 +131,8 @@ fn shots() {
     shot(&app, &mut renderer, "sleep", away);
     app.sheet = Some(Sheet::Track { track: songs[5].clone(), list: List::Queue });
     shot(&app, &mut renderer, "menu", away);
+    app.sheet = Some(Sheet::Devices);
+    shot(&app, &mut renderer, "devices", away);
     app.sheet = None;
 
     crate::liquid::pretend();

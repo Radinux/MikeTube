@@ -12,6 +12,23 @@ use crate::{App, Message, Panel, Repeat, clock, i18n, icons};
 const HEIGHT: f32 = 80.0;
 
 impl App {
+    /// The volume (the Cast device's own when casting): the speaker mutes, the wheel over it goes louder or lower.
+    pub fn volume_bar(&self, width: Length) -> Element<'_, Message> {
+        let line = row![
+            symbol(icons::speaker(), 40.0, 20.0, style::white(0.9), Some(Message::Mute)),
+            container(slider(0.0..=1.0, self.level(), Message::Volume).step(0.01_f32).style(style::bar(style::ROUX_CLAIR))).width(width).padding([0, 6]),
+        ];
+        iced::widget::mouse_area(line.align_y(Alignment::Center))
+            .on_scroll(|delta| {
+                let y = match delta {
+                    iced::mouse::ScrollDelta::Lines { y, .. } => y * 0.05,
+                    iced::mouse::ScrollDelta::Pixels { y, .. } => y / 600.0,
+                };
+                Message::VolumeBy(y)
+            })
+            .into()
+    }
+
     pub fn player_bar(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let now = self.current();
@@ -58,21 +75,9 @@ impl App {
         let middle = column![controls, self.progress_line()].align_x(Alignment::Center).padding([0, 12]).width(Length::FillPortion(5));
 
         let away = self.player.as_ref().is_some_and(|p| p.casting().is_some());
-        let level = iced::widget::mouse_area(row![
-            symbol(icons::speaker(), 40.0, 20.0, style::white(0.9), Some(Message::Mute)),
-            container(slider(0.0..=1.0, self.level(), Message::Volume).step(0.01_f32).style(style::bar(style::ROUX_CLAIR))).width(104).padding([0, 6]),
-        ].align_y(Alignment::Center))
-        // The wheel over the speaker or its bar: louder, lower
-        .on_scroll(|delta| {
-            let y = match delta {
-                iced::mouse::ScrollDelta::Lines { y, .. } => y * 0.05,
-                iced::mouse::ScrollDelta::Pixels { y, .. } => y / 600.0,
-            };
-            Message::VolumeBy(y)
-        });
         let volume = row![
             symbol(icons::devices(), 40.0, 21.0, if away { style::ROUX_CLAIR } else { style::white(0.9) }, Some(Message::Devices)),
-            level,
+            self.volume_bar(Length::Fixed(104.0)),
         ]
         .align_y(Alignment::Center);
         let right = row![

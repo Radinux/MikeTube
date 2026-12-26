@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: no volume in the open player, which covers the player bar. It's now under the buttons, and in the list of
+  devices while casting.
 - [x] MikeTune for Linux: casting **ignored the audio effects**. The computer now makes the sound with its effect and sends that to
   the device (not on live radios). Picking another effect while casting starts the song again from where it was.
 - [x] MikeTune for Linux: changing the **volume while casting** ended the session on devices whose answer doesn't list their apps, and
