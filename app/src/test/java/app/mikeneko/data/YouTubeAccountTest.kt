@@ -82,6 +82,12 @@ class YouTubeAccountTest {
         assertEquals("https://www.youtube.com/playlist?list=OLAK5uy_n3WnVXi8djI0kjE89p8bRwTNy2kEdKa70", album.url)
     }
 
+    @Test fun theAccountPhotoIsLarge() {
+        assertEquals("https://yt3.ggpht.com/ytc/abc=s512-c-k-c0x00ffffff-no-rj", AccountParser.largePhoto("https://yt3.ggpht.com/ytc/abc=s88-c-k-c0x00ffffff-no-rj"))
+        assertEquals("https://yt3.ggpht.com/abc=s512", AccountParser.largePhoto("https://yt3.ggpht.com/abc=s108"))
+        assertEquals("https://example.com/a.jpg", AccountParser.largePhoto("https://example.com/a.jpg"))
+    }
+
     // ---- la synchro en trois
 
     @Test fun theFirstSyncJoinsBothSidesWithoutRemovingAnything() {

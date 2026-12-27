@@ -46,6 +46,8 @@ pub struct Profile {
     pub name: String,
     pub handle: Option<String>,
     pub avatar: Option<String>,
+    /// The channel's banner ([`Music::banner`]).
+    pub banner: Option<String>,
 }
 
 /// What's kept between launches: where the cookies come from and who it is (`<data>/account.json`).
@@ -151,14 +153,14 @@ impl Saved {
         let text = |k: &str| o[k].as_str().filter(|s| !s.is_empty()).map(str::to_string);
         Some(Saved {
             source: text("source")?,
-            profile: Profile { name: text("name").unwrap_or_default(), handle: text("handle"), avatar: text("avatar") },
+            profile: Profile { name: text("name").unwrap_or_default(), handle: text("handle"), avatar: text("avatar"), banner: text("banner") },
             account: text("account").unwrap_or_default(),
             accounts: Vec::new(),
         })
     }
 
-    fn store(&self) {
-        let o = json!({ "source": self.source, "name": self.profile.name, "handle": self.profile.handle, "avatar": self.profile.avatar, "account": self.account });
+    pub fn store(&self) {
+        let o = json!({ "source": self.source, "name": self.profile.name, "handle": self.profile.handle, "avatar": self.profile.avatar, "banner": self.profile.banner, "account": self.account });
         let _ = std::fs::create_dir_all(crate::data_dir());
         let _ = std::fs::write(data_file("account.json"), o.to_string());
     }
@@ -280,7 +282,9 @@ impl Music {
         let who = chosen.map(Identity::who).unwrap_or_default();
         *self.who.write().map_err(|e| e.to_string())? = who.clone();
         let menu = self.signed("account/account_menu", json!({}), false).await?;
-        let profile = parse_profile(&menu).ok_or(SIGNED_OUT)?;
+        let mut profile = parse_profile(&menu).ok_or(SIGNED_OUT)?;
+        // The banner of last time, until it's read again
+        profile.banner = Saved::load().filter(|s| s.profile.handle == profile.handle).and_then(|s| s.profile.banner);
         // rustypipe reads the account's lists with the same cookies and account, in a client that keeps nothing
         // on disk. datasyncId: "gaia||" (the Google account's channel) or "page||gaia" (a brand account's)
         let user_syncid = chosen.and_then(|a| a.datasync.split_once("||")).map(|(first, second)| if second.is_empty() { first } else { second }.to_string());
@@ -300,6 +304,15 @@ impl Music {
         let saved = Saved { source, profile, account: chosen.map(|a| a.datasync.clone()).unwrap_or_default(), accounts };
         saved.store();
         Ok(saved)
+    }
+
+    /// The banner of the account's channel (`Ok(None)`: it has none).
+    pub async fn banner(&self, handle: String) -> Result<Option<String>, String> {
+        let at = if handle.starts_with('@') { handle } else { format!("@{handle}") };
+        let target = self.rp.query().resolve_url(format!("{WEB_ORIGIN}/{at}"), false).await.map_err(|e| e.to_string())?;
+        let rustypipe::model::UrlTarget::Channel { id } = target else { return Ok(None) };
+        let channel = self.rp.query().channel_videos(id).await.map_err(|e| e.to_string())?;
+        Ok(channel.banner.into_iter().max_by_key(|b| b.width).map(|b| b.url))
     }
 
     /// Both steps at once, as `account` (at launch: the account chosen last time).
@@ -750,6 +763,13 @@ pub(crate) fn video_ids(items: &[Track]) -> Vec<String> {
     items.iter().map(|t| t.id.clone()).filter(|id| id.len() == 11).collect()
 }
 
+/// The account's photo at 512 pixels ("…=s88-c-k…").
+fn photo(url: &str) -> String {
+    let Some(start) = url.rfind("=s") else { return large(url) };
+    let rest = url[start + 2..].trim_start_matches(|c: char| c.is_ascii_digit());
+    if rest.len() == url.len() - start - 2 || !(rest.is_empty() || rest.starts_with('-')) { url.to_string() } else { format!("{}=s512{rest}", &url[..start]) }
+}
+
 /// A playlist of music: at least a quarter of official songs.
 pub(crate) fn musical(items: &[Track]) -> bool {
     !items.is_empty() && items.iter().filter(|t| t.music_type.is_some()).count() * 4 >= items.len()
@@ -857,8 +877,8 @@ fn seconds(text: &str) -> Option<u32> {
 fn parse_profile(root: &Value) -> Option<Profile> {
     let header = innertube::find(root, "activeAccountHeaderRenderer")?;
     let name = innertube::text(&header["accountName"])?;
-    let avatar = header["accountPhoto"]["thumbnails"].as_array().and_then(|t| t.last()).and_then(|t| t["url"].as_str()).map(large);
-    Some(Profile { name, handle: innertube::text(&header["channelHandle"]), avatar })
+    let avatar = header["accountPhoto"]["thumbnails"].as_array().and_then(|t| t.last()).and_then(|t| t["url"].as_str()).map(photo);
+    Some(Profile { name, handle: innertube::text(&header["channelHandle"]), avatar, banner: None })
 }
 
 /// The three-way comparison of a list.
@@ -936,6 +956,13 @@ mod tests {
 
     fn s(keys: &[&str]) -> HashSet<String> {
         keys.iter().map(|k| k.to_string()).collect()
+    }
+
+    #[test]
+    fn the_photo_is_large() {
+        assert_eq!(photo("https://yt3.ggpht.com/ytc/abc=s88-c-k-no-rj"), "https://yt3.ggpht.com/ytc/abc=s512-c-k-no-rj");
+        assert_eq!(photo("https://yt3.ggpht.com/abc=s108"), "https://yt3.ggpht.com/abc=s512");
+        assert_eq!(photo("https://example.com/a=small.jpg"), "https://example.com/a=small.jpg");
     }
 
     #[test]
@@ -1061,6 +1088,15 @@ mod on_account {
             let web = music.signed("browse", json!({ "browseId": format!("VL{id}") }), false).await.unwrap().to_string();
             println!("{} songs, {} places; web page: {} cards, {} places", entries.len(), entries.iter().filter(|e| e.1.is_some()).count(), web.matches("lockupViewModel\":").count() + web.matches("playlistVideoRenderer\":").count(), web.matches("\"setVideoId\"").count());
         }
+    }
+
+    /// On the network: a public channel's banner.
+    #[tokio::test]
+    #[ignore]
+    async fn a_banner_is_found() {
+        let banner = Music::new().unwrap().banner("@YouTube".into()).await.unwrap();
+        println!("{banner:?}");
+        assert!(banner.is_some_and(|url| url.starts_with("https://")));
     }
 
     /// Makes a private playlist, adds a song and moves it on top, moves the others, then deletes the playlist.

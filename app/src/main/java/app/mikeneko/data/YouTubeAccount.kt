@@ -36,7 +36,8 @@ import org.json.JSONObject
  * Ce que YouTube renvoie en `Set-Cookie` les remplace, comme dans un navigateur.
  */
 object YouTubeAccount {
-    data class Account(val name: String, val handle: String?, val avatar: String?)
+    /** [banner] : celle de la chaîne du compte (null : pas de chaîne, pas de bannière, ou pas encore lue). */
+    data class Account(val name: String, val handle: String?, val avatar: String?, val banner: String? = null)
 
     sealed interface State {
         data object Out : State
@@ -72,7 +73,7 @@ object YouTubeAccount {
             return
         }
         cookies = jar
-        _state.value = State.In(Account(p.getString("nom", null).orEmpty(), p.getString("pseudo", null), p.getString("avatar", null)))
+        _state.value = State.In(Account(p.getString("nom", null).orEmpty(), p.getString("pseudo", null), p.getString("avatar", null)?.let(AccountParser::largePhoto), p.getString("banniere", null)))
     }
 
     /**
@@ -91,8 +92,35 @@ object YouTubeAccount {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         save()
         prefs?.edit()?.putString("nom", account.name)?.putString("pseudo", account.handle)?.putString("avatar", account.avatar)?.apply()
+        bannerAt = 0L
         _state.value = State.In(account)
         true
+    }
+
+    /** La bannière est relue toutes les heures (deux pages à charger) ; la photo et le nom, à chaque synchro complète. */
+    private const val BANNER_MS = 60 * 60_000L
+    @Volatile private var bannerAt = 0L
+
+    /**
+     * Le nom, la photo et la bannière du compte, relus (4.9.0) : avant, ils restaient ceux du jour de la connexion. Ce qui
+     * n'a pas pu être lu ne change pas.
+     */
+    internal suspend fun refreshProfile() {
+        val before = (_state.value as? State.In)?.account ?: return
+        val read = AccountParser.account(call("account/account_menu", JSONObject())) ?: return
+        val handle = read.handle ?: before.handle
+        val now = android.os.SystemClock.elapsedRealtime()
+        var banner = before.banner.takeIf { handle == before.handle }
+        if (handle != null && (bannerAt == 0L || now - bannerAt > BANNER_MS || handle != before.handle)) {
+            runCatching { YouTubeRepository.channel("https://www.youtube.com/" + if (handle.startsWith("@")) handle else "@$handle").banner }.onSuccess {
+                banner = it
+                bannerAt = now
+            }
+        }
+        val account = Account(read.name, handle, read.avatar ?: before.avatar, banner)
+        // Déconnecté, ou un autre compte, pendant la lecture : rien à écrire
+        if (account == before || !_state.compareAndSet(State.In(before), State.In(account))) return
+        prefs?.edit()?.putString("nom", account.name)?.putString("pseudo", account.handle)?.putString("avatar", account.avatar)?.putString("banniere", banner)?.apply()
     }
 
     /** Déconnexion : les cookies, l'état de la synchro et ceux de la WebView sont effacés. */
@@ -283,8 +311,11 @@ internal object AccountParser {
         val name = text(header.optJSONObject("accountName")) ?: return null
         val handle = text(header.optJSONObject("channelHandle"))
         val avatar = header.optJSONObject("accountPhoto")?.optJSONArray("thumbnails")?.let { it.optJSONObject(it.length() - 1) }?.optString("url")?.ifEmpty { null }
-        return YouTubeAccount.Account(name, handle, avatar)
+        return YouTubeAccount.Account(name, handle, avatar?.let(::largePhoto))
     }
+
+    /** La photo du compte en 512 px (« …=s88-c-k… » : elle était floue en grand). */
+    fun largePhoto(url: String): String = url.replace(Regex("=s\\d+(?=-|$)"), "=s512")
 
     /** Les vidéos d'une page (playlist, accueil), dans l'ordre, sans shorts ni directs en double. */
     fun videos(root: JSONObject): List<VideoItem> {

@@ -37,6 +37,8 @@ pub enum Event {
     Found(Result<Option<(String, Vec<Identity>)>, String>),
     /// Signs in as this account (`datasyncId`), picked in the list.
     Pick(String),
+    /// The channel's banner of the account with this handle.
+    Banner(String, Result<Option<String>, String>),
     /// The list left without picking.
     CancelPick,
     /// Shows or hides the browser's other accounts.
@@ -141,9 +143,9 @@ impl App {
             return self.account_event(Event::SignIn);
         }
         self.account.chosen = saved.account;
-        let avatar = saved.profile.avatar.clone();
+        let pictures = saved.profile.avatar.iter().chain(&saved.profile.banner).cloned().collect();
         self.account.profile = Some(saved.profile);
-        Task::batch([self.fetch(avatar.into_iter().collect()), self.sign_in(true)])
+        Task::batch([self.fetch(pictures), self.sign_in(true)])
     }
 
     fn sign_in(&mut self, quiet: bool) -> Task {
@@ -205,6 +207,17 @@ impl App {
                 self.account.picking = false;
                 return self.use_account(datasync);
             }
+            Event::Banner(handle, Ok(banner)) => {
+                if let Some(profile) = self.account.profile.as_mut().filter(|p| p.handle.as_ref() == Some(&handle)) {
+                    profile.banner = banner.clone();
+                    if let Some(mut saved) = Saved::load() {
+                        saved.profile.banner = banner.clone();
+                        saved.store();
+                    }
+                    return self.fetch(banner.into_iter().collect());
+                }
+            }
+            Event::Banner(..) => {} // (offline: the one of last time stays)
             Event::CancelPick => {
                 self.account.picking = false;
                 self.account.accounts.clear();
@@ -218,10 +231,18 @@ impl App {
                     Ok(Some(saved)) => {
                         self.account.source = saved.source;
                         self.account.chosen = saved.account;
-                        let photos = saved.profile.avatar.iter().cloned().chain(saved.accounts.iter().filter_map(|a| a.photo.clone())).collect();
+                        let photos = saved.profile.avatar.iter().chain(&saved.profile.banner).cloned().chain(saved.accounts.iter().filter_map(|a| a.photo.clone())).collect();
                         self.account.accounts = saved.accounts;
+                        let handle = saved.profile.handle.clone();
                         self.account.profile = Some(saved.profile);
-                        let fetch = self.fetch(photos);
+                        let banner = match (self.music.clone(), handle) {
+                            (Some(music), Some(handle)) => {
+                                let of = handle.clone();
+                                Task::perform(async move { music.banner(handle).await }, move |r| Message::Account(Event::Banner(of.clone(), r)))
+                            }
+                            _ => Task::none(),
+                        };
+                        let fetch = Task::batch([self.fetch(photos), banner]);
                         // Signing in by hand syncs at once; at launch, only if the last full sync is old
                         if !quiet {
                             self.account.next_full = 0;
@@ -621,10 +642,16 @@ impl App {
                 }
                 let failed = matches!(self.account.status, Status::Failed(_));
                 who = who.push(text(status).size(13).font(style::BOLD).color(if failed { style::ROUX_CLAIR } else { GRIS }));
-                let card = container(row![self.art(profile.avatar.as_deref(), 96.0, 48.0.into(), icons::person()), who].spacing(22).align_y(Alignment::Center))
-                    .padding(22)
-                    .width(Length::Fill)
-                    .style(style::filled(style::white(0.06), 22.0));
+                let line = container(row![self.art(profile.avatar.as_deref(), 96.0, 48.0.into(), icons::person()), who].spacing(22).align_y(Alignment::Center)).padding(22).width(Length::Fill);
+                // The channel's banner, on top of the card
+                let banner = profile.banner.as_ref().and_then(|url| self.thumbnails.get(url)).map(|handle| {
+                    iced::widget::image(handle.clone())
+                        .width(Length::Fill)
+                        .height(130)
+                        .content_fit(iced::ContentFit::Cover)
+                        .border_radius(style::image_corners(iced::border::top(22)))
+                });
+                let card = container(column![].push(banner).push(line)).width(Length::Fill).style(style::filled(style::white(0.06), 22.0));
                 let busy = self.account.running || self.account.signing;
                 let buttons = row![
                     pill(if busy { t.yt_syncing } else { t.yt_sync_now }, (!busy).then_some(Message::Account(Event::SyncNow))),

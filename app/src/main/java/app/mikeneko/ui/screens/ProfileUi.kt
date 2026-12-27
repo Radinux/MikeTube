@@ -240,34 +240,18 @@ private fun frameLabel(frame: ProfileFrame) = when (frame) {
 }
 
 /**
- * Le profil tel qu'on le montre : dans MikeTube connecté à YouTube, la photo et la bannière de la chaîne du compte
- * remplacent celles du profil (et son nom, si le pseudo est vide). La bannière vient de la page de la chaîne.
+ * Le profil tel qu'on le montre : connecté à YouTube, la photo et la bannière de la chaîne du compte remplacent celles du
+ * profil (et son nom, si le pseudo est vide). Dans MikeTune aussi depuis 4.9.0 ; elles suivent le compte à chaque synchro.
  */
 @Composable
 internal fun shownProfile(profile: Profile): Profile {
     val state by app.mikeneko.data.YouTubeAccount.state.collectAsState()
-    val account = (state as? app.mikeneko.data.YouTubeAccount.State.In)?.account
-    if (app.mikeneko.BuildConfig.MUSIC || account == null) return profile
-    val banner by androidx.compose.runtime.produceState(AccountBanner.cached(account.handle), account.handle) {
-        value = AccountBanner.load(account.handle)
-    }
+    val account = (state as? app.mikeneko.data.YouTubeAccount.State.In)?.account ?: return profile
     return profile.copy(
         pseudo = profile.pseudo.ifBlank { account.name },
         avatar = account.avatar ?: profile.avatar,
-        banner = banner ?: profile.banner,
+        banner = account.banner ?: profile.banner,
     )
-}
-
-/** La bannière de la chaîne du compte YouTube, gardée pour la session. */
-private object AccountBanner {
-    private val known = java.util.concurrent.ConcurrentHashMap<String, String>()
-    fun cached(handle: String?): String? = handle?.let { known[it] }
-    suspend fun load(handle: String?): String? {
-        val at = handle?.trim()?.ifEmpty { null } ?: return null
-        known[at]?.let { return it }
-        val url = "https://www.youtube.com/" + (if (at.startsWith("@")) at else "@$at")
-        return runCatching { app.mikeneko.data.YouTubeRepository.channel(url).banner }.getOrNull()?.also { known[at] = it }
-    }
 }
 
 /**

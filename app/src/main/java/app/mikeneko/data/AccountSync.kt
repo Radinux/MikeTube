@@ -229,6 +229,8 @@ private const val MAX_ERASED = 500
      */
     private suspend fun run(context: Context, full: Boolean): Throwable? = coroutineScope {
         val jobs = ArrayList<suspend () -> Unit>()
+        // La photo, la bannière et le nom : un raté ne fait pas rater la synchro
+        if (full) launch { attempt { YouTubeAccount.refreshProfile() } }
         if (BuildConfig.MUSIC) {
             jobs += { sync(context, full, Lists.likedSongs(Favorites.get(context))) }
             jobs += { sync(context, full, Lists.albums(MusicLibrary.get(context))) }

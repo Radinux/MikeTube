@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] On TV: leaving the app **pauses the music too**, and videos no longer go on in a small window. The screen saver doesn't pause the
+  music. To check on the TV.
+- [x] The **YouTube profile picture and banner** in MikeTune too (Android 4.9.0 and Linux; MikeTune left them out). In both apps they
+  stayed those of the day of the sign-in: they are now read again with the sync, and the picture is no longer blurry.
 - [x] MikeTune (Android 4.9.0, Linux) and MikeTube 4.6.0: the account sync **brought removed songs back** and kept unwanted ones.
   - taking out more than half of a playlist was taken for a fault, and never sent (nor received). It goes through now; only a side
     that is suddenly empty is doubted, and many removals seen on the account need two syncs that agree;

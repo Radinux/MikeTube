@@ -2368,6 +2368,17 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Range size (128, 256 or 512 KB) makes no real difference to the start: 512 KB kept.
 - Real checks: `cargo test -p miketune-core direct::tests::real -- --ignored --nocapture`, and `songs_start` (muted player).
 
+## Leaving the app on TV (MikeTune 4.9.0, MikeTube 4.6.0)
+
+`MainActivity.wantsPip` is false on TV. `onStop` pauses a video at once, as on phones; music 0.8 s later, unless `ACTION_DREAMING_STARTED`
+came in between (the screen saver also stops the activity) or the app came back.
+
+## The account's picture and banner (MikeTune 4.9.0, MikeTube 4.6.0)
+
+`YouTubeAccount.refreshProfile`, at each full sync: name, handle and photo from `account/account_menu` (photo asked at `=s512`); the
+banner from the channel's page, once an hour. A failed read changes nothing and doesn't fail the sync. `shownProfile` puts them over
+the app's own profile. Linux: `Music::banner`, after each sign-in; the last one is kept in `account.json`.
+
 ## Account sync: old copies, big removals, watch history (MikeTune 4.9.0, MikeTube 4.6.0)
 
 - **Never synced from here** (`base == null`): `SyncMerge.follow` (`follow` in `account.rs`). If more than half of the local playlist

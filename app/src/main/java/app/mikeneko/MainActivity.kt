@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
             // AVANT onPause : il faut donc le tenir à jour dès que la lecture change.
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    combine(PlayerHolder.isPlaying, PlayerHolder.nowPlaying, AppSettings.autoPip) { _, _, auto -> auto && PlayerHolder.shouldEnterPip() }
+                    combine(PlayerHolder.isPlaying, PlayerHolder.nowPlaying, AppSettings.autoPip) { _, _, _ -> wantsPip() }
                         .distinctUntilChanged()
                         .collect { setPictureInPictureParams(pipParams(autoEnter = true)) }
                 }
@@ -98,7 +98,11 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
-        val tv = app.mikeneko.ui.tv.Tv.detect(this)
+        val tv = onTv
+        if (tv) {
+            val filter = android.content.IntentFilter(Intent.ACTION_DREAMING_STARTED).apply { addAction(Intent.ACTION_DREAMING_STOPPED) }
+            androidx.core.content.ContextCompat.registerReceiver(this, dreams, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
         // Animations à la même vitesse sur tous les téléphones (voir AnimationSpeed.kt)
         setContent(parent = fixedSpeedRecomposer()) {
             val pip by inPip.collectAsState()
@@ -148,9 +152,32 @@ class MainActivity : ComponentActivity() {
     /** Depuis quand l'appli, en arrière-plan, ne fait plus rien (ni lecture, ni téléchargement). 0 = au premier plan. */
     private var idleSince = 0L
     private var idleWatch: Job? = null
+    private val onTv by lazy { app.mikeneko.ui.tv.Tv.detect(this) }
+
+    /** La petite fenêtre en quittant l'appli : jamais sur TV (4.9.0 / 4.6.0), la vidéo s'y met en pause. */
+    private fun wantsPip() = !onTv && AppSettings.autoPip.value && PlayerHolder.shouldEnterPip()
+
+    /** L'écran de veille de la TV passe devant l'appli sans qu'on l'ait quittée. */
+    private var dreaming = false
+    private var leaveJob: Job? = null
+    private val dreams = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            dreaming = intent.action == Intent.ACTION_DREAMING_STARTED
+        }
+    }
+
+    /** Sur TV, quitter l'appli met aussi la musique en pause ; pas l'écran de veille (annoncé un peu après). */
+    private fun pauseMusicOnTv() {
+        leaveJob?.cancel()
+        if (!onTv) return
+        leaveJob = lifecycleScope.launch {
+            delay(DREAM_MS)
+            if (!dreaming) PlayerHolder.pause()
+        }
+    }
 
     /** Sur TV, 5 min après l'avoir quittée (4.8.0 / 4.5.0) ; sur téléphone, 15. */
-    private val idleClearMs by lazy { if (app.mikeneko.ui.tv.Tv.detect(this)) IDLE_CLEAR_TV_MS else IDLE_CLEAR_MS }
+    private val idleClearMs by lazy { if (onTv) IDLE_CLEAR_TV_MS else IDLE_CLEAR_MS }
 
     private fun busy() = PlayerHolder.isPlaying.value ||
         Downloads.tasks.value.any { it.status == Downloads.Status.EN_COURS || it.status == Downloads.Status.EN_ATTENTE } ||
@@ -196,6 +223,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        leaveJob?.cancel()
         if (stopWatchingIdle()) return
         // Un téléchargement de playlist figé pendant que l'appli était quittée repart
         PlaylistDownloads.resume()
@@ -216,6 +244,7 @@ class MainActivity : ComponentActivity() {
         // mais fermer la fenêtre PiP, si). Pas pendant une simple rotation.
         if (!isChangingConfigurations) {
             PlayerHolder.pauseVideoInBackground()
+            pauseMusicOnTv()
             watchIdle()
             // Une mise à jour téléchargée s'installe maintenant (elle ferme l'appli), sauf si une musique
             // joue en fond (les vidéos viennent d'être mises en pause juste au-dessus)
@@ -231,14 +260,20 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        if (onTv) runCatching { unregisterReceiver(dreams) }
+        super.onDestroy()
+    }
+
     private companion object {
         const val IDLE_CLEAR_MS = 15 * 60_000L
         const val IDLE_CLEAR_TV_MS = 5 * 60_000L
+        const val DREAM_MS = 800L
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < 31 && AppSettings.autoPip.value && PlayerHolder.shouldEnterPip()) {
+        if (Build.VERSION.SDK_INT < 31 && wantsPip()) {
             runCatching { enterPictureInPictureMode(pipParams(autoEnter = false)) }
         }
     }
@@ -251,7 +286,7 @@ class MainActivity : ComponentActivity() {
     private fun pipParams(autoEnter: Boolean): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
         if (Build.VERSION.SDK_INT >= 31) {
-            builder.setAutoEnterEnabled(autoEnter && AppSettings.autoPip.value && PlayerHolder.shouldEnterPip())
+            builder.setAutoEnterEnabled(autoEnter && wantsPip())
             builder.setSeamlessResizeEnabled(true)
         }
         return builder.build()
