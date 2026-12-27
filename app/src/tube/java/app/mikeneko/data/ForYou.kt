@@ -61,11 +61,19 @@ object ForYou {
     fun cached(context: Context): List<VideoItem>? = cache.peek(key(context))
 
     /** Langue changée (les raisons affichées sont traduites), historique effacé ou goûts changés. */
-    fun clearCache() = cache.clear()
+    fun clearCache() {
+        cache.clear()
+        last = null
+    }
 
     /** [fresh] : tirer pour rafraîchir, un nouveau tirage (hasard et découverte renouvelés). */
     suspend fun build(context: Context, fresh: Boolean = false): List<VideoItem> =
-        cache.get(key(context), fresh) { compute(context, fresh) }
+        cache.get(key(context), fresh) { compute(context, fresh) }.also { last = it }
+
+    /** Le dernier fil calculé, même si l'historique a changé depuis (« À suivre » du lecteur TV). */
+    @Volatile
+    var last: List<VideoItem>? = null
+        private set
 
     private suspend fun compute(context: Context, fresh: Boolean): List<VideoItem> {
         val history = WatchHistory.get(context).entries.value

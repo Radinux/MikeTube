@@ -24,4 +24,6 @@
     <string name="tv_cast_code">%1$s хочет транслировать сюда. Код для ввода:</string>
     <string name="tv_on">Вкл.</string>
     <string name="tv_off">Выкл.</string>
+    <string name="tv_next_in">Начнётся через %1$d с</string>
+    <string name="tv_more_videos">Другие видео</string>
 </resources>

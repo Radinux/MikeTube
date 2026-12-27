@@ -89,12 +89,18 @@ fun TvVideoCard(
 
 /** Un short dans sa rangée : la carte est en hauteur, comme lui (l'image, recadrée au centre, perd ses bords flous). */
 @Composable
-private fun TvShortCard(video: VideoItem, onFocus: (VideoItem) -> Unit, onClick: () -> Unit) {
+internal fun TvShortCard(
+    video: VideoItem,
+    onFocus: (VideoItem) -> Unit,
+    width: androidx.compose.ui.unit.Dp = TV_SHORT_WIDTH,
+    preview: Boolean = true,
+    onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     Column(
         Modifier
-            .width(TV_SHORT_WIDTH)
+            .width(width)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocus(video)
@@ -103,7 +109,7 @@ private fun TvShortCard(video: VideoItem, onFocus: (VideoItem) -> Unit, onClick:
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).tvFocus(focused, shape).clip(shape).background(Pelage.Coussin)) {
             AsyncImage(video.thumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-            TvPreview(video, focused, Modifier.matchParentSize())
+            if (preview) TvPreview(video, focused, Modifier.matchParentSize())
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -130,6 +136,7 @@ fun TvVideoRow(
     onOpen: (VideoItem, List<VideoItem>) -> Unit,
     /** Une rangée de shorts : des cartes en hauteur. */
     shorts: Boolean = false,
+    preview: Boolean = true,
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
         Text(
@@ -145,8 +152,8 @@ fun TvVideoRow(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             items(videos, key = { it.url }) { video ->
-                if (shorts) TvShortCard(video, onFocus) { onOpen(video, videos) }
-                else TvVideoCard(video, onFocus = onFocus) { onOpen(video, videos) }
+                if (shorts) TvShortCard(video, onFocus, preview = preview) { onOpen(video, videos) }
+                else TvVideoCard(video, onFocus = onFocus, preview = preview) { onOpen(video, videos) }
             }
         }
     }

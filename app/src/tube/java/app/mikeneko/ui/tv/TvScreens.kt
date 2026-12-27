@@ -150,7 +150,7 @@ fun TvCategories(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
 }
 
 /** Les shorts de l'accueil, gardés un moment : revenir sur l'accueil ne les mélange pas et ne redemande rien. */
-private object TvShorts {
+internal object TvShorts {
     private const val KEEP_MS = 30 * 60_000L
     private var list: List<VideoItem>? = null
     private var at = 0L

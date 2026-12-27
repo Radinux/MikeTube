@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV: when a video ends, an **Up next page** shows the next one, which starts after 5 seconds; moving to another video stops
+  the countdown. The player's suggestions are **more varied** (YouTube's, For you and the subscriptions, two videos per channel at first),
+  with a row of **shorts** below. To check on the TV.
 - [x] On TV: leaving the app **pauses the music too**, and videos no longer go on in a small window. The screen saver doesn't pause the
   music. To check on the TV.
 - [x] The **YouTube profile picture and banner** in MikeTune too (Android 4.9.0 and Linux; MikeTune left them out). In both apps they

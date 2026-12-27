@@ -27,7 +27,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,6 +63,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -84,7 +88,9 @@ import app.mikeneko.data.Comments
 import app.mikeneko.data.Feedback
 import app.mikeneko.data.Subscription
 import app.mikeneko.data.SubscriptionStore
+import app.mikeneko.data.UpNext
 import app.mikeneko.data.VideoLibrary
+import app.mikeneko.settings.AppSettings
 import app.mikeneko.data.channelIdFrom
 import app.mikeneko.data.formatAgo
 import app.mikeneko.data.formatCount
@@ -120,7 +126,7 @@ private enum class Panel { Description, Comments, Settings }
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (TvChannelRef) -> Unit, covered: Boolean = false) {
+fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenShort: (VideoItem, List<VideoItem>) -> Unit, onOpenChannel: (TvChannelRef) -> Unit, covered: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val now by PlayerHolder.nowPlaying.collectAsState()
@@ -138,6 +144,57 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
     val playButton = remember { FocusRequester() }
     val panelFocus = remember { FocusRequester() }
     val pressed = remember { mutableSetOf<Key>() } // appuis vus ici et laissés aux boutons
+    /** La vidéo est finie : la page de la suivante (4.6.0). */
+    var ending by remember { mutableStateOf<TvNext?>(null) }
+
+    // « À suivre » : la suite de la liste d'où vient la vidéo, puis des suggestions variées (UpNext)
+    val current = now
+    val hideShorts by AppSettings.hideShorts.collectAsState()
+    var extras by remember { mutableStateOf(UpNext.Extras()) }
+    var feedShorts by remember { mutableStateOf(TvShorts.recent().orEmpty()) }
+    LaunchedEffect(current?.url) {
+        if (current == null) return@LaunchedEffect
+        delay(EXTRAS_MS) // la vidéo d'abord
+        extras = UpNext.extras(context)
+        if (!AppSettings.hideShorts.value) feedShorts = (TvShorts.recent() ?: TvShorts.load(context)).orEmpty()
+    }
+    val upNext = remember(current?.url, current?.related, playlist, extras) {
+        if (current == null) return@remember emptyList()
+        val index = playlist.indexOfFirst { sameTrack(it.url, current.url) }
+        val rest = if (index >= 0) playlist.drop(index + 1) else emptyList()
+        (rest + UpNext.mix(current.url, current.related, extras)).distinctBy { it.url }
+    }
+    val shorts = remember(current?.related, feedShorts, hideShorts) {
+        val feedback = Feedback.get(context)
+        if (hideShorts) emptyList() else UpNext.shorts(current?.related.orEmpty(), feedShorts).filter(feedback::allows)
+    }
+    val endOf by rememberUpdatedState { auto: Boolean ->
+        val next = upNext.firstOrNull()
+        if (covered || next == null) false else {
+            panel = null
+            controls = false
+            ending = TvNext(next, upNext.drop(1).take(MAX_NEXT), shorts, auto)
+            true
+        }
+    }
+    DisposableEffect(Unit) {
+        val page = { auto: Boolean -> endOf(auto) }
+        PlayerHolder.endPage = page
+        onDispose { if (PlayerHolder.endPage === page) PlayerHolder.endPage = null }
+    }
+    // Relancée (depuis un téléphone, la touche lecture…) ou une autre vidéo : la page de fin s'en va
+    LaunchedEffect(wantsToPlay, current?.url) { if (wantsToPlay) ending = null }
+    // La page partie, le focus qu'elle avait revient au lecteur (sinon la télécommande ne commanderait plus rien)
+    var ended by remember { mutableStateOf(false) }
+    LaunchedEffect(ending) {
+        if (ending != null) {
+            ended = true
+        } else if (ended) {
+            ended = false
+            delay(32)
+            if (!covered) runCatching { if (controls) playButton.requestFocus() else root.requestFocus() }
+        }
+    }
 
     // Les commandes se cachent seules pendant la lecture, après quelques secondes sans toucher à rien
     LaunchedEffect(controls, wantsToPlay, poke, panel) {
@@ -159,8 +216,9 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
     LaunchedEffect(controls) {
         // Le focus suit : sur lecture / pause quand elles s'affichent, sur le lecteur sinon
         if (!controls) panel = null
-        if (covered) return@LaunchedEffect
+        if (covered || ending != null) return@LaunchedEffect
         delay(16)
+        if (ending != null) return@LaunchedEffect
         runCatching { if (controls) playButton.requestFocus() else root.requestFocus() }
     }
     LaunchedEffect(panel) {
@@ -185,6 +243,10 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
 
     BackHandler(enabled = !covered) {
         when {
+            ending != null -> {
+                ending = null
+                controls = true
+            }
             panel != null -> panel = null
             controls -> controls = false
             else -> onExit()
@@ -216,7 +278,10 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                 return true
             }
             Key.MediaNext -> {
-                switchVideo { PlayerHolder.nextVideo(it) }
+                upNext.firstOrNull()?.let {
+                    ending = null
+                    onOpen(it)
+                }
                 return true
             }
             Key.MediaPrevious -> {
@@ -224,6 +289,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                 return true
             }
         }
+        if (ending != null) return false // les flèches et OK choisissent dans la page
         if (controls) {
             poke++
             return false // les boutons s'en occupent
@@ -245,13 +311,6 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
             else -> return false
         }
         return true
-    }
-
-    // « À suivre » : la suite de la liste d'où vient la vidéo, sinon les suggestions de YouTube
-    val current = now
-    val upNext = remember(current?.url, current?.related, playlist) {
-        val index = current?.let { playing -> playlist.indexOfFirst { sameTrack(it.url, playing.url) } } ?: -1
-        if (index >= 0) playlist.drop(index + 1) else current?.related.orEmpty()
     }
 
     Box(
@@ -302,8 +361,12 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                         ),
                     ),
                 )
+                var rowFocused by remember { mutableStateOf(false) }
+                var shortsFocused by remember { mutableStateOf(false) }
+                // Dans les rangées : l'image s'assombrit, et le titre laisse la place quand elles montent jusqu'à lui
+                if (rowFocused || shortsFocused) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
                 // Le titre en haut à gauche, la chaîne, les vues et la date dessous
-                Column(Modifier.align(Alignment.TopStart).fillMaxWidth(0.6f).padding(start = SIDE, top = Tv.SAFE_V + 14.dp)) {
+                if (!shortsFocused) Column(Modifier.align(Alignment.TopStart).fillMaxWidth(0.6f).padding(start = SIDE, top = Tv.SAFE_V + 14.dp)) {
                     Text(
                         current?.title.orEmpty(),
                         color = Pelage.Creme,
@@ -322,9 +385,17 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                 }
 
                 // En bas : le temps, la barre, les boutons ; « À suivre » dépasse, et monte quand on y descend
-                var rowFocused by remember { mutableStateOf(false) }
-                val lift by animateDpAsState(if (rowFocused || upNext.isEmpty()) 0.dp else UP_NEXT_HIDDEN, label = "suite")
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().offset(y = lift).padding(bottom = Tv.SAFE_V)) {
+                val below = if (shorts.isEmpty()) 0.dp else SHORTS_ROW
+                val lift by animateDpAsState(
+                    when {
+                        shortsFocused -> 0.dp
+                        rowFocused || upNext.isEmpty() -> (below - SHORTS_PEEK).coerceAtLeast(0.dp)
+                        else -> below + UP_NEXT_HIDDEN
+                    },
+                    label = "suite",
+                )
+                // Plus haut que l'écran avec les shorts : le haut dépasse alors, au lieu d'écraser la dernière rangée
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().wrapContentHeight(Alignment.Bottom, unbounded = true).offset { IntOffset(0, lift.roundToPx()) }.padding(bottom = Tv.SAFE_V)) {
                     Column(Modifier.padding(horizontal = SIDE)) {
                         TimeLine(progress)
                         Spacer(Modifier.height(8.dp))
@@ -345,7 +416,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                             contentPadding = PaddingValues(horizontal = SIDE),
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
-                            items(upNext.take(20), key = { it.url }) { video ->
+                            items(upNext.take(MAX_NEXT), key = { it.url }) { video ->
                                 TvVideoCard(video, Modifier.width(250.dp), preview = false) {
                                     controls = false
                                     onOpen(video)
@@ -353,7 +424,31 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                             }
                         }
                     }
+                    if (shorts.isNotEmpty()) {
+                        LazyRow(
+                            Modifier.fillMaxWidth().height(SHORTS_ROW).padding(top = 18.dp).onFocusChanged { shortsFocused = it.hasFocus }.focusRestorer(),
+                            contentPadding = PaddingValues(horizontal = SIDE),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            items(shorts, key = { it.url }) { video ->
+                                TvShortCard(video, onFocus = {}, width = SHORT_WIDTH, preview = false) { onOpenShort(video, shorts) }
+                            }
+                        }
+                    }
                 }
+            }
+        }
+
+        ending?.let { next ->
+            key(next) {
+                TvNextPage(
+                    next,
+                    onOpen = {
+                        ending = null
+                        onOpen(it)
+                    },
+                    onOpenShort = onOpenShort,
+                )
             }
         }
 
@@ -883,6 +978,13 @@ private val SIDE = Tv.SAFE_H + 12.dp
 /** « À suivre » commandes affichées : seul le haut des vignettes dépasse en bas de l'écran. */
 private val UP_NEXT_HIDDEN = 150.dp
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+private const val MAX_NEXT = 40
+private val SHORT_WIDTH = 84.dp
+/** La rangée de shorts sous « À suivre » (marge, carte, titre), et ce qui en dépasse depuis « À suivre ». */
+private val SHORTS_ROW = 212.dp
+private val SHORTS_PEEK = 50.dp
+/** Le temps de lancer la vidéo avant de chercher de quoi varier « À suivre ». */
+private const val EXTRAS_MS = 2_500L
 private const val SEEK_MS = 10_000L
 private const val HIDE_AFTER_MS = 5_000L
 private const val PEEK_MS = 1_800L

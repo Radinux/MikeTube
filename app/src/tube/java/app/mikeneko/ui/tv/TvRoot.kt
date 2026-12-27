@@ -374,6 +374,11 @@ fun TvRoot(inPip: Boolean, links: StateFlow<String?>, onLinkHandled: () -> Unit)
                 TvPlayer(
                     onExit = ::closePlayer,
                     onOpen = { play(it.url) },
+                    onOpenShort = { video, list ->
+                        leaveShorts()
+                        shorts += list
+                        playShort(video)
+                    },
                     onOpenChannel = { channelOverPlayer = it },
                     covered = channelOverPlayer != null,
                 )

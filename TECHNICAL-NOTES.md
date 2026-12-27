@@ -2368,6 +2368,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Range size (128, 256 or 512 KB) makes no real difference to the start: 512 KB kept.
 - Real checks: `cargo test -p miketune-core direct::tests::real -- --ignored --nocapture`, and `songs_start` (muted player).
 
+## Up next on TV (MikeTube 4.6.0)
+
+`UpNext.mix` takes turns between the video's related items (two), the last For you feed and the cached subscriptions, without shorts, live
+or watched videos. `PlayerHolder.endPage`, set by `TvPlayer` while it is on screen, is asked first when a video ends; `TvNextPage` then runs
+the 5 s countdown, which stops for good when its card loses the focus or the app is left. With autoplay off, the page has no countdown.
+
 ## Leaving the app on TV (MikeTune 4.9.0, MikeTube 4.6.0)
 
 `MainActivity.wantsPip` is false on TV. `onStop` pauses a video at once, as on phones; music 0.8 s later, unless `ACTION_DREAMING_STARTED`

@@ -1692,7 +1692,8 @@ object PlayerHolder {
         val index = list.indexOfFirst { sameTrack(it.url, now.url) }
         val next = list.getOrNull(index + 1)?.takeIf { index >= 0 }
             ?: now.related.firstOrNull()?.takeIf { autoplay.value && index < 0 }
-            ?: return
+        if (endPage?.invoke(next != null) == true) return
+        if (next == null) return
         val context = appContext ?: return
         val mine = ticket
         scope.launch {
@@ -1700,6 +1701,12 @@ object PlayerHolder {
             runCatching { play(context, next.url, audioOnly = false) }
         }
     }
+
+    /**
+     * La page de fin de vidéo du lecteur TV (MikeTube 4.6.0) ; vrai : elle s'occupe de la suite. Elle reçoit si une
+     * suivante devait démarrer toute seule.
+     */
+    var endPage: ((auto: Boolean) -> Boolean)? = null
 
     /** Lecture automatique : à la fin d'une vidéo (hors playlist), la première suggestion démarre. */
     val autoplay = MutableStateFlow(true)

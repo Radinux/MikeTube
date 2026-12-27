@@ -115,8 +115,10 @@ account sign-in, song recognition) are not there yet.
 
 - **New icons**: a calico record and a calico play button, each with the same sleeping cat; MikeTune's record spins behind the cat at startup.
 - **No more slow app after an update**: updates come with their compilation profile, used from the next update on.
-- **On TV**: updates install when the app opens, a softer sound level, and the app closes 5 minutes after you leave it (not while music plays).
+- **On TV**: updates install when the app opens, a softer sound level, and leaving the app pauses the music or the video, then closes it 5 minutes later.
 - **MikeTube on TV**: a Shorts row and a player made for them, and a Categories tab; Home keeps *For you* and Shorts.
+- **Up next on TV** (MikeTube 4.6.0): when a video ends, a page shows the next one, which starts after 5 seconds; move to another video to stop
+  the countdown. The player suggests more varied videos, and shorts.
 - MikeTube: shorts found by search are back, and MikeTune's favorites no longer land in the liked videos.
 
 ### MikeTube 4.2
