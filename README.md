@@ -174,7 +174,8 @@ account sign-in, song recognition) are not there yet.
   or remove in the app goes to your account, and what changes on your account comes back to the app. Once
   signed in, the video home and the music « For you » come from your account's recommendations.
 - Read the warning before signing in: YouTube doesn't allow unofficial apps to use an account, and it may
-  suspend or close the account. A secondary account is safer. Playback itself stays anonymous.
+  suspend or close the account. A secondary account is safer. Playback itself stays anonymous (since MikeTube 4.6.0, the
+  videos you watch are added to your account's history, unless the history is paused).
 - MikeTune 4.3.1: lighter liquid glass with rounder edges. 4.3.2: new music player buttons (big bare symbols
   for playback, simple tonal buttons with a rim in the cover colour for the rest, a bouncy press with a micro
   vibration), a « Not for me » cross that hides a song from suggestions for 30 days, and voices a bit more
@@ -933,7 +934,8 @@ Since MikeTune 4.3 / MikeTube 4.1 you can also sign in to YouTube (Settings › 
 the official sign-in page inside the app; the app keeps only the account's cookies, encrypted with a key of
 the phone's keystore, and never puts them in backups, device sync or the GitHub locker. **YouTube doesn't
 allow unofficial apps to use an account: it may suspend or close it. Use a secondary account if you care
-about yours.** Playback stays anonymous; the account is only used for sync and recommendations.
+about yours.** Music playback stays anonymous. MikeTube adds the videos you
+watch, and where you stop, to your account's history; pause the history in Settings to send nothing.
 
 ## 🎋 Structure
 

@@ -2368,6 +2368,22 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Range size (128, 256 or 512 KB) makes no real difference to the start: 512 KB kept.
 - Real checks: `cargo test -p miketune-core direct::tests::real -- --ignored --nocapture`, and `songs_start` (muted player).
 
+## Account sync: old copies, big removals, watch history (MikeTune 4.9.0, MikeTube 4.6.0)
+
+- **Never synced from here** (`base == null`): `SyncMerge.follow` (`follow` in `account.rs`). If more than half of the local playlist
+  is on the account, it is an old copy: what only it has is removed here, not sent. Otherwise both are merged, as before. A page
+  not read to its end does nothing at that point. Favorites and albums are still merged.
+- **Big removals**: `held` now only covers a side that is empty while the base had more than 5 items. `doubtful` asks for two
+  syncs, 60 s apart, above 10 removals or above half of the list (more than 5).
+- **Backups from other devices** (`Backup.importSync`): playlists in `AccountSync.linked` are skipped, for additions and removals.
+  A device that only uses the GitHub locker can therefore no longer change such a playlist.
+- **Watch history** (`AccountHistory`): reads `FEhistory` (`WEB`): one `itemSectionRenderer` per day, `lockupViewModel` cards,
+  `startPercent` for the part watched. There is no time of day: `HistoryMerge.date` finds the day from the title (day number or
+  weekday name, going back from the previous section). What is new since the last read is the head of the list (`fresh`).
+  To send: a signed `player` call gives `videostatsPlaybackUrl` and `videostatsWatchtimeUrl`, called with
+  `ver`, `cpn`, `el`, `cmt`, `len` (and `st`, `et`). What couldn't leave waits in the sync's preferences and goes with `SyncWorker`.
+  Shorts, live streams and music ("- Topic" channels) are left out.
+
 ## MikeTune for Linux: the account sync (`linux/core/src/sync.rs`)
 
 - Same rules as Android's `AccountSync` + `SyncRecent`; `account.rs` keeps the signed calls, the readers, `plan` and

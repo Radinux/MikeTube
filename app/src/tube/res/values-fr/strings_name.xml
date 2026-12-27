@@ -36,4 +36,6 @@
     <string name="about_tagline">YouTube, libre et sans pubs : abonnements, Shorts, sponsors sautés, téléchargements, et un Pour toi qui apprend tes goûts.</string>
     <string name="about_sister">MikeTune, la musique</string>
     <string name="about_sister_text">L\'appli sœur, pour la musique : playlists, paroles, effets</string>
+    <!-- (4.6.0) l'historique part sur le compte : remplace le texte commun -->
+    <string name="yt_account_note">Les vidéos que tu regardes, et l\'endroit où tu t\'arrêtes, vont dans l\'historique de ton compte YouTube. Pour ne rien envoyer : mets l\'historique en pause (Réglages › Pour toi et historique).</string>
 </resources>

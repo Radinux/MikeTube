@@ -145,6 +145,7 @@ object PlayerHolder {
         val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
         WatchPositions.save(c, owner, p.currentPosition, duration)
         WatchHistory.get(c).recordProgress(owner, p.currentPosition, duration) // le temps regardé nourrit le « Pour toi »
+        app.mikeneko.data.AccountHistory.watched(c, owner, p.currentPosition, duration)
     }
 
     /** La vidéo [now] est maintenant celle du lecteur : sa position sera gardée. */

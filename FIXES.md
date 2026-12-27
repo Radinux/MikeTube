@@ -4,6 +4,18 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune (Android 4.9.0, Linux) and MikeTube 4.6.0: the account sync **brought removed songs back** and kept unwanted ones.
+  - taking out more than half of a playlist was taken for a fault, and never sent (nor received). It goes through now; only a side
+    that is suddenly empty is doubted, and many removals seen on the account need two syncs that agree;
+  - a device that signed in again, or was just linked, sent its old copy of a playlist to the account: songs removed since, and
+    the suggestions that versions before 4.5.1 took for songs, came back everywhere. When most of its songs are already
+    on the account, the account's list now wins;
+  - the GitHub locker and linked devices no longer add to (or remove from) playlists that are synced with the account.
+  Reproduced and checked on a simulated account (Linux) and by unit tests (Android). Unwanted songs already on the account stay
+  until they are removed by hand. To check on the phone and the TV; every device needs the new version.
+- [x] MikeTube 4.6.0: the **watch history syncs with the YouTube account**, both ways, with where each video was stopped. Nothing is
+  sent or read while the history is paused; erasing it here doesn't erase the account's. Reading was checked against a real
+  history page's shape; sending is not tried on a real account yet.
 - [x] MikeTune for Linux: the wave and the lights of the open player follow the Cast device too. To check: in time with the speaker.
 - [x] MikeTune for Linux: no volume in the open player, which covers the player bar. It's now under the buttons, and in the list of
   devices while casting.

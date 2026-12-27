@@ -176,9 +176,10 @@ class Playlists private constructor(context: Context, file: String) {
         Deletions.back(new - old)
     }
 
-    /** La synchro : ce qui a été retiré sur un autre appareil est retiré ici aussi. */
-    fun dropGone() = update(track = false) { list ->
-        list.filterNot { Deletions.isGone(listKey(it.name)) }.map { p ->
+    /** La synchro : ce qui a été retiré sur un autre appareil est retiré ici aussi (pas dans les playlists [except]). */
+    fun dropGone(except: Set<String> = emptySet()) = update(track = false) { list ->
+        list.filterNot { it.id !in except && Deletions.isGone(listKey(it.name)) }.map { p ->
+            if (p.id in except) return@map p
             val kept = p.items.filterNot { Deletions.isGone(itemKey(p.name, it.url)) }
             if (kept.size == p.items.size) p else p.copy(items = kept)
         }

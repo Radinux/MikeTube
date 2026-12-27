@@ -303,7 +303,7 @@
     <string name="settings_history_confirm">Borrar</string>
     <string name="settings_history_confirm_text">“Para ti” empezará de cero. Tus suscripciones y favoritos se quedan.</string>
     <string name="settings_history_confirm_title">¿Borrar el historial?</string>
-    <string name="settings_history_count">%1$d vídeos recordados, solo en este teléfono</string>
+    <string name="settings_history_count">%1$d vídeos recordados</string>
     <string name="settings_history_pause">Pausar el historial</string>
     <string name="settings_history_pause_text">Los vídeos vistos ya no influyen en “Para ti”</string>
     <string name="settings_language">Idioma de la app</string>

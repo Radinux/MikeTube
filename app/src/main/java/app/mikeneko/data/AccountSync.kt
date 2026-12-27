@@ -51,8 +51,9 @@ import org.json.JSONObject
  * - Envoi ([flush]) : peu après un changement dans l'appli, seulement ce qui a changé depuis la base. Ce qui n'a pas
  *   pu partir est retenu et part plus tard, même appli fermée ([SyncWorker]).
  * - YouTube montre un envoi avec un peu de retard : [SyncRecent] évite de le prendre pour un changement.
- * - Garde-fou : plus de la moitié d'une liste à retirer d'un coup (une page mal lue, une liste vide par erreur),
- *   on ne retire rien.
+ * - Garde-fous : beaucoup de retraits vus d'un coup sur le compte doivent l'être à deux synchros de suite ; un côté
+ *   vide d'un coup ne retire rien de l'autre.
+ * - L'historique des vidéos (4.6.0 de MikeTube) : [AccountHistory].
  */
 object AccountSync {
     sealed interface Status {
@@ -76,6 +77,8 @@ object AccountSync {
     private const val SURE_REMOVALS = 2
     /** Au-delà, il faut deux synchros d'accord. */
     private const val MANY_REMOVALS = 10
+    /** Plus de la moitié d'une liste (au-delà de ce nombre) : pareil. */
+    private const val HALF_REMOVALS = 5
     private const val DOUBT_MS = 60_000L
     private const val MAX_PAGES = 40
     private const val CHUNK = 50
@@ -141,6 +144,7 @@ private const val MAX_ERASED = 500
         visibleJob = null
         if (!YouTubeAccount.signedIn) return
         if (!visible) {
+            if (AccountHistory.waiting(app)) setPending(app, true)
             if (pending(app)) SyncWorker.enqueue(app)
             return
         }
@@ -151,6 +155,11 @@ private const val MAX_ERASED = 500
             }
         }
     }
+
+    /** Les playlists d'ici (leur identifiant) qui sont aussi sur le compte : c'est lui qui fait foi pour elles (4.9.0). */
+    fun linked(context: Context, music: Boolean): Set<String> =
+        if (!YouTubeAccount.signedIn || music != BuildConfig.MUSIC) emptySet()
+        else prefs(context).getString("liens:" + if (music) "m" else "v", null)?.let(::stringMap)?.keys.orEmpty()
 
     private fun watched(context: Context): List<StateFlow<*>> =
         if (BuildConfig.MUSIC) listOf(Favorites.get(context).items, Playlists.get(context).items, MusicLibrary.get(context).albums)
@@ -233,6 +242,7 @@ private const val MAX_ERASED = 500
             jobs += { likedVideos(context, full, library) }
             jobs += { sync(context, full, Lists.later(library)) }
             jobs += { playlists(context, full, Playlists.videos(context), music = false) }
+            jobs += { AccountHistory.sync(context, full) }
         }
         jobs.map { job -> async { attempt { job() } } }.awaitAll().firstNotNullOfOrNull { it }
     }
@@ -331,7 +341,7 @@ private const val MAX_ERASED = 500
         val remote = read?.items
         val there = remote?.let {
             val missing = local.keys.count { key -> base != null && key in base && key !in it }
-            recent.settle(it.keys, base, local.keys, complete = read.complete && !doubtful(prefs, list.id, missing))
+            recent.settle(it.keys, base, local.keys, complete = read.complete && !doubtful(prefs, list.id, missing, base?.size ?: 0))
         }
         remote?.let { recent.confirm(it.keys) }
         val plan = SyncMerge.plan(local.keys, there, base)
@@ -354,11 +364,11 @@ private const val MAX_ERASED = 500
      * Beaucoup de retraits d'un coup sur le compte ([missing]) : crus seulement s'ils y sont encore à une synchro
      * suivante, [DOUBT_MS] après au moins (4.7.0). Une page coupée retirait sinon toute la fin d'une playlist.
      */
-    private fun doubtful(prefs: SharedPreferences, id: String, missing: Int): Boolean {
+    private fun doubtful(prefs: SharedPreferences, id: String, missing: Int, of: Int): Boolean {
         val key = "doute:$id"
         val since = prefs.getLong(key, 0L)
         val now = System.currentTimeMillis()
-        if (missing <= MANY_REMOVALS) {
+        if (missing <= MANY_REMOVALS && (missing <= HALF_REMOVALS || missing * 2 <= of)) {
             if (since != 0L) prefs.edit().remove(key).apply()
             return false
         }
@@ -554,16 +564,14 @@ private const val MAX_ERASED = 500
         val hidden = page?.places?.keys.orEmpty()
         val present = page?.let {
             val missing = local.count { key -> base != null && key in base && key !in it.keys && key !in hidden }
-            recent.settle(it.keys, base, local.toSet(), hidden, it.complete && !doubtful(prefs, "pl:$id", missing))
+            recent.settle(it.keys, base, local.toSet(), hidden, it.complete && !doubtful(prefs, "pl:$id", missing, base?.size ?: 0))
         }
         // Ce que le compte montre, sans les retraits qui viennent de partir
         val remote = page?.items?.associateBy { videoIdOf(it.url)!! }?.filterKeys { it in present!! }
         page?.let { recent.confirm(it.keys) }
-        val plan = SyncMerge.plan(local.toSet(), present, base).let {
-            // La première fois depuis 4.5.1 : les suggestions prises avant pour des morceaux s'en vont, même si elles
-            // font plus de la moitié d'une petite playlist
-            if (kept == null && music && !remote.isNullOrEmpty()) SyncMerge.release(it, local.toSet() - present!!) else it
-        }
+        // Première fois, et pas lue jusqu'au bout : ce qui manque passerait pour des morceaux d'ici
+        if (base == null && page?.complete == false) return
+        val plan = SyncMerge.plan(local.toSet(), present, base).let { if (base == null && present != null) SyncMerge.follow(it, local.toSet(), present) else it }
 
         // Le plus récent en dernier, comme ajoutés un par un
         val sent = LinkedHashSet<String>()
@@ -870,40 +878,43 @@ internal object SyncMerge {
         val removeLocal: Set<String>,
         val addRemote: Set<String>,
         val removeRemote: Set<String>,
-        /** Les retraits mis de côté par le garde-fou (plus de la moitié de la liste). */
+        /** Les retraits mis de côté par le garde-fou (un côté vide). */
         val held: Set<String> = emptySet(),
     )
 
-    /** Au-delà de ce nombre de retraits, plus de la moitié de la base : on ne retire rien. */
+    /** Un côté vide alors que la base avait plus d'éléments que ça : on ne retire rien. */
     private const val SAFE_REMOVALS = 5
 
     fun plan(local: Set<String>, remote: Set<String>?, base: Set<String>?): Plan {
         if (remote == null) {
             if (base == null) return Plan(emptySet(), emptySet(), emptySet(), emptySet())
             val removeRemote = base - local
-            val held = if (tooMany(removeRemote, base)) removeRemote else emptySet()
+            val held = if (emptied(local, base)) removeRemote else emptySet()
             return Plan(emptySet(), emptySet(), local - base, removeRemote - held, held)
         }
         if (base == null) return Plan(remote - local, emptySet(), local - remote, emptySet())
         var removeLocal = (local - remote).intersect(base)
         var removeRemote = (remote - local).intersect(base)
         val held = HashSet<String>()
-        if (tooMany(removeLocal, base)) { held += removeLocal; removeLocal = emptySet() }
-        if (tooMany(removeRemote, base)) { held += removeRemote; removeRemote = emptySet() }
+        if (emptied(remote, base)) { held += removeLocal; removeLocal = emptySet() }
+        if (emptied(local, base)) { held += removeRemote; removeRemote = emptySet() }
         return Plan(remote - local - base, removeLocal, local - remote - base, removeRemote, held)
     }
 
-    /** Une page de suggestions : pas plus que ça. */
-    private const val SUGGESTIONS = 12
+    /**
+     * Une liste jamais synchronisée d'ici, dont la plupart des morceaux sont déjà sur le compte : une vieille copie (celle
+     * d'un autre appareil, ou d'avant une déconnexion). C'est la liste du compte qui compte (4.9.0) : les réunir ramenait
+     * sur tous les appareils ce qui avait été retiré depuis.
+     */
+    fun follow(plan: Plan, local: Set<String>, there: Set<String>): Plan =
+        if (local.count { it in there } * 2 <= local.size) plan
+        else Plan(plan.addLocal, plan.addRemote, emptySet(), plan.removeRemote, plan.held)
 
-    /** [plan] avec ses retraits d'ici mis de côté, s'ils peuvent être une page de suggestions. */
-    fun release(plan: Plan, gone: Set<String>): Plan {
-        val held = plan.held.intersect(gone)
-        if (held.isEmpty() || held.size > SUGGESTIONS) return plan
-        return Plan(plan.addLocal, plan.removeLocal + held, plan.addRemote, plan.removeRemote, plan.held - held)
-    }
-
-    private fun tooMany(removals: Set<String>, base: Set<String>) = removals.size > SAFE_REMOVALS && removals.size * 2 > base.size
+    /**
+     * Seul un côté soudain vide est mis en doute (un fichier ou une page mal lus). Avant 4.9.0, retirer plus de la moitié
+     * d'une liste ne passait jamais. Les retraits vus sur le compte ont déjà été relus, ou confirmés par une autre synchro.
+     */
+    private fun emptied(side: Set<String>, base: Set<String>) = side.isEmpty() && base.size > SAFE_REMOVALS
 
     /**
      * La base après la synchro : ce qui est maintenant des deux côtés, plus ce qui reste à retirer du compte (un

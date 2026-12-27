@@ -36,4 +36,6 @@
     <string name="about_tagline">YouTube を無料で広告なしで：登録チャンネル、ショート、スポンサーのスキップ、ダウンロード、好みを学ぶおすすめ。</string>
     <string name="about_sister">MikeTune、音楽のアプリ</string>
     <string name="about_sister_text">音楽のための姉妹アプリ：再生リスト、歌詞、エフェクト</string>
+    <!-- (4.6.0) l'historique part sur le compte : remplace le texte commun -->
+    <string name="yt_account_note">視聴した動画と再生を止めた位置は、YouTube アカウントの履歴に追加されます。送信しないようにするには、設定で履歴を一時停止してください。</string>
 </resources>

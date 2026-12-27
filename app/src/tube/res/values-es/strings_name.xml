@@ -36,4 +36,6 @@
     <string name="about_tagline">YouTube, gratis y sin anuncios: suscripciones, Shorts, patrocinios saltados, descargas y un Para ti que aprende tus gustos.</string>
     <string name="about_sister">MikeTune, la música</string>
     <string name="about_sister_text">La app hermana, para la música: listas, letras, efectos</string>
+    <!-- (4.6.0) l'historique part sur le compte : remplace le texte commun -->
+    <string name="yt_account_note">Los vídeos que ves, y dónde los dejas, se añaden al historial de tu cuenta de YouTube. Para no enviar nada, pausa el historial en los ajustes.</string>
 </resources>

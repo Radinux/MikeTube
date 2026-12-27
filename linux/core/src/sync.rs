@@ -13,7 +13,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 use tokio::sync::Semaphore;
 
-use crate::account::{Album, CHUNK, Change, Fault, Page, Snapshot, musical, next_base, now_ms, pause, plan, release, set, sync_file, trim, video_ids};
+use crate::account::{Album, CHUNK, Change, Fault, Page, Snapshot, follow, musical, next_base, now_ms, pause, plan, set, sync_file, trim, video_ids};
 use crate::library::{Playlist, new_id};
 use crate::music::Music;
 use crate::order;
@@ -22,8 +22,9 @@ use crate::order;
 const READS: usize = 6;
 /// More songs than this missing from the account: read a second time before believing it.
 const SURE_REMOVALS: usize = 2;
-/// More than this: two syncs must agree, [`DOUBT_MS`] apart at least.
+/// More than this, or more than half of a list: two syncs must agree, [`DOUBT_MS`] apart at least.
 const MANY_REMOVALS: usize = 10;
+const HALF_REMOVALS: usize = 5;
 const DOUBT_MS: u64 = 60_000;
 /// How long a change just sent wins over what the account shows.
 const RECENT_MS: u64 = 2 * 60_000;
@@ -488,9 +489,11 @@ impl Music {
         let mut recent = Recent::of(state, &key, now);
         let present = page.as_ref().map(|p| state.settle(&mut recent, &key, p, base.as_ref(), &mine));
         let mut plan = plan(&mine, present.as_ref(), base.as_ref());
-        if kept.is_none() && let Some(present) = &present && !present.is_empty() {
-            // The first time an order is kept: the suggestions an older version took for songs leave
-            release(&mut plan, present);
+        if base.is_none() && let Some(present) = &present {
+            if page.as_ref().is_some_and(|p| !p.complete) {
+                return Ok(()); // not all of it: what's missing would look like songs only here
+            }
+            follow(&mut plan, &mine, present);
         }
         if !plan.remove_local.is_empty() {
             changes.push(Change::PlaylistRemove(playlist.id.clone(), plan.remove_local.clone()));
@@ -707,8 +710,8 @@ impl State {
 
     /// Many songs missing from the account at once: believed only if a later sync still sees it. A page cut short
     /// would else take the whole end of a playlist away.
-    fn doubtful(&mut self, list: &str, missing: usize) -> bool {
-        if missing <= MANY_REMOVALS {
+    fn doubtful(&mut self, list: &str, missing: usize, of: usize) -> bool {
+        if missing <= MANY_REMOVALS && (missing <= HALF_REMOVALS || missing * 2 <= of) {
             self.doubt.remove(list);
             return false;
         }
@@ -725,7 +728,7 @@ impl State {
     #[allow(clippy::too_many_arguments)]
     fn settle_keys(&mut self, recent: &mut Recent, list: &str, read: &HashSet<String>, hidden: &HashSet<String>, complete: bool, base: Option<&HashSet<String>>, local: &HashSet<String>) -> HashSet<String> {
         let missing = base.into_iter().flatten().filter(|k| local.contains(*k) && !read.contains(*k) && !hidden.contains(*k)).count();
-        let complete = !self.doubtful(list, missing) && complete;
+        let complete = !self.doubtful(list, missing, base.map_or(0, HashSet::len)) && complete;
         let there = recent.settle(read, base, local, hidden, complete);
         recent.confirm(read);
         there

@@ -62,13 +62,23 @@ class SyncOrderTest {
         assertTrue(AccountParser.find(AccountParser.shelf(suggestions), "musicResponsiveListItemRenderer").isEmpty())
     }
 
-    @Test fun suggestionsTakenForSongsLeaveASmallPlaylist() {
-        val songs = setOf("a", "b", "c")
-        val local = songs + (1..7).map { "s$it" }
-        val plan = SyncMerge.plan(local, songs, local)
-        assertEquals(7, plan.held.size)
-        val released = SyncMerge.release(plan, local - songs)
-        assertEquals(local - songs, released.removeLocal)
-        assertEquals(songs, SyncMerge.nextBase(local, songs, local, released, emptySet(), emptySet()))
+    @Test fun aBigCleanUpGoesThroughBothWays() {
+        val base = (1..40).map { "v$it" }.toSet()
+        val stay = base.take(12).toSet()
+        assertEquals(base - stay, SyncMerge.plan(stay, null, base).removeRemote)
+        assertEquals(base - stay, SyncMerge.plan(stay, base, base).removeRemote)
+        assertEquals(base - stay, SyncMerge.plan(base, stay, base).removeLocal)
+    }
+
+    @Test fun anOldCopyBringsNothingBack() {
+        val there = (1..40).map { "v$it" }.toSet()
+        val local = there.drop(5).toSet() + (1..25).map { "old$it" }
+        val plan = SyncMerge.follow(SyncMerge.plan(local, there, null), local, there)
+        assertTrue(plan.addRemote.isEmpty())
+        assertEquals(local - there, plan.removeLocal)
+        assertEquals(there - local, plan.addLocal)
+        // Une autre playlist du même nom : les deux se réunissent, comme avant
+        val other = setOf("v1", "x", "y")
+        assertEquals(setOf("x", "y"), SyncMerge.follow(SyncMerge.plan(other, there, null), other, there).addRemote)
     }
 }

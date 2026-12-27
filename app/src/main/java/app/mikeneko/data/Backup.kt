@@ -367,11 +367,14 @@ object MikenekoBackup {
         val videos = VideoLibrary.get(context)
         val historyCleared = Deletions.goneAt(Deletions.HISTORY)
         val positionsCleared = Deletions.goneAt(Deletions.POSITIONS)
+        // Les playlists synchronisées avec le compte YouTube ne passent que par lui (4.9.0) : la copie en retard d'un
+        // autre appareil y remettait des morceaux retirés, qui repartaient sur le compte
+        val ours = AccountSync.linked(context, music = true) + AccountSync.linked(context, music = false)
         // D'abord : ce qui est marqué retiré part d'ici (sans laisser de nouvelle marque)
         Deletions.applying {
             SubscriptionStore.get(context).dropGone()
-            music.dropGone()
-            videoLists.dropGone()
+            music.dropGone(except = ours)
+            videoLists.dropGone(except = ours)
             library.dropGone()
             favorites.dropGone()
             videos.dropGone()
@@ -380,8 +383,10 @@ object MikenekoBackup {
             WatchPositions.dropBefore(context, positionsCleared)
         }
         // Ensuite : on reprend de l'autre tout ce qui n'est pas marqué retiré
-        fun lists(store: Playlists, from: List<Pair<String, List<VideoItem>>>) =
-            from.mapNotNull { (name, items) -> store.withoutGone(name, items)?.let { name to it } }
+        fun lists(store: Playlists, from: List<Pair<String, List<VideoItem>>>): List<Pair<String, List<VideoItem>>> {
+            val names = store.items.value.filter { it.id in ours }.mapTo(HashSet()) { it.name.trim().lowercase() }
+            return from.filterNot { (name, _) -> name.trim().lowercase() in names }.mapNotNull { (name, items) -> store.withoutGone(name, items)?.let { name to it } }
+        }
         return importAll(
             context,
             Content(

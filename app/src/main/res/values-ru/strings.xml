@@ -307,7 +307,7 @@
     <string name="settings_history_confirm">Очистить</string>
     <string name="settings_history_confirm_text">«Для вас» начнётся с нуля. Подписки и избранное останутся.</string>
     <string name="settings_history_confirm_title">Очистить историю?</string>
-    <string name="settings_history_count">Видео в памяти: %1$d, только на этом телефоне</string>
+    <string name="settings_history_count">Видео в памяти: %1$d</string>
     <string name="settings_history_pause">Приостановить историю</string>
     <string name="settings_history_pause_text">Просмотренные видео больше не влияют на «Для вас»</string>
     <string name="settings_language">Язык приложения</string>

@@ -564,3 +564,43 @@ async fn a_real_sync_is_calm() {
         }
     }
 }
+
+/// Most of a playlist taken out here: gone from the account too, and for good.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_big_clean_up_goes_through() {
+    let mut pc = synced(40, 0).await;
+    let stay = keys("mix", 12);
+    pc.items("Mix").retain(|t| stay.contains(&t.id));
+    assert_eq!(pc.sync(What::Push).await, None);
+    assert_eq!(pc.songs("PL1"), stay);
+    pc.wait(3 * 60_000);
+    assert_eq!(pc.sync(What::Full).await, None);
+    assert_eq!((pc.songs("PL1"), pc.here("Mix")), (stay.clone(), stay));
+}
+
+/// The same clean-up, made on another device: it comes here once two syncs agree.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_big_clean_up_arrives() {
+    let mut pc = synced(40, 0).await;
+    let stay = keys("mix", 12);
+    pc.server().now.playlists[0].2.retain(|s| stay.contains(&s.0));
+    assert_eq!(pc.sync(What::Full).await, None);
+    assert_eq!(pc.here("Mix").len(), 40); // (not sure yet)
+    pc.wait(3 * 60_000);
+    assert_eq!(pc.sync(What::Full).await, None);
+    assert_eq!((pc.songs("PL1"), pc.here("Mix")), (stay.clone(), stay));
+}
+
+/// A device that never synced, with an old copy of the playlist (songs removed since, suggestions taken for songs):
+/// the account's list is the right one.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_old_copy_brings_nothing_back() {
+    let mut pc = synced(40, 0).await;
+    let gone = keys("old", 25);
+    pc.items("Mix").extend(gone.iter().map(|k| track(k)));
+    pc.state = State::default();
+    assert_eq!(pc.sync(What::Full).await, None);
+    pc.wait(3 * 60_000);
+    assert_eq!(pc.sync(What::Full).await, None);
+    assert_eq!((pc.songs("PL1"), pc.here("Mix")), (keys("mix", 40), keys("mix", 40)));
+}

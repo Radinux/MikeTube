@@ -18,7 +18,8 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 /**
  * L'historique local qui nourrit le « Pour toi » : les vidéos ouvertes, leur chaîne, et les
  * vidéos que YouTube suggère à côté (déjà reçues avec la vidéo, donc gratuites).
- * Reste sur le téléphone (fichier privé de l'appli), jamais envoyé nulle part.
+ * Reste sur le téléphone (fichier privé de l'appli), sauf avec un compte YouTube : l'historique du compte et celui-ci se
+ * suivent alors ([AccountHistory], rien si l'historique est en pause).
  */
 class WatchHistory private constructor(context: Context) {
     data class Entry(

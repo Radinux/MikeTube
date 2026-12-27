@@ -876,11 +876,13 @@ pub(crate) struct Plan {
 pub(crate) fn plan(local: &HashSet<String>, remote: Option<&HashSet<String>>, base: Option<&HashSet<String>>) -> Plan {
     let minus = |a: &HashSet<String>, b: &HashSet<String>| -> HashSet<String> { a.difference(b).cloned().collect() };
     let and = |a: &HashSet<String>, b: &HashSet<String>| -> HashSet<String> { a.intersection(b).cloned().collect() };
-    let too_many = |removals: &HashSet<String>, base: &HashSet<String>| removals.len() > SAFE_REMOVALS && removals.len() * 2 > base.len();
+    // Only a side that is suddenly empty is doubted (a file or a page badly read): most of a list may really be removed.
+    // (Removals seen on the account were read twice, or by two syncs, before coming here.)
+    let emptied = |side: &HashSet<String>, base: &HashSet<String>| side.is_empty() && base.len() > SAFE_REMOVALS;
     let Some(remote) = remote else {
         let Some(base) = base else { return Plan::default() };
         let remove_remote = minus(base, local);
-        let held = if too_many(&remove_remote, base) { remove_remote.clone() } else { HashSet::new() };
+        let held = if emptied(local, base) { remove_remote.clone() } else { HashSet::new() };
         return Plan { add_remote: minus(local, base), remove_remote: minus(&remove_remote, &held), held, ..Plan::default() };
     };
     let Some(base) = base else {
@@ -889,25 +891,21 @@ pub(crate) fn plan(local: &HashSet<String>, remote: Option<&HashSet<String>>, ba
     let mut remove_local = and(&minus(local, remote), base);
     let mut remove_remote = and(&minus(remote, local), base);
     let mut held = HashSet::new();
-    if too_many(&remove_local, base) {
+    if emptied(remote, base) {
         held.extend(std::mem::take(&mut remove_local));
     }
-    if too_many(&remove_remote, base) {
+    if emptied(local, base) {
         held.extend(std::mem::take(&mut remove_remote));
     }
     Plan { add_local: minus(&minus(remote, local), base), remove_local, add_remote: minus(&minus(local, remote), base), remove_remote, held }
 }
 
-/// Up to this many songs may be a page of suggestions.
-const SUGGESTIONS: usize = 12;
-
-/// Removals here that the safety held back, made after all if they may be a page of suggestions (`there`: the
-/// account's songs).
-pub(crate) fn release(plan: &mut Plan, there: &HashSet<String>) {
-    let gone: HashSet<String> = plan.held.iter().filter(|k| !there.contains(*k)).cloned().collect();
-    if !gone.is_empty() && gone.len() <= SUGGESTIONS {
-        plan.held.retain(|k| !gone.contains(k));
-        plan.remove_local.extend(gone);
+/// A list never synced from here, though most of its songs are already in the account's: an old copy (another device's,
+/// or from before signing out). The account's list wins. Merging them brought back what had been removed since, on every
+/// device.
+pub(crate) fn follow(plan: &mut Plan, local: &HashSet<String>, there: &HashSet<String>) {
+    if local.intersection(there).count() * 2 > local.len() {
+        plan.remove_local = std::mem::take(&mut plan.add_remote);
     }
 }
 

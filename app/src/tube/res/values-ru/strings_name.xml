@@ -34,4 +34,6 @@
     <string name="about_tagline">YouTube, свободно и без рекламы: подписки, Shorts, пропуск спонсоров, загрузки и «Для вас», которое учится вашим вкусам.</string>
     <string name="about_sister">MikeTune, музыка</string>
     <string name="about_sister_text">Родственное приложение для музыки: плейлисты, тексты, эффекты</string>
+    <!-- (4.6.0) l'historique part sur le compte : remplace le texte commun -->
+    <string name="yt_account_note">Просмотренные видео и место остановки добавляются в историю аккаунта YouTube. Чтобы ничего не отправлять, приостановите историю в настройках.</string>
 </resources>

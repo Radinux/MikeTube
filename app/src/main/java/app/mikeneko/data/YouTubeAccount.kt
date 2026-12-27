@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -28,7 +29,7 @@ import org.json.JSONObject
  * Le compte YouTube (4.3.0), facultatif : on se connecte dans une WebView (la vraie page de connexion de
  * Google), l'appli garde les cookies du compte et signe ses appels InnerTube avec (`SAPISIDHASH`, comme le
  * site). Ils servent à la synchro ([AccountSync]) et aux recommandations du compte ; la lecture des vidéos et
- * de la musique reste anonyme, comme sans compte.
+ * de la musique reste anonyme, comme sans compte ; seul l'historique des vidéos de MikeTube part ([AccountHistory]).
  *
  * Les cookies sont chiffrés par une clé du Keystore d'Android (qui ne quitte pas le téléphone) : ni la
  * sauvegarde, ni la synchro, ni le coffre GitHub ne les emportent. Ceux de la WebView sont effacés sitôt lus.
@@ -119,7 +120,7 @@ object YouTubeAccount {
     internal suspend fun call(endpoint: String, body: JSONObject, music: Boolean = false, query: String = ""): JSONObject {
         // Une lecture ratée (réseau qui saute, YouTube occupé) est refaite, deux fois au plus (4.7.0). Pas une
         // modification : elle a pu passer quand même.
-        val read = endpoint == "browse" || endpoint == "playlist/get_add_to_playlist"
+        val read = endpoint == "browse" || endpoint == "player" || endpoint == "playlist/get_add_to_playlist"
         var tries = 0
         while (true) {
             try {
@@ -169,6 +170,26 @@ object YouTubeAccount {
             if (response.code == 429 || response.code >= 500) throw IOException("YouTube : ${response.code}")
             check(response.isSuccessful) { "YouTube : ${response.code}" }
             JSONObject(response.body!!.string())
+        }
+    }
+
+    /** Une adresse de suivi du lecteur (« cette vidéo est regardée »), appelée avec le compte. */
+    internal suspend fun ping(url: HttpUrl) = withContext(Dispatchers.IO) {
+        check(url.isHttps && url.host.endsWith(".youtube.com")) { "pas YouTube" }
+        val jar = cookies
+        val sapisid = sapisid(jar) ?: throw NotSignedIn()
+        val origin = "https://www.youtube.com"
+        val request = Request.Builder().url(url)
+            .header("Cookie", jar.entries.joinToString("; ") { "${it.key}=${it.value}" })
+            .header("Authorization", authorization(sapisid, origin, System.currentTimeMillis() / 1000))
+            .header("X-Goog-AuthUser", "0")
+            .header("Origin", origin)
+            .header("Referer", "$origin/")
+            .header("User-Agent", NewPipeDownloader.USER_AGENT)
+            .build()
+        NewPipeDownloader.client.newCall(request).execute().use { response ->
+            if (response.code == 429 || response.code >= 500) throw IOException("YouTube : ${response.code}")
+            check(response.isSuccessful) { "YouTube : ${response.code}" }
         }
     }
 
@@ -277,6 +298,24 @@ internal object AccountParser {
             false
         }
         return out.distinctBy { it.url }
+    }
+
+    /** Un jour de l'historique : son titre, ses vidéos (ni shorts ni directs) et la part regardée de chacune (0…1). */
+    class Day(val title: String, val videos: List<VideoItem>, val watched: Map<String, Float>)
+
+    /** Les jours d'une page de l'historique (`FEhistory`), le plus récent d'abord. */
+    fun history(root: JSONObject): List<Day> = find(root, "itemSectionRenderer").map { section ->
+        val watched = HashMap<String, Float>()
+        find(section, "lockupViewModel").forEach { card ->
+            val id = card.optString("contentId").ifEmpty { null } ?: return@forEach
+            find(card, "thumbnailOverlayProgressBarViewModel").firstOrNull()?.optInt("startPercent", 0)?.takeIf { it > 0 }?.let { watched[id] = it / 100f }
+        }
+        find(section, "videoRenderer").forEach { card ->
+            val id = card.optString("videoId").ifEmpty { null } ?: return@forEach
+            find(card, "thumbnailOverlayResumePlaybackRenderer").firstOrNull()?.optInt("percentDurationWatched", 0)?.takeIf { it > 0 }?.let { watched[id] = it / 100f }
+        }
+        val title = section.optJSONObject("header")?.optJSONObject("itemSectionHeaderRenderer")?.optJSONObject("title")
+        Day(text(title).orEmpty(), videos(section), watched)
     }
 
     /** Les chaînes d'une page (les abonnements, `FEchannels`). */

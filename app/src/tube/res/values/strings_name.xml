@@ -38,4 +38,6 @@
     <string name="about_tagline">YouTube, free and without ads: subscriptions, Shorts, sponsors skipped, downloads, and a For you that learns your tastes.</string>
     <string name="about_sister">MikeTune, the music</string>
     <string name="about_sister_text">The sister app, for music: playlists, lyrics, effects</string>
+    <!-- (4.6.0) l'historique part sur le compte : remplace le texte commun -->
+    <string name="yt_account_note">The videos you watch, and where you stop, are added to the history of your YouTube account. To send nothing: pause the history (Settings › For you and history).</string>
 </resources>

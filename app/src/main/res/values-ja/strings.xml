@@ -301,7 +301,7 @@
     <string name="settings_history_confirm">消去</string>
     <string name="settings_history_confirm_text">「おすすめ」は一から始まります。登録チャンネルとお気に入りは残ります。</string>
     <string name="settings_history_confirm_title">履歴を消去しますか？</string>
-    <string name="settings_history_count">%1$d本の動画を記録中（このスマホのみ）</string>
+    <string name="settings_history_count">%1$d本の動画を記録中</string>
     <string name="settings_history_pause">履歴を一時停止</string>
     <string name="settings_history_pause_text">見た動画が「おすすめ」に影響しなくなります</string>
     <string name="settings_language">アプリの言語</string>

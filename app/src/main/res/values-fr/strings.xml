@@ -303,7 +303,7 @@
     <string name="settings_history_confirm">Effacer</string>
     <string name="settings_history_confirm_text">« Pour toi » repartira de zéro. Tes abonnements et tes favoris ne bougent pas.</string>
     <string name="settings_history_confirm_title">Effacer l\'historique ?</string>
-    <string name="settings_history_count">%1$d vidéos retenues, uniquement sur ce téléphone</string>
+    <string name="settings_history_count">%1$d vidéos retenues</string>
     <string name="settings_history_pause">Mettre l\'historique en pause</string>
     <string name="settings_history_pause_text">Les vidéos regardées n\'influencent plus « Pour toi »</string>
     <string name="settings_language">Langue de l\'appli</string>

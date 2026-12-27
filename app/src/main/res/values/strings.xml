@@ -303,7 +303,7 @@
     <string name="settings_history_confirm">Clear</string>
     <string name="settings_history_confirm_text">“For you” will start over. Your subscriptions and favorites stay.</string>
     <string name="settings_history_confirm_title">Clear history?</string>
-    <string name="settings_history_count">%1$d videos remembered, only on this phone</string>
+    <string name="settings_history_count">%1$d videos remembered</string>
     <string name="settings_history_pause">Pause history</string>
     <string name="settings_history_pause_text">Watched videos no longer shape “For you”</string>
     <string name="settings_language">App language</string>
