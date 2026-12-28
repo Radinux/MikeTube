@@ -9,6 +9,9 @@ import android.widget.Toast
 import app.mikeneko.BuildConfig
 import app.mikeneko.R
 import app.mikeneko.cast.Cast
+import app.mikeneko.player.AudioPreset
+import app.mikeneko.player.AudioSpectrum
+import app.mikeneko.player.BeatDetector
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.Repeat
 import app.mikeneko.ui.tv.Tv
@@ -75,8 +78,15 @@ object NearbyPlay {
         val mix: Boolean = false,
         /** 0..1 ; négatif : il ne se règle pas (une TV qui laisse le volume à l'ampli). */
         val volume: Float = -1f,
+        /** L'effet audio du morceau, et celui gardé pour tous. */
+        val effect: AudioPreset = AudioPreset.Normal,
+        val keptEffect: AudioPreset = AudioPreset.Normal,
+        /** Son lecteur est ouvert : il montre la vague de celui qui a le son. */
+        val wave: Boolean = false,
         /** Il copie un autre appareil. */
         val follows: Boolean = false,
+        /** Où lui parler tout droit. */
+        internal val address: java.net.InetSocketAddress? = null,
     ) {
         val hasSong: Boolean get() = title.isNotEmpty()
 
@@ -95,6 +105,7 @@ object NearbyPlay {
     private const val AFTER = 400
     /** En pause depuis plus longtemps, l'appareil ne retient plus la lecture : elle repart de celui où on la lance. */
     private const val COLD_MS = 10 * 60_000L
+    private const val AGAIN_MS = 4_000L
     /** Un morceau vient de partir là-bas : ce que l'appareil dit encore du précédent est ignoré pendant ce temps. */
     private const val HOLD_MS = 2_500L
 
@@ -131,6 +142,10 @@ object NearbyPlay {
     /** Le morceau envoyé à l'appareil copié, et jusqu'à quand l'attendre. */
     private var expected: Pair<String, Long>? = null
     private var movedJob: Job? = null
+
+    /** Le morceau vers lequel la pochette glisse encore, et ce que l'appareil a dit entre-temps. */
+    private var sliding: Pair<String, Long>? = null
+    private var held: Device? = null
 
     private class Sending(val number: String, val to: String, val parts: List<String>, val at: Long) { var received = false }
     private var sending: Sending? = null
@@ -184,8 +199,9 @@ object NearbyPlay {
                     combine(PlayerHolder.nowPlaying, PlayerHolder.playRequested, PlayerHolder.loading) { now, playing, loading -> Triple(now?.url, playing, loading) },
                     combine(PlayerHolder.queue, PlayerHolder.queueIndex) { queue, index -> queue to index },
                     combine(PlayerHolder.shuffle, PlayerHolder.repeat, PlayerHolder.autoMix) { shuffle, repeat, mix -> Triple(shuffle, repeat, mix) },
+                    combine(PlayerHolder.audioPreset, PlayerHolder.keptPreset, waveShown) { effect, kept, wave -> Triple(effect, kept, wave) },
                     _elsewhere.map { it?.id }.distinctUntilChanged(),
-                ) { song, queue, modes, from -> listOf(song, queue, modes, from) }.distinctUntilChanged().collectLatest {
+                ) { song, queue, modes, effects, from -> listOf(song, queue, modes, effects, from) }.distinctUntilChanged().collectLatest {
                     delay(150) // (un changement de morceau passe par plusieurs états)
                     while (true) {
                         sayState()
@@ -223,12 +239,14 @@ object NearbyPlay {
         latest = since
     }
 
-    private fun send(message: JSONObject, to: String? = null) {
+    /** [once] : un paquet perdu n'est pas grave, un autre suit. */
+    private fun send(message: JSONObject, to: String? = null, once: Boolean = false) {
         val key = key ?: return
         val context = app ?: return
         message.put("i", LocalSync.deviceId(context)).put("s", System.currentTimeMillis() / 1000)
         if (to != null) message.put("a", to)
-        NearbySync.cast(PlayPacket.write(key, message.toString()))
+        val direct = _devices.value.filter { to == null || it.id == to }.mapNotNull { it.address }
+        NearbySync.cast(PlayPacket.write(key, message.toString()), direct, copies = if (once) 1 else 2)
     }
 
     /** Le nom de l'appareil lui-même, celui de ses réglages (4.12.1) : le pseudo est le même partout, il ne dit pas où ça joue. */
@@ -257,9 +275,9 @@ object NearbyPlay {
 
     private fun sayState(leaving: Boolean = false) {
         val context = app ?: return
-        val message = JSONObject().put("k", "etat").put("nom", ownName(context).take(50)).put("g", if (Tv.detect(context)) "tv" else "phone")
+        val message = JSONObject().put("k", "etat").put("nom", ownName(context).take(50)).put("g", if (Tv.detect(context)) "tv" else "phone").put("u", NearbySync.directPort)
         if (following) {
-            send(message.put("suit", true))
+            send(message.put("suit", true).put("on", waveShown.value))
             return
         }
         val queued = PlayerHolder.queue.value.getOrNull(PlayerHolder.queueIndex.value)
@@ -275,10 +293,11 @@ object NearbyPlay {
             message.put("t", (coming?.title ?: now?.title.orEmpty()).take(100)).put("c", (coming?.channel ?: now?.channel.orEmpty()).take(60))
                 .put("m", (item?.thumbnail ?: now?.thumbnail)?.takeIf { it.startsWith("https://") && it.length < 300 } ?: "")
                 .put("v", if (LocalMusic.isLocal(url)) "" else videoIdOf(url) ?: "")
-                .put("p", at).put("j", playingHere() && !leaving).put("l", if (live) 0L else length).put("r", PlayerHolder.speed.value.toDouble())
+                .put("p", at).put("j", playingHere() && !leaving).put("l", if (live) 0L else length).put("r", (PlayerHolder.speed.value * if (live || Cast.active) 1f else PlayerHolder.audioPreset.value.speed).toDouble())
                 .put("d", since).put("f", window.version).put("x", window.items.indexOfFirst { sameTrack(it.url, url) })
                 .put("h", PlayerHolder.shuffle.value).put("b", PlayerHolder.repeat.value.name).put("w", PlayerHolder.autoMix.value)
                 .put("e", volumeHere()?.let { (it * 100).roundToInt() } ?: -1)
+                .put("fx", PlayerHolder.audioPreset.value.id).put("fk", PlayerHolder.keptPreset.value.id)
             if (coldHere() || leaving) message.put("z", true)
             if (PlayerHolder.loading.value) message.put("o", true)
             if (live) message.put("dir", true)
@@ -304,14 +323,14 @@ object NearbyPlay {
     }
 
     /** Un paquet du réseau. Faux : ce n'en est pas un des nôtres. */
-    internal fun heard(packet: ByteArray): Boolean {
+    internal fun heard(packet: ByteArray, address: java.net.InetAddress): Boolean {
         val (nonce, text) = PlayPacket.read(key ?: return false, packet) ?: return false
         val message = runCatching { JSONObject(text) }.getOrNull() ?: return true
-        scope.launch { receive(nonce, message) }
+        scope.launch { receive(nonce, message, address) }
         return true
     }
 
-    private fun receive(nonce: String, message: JSONObject) {
+    private fun receive(nonce: String, message: JSONObject, address: java.net.InetAddress) {
         val context = app ?: return
         if (talking == null) return
         val seconds = System.currentTimeMillis() / 1000
@@ -340,29 +359,43 @@ object NearbyPlay {
                     queue = message.optString("f"), index = message.optInt("x", -1),
                     shuffle = message.optBoolean("h"), repeat = Repeat.entries.firstOrNull { it.name == message.optString("b") } ?: Repeat.Off,
                     mix = message.optBoolean("w"), volume = message.optInt("e", -1).let { if (it in 0..100) it / 100f else -1f },
-                    follows = message.optBoolean("suit"),
+                    effect = AudioPreset.of(message.optString("fx")), keptEffect = AudioPreset.of(message.optString("fk")),
+                    follows = message.optBoolean("suit"), wave = message.optBoolean("on"),
+                    address = message.optInt("u").takeIf { it in 1..65535 }?.let { java.net.InetSocketAddress(address, it) },
                 )
-                val awaited = expected?.takeIf { from == _elsewhere.value?.id }
-                if (awaited != null) {
-                    if (said.since > 0 && !message.optBoolean("fin") && said.track != awaited.first && SystemClock.elapsedRealtime() < awaited.second) return
-                    expected = null
-                }
-                val others = _devices.value.filter { it.id != from }
-                _devices.value = if (message.optBoolean("fin")) others else (others + said).sortedBy { it.name.lowercase() }
-                // (il ferme en laissant le morceau : on le garde là où il l'a laissé)
-                if (message.optBoolean("fin") && _elsewhere.value?.id == from) _elsewhere.value = said
-                decide()
+                // La pochette glisse encore vers le morceau demandé : l'écran change quand elle arrive
+                if (from == _elsewhere.value?.id && !message.optBoolean("fin") && sliding?.let { SystemClock.elapsedRealtime() < it.second } == true) held = said
+                else take(said, leaving = message.optBoolean("fin"))
             }
             "vue" -> if (from == _elsewhere.value?.id) viewPart(from, message)
+            "onde" -> if (from == _elsewhere.value?.id && message.optString("v") == _elsewhere.value?.track) runCatching {
+                val at = message.getLong("p")
+                val hits = message.optJSONArray("c") ?: JSONArray()
+                NearbyWave.take(at, java.util.Base64.getDecoder().decode(message.getString("b")), (0 until hits.length()).map { hits.getJSONArray(it).let { hit -> at + hit.getLong(0) to hit.getInt(1) / 100f } })
+            }
             // (tout le reste est adressé : jamais d'ordre à la cantonade)
             else -> if (to == me) obey(context, from, message)
         }
+    }
+
+    private fun take(said: Device, leaving: Boolean) {
+        val awaited = expected?.takeIf { said.id == _elsewhere.value?.id }
+        if (awaited != null) {
+            if (said.since > 0 && !leaving && said.track != awaited.first && SystemClock.elapsedRealtime() < awaited.second) return
+            expected = null
+        }
+        val others = _devices.value.filter { it.id != said.id }
+        _devices.value = if (leaving) others else (others + said).sortedBy { it.name.lowercase() }
+        // (il ferme en laissant le morceau : on le garde là où il l'a laissé)
+        if (leaving && _elsewhere.value?.id == said.id) _elsewhere.value = said
+        decide()
     }
 
     // ---- qui a le son
 
     /** À chaque nouvelle : ici, ou qui on copie. */
     private fun decide() {
+        sendWave()
         val context = app ?: return
         val here = if (since > 0 && !following) Device(LocalSync.deviceId(context), "", "", title = "-", playing = playingHere(), since = since, cold = coldHere()) else null
         val holder = soundHolder(_devices.value, here)
@@ -403,11 +436,15 @@ object NearbyPlay {
         if (before?.id != holder.id) {
             seen = ""
             expected = null
+            sliding = null
+            held = null
+            NearbyWave.clear()
             given.tryEmit(Unit)
         }
         if (passing.value == holder.id) passing.value = null
         PlayerHolder.mirror(context, holder, inQueue = seen == holder.queue)
         if (holder.queue.isNotEmpty() && holder.queue != seen) askView(holder)
+        sendWave()
     }
 
     /** Le son vient ici ; la lecture, elle, reste où elle en était ([PlayerHolder.parked]). */
@@ -502,9 +539,77 @@ object NearbyPlay {
         expect { copy(positionMs = positionMs) }
     }
 
-    internal fun next() = command("suivant")
-    internal fun previous(restartFirst: Boolean) = command("precedent") { if (!restartFirst) put("r", false) }
-    internal fun choose(item: VideoItem) = command("choisir") { put("v", videoIdOf(item.url).orEmpty()) }
+    // Un autre morceau de sa file (4.14.0) : affiché tout de suite, sans attendre qu'il réponde
+
+    /** Le morceau [at] de la file copiée va y jouer. */
+    private fun predict(at: Int) {
+        val item = PlayerHolder.queue.value.getOrNull(at) ?: return
+        val id = videoIdOf(item.url) ?: return
+        expected = id to SystemClock.elapsedRealtime() + HOLD_MS
+        expect {
+            copy(
+                title = item.title, artist = item.channel, image = item.thumbnail, track = id, index = at, playing = true, loading = true,
+                positionMs = 0L, durationMs = item.durationSec.coerceAtLeast(0L) * 1000, live = item.isLive, effect = keptEffect,
+            )
+        }
+    }
+
+    /** Le voisin du morceau en cours, quand on sait lequel ce sera (sur ordinateur, l'aléatoire le tire au sort). */
+    private fun neighbour(by: Int): Int? {
+        val holder = _elsewhere.value ?: return null
+        val queue = PlayerHolder.queue.value
+        val at = PlayerHolder.queueIndex.value + by
+        if (seen != holder.queue || at !in queue.indices || videoIdOf(queue[at].url) == null) return null
+        return at.takeIf { holder.kind != "pc" || (!holder.shuffle && holder.repeat != Repeat.One) }
+    }
+
+    internal fun next() {
+        val at = neighbour(1)
+        command("suivant") { if (at != null) put("v", videoIdOf(PlayerHolder.queue.value[at].url)) }
+        if (at != null) predict(at)
+    }
+
+    private var previousAt = -AGAIN_MS
+
+    /** Comme chez lui : d'abord au début du morceau, puis celui d'avant. */
+    internal fun previous(restartFirst: Boolean) {
+        val holder = _elsewhere.value ?: return
+        val now = SystemClock.elapsedRealtime()
+        val again = now - previousAt < AGAIN_MS
+        previousAt = now
+        if (restartFirst && !again && !holder.live && holder.positionNow() > 500) return seek(0L)
+        val at = neighbour(-1)
+        command("precedent") { put("r", false); if (at != null) put("v", videoIdOf(PlayerHolder.queue.value[at].url)) }
+        if (at != null) predict(at)
+    }
+
+    internal fun choose(item: VideoItem) {
+        if (land(item)) return
+        command("choisir") { put("v", videoIdOf(item.url).orEmpty()) }
+        predict(PlayerHolder.queue.value.indexOf(item))
+    }
+
+    /** La pochette lâchée glisse vers [item] : l'ordre part déjà ; l'écran suivra à son arrivée ([choose]). */
+    fun slide(item: VideoItem) {
+        val holder = _elsewhere.value ?: return
+        val id = videoIdOf(item.url) ?: return
+        if (holder.cold || PlayerHolder.queue.value.none { it.url == item.url }) return
+        command("choisir") { put("v", id) }
+        sliding = id to SystemClock.elapsedRealtime() + 1_500
+        held = null
+    }
+
+    private fun land(item: VideoItem): Boolean {
+        val id = sliding?.first
+        sliding = null
+        val said = held
+        held = null
+        if (id == null || id != videoIdOf(item.url)) return false
+        predict(PlayerHolder.queue.value.indexOf(item))
+        if (said != null) take(said, leaving = false)
+        return true
+    }
+
     internal fun queueNext(item: VideoItem) = command("ensuite") { put("q", NearbyQueue.write(item, videoIdOf(item.url).orEmpty())) }
     internal fun queueLast(item: VideoItem) = command("ajoute") { put("q", NearbyQueue.write(item, videoIdOf(item.url).orEmpty())) }
     internal fun remove(item: VideoItem) = command("retire") { put("v", videoIdOf(item.url).orEmpty()) }
@@ -514,6 +619,80 @@ object NearbyPlay {
     internal fun repeat(mode: Repeat) { command("repete") { put("b", mode.name) }; expect { copy(repeat = mode) } }
     internal fun mix(on: Boolean) { command("mix") { put("j", on) }; expect { copy(mix = on) } }
     internal fun stop() = command("arret")
+    internal fun effect(preset: AudioPreset, keep: Boolean) {
+        command("effet") { put("v", preset.id).put("j", keep) }
+        expect { copy(effect = preset, keptEffect = if (keep) preset else keptEffect) }
+    }
+
+    // ---- la vague du son, pour les lecteurs ouverts sur les autres appareils
+
+    private val waveShown = MutableStateFlow(false)
+    private var waveJob: Job? = null
+
+    /** Le lecteur montre sa vague (ou plus) : si le son est ailleurs, l'appareil qui l'a l'apprend. */
+    fun showWave(on: Boolean) {
+        waveShown.value = on
+    }
+
+    /**
+     * Tant qu'un autre appareil la montre : 20 images par seconde des 40 bandes, et les coups de basse, envoyées quatre fois par
+     * seconde. Le son lu d'avance par le lecteur (celui qui attend encore dans le haut-parleur) laisse le temps du voyage.
+     */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun sendWave() {
+        val wanted = !following && since > 0 && talking != null && _devices.value.any { it.follows && it.wave }
+        if (!wanted) {
+            waveJob?.cancel()
+            waveJob = null
+            AudioSpectrum.sending = false
+            return
+        }
+        if (waveJob?.isActive == true) return
+        AudioSpectrum.sending = true
+        waveJob = scope.launch {
+            val analyser = AudioSpectrum.Analyser()
+            val bands = FloatArray(NearbyWave.BANDS)
+            var epoch = -1
+            var playhead = 0.0
+            var next = 0L
+            var last = SystemClock.elapsedRealtime()
+            while (true) {
+                delay(80)
+                val now = SystemClock.elapsedRealtime()
+                val passed = (now - last) / 1000.0
+                last = now
+                val id = PlayerHolder.nowPlaying.value?.url?.let(::videoIdOf)
+                if (id == null || Cast.active || !PlayerHolder.isPlaying.value) continue
+                val rate = AudioSpectrum.sampleRate.toDouble()
+                val written = AudioSpectrum.written
+                // Ce qu'on entend, une demi-seconde derrière le dernier son lu (comme la vague de l'écran)
+                val behind = rate * 0.5
+                playhead += passed * rate * PlayerHolder.playbackSpeed()
+                if (AudioSpectrum.epoch != epoch) {
+                    epoch = AudioSpectrum.epoch
+                    playhead = written - behind
+                    next = written
+                }
+                if (playhead > written) playhead = written.toDouble()
+                if (playhead < written - 2.4 * behind) playhead = written - behind
+                if (next < playhead) next = playhead.toLong()
+                val hop = rate * NearbyWave.EVERY / 1000
+                val count = ((written - rate * 0.06 - next) / hop).toInt().coerceAtMost(8)
+                if (count < 4) continue
+                val at = PlayerHolder.progress().first + ((next - playhead) / rate * 1000).toLong()
+                val bytes = ByteArray(count * NearbyWave.BANDS)
+                for (i in 0 until count) {
+                    if (!analyser.at(next + (i * hop).toLong(), bands)) continue
+                    for (band in bands.indices) bytes[i * NearbyWave.BANDS + band] = (bands[band] * 255).roundToInt().toByte()
+                }
+                val hits = JSONArray()
+                val end = next + (count * hop).toLong()
+                BeatDetector.between(next, end).forEach { (place, hard) -> hits.put(JSONArray().put(((place - next) / rate * 1000).toInt()).put((hard * 100).roundToInt())) }
+                next = end
+                send(JSONObject().put("k", "onde").put("v", id).put("p", at).put("b", java.util.Base64.getEncoder().encodeToString(bytes)).put("c", hits), once = true)
+            }
+        }
+    }
 
     private var volumeJob: Job? = null
 
@@ -534,8 +713,18 @@ object NearbyPlay {
         }
     }
 
+    /** Une TV qui a le son : le volume de la musique, dans l'appli. */
+    fun adjustOwn(by: Float) {
+        PlayerHolder.setGain(PlayerHolder.gain.value + by)
+        moved()
+    }
+
+    /** Les touches de volume viennent de régler l'autre appareil : son niveau se montre un instant. */
+    val volumeTouched = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     fun adjustVolume(by: Float): Boolean {
         val now = _elsewhere.value?.volume?.takeIf { it >= 0f } ?: return false
+        volumeTouched.tryEmit(Unit)
         setVolume(now + by)
         return true
     }
@@ -544,6 +733,8 @@ object NearbyPlay {
 
     private fun volumeHere(): Float? {
         if (Cast.active) return Cast.volume.value
+        // Une TV (4.14.0) : son volume système reste à fond en HDMI, quoi qu'on demande ; la musique baisse dans l'appli
+        if (app?.let(Tv::detect) == true) return PlayerHolder.gain.value
         val audio = audio()?.takeIf { !it.isVolumeFixed } ?: return null
         val most = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: return null
         return audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / most
@@ -551,6 +742,7 @@ object NearbyPlay {
 
     private fun setVolumeHere(level: Float) {
         if (Cast.active) return Cast.setVolume(level)
+        if (app?.let(Tv::detect) == true) return PlayerHolder.setGain(level)
         val audio = audio()?.takeIf { !it.isVolumeFixed } ?: return
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0) }
     }
@@ -566,10 +758,10 @@ object NearbyPlay {
                 when (message.optString("o")) {
                     "pause" -> PlayerHolder.pause()
                     "lire" -> if (!PlayerHolder.playRequested.value) PlayerHolder.togglePlay()
-                    "suivant" -> PlayerHolder.launchPlayback { PlayerHolder.next(context) }
-                    "precedent" -> PlayerHolder.launchPlayback { PlayerHolder.previous(context, restartFirst = message.optBoolean("r", true)) }
+                    "suivant" -> PlayerHolder.launchPlayback { place("v").let { if (it >= 0) PlayerHolder.chooseInQueue(context, it, quick = true) else PlayerHolder.next(context) } }
+                    "precedent" -> PlayerHolder.launchPlayback { place("v").let { if (it >= 0) PlayerHolder.chooseInQueue(context, it, quick = true) else PlayerHolder.previous(context, restartFirst = message.optBoolean("r", true)) } }
                     "va" -> PlayerHolder.seekTo(message.optLong("p").coerceAtLeast(0L))
-                    "choisir" -> place("v").takeIf { it >= 0 }?.let { at -> PlayerHolder.launchPlayback { PlayerHolder.chooseInQueue(context, at) } }
+                    "choisir" -> place("v").takeIf { it >= 0 }?.let { at -> PlayerHolder.launchPlayback { PlayerHolder.chooseInQueue(context, at, quick = true) } }
                     "ensuite" -> item()?.let(PlayerHolder::playNext)
                     "ajoute" -> item()?.let(PlayerHolder::addToQueue)
                     "retire" -> place("v").takeIf { it >= 0 }?.let(PlayerHolder::removeFromQueue)
@@ -579,6 +771,7 @@ object NearbyPlay {
                     "mix" -> if (PlayerHolder.autoMix.value != message.optBoolean("j")) PlayerHolder.setAutoMix(message.optBoolean("j"))
                     "volume" -> message.optInt("e", -1).takeIf { it in 0..100 }?.let { setVolumeHere(it / 100f) }
                     "arret" -> PlayerHolder.stop()
+                    "effet" -> AudioPreset.of(message.optString("v")).let { if (message.optBoolean("j")) PlayerHolder.keepAudioPreset(it) else PlayerHolder.setAudioPreset(it) }
                     "vue" -> return sendView(message.optJSONArray("l"))
                     else -> return
                 }
@@ -711,6 +904,8 @@ object NearbyPlay {
         val whole = JSONObject().put("i", before.size).put("p", if (fresh || current.isLive) 0L else PlayerHolder.progress().first)
             .put("x", PlayerHolder.autoMix.value).put("h", PlayerHolder.shuffle.value).put("b", PlayerHolder.repeat.value.name)
             .put("u", plainOrder(items, PlayerHolder.plainOrder)).put("q", list)
+            // (un effet choisi pour un seul morceau ne suit pas le suivant)
+            .put("fx", (if (fresh) PlayerHolder.keptPreset.value else PlayerHolder.audioPreset.value).id).put("fk", PlayerHolder.keptPreset.value.id)
         val transfer = Sending(java.util.UUID.randomUUID().toString().take(8), device.id, PlayPacket.split(whole.toString()), SystemClock.elapsedRealtime())
         sending = transfer
         sendJob?.cancel()
@@ -777,6 +972,7 @@ object NearbyPlay {
             arrived.tryEmit(Unit)
         }
         if (whole.has("h")) PlayerHolder.takeModes(whole.optBoolean("h"), Repeat.entries.firstOrNull { it.name == whole.optString("b") } ?: Repeat.Off)
+        if (whole.has("fx")) PlayerHolder.takeEffects(AudioPreset.of(whole.optString("fx")), AudioPreset.of(whole.optString("fk")), items[start].url)
         PlayerHolder.launchPlayback(onError = {
             Toast.makeText(context, context.getString(R.string.error_play_video, it.message.orEmpty()), Toast.LENGTH_SHORT).show()
         }) { PlayerHolder.resumeQueue(context, items, start, whole.optLong("p").coerceAtLeast(0L), whole.optBoolean("x"), readPlain(whole, items)) }

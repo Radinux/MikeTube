@@ -4,6 +4,7 @@
 
 use iced::widget::{button, column, container, row, space};
 use iced::{Alignment, Element, Length, Task};
+use miketune_core::effects::Preset;
 use miketune_core::remote::{AFTER, BEFORE, Device, Heard, Here, Order, Queue};
 use miketune_core::{Track, queue, remote};
 
@@ -39,8 +40,12 @@ impl App {
             shuffle: self.shuffle,
             repeat: self.repeat as u8,
             volume: Some(volume),
+            effect: self.player.as_ref().map(|p| p.preset()).unwrap_or_default(),
+            kept: self.kept_effect,
+            wave: self.player_open && crate::lights::on(),
         };
         self.remote.tick(&here);
+        self.remote.send_wave(self.player.as_ref().map(|p| p.spectrum()), &here);
         if let Some(device) = self.remote.elsewhere() {
             self.position = device.position_now() as f64 / 1000.0;
         }
@@ -118,6 +123,7 @@ impl App {
             Order::Shuffle(on) => return self.set_shuffle(on),
             Order::Repeat(mode) => return self.set_repeat(Repeat::from(mode)),
             Order::Volume(level) => return self.update(Message::Volume(level)),
+            Order::Effect(preset, keep) => return self.update(if keep { Message::KeepEffect(preset) } else { Message::Effect(preset) }),
             Order::Stop => self.close_playback(),
             Order::Start(queue) => return self.play_given(queue),
             Order::Follow => {
@@ -180,6 +186,7 @@ impl App {
         self.loading = device.loading;
         self.position = device.position_now() as f64 / 1000.0;
         let track = self.queue[index].clone();
+        self.take_effects(device.effect, device.kept, &track.id);
         self.duration = if device.duration > 0 { device.duration as f64 / 1000.0 } else { track.duration.unwrap_or(0) as f64 };
         if before.as_ref() == Some(&track.id) {
             return Task::none();
@@ -193,6 +200,47 @@ impl App {
         }
         let picture = self.fetch(track.thumbnail.iter().cloned().collect());
         Task::batch([picture, self.dress(&track)])
+    }
+
+    /// The audio effects of the copied device, or of a queue that comes here: `effect` for this song, `kept` for all.
+    fn take_effects(&mut self, effect: Preset, kept: Preset, song: &str) {
+        self.kept_effect = kept;
+        self.effect_for = (effect != kept).then(|| song.to_string());
+        if let Some(player) = self.player.as_mut().filter(|p| p.preset() != effect) {
+            player.set_preset(effect);
+        }
+    }
+
+    /// A song of the copied device's queue, chosen here: it's asked for, and shown at once.
+    pub fn choose_there(&mut self, index: usize) -> Task<Message> {
+        if let Some(track) = self.queue.get(index).cloned() {
+            self.remote.choose(&track.id);
+            self.remote.show(&track, index);
+        }
+        self.remote_orders()
+    }
+
+    /// The song after or before the one the copied device plays.
+    pub fn skip_there(&mut self, forward: bool) -> Task<Message> {
+        let Some(device) = self.remote.elsewhere() else { return Task::none() };
+        if !forward {
+            // First back to the start, then to the one before, as everywhere
+            let again = self.previous_at.replace(std::time::Instant::now()).is_some_and(|at| at.elapsed() < crate::PREVIOUS_AGAIN);
+            if !again && !device.live && device.position_now() > 500 {
+                self.remote.seek(0);
+                return self.remote_orders();
+            }
+        }
+        // (a computer draws its next song when it shuffles)
+        let known = self.remote.has_queue() && (device.kind != "pc" || (!device.shuffle && device.repeat != 2));
+        let index = self.index.filter(|_| known).and_then(|i| if forward { Some(i + 1) } else { i.checked_sub(1) });
+        let to = index.and_then(|i| Some((i, self.queue.get(i)?.clone())));
+        let id = to.as_ref().map(|(_, t)| t.id.as_str());
+        if forward { self.remote.next(id) } else { self.remote.previous(id) }
+        if let Some((index, track)) = to {
+            self.remote.show(&track, index);
+        }
+        self.remote_orders()
     }
 
     /// What plays elsewhere can go on here (else, why it can't is shown).
@@ -246,6 +294,11 @@ impl App {
         self.shuffle = given.shuffle;
         self.repeat = Repeat::from(given.repeat);
         self.plain = given.plain;
+        if let Some((effect, kept)) = given.effects
+            && let Some(id) = self.current().map(|t| t.id.clone())
+        {
+            self.take_effects(effect, kept, &id);
+        }
         self.arrange();
         let pictures = self.fetch(self.queue.iter().filter_map(|t| t.thumbnail.clone()).collect());
         let start = self.start_from(given.position);
@@ -266,7 +319,9 @@ impl App {
     fn queue_to_give(&self, fresh: bool, mix: bool) -> Option<Queue> {
         let index = self.index?;
         let current = self.queue.get(index)?;
-        let given = Queue { position: if fresh || current.live { 0 } else { (self.position * 1000.0) as u64 }, shuffle: self.shuffle, repeat: self.repeat as u8, mix, ..Queue::default() };
+        // (an effect picked for one song alone doesn't go to the next)
+        let effect = self.player.as_ref().map(|p| p.preset()).filter(|_| !fresh).unwrap_or(self.kept_effect);
+        let given = Queue { position: if fresh || current.live { 0 } else { (self.position * 1000.0) as u64 }, shuffle: self.shuffle, repeat: self.repeat as u8, mix, effects: Some((effect, self.kept_effect)), ..Queue::default() };
         let mut places: Vec<usize> = (0..self.queue.len()).filter(|i| remote::is_id(&self.queue[*i].id)).collect();
         let at = if self.shuffle && self.plain.is_empty() {
             // Shuffled here: a shuffled order there

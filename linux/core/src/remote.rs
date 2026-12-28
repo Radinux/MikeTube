@@ -12,7 +12,8 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
-use std::sync::Mutex;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -21,6 +22,8 @@ use ring::rand::SecureRandom;
 use ring::{aead, digest};
 use serde_json::{Value, json};
 
+use crate::effects::Preset;
+use crate::spectrum::Tap;
 use crate::music::{Track, large, sized};
 
 const NONCE: usize = 12;
@@ -104,9 +107,9 @@ fn open(key: &[u8; 32], packet: &[u8]) -> Option<(String, String)> {
 }
 
 /// A packet heard on the network.
-pub(crate) fn read(packet: &[u8]) -> Option<Heard> {
+pub(crate) fn read(packet: &[u8], address: Option<IpAddr>) -> Option<Heard> {
     let (nonce, text) = open(&key()?, packet)?;
-    Some(Heard { nonce, message: serde_json::from_str(&text).ok()? })
+    Some(Heard { address, nonce, message: serde_json::from_str(&text).ok()? })
 }
 
 /// A long text (the queue), compressed, in parts that each fit in a packet.
@@ -129,6 +132,7 @@ fn join(parts: &[String]) -> Option<String> {
 /// A message of another device, still to be looked at.
 #[derive(Debug, Clone)]
 pub struct Heard {
+    address: Option<IpAddr>,
     nonce: String,
     message: Value,
 }
@@ -164,8 +168,15 @@ pub struct Device {
     pub repeat: u8,
     /// From 0 to 1; none: it can't be set.
     pub volume: Option<f32>,
+    /// The audio effect of its song, and the one kept for all.
+    pub effect: Preset,
+    pub kept: Preset,
     /// It copies another device.
     follows: bool,
+    /// Its player is open: it shows the wave of the one with the sound.
+    wave: bool,
+    /// Where to talk straight to it.
+    address: Option<SocketAddr>,
     /// When `position` was true, and the last time it was heard of.
     at: Instant,
     heard: Instant,
@@ -194,7 +205,11 @@ impl Default for Device {
             shuffle: false,
             repeat: 0,
             volume: None,
+            effect: Preset::Normal,
+            kept: Preset::Normal,
             follows: false,
+            wave: false,
+            address: None,
             at: Instant::now(),
             heard: Instant::now(),
         }
@@ -253,6 +268,10 @@ pub struct Here<'a> {
     pub shuffle: bool,
     pub repeat: u8,
     pub volume: Option<f32>,
+    pub effect: Preset,
+    pub kept: Preset,
+    /// The player is open: the wave shows.
+    pub wave: bool,
 }
 
 impl Here<'_> {
@@ -281,6 +300,18 @@ pub struct Queue {
     pub repeat: u8,
     /// Similar songs come after these.
     pub mix: bool,
+    /// The audio effect of the song, and the one kept for all (an older version doesn't say).
+    pub effects: Option<(Preset, Preset)>,
+}
+
+/// What the wave's thread sends, while another device shows it.
+struct Wave {
+    tap: Arc<Tap>,
+    track: String,
+    /// Where the song was (milliseconds), when, and its speed.
+    place: (f64, Instant, f64),
+    me: String,
+    to: Vec<SocketAddr>,
 }
 
 /// What the app has to do, because of another device.
@@ -303,6 +334,8 @@ pub enum Order {
     Shuffle(bool),
     Repeat(u8),
     Volume(f32),
+    /// This audio effect; `true`: for all the songs.
+    Effect(Preset, bool),
     Stop,
     /// Plays this queue here.
     Start(Queue),
@@ -403,7 +436,11 @@ pub struct Remote {
     volume_sent: Option<Instant>,
     orders: Vec<Order>,
     /// Where the packets go (the network; the other side, in tests).
-    post: fn(Vec<Vec<u8>>),
+    post: fn(Vec<Vec<u8>>, Vec<SocketAddr>),
+    /// The wave of the copied device.
+    far: Arc<Tap>,
+    /// What its thread sends, and whether it runs.
+    wave: Arc<Mutex<(Option<Wave>, bool)>>,
 }
 
 impl Default for Remote {
@@ -436,6 +473,8 @@ impl Default for Remote {
             volume_sent: None,
             orders: Vec::new(),
             post: crate::nearby::post,
+            far: Arc::new(Tap::new()),
+            wave: Arc::default(),
         }
     }
 }
@@ -562,7 +601,69 @@ impl Remote {
 
     fn send(&self, message: Value, to: Option<&str>) {
         if let Some(packet) = self.write(message, to) {
-            (self.post)(vec![packet]);
+            (self.post)(vec![packet], self.addresses(to));
+        }
+    }
+
+    /// Where to talk straight to `to`, or to all.
+    fn addresses(&self, to: Option<&str>) -> Vec<SocketAddr> {
+        self.devices.iter().filter(|d| to.is_none_or(|to| d.id == to)).filter_map(|d| d.address).collect()
+    }
+
+    /// The wave of the copied device, to show here.
+    pub fn far(&self) -> Arc<Tap> {
+        self.far.clone()
+    }
+
+    /// Another device shows the wave of what plays here.
+    pub fn wave_wanted(&self) -> bool {
+        self.following.is_none() && self.since > 0 && self.devices.iter().any(|d| d.follows && d.wave)
+    }
+
+    /// Sends the wave of `tap` while another device shows it: called at each tick with where the song is.
+    pub fn send_wave(&self, tap: Option<Arc<Tap>>, here: &Here) {
+        let song = here.track().filter(|t| here.playing && !here.loading && is_id(&t.id));
+        let next = tap.zip(song).filter(|_| self.wave_wanted()).map(|(tap, track)| Wave {
+            tap,
+            track: track.id.clone(),
+            place: (here.position as f64, Instant::now(), here.speed),
+            me: self.me.clone(),
+            to: self.addresses(None),
+        });
+        let Ok(mut wave) = self.wave.lock() else { return };
+        wave.0 = next;
+        if wave.0.is_some() && !wave.1 {
+            wave.1 = true;
+            let wave = self.wave.clone();
+            let post = self.post;
+            let _ = std::thread::Builder::new().name("wave".into()).spawn(move || {
+                let mut next = 0;
+                loop {
+                    std::thread::sleep(Duration::from_millis(80));
+                    let packet = {
+                        let Ok(mut wave) = wave.lock() else { return };
+                        let Some(w) = &wave.0 else {
+                            wave.1 = false;
+                            return;
+                        };
+                        let Some(coming) = w.tap.coming(&mut next) else { continue };
+                        let now = w.place.0 + w.place.1.elapsed().as_secs_f64() * 1000.0 * w.place.2;
+                        let hits: Vec<Value> = coming.hits.iter().map(|(at, hard)| json!([(at - coming.from) as i64, (hard * 100.0).round() as i64])).collect();
+                        let message = json!({ "k": "onde", "v": w.track, "p": (now + coming.from) as i64, "b": STANDARD.encode(&coming.bands), "c": hits, "i": w.me, "s": seconds() });
+                        key().and_then(|key| packet(&key, &message.to_string(), random()?)).map(|packet| (packet, w.to.clone()))
+                    };
+                    if let Some((packet, to)) = packet {
+                        post(vec![packet], to);
+                    }
+                }
+            });
+        }
+    }
+
+    /// The wave follows the copied song.
+    fn move_wave(&self) {
+        if let Some(d) = &self.following {
+            self.far.far_at(d.position_now() as f64, if d.playing && !d.loading { d.speed } else { 0.0 });
         }
     }
 
@@ -570,7 +671,7 @@ impl Remote {
         let Some(s) = &self.sending else { return };
         let count = s.parts.len();
         let packets = which.filter_map(|at| self.write(json!({ "k": "file", "n": s.number, "p": at, "de": count, "d": s.parts.get(at)? }), Some(&s.to))).collect();
-        (self.post)(packets);
+        (self.post)(packets, self.addresses(Some(&s.to)));
     }
 
     // ------------------------------------------------------------------ who has the sound
@@ -622,6 +723,7 @@ impl Remote {
             self.expected = None;
             self.volume = None;
             self.said = None;
+            self.far.go_far();
             self.orders.push(Order::Follow);
         }
         self.since = 0;
@@ -635,6 +737,7 @@ impl Remote {
         } else {
             self.following = Some(holder);
         }
+        self.move_wave();
         self.orders.push(Order::Mirror);
     }
 
@@ -683,6 +786,7 @@ impl Remote {
         let mut state = json!({ "k": "etat", "nom": short(&self.name, 50), "g": "pc" });
         if self.following.is_some() {
             state["suit"] = json!(true);
+            state["on"] = json!(here.wave);
         } else if let Some(track) = here.track().filter(|_| self.since > 0) {
             let picture = track.thumbnail.clone().filter(|u| u.starts_with("https://") && u.len() < 300).unwrap_or_default();
             let window = here.window();
@@ -702,6 +806,8 @@ impl Remote {
                 "b": REPEATS[usize::from(here.repeat).min(2)],
                 "w": false,
                 "e": here.volume.map_or(-1, |v| (v * 100.0).round() as i64),
+                "fx": here.effect.id(),
+                "fk": here.kept.id(),
             });
             if let (Value::Object(state), Value::Object(more)) = (&mut state, more) {
                 state.extend(more);
@@ -741,8 +847,8 @@ impl Remote {
         }
         self.decide();
         let now = match &self.following {
-            Some(d) => format!("suit {}", d.id),
-            None => format!("{} {:?} {} {} {} {} {} {:?}", self.since, here.track().map(|t| &t.id), version(&here.window()), self.playing, here.loading, here.shuffle, here.repeat, here.volume.map(|v| (v * 100.0) as u32)),
+            Some(d) => format!("suit {} {}", d.id, here.wave),
+            None => format!("{} {} {} {:?} {} {} {} {} {} {:?}", here.effect.id(), here.kept.id(), self.since, here.track().map(|t| &t.id), version(&here.window()), self.playing, here.loading, here.shuffle, here.repeat, here.volume.map(|v| (v * 100.0) as u32)),
         };
         if self.said.as_ref().is_none_or(|(at, said)| at.elapsed() >= EVERY || *said != now) {
             self.send(self.state(here), None);
@@ -813,7 +919,37 @@ impl Remote {
         if let Some(known) = self.devices.iter_mut().find(|d| d.id == device.id) {
             *known = device.clone();
         }
+        self.move_wave();
         self.orders.push(Order::Mirror);
+    }
+
+    /// The copied device goes to `track`, at `index` of its queue: shown at once, without waiting for it to say so.
+    pub fn show(&mut self, track: &Track, index: usize) {
+        self.expected = Some((Instant::now(), track.id.clone()));
+        self.expect(|d| {
+            d.title = track.title.clone();
+            d.artist = track.artists.clone();
+            d.image = track.thumbnail.clone();
+            d.track = Some(track.id.clone()).filter(|id| is_id(id));
+            d.index = Some(index);
+            d.playing = true;
+            d.loading = true;
+            d.live = track.live;
+            d.position = 0;
+            d.duration = if track.live { 0 } else { u64::from(track.duration.unwrap_or(0)) * 1000 };
+            d.effect = d.kept;
+        });
+    }
+
+    /// An audio effect for its song; `keep`: for all of them.
+    pub fn effect(&mut self, preset: Preset, keep: bool) {
+        self.command("effet", json!({ "v": preset.id(), "j": keep }));
+        self.expect(|d| {
+            d.effect = preset;
+            if keep {
+                d.kept = preset;
+            }
+        });
     }
 
     pub fn set_playing(&mut self, playing: bool) {
@@ -821,12 +957,13 @@ impl Remote {
         self.expect(|d| d.playing = playing);
     }
 
-    pub fn next(&self) {
-        self.command("suivant", json!({}));
+    /// `to`: the song expected.
+    pub fn next(&self, to: Option<&str>) {
+        self.command("suivant", to.map_or_else(|| json!({}), |id| json!({ "v": id })));
     }
 
-    pub fn previous(&self) {
-        self.command("precedent", json!({}));
+    pub fn previous(&self, to: Option<&str>) {
+        self.command("precedent", to.map_or_else(|| json!({ "r": false }), |id| json!({ "r": false, "v": id })));
     }
 
     /// Moves its song to `position` (milliseconds).
@@ -886,6 +1023,11 @@ impl Remote {
     pub fn hand(&mut self, to: &str, queue: &Queue, fresh: bool) {
         let tracks: Vec<Value> = queue.tracks.iter().map(write_track).collect();
         let whole = json!({ "i": queue.index, "p": queue.position, "x": queue.mix, "h": queue.shuffle, "b": REPEATS[usize::from(queue.repeat).min(2)], "u": queue.plain, "q": tracks });
+        let mut whole = whole;
+        if let Some((effect, kept)) = queue.effects {
+            whole["fx"] = json!(effect.id());
+            whole["fk"] = json!(kept.id());
+        }
         let parts = split(&whole.to_string());
         let count = parts.len();
         self.sending = Some(Sending { number: hex(&random::<4>().unwrap_or_default()), to: to.to_string(), parts });
@@ -905,6 +1047,9 @@ impl Remote {
                 d.position = 0;
                 d.duration = if track.live { 0 } else { u64::from(track.duration.unwrap_or(0)) * 1000 };
                 (d.shuffle, d.repeat) = (queue.shuffle, queue.repeat);
+                if let Some((effect, kept)) = queue.effects {
+                    (d.effect, d.kept) = (effect, kept);
+                }
             });
         }
     }
@@ -913,7 +1058,7 @@ impl Remote {
 
     /// A message heard on the network: what it asks for goes to [`Remote::orders`].
     pub fn hear(&mut self, heard: Heard) {
-        let Heard { nonce, message } = heard;
+        let Heard { address, nonce, message } = heard;
         let text = |name: &str| message[name].as_str().unwrap_or_default().to_string();
         let yes = |name: &str| message[name].as_bool() == Some(true);
         let from = text("i");
@@ -957,7 +1102,11 @@ impl Remote {
                     shuffle: yes("h"),
                     repeat: read_repeat(&message["b"]),
                     volume: message["e"].as_u64().filter(|e| *e <= 100).map(|e| e as f32 / 100.0),
+                    effect: Preset::of(&text("fx")),
+                    kept: Preset::of(&text("fk")),
                     follows: yes("suit"),
+                    wave: yes("on"),
+                    address: address.zip(message["u"].as_u64().and_then(|p| u16::try_from(p).ok()).filter(|p| *p > 0)).map(SocketAddr::from),
                     ..Device::default()
                 };
                 let copied = self.following.as_ref().is_some_and(|d| d.id == from);
@@ -980,6 +1129,11 @@ impl Remote {
                 self.decide();
             }
             "vue" => self.view_part(&from, &message),
+            "onde" if self.following.as_ref().is_some_and(|d| d.id == from && d.track.as_deref() == Some(text("v").as_str())) => {
+                let (Some(at), Ok(bands)) = (message["p"].as_f64(), STANDARD.decode(text("b"))) else { return };
+                let hits = message["c"].as_array().map(Vec::as_slice).unwrap_or_default();
+                self.far.far_frames(at, &bands, hits.iter().filter_map(|h| Some((at + h[0].as_f64()?, h[1].as_f64()? as f32 / 100.0))));
+            }
             // (all the rest is for one device: no order is for everybody)
             _ if to.is_empty() => {}
             "ordre" => self.obey(&message),
@@ -1021,6 +1175,7 @@ impl Remote {
             "repete" => Some(Order::Repeat(read_repeat(&message["b"]))),
             "volume" => message["e"].as_u64().filter(|e| *e <= 100).map(|e| Order::Volume(e as f32 / 100.0)),
             "arret" => Some(Order::Stop),
+            "effet" => Some(Order::Effect(Preset::of(message["v"].as_str().unwrap_or_default()), on)),
             "vue" => {
                 self.view = Some(match (self.view.take(), message["l"].is_array()) {
                     (Some(View::All), _) | (_, false) => View::All,
@@ -1061,7 +1216,7 @@ impl Remote {
             }
         };
         let packets = which.into_iter().filter_map(|at| self.write(json!({ "k": "vue", "n": now, "p": at, "de": parts.len(), "d": parts.get(at)? }), None)).collect();
-        (self.post)(packets);
+        (self.post)(packets, self.addresses(None));
     }
 
     /// A part of the copied device's queue.
@@ -1115,6 +1270,7 @@ impl Remote {
             shuffle: whole["h"].as_bool() == Some(true),
             repeat: read_repeat(&whole["b"]),
             mix: whole["x"].as_bool() == Some(true),
+            effects: whole["fx"].as_str().map(|effect| (Preset::of(effect), Preset::of(whole["fk"].as_str().unwrap_or_default()))),
         })
     }
 }
@@ -1156,7 +1312,7 @@ mod tests {
 
     impl Fake {
         fn new(name: &str) -> Fake {
-            let remote = Remote { me: name.into(), name: name.into(), post: |packets| WIRE.lock().unwrap().extend(packets), ..Remote::default() };
+            let remote = Remote { me: name.into(), name: name.into(), post: |packets, _| WIRE.lock().unwrap().extend(packets), ..Remote::default() };
             Fake { remote, queue: Vec::new(), index: None, playing: false, position: 0, done: Vec::new() }
         }
 
@@ -1210,7 +1366,7 @@ mod tests {
             let packet = WIRE.lock().unwrap().remove(0);
             if !lost(n) {
                 for device in all.iter_mut() {
-                    device.remote.hear(read(&packet).unwrap());
+                    device.remote.hear(read(&packet, None).unwrap());
                     device.obey();
                 }
             }
@@ -1220,6 +1376,24 @@ mod tests {
 
     fn track(i: usize) -> Track {
         Track { id: format!("{i:011}"), title: format!("Song {i} é"), artists: hex(digest::digest(&digest::SHA256, &[i as u8]).as_ref()), duration: Some(180), ..Track::default() }
+    }
+
+    /// The wave told by the device with the sound shows at its place in the song, and falls when nothing more comes.
+    #[test]
+    fn the_wave_of_another_device() {
+        let tap = Tap::new();
+        tap.go_far();
+        let mut bands = [0.0; crate::spectrum::BANDS];
+        assert_eq!(tap.heard(&mut bands), None);
+        tap.far_frames(10_000.0, &[255; 160], [(10_040.0, 0.8)].into_iter());
+        tap.far_at(10_180.0, 1.0);
+        assert_eq!(tap.heard(&mut bands), Some(0.8));
+        assert!(bands.iter().all(|b| *b > 0.99));
+        assert_eq!(tap.heard(&mut bands), Some(0.0));
+        tap.far_at(10_180.0, 0.0);
+        assert_eq!(tap.heard(&mut bands), None);
+        tap.far_at(12_000.0, 1.0);
+        assert_eq!(tap.heard(&mut bands), None);
     }
 
     #[test]
@@ -1244,8 +1418,10 @@ mod tests {
         pc.remote.seek(90_000);
         pc.remote.choose(&track(103).id);
         pc.remote.set_volume(0.3);
+        pc.remote.effect(Preset::Nightcore, true);
         deliver(&mut [&mut pc, &mut phone, &mut tv], |_| false);
         assert!(phone.done.contains(&Order::Seek(90_000)) && phone.done.contains(&Order::Volume(0.3)));
+        assert!(phone.done.contains(&Order::Effect(Preset::Nightcore, true)));
         assert_eq!((phone.song(), pc.song(), tv.song()), ("Song 103 é", "Song 103 é", "Song 103 é"));
         pc.remote.set_playing(false);
         pc.obey();
@@ -1257,7 +1433,7 @@ mod tests {
         assert!(phone.playing);
 
         // From the computer, the sound goes from the phone to the TV
-        let queue = Queue { index: 1, position: 95_000, tracks: vec![track(1), track(2)], plain: vec![1, 0], shuffle: true, repeat: 2, mix: false };
+        let queue = Queue { index: 1, position: 95_000, tracks: vec![track(1), track(2)], plain: vec![1, 0], shuffle: true, repeat: 2, mix: false, effects: Some((Preset::Slowed, Preset::Normal)) };
         pc.remote.hand("tv", &queue, false);
         assert_eq!(pc.remote.passing(), Some("tv"));
         deliver(&mut [&mut pc, &mut phone, &mut tv], |_| false);

@@ -133,6 +133,8 @@ internal fun SwipeCover(now: NowPlaying?, art: Any?, modifier: Modifier, remote:
         val from = now?.url
         scope.launch {
             val out = width * (1f + GAP)
+            // Le son est sur un autre appareil : l'ordre part déjà, la pochette et lui arrivent ensemble (4.14.0)
+            if (target != null) app.mikeneko.data.NearbyPlay.slide(target)
             swipe.animateTo(if (forward) -out else out, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow))
             if (target != null) landed = target else leaving = from
             swipe.snapTo(0f) // la voisine devient la pochette du milieu, exactement au même endroit

@@ -4,6 +4,17 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.14.0 (phone, tablet, TV) and MikeTune for Linux: **the shared playback, completed**.
+  - The audio effects are shared: one picked on any device applies where the sound is, shows on all, and moves with the sound. A slowed or
+    sped-up song also keeps its right place on the devices that copy it (Android told its speed without the effect's).
+  - The wave and the lights on the beat move on the devices without the sound: the one that plays sends them what is about to be heard,
+    only while a player is open elsewhere.
+  - The TV's volume can be set from the other devices. Over HDMI the system's volume does nothing, so the music itself is turned down in
+    the app; the TV's Devices list has the same slider. The phone's volume keys show the level they set.
+  - Next, previous and swipes made on another device: the order leaves as the finger lifts, straight to the device (not only by multicast,
+    which Wi-Fi holds back), the new song shows at once, the fade is shorter there, and the song after the next one is made ready.
+  - Phone in landscape: the player takes the full height, all its buttons show without scrolling (devices and timer join the tray), it
+    has the arrow that lowers it, the page fades out next to the tabs, and the tabs have the liquid bubble (MikeTube's landscape dock too).
 - [x] MikeTune 4.13.0 (phone, tablet, TV) and MikeTune for Linux: **one playback for all the devices**. With the same YouTube account on the
   same Wi-Fi, they all show the same song, the same queue, at the same place; only one has the sound. The full player opens on every one of
   them, and its buttons (next, pause, seek, queue, shuffle, repeat, volume) command the device that plays, whose name shows in place of the

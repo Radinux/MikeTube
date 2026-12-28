@@ -59,6 +59,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -78,8 +79,6 @@ import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.GlassTextShadow
 import app.mikeneko.ui.theme.Pelage
 import app.mikeneko.ui.theme.Rounded
-import app.mikeneko.ui.theme.clay
-import app.mikeneko.ui.theme.jellyClickable
 import app.mikeneko.ui.theme.plopOnSelect
 import kotlin.math.abs
 
@@ -154,7 +153,7 @@ fun GlassDock(
         enter = slideInVertically(spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow)) { it * 2 },
         exit = slideOutVertically(tween(300)) { it * 2 },
     ) {
-        BubbleDock(backdrop, tabs, selected, onSelect)
+        BubbleDock(backdrop, tabs, selected, onSelect = onSelect)
     }
 }
 
@@ -164,11 +163,11 @@ fun GlassDock(
  * comme une loupe, et suit le doigt d'un onglet à l'autre ; lâchée, elle se pose sur l'onglet le plus proche,
  * le choisit et redevient une capsule. Un simple tap : elle gonfle, va à l'onglet et se pose. L'onglet sous la
  * bulle prend la couleur du thème. Liquide (4.11.1) : toujours en pilule, elle laisse une traîne derrière le doigt,
- * s'amincit en s'étirant et se rattrape en gelée ; tirée vers le haut ou le bas, elle suit un peu. (Avant : une goutte crème qui glissait en s'étirant ; elle reste sur le
- * dock en colonne, en paysage.)
+ * s'amincit en s'étirant et se rattrape en gelée ; tirée en travers du dock, elle suit un peu.
+ * [vertical] (4.14.0) : le même en colonne, pour le paysage, qui avait gardé la goutte crème d'avant.
  */
 @Composable
-private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, onSelect: (Int) -> Unit) {
+private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, vertical: Boolean = false, onSelect: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val count = tabs.size
@@ -177,7 +176,7 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
     val position = remember { Animatable(index.toFloat()) }
     /** La traîne : elle rattrape [position] avec du retard ; entre les deux, la bulle s'étire. */
     val tail = remember { Animatable(index.toFloat()) }
-    /** Tirée vers le haut ou le bas (px). */
+    /** Tirée en travers du dock (px). */
     val pull = remember { Animatable(0f) }
     /** Le retour en capsule en cours : un nouveau doigt posé l'arrête. */
     var settling by remember { mutableStateOf<Job?>(null) }
@@ -197,11 +196,16 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
     val gap = 4.dp
     BoxWithConstraints(
         Modifier
-            .fillMaxWidth()
-            .height(DOCK_HEIGHT)
-            .pointerInput(count) {
+            .then(
+                if (vertical) Modifier.width(DOCK_RAIL_WIDTH).heightIn(max = 73.dp * count).fillMaxHeight()
+                else Modifier.fillMaxWidth().height(DOCK_HEIGHT),
+            )
+            .pointerInput(count, vertical) {
+                // Le long du dock, et en travers
+                fun along(o: Offset) = if (vertical) o.y else o.x
+                fun across(o: Offset) = if (vertical) o.x else o.y
                 val padPx = pad.toPx()
-                val step = (size.width - 2 * padPx + gap.toPx()) / count
+                val step = ((if (vertical) size.height else size.width) - 2 * padPx + gap.toPx()) / count
                 val itemPx = step - gap.toPx()
                 fun tabAt(x: Float) = ((x - padPx) / step).toInt().coerceIn(0, count - 1)
                 fun positionAt(x: Float) = ((x - padPx - itemPx / 2f) / step).coerceIn(0f, (count - 1).toFloat())
@@ -210,7 +214,7 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
                     settling?.cancel()
                     touching = true
                     val since = SystemClock.uptimeMillis()
-                    val start = tabAt(down.position.x)
+                    val start = tabAt(along(down.position))
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     scope.launch { lift.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 420f)) }
                     // Un peu plus posé qu'avant (320 → 190) : sur un tap rapide, on ne voyait pas le trajet
@@ -224,9 +228,8 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
                         if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
                         if (dragging) {
                             change.consume()
-                            val x = change.position.x
-                            val to = positionAt(x)
-                            val away = change.position.y - down.position.y
+                            val to = positionAt(along(change.position))
+                            val away = across(change.position) - across(down.position)
                             scope.launch { position.snapTo(to) }
                             scope.launch { tail.animateTo(to, TAIL) } // (garde son élan d'un mouvement à l'autre)
                             // De moins en moins loin à mesure qu'on tire
@@ -248,39 +251,34 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
                 }
             },
     ) {
-        val itemWidth = (maxWidth - pad * 2 - gap * (count - 1)) / count
-        val itemHeight = maxHeight - pad * 2
-        val rowWidth = maxWidth - pad * 2
+        // Un onglet : sa longueur dans le sens du dock, et sa largeur en travers
+        val rowLength = (if (vertical) maxHeight else maxWidth) - pad * 2
+        val itemLength = (rowLength - gap * (count - 1)) / count
+        val itemBreadth = (if (vertical) maxWidth else maxHeight) - pad * 2
         // La forme de la bulle (lue à la mise en page) : une pilule entre le doigt et sa traîne
         fun Density.blob(full: Float): Blob {
             val up = lift.value.coerceAtLeast(0f)
-            val item = itemWidth.toPx()
-            val lag = ((position.value - tail.value) * (itemWidth + gap).toPx()).coerceIn(-item, item)
+            val item = itemLength.toPx()
+            val lag = ((position.value - tail.value) * (itemLength + gap).toPx()).coerceIn(-item, item)
             val stretch = abs(lag) / item
             val w = item * (1f + 0.36f * up) + abs(lag) * 0.75f
             // Étirée, elle s'amincit (la même quantité de liquide)
-            val h = itemHeight.toPx() * (1f + 0.24f * up) * (1f - 0.24f * stretch)
-            val center = pad.toPx() + position.value * (itemWidth + gap).toPx() + item / 2f - lag * 0.375f
+            val h = itemBreadth.toPx() * (1f + 0.24f * up) * (1f - 0.24f * stretch)
+            val center = pad.toPx() + position.value * (itemLength + gap).toPx() + item / 2f - lag * 0.375f
             // Au premier et au dernier onglet : elle ne sort presque pas du dock
             val out = 6.dp.toPx() * up - pad.toPx() * (1f - up.coerceAtMost(1f))
             return Blob(w, h, center.coerceIn(w / 2f - out, maxOf(w / 2f - out, full - w / 2f + out)))
         }
         // Les onglets (dans le dock et, grossis, dans la bulle) : les mêmes, l'onglet sous la bulle en couleur
         val row: @Composable (Modifier) -> Unit = { m ->
-            Row(m, horizontalArrangement = Arrangement.spacedBy(gap)) {
-                tabs.forEachIndexed { i, tab ->
-                    key(tab.label) {
-                        DockItem(
-                            stringResource(tab.label),
-                            tab.icon,
-                            i == shown,
-                            Modifier.weight(1f).fillMaxHeight(),
-                            selectedColor = Pelage.RouxClair,
-                            onClick = null,
-                            onSemanticClick = { onSelect(i) },
-                        )
-                    }
-                }
+            val item: @Composable (Int, Modifier) -> Unit = { i, place ->
+                val tab = tabs[i]
+                key(tab.label) { DockItem(stringResource(tab.label), tab.icon, i == shown, place) { onSelect(i) } }
+            }
+            if (vertical) Column(m, verticalArrangement = Arrangement.spacedBy(gap)) {
+                tabs.indices.forEach { item(it, Modifier.weight(1f).fillMaxWidth()) }
+            } else Row(m, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                tabs.indices.forEach { item(it, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
         LiquidGlass(backdrop, Modifier.fillMaxSize(), cornerRadius = 34.dp, bezel = 24.dp, refraction = 24.dp) {
@@ -291,10 +289,14 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
             LiquidGlass(
                 backdrop,
                 Modifier.layout { measurable, constraints ->
-                    val b = blob(constraints.maxWidth.toFloat())
-                    val placeable = measurable.measure(Constraints.fixed(b.width.roundToInt(), b.height.roundToInt()))
+                    val b = blob((if (vertical) constraints.maxHeight else constraints.maxWidth).toFloat())
+                    val length = b.length.roundToInt()
+                    val breadth = b.breadth.roundToInt()
+                    val placeable = measurable.measure(if (vertical) Constraints.fixed(breadth, length) else Constraints.fixed(length, breadth))
                     layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.place((b.center - b.width / 2f).roundToInt(), ((constraints.maxHeight - b.height) / 2f + pull.value).roundToInt())
+                        val start = (b.center - b.length / 2f).roundToInt()
+                        val side = (((if (vertical) constraints.maxWidth else constraints.maxHeight) - b.breadth) / 2f + pull.value).roundToInt()
+                        if (vertical) placeable.place(side, start) else placeable.place(start, side)
                     }
                 },
                 cornerRadius = 60.dp, // toujours une pilule (4.11.1 ; 30 dp : gonflée, elle devenait carrée)
@@ -308,15 +310,21 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
                 Box(
                     Modifier
                         .layout { measurable, constraints ->
-                            val placeable = measurable.measure(Constraints.fixed(rowWidth.roundToPx(), itemHeight.roundToPx()))
+                            val placeable = measurable.measure(
+                                if (vertical) Constraints.fixed(itemBreadth.roundToPx(), rowLength.roundToPx())
+                                else Constraints.fixed(rowLength.roundToPx(), itemBreadth.roundToPx()),
+                            )
                             layout(constraints.maxWidth, constraints.maxHeight) {
-                                val center = blob(rowWidth.toPx() + 2 * pad.toPx()).center - pad.toPx()
-                                placeable.place((constraints.maxWidth / 2f - center).roundToInt(), ((constraints.maxHeight - placeable.height) / 2f - pull.value * 0.5f).roundToInt())
+                                val center = blob(rowLength.toPx() + 2 * pad.toPx()).center - pad.toPx()
+                                val shift = pull.value * 0.5f
+                                if (vertical) placeable.place(((constraints.maxWidth - placeable.width) / 2f - shift).roundToInt(), (constraints.maxHeight / 2f - center).roundToInt())
+                                else placeable.place((constraints.maxWidth / 2f - center).roundToInt(), ((constraints.maxHeight - placeable.height) / 2f - shift).roundToInt())
                             }
                         }
                         .graphicsLayer {
-                            val center = blob(rowWidth.toPx() + 2 * pad.toPx()).center - pad.toPx()
-                            transformOrigin = TransformOrigin(center / rowWidth.toPx(), 0.5f)
+                            val center = blob(rowLength.toPx() + 2 * pad.toPx()).center - pad.toPx()
+                            val origin = center / rowLength.toPx()
+                            transformOrigin = if (vertical) TransformOrigin(0.5f, origin) else TransformOrigin(origin, 0.5f)
                             val zoom = 1f + 0.2f * lift.value.coerceAtLeast(0f)
                             scaleX = zoom
                             scaleY = zoom
@@ -327,8 +335,8 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
     }
 }
 
-/** La bulle du dock : sa taille et son milieu (px, depuis le bord gauche du dock). */
-private class Blob(val width: Float, val height: Float, val center: Float)
+/** La bulle du dock : sa longueur dans le sens du dock, sa largeur en travers et son milieu (px, depuis le début du dock). */
+private class Blob(val length: Float, val breadth: Float, val center: Float)
 
 /** La traîne : molle, elle dépasse un peu en se rattrapant. */
 private val TAIL = spring<Float>(dampingRatio = 0.5f, stiffness = 110f)
@@ -339,15 +347,7 @@ private const val LIFT_MIN_MS = 280L
 /** La hauteur du dock en rangée. */
 private val DOCK_HEIGHT = 68.dp
 
-/** Les onglets, avec le modificateur de place donné par la rangée ou la colonne. */
-@Composable
-private fun DockItems(tabs: List<DockTab>, selected: Int, itemModifier: Modifier, onSelect: (Int) -> Unit) {
-    tabs.forEachIndexed { i, tab ->
-        key(tab.label) { DockItem(stringResource(tab.label), tab.icon, i == selected, itemModifier, onClick = { onSelect(i) }) }
-    }
-}
-
-/** Le dock en colonne (paysage) : même verre, même goutte, qui glisse de haut en bas. */
+/** Le dock en colonne (paysage) : le même que celui en rangée. */
 @Composable
 private fun DockRail(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, visible: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
     AnimatedVisibility(
@@ -357,29 +357,7 @@ private fun DockRail(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, vis
         enter = slideInHorizontally(spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow)) { it * 2 },
         exit = slideOutHorizontally(tween(300)) { it * 2 },
     ) {
-        LiquidGlass(backdrop, Modifier.width(DOCK_RAIL_WIDTH).heightIn(max = 73.dp * tabs.size).fillMaxHeight(), cornerRadius = 34.dp, bezel = 24.dp, refraction = 24.dp) {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
-                val gap = 4.dp
-                val itemHeight = (maxHeight - gap * (tabs.size - 1)) / tabs.size
-                val index = selected.coerceAtLeast(0)
-                val position = remember { Animatable(index.toFloat()) }
-                LaunchedEffect(index) { position.animateTo(index.toFloat(), spring(dampingRatio = 0.55f, stiffness = 197f)) }
-                Box(
-                    Modifier
-                        .size(maxWidth, itemHeight)
-                        .graphicsLayer {
-                            translationY = position.value * (itemHeight + gap).toPx()
-                            val stretch = (abs(position.velocity) * 0.09f).coerceAtMost(0.32f)
-                            scaleY = 1f + stretch
-                            scaleX = 1f - stretch * 0.55f
-                        }
-                        .clay(Pelage.Creme.copy(alpha = 0.92f), RoundedCornerShape(28.dp), elevation = 4.dp),
-                )
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                    DockItems(tabs, selected, Modifier.weight(1f).fillMaxWidth(), onSelect)
-                }
-            }
-        }
+        BubbleDock(backdrop, tabs, selected, vertical = true, onSelect = onSelect)
     }
 }
 
@@ -389,24 +367,18 @@ private fun DockItem(
     icon: ImageVector,
     selected: Boolean,
     modifier: Modifier,
-    /** La couleur de l'onglet choisi : sombre sur la goutte crème (colonne), du thème sous la bulle (rangée). */
-    selectedColor: Color = Pelage.Encre,
-    /** null (le dock en rangée, 4.4.2) : c'est le dock qui suit le doigt ; [onSemanticClick] pour l'accessibilité. */
-    onClick: (() -> Unit)?,
-    onSemanticClick: () -> Unit = {},
+    /** Pour l'accessibilité : au doigt, c'est le dock entier qui le suit. */
+    onSemanticClick: () -> Unit,
 ) {
-    val color by animateColorAsState(if (selected) selectedColor else Pelage.Texte, tween(220), label = "onglet")
+    val color by animateColorAsState(if (selected) Pelage.RouxClair else Pelage.Texte, tween(220), label = "onglet")
     Column(
         modifier
             .clip(RoundedCornerShape(28.dp))
-            .then(
-                if (onClick != null) Modifier.jellyClickable(role = Role.Tab, onClick = onClick)
-                else Modifier.semantics(mergeDescendants = true) {
-                    role = Role.Tab
-                    this.selected = selected
-                    onClick(label = label) { onSemanticClick(); true }
-                },
-            )
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                this.selected = selected
+                onClick(label = label) { onSemanticClick(); true }
+            }
             .plopOnSelect(selected),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -420,7 +392,7 @@ private fun DockItem(
                 color = color,
                 fontFamily = Rounded,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                shadow = if (selected && selectedColor == Pelage.Encre) null else GlassTextShadow,
+                shadow = GlassTextShadow,
                 textAlign = TextAlign.Center,
             ),
             maxLines = 1,

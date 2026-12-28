@@ -222,6 +222,7 @@ object PlayerHolder {
         } else if (item != null && shown.artistId == null && item.artistId != null) {
             nowPlaying.value = shown.copy(album = item.album, albumId = item.albumId, artistId = item.artistId)
         }
+        takeEffects(device.effect, device.keptEffect, item?.url ?: url)
         shuffle.value = device.shuffle
         repeat.value = device.repeat
         autoMix.value = device.mix
@@ -252,6 +253,7 @@ object PlayerHolder {
             queue.value = emptyList()
             queueIndex.value = -1
             unshuffled = null
+            resetAudioPreset()
         }
     }
 
@@ -274,6 +276,31 @@ object PlayerHolder {
             play(context, now.url, audioOnly = true, startAtMs = if (now.live) 0L else at)
             prefetchMix()
         }
+    }
+
+    /** Les effets de l'appareil copié, ou ceux d'une file qui arrive : [preset] pour [url], [kept] pour tous les morceaux. */
+    internal fun takeEffects(preset: AudioPreset, kept: AudioPreset, url: String) {
+        keptPreset.value = kept
+        presetTrack = if (preset == kept) null else app.mikeneko.data.trackKey(url)
+        if (preset != audioPreset.value) applyPreset(preset)
+    }
+
+    // ---- Le volume de la musique elle-même (4.14.0) : sur une TV, celui du système ne change pas le son (HDMI, toujours à fond)
+
+    /** De 0 à 1, par-dessus les fondus ([level]). */
+    val gain = MutableStateFlow(1f)
+    private val levels = java.util.WeakHashMap<ExoPlayer, Float>()
+
+    private var ExoPlayer.level: Float
+        get() = levels[this] ?: 1f
+        set(value) {
+            levels[this] = value
+            volume = value * gain.value * gain.value // (au carré : l'oreille entend une réglette régulière)
+        }
+
+    internal fun setGain(value: Float) {
+        gain.value = value.coerceIn(0f, 1f)
+        levels.keys.toList().forEach { it.level = it.level }
     }
 
     /** L'aléatoire et la répétition d'une file qui arrive déjà rangée. */
@@ -607,6 +634,7 @@ object PlayerHolder {
                 }
             })
             applySpeed(created, speed.value)
+            created.level = 1f
             applyStableVolume(created.audioSessionId)
         }
 
@@ -862,7 +890,7 @@ object PlayerHolder {
         try {
             val info = try {
                 // Un short préparé d'avance (2.20.0) : sa fiche est déjà là, ou presque
-                (if (playingShort) ShortsPreload.info(url) else null) ?: YouTubeRepository.stream(url)
+                (if (playingShort) ShortsPreload.info(url) else null) ?: takeAhead(url) ?: YouTubeRepository.stream(url)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // Pas de réseau, ou YouTube refuse : la vidéo, si elle est entière hors ligne
@@ -1300,7 +1328,7 @@ object PlayerHolder {
                 // (un fondu raté ne doit jamais couper la musique)
             } finally {
                 releaseIncoming()
-                if (player === p) p.volume = 1f
+                if (player === p) p.level = 1f
             }
         }
     }
@@ -1319,7 +1347,7 @@ object PlayerHolder {
             .build()
         incoming = b
         b.playbackParameters = p.playbackParameters
-        b.volume = 0f
+        b.level = 0f
         b.setMediaSource(source)
         b.prepare()
         fun same() = player === p && p.playWhenReady && p.currentMediaItem == leavingItem
@@ -1340,12 +1368,12 @@ object PlayerHolder {
             if (p.currentMediaItem != leavingItem) break // fini : le principal est passé au suivant
             val left = duration - p.currentPosition
             val f = (1f - left.toFloat() / fade).coerceIn(0f, 1f)
-            p.volume = if (left < 120) 0f else kotlin.math.cos(f * Math.PI / 2).toFloat()
-            b.volume = kotlin.math.sin(f * Math.PI / 2).toFloat()
+            p.level = if (left < 120) 0f else kotlin.math.cos(f * Math.PI / 2).toFloat()
+            b.level = kotlin.math.sin(f * Math.PI / 2).toFloat()
             delay(15)
         }
-        p.volume = 0f
-        b.volume = 1f
+        p.level = 0f
+        b.level = 1f
         if (p.currentMediaItem != next) return
         handOver(p, b, next)
     }
@@ -1376,12 +1404,12 @@ object PlayerHolder {
                 while (true) {
                     if (!same()) return
                     val f = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / length).coerceIn(0f, 1f)
-                    p.volume = kotlin.math.sin(f * Math.PI / 2).toFloat()
-                    b.volume = kotlin.math.cos(f * Math.PI / 2).toFloat()
+                    p.level = kotlin.math.sin(f * Math.PI / 2).toFloat()
+                    b.level = kotlin.math.cos(f * Math.PI / 2).toFloat()
                     if (f >= 1f) break
                     delay(8)
                 }
-                p.volume = 1f
+                p.level = 1f
                 return
             }
             latency = (latency - offset).coerceIn(0, 1_500)
@@ -1404,7 +1432,8 @@ object PlayerHolder {
     private const val SWITCH_IN_MS = 700L
     private var switchJob: Job? = null
 
-    private suspend fun <T> withSwitchFade(block: suspend () -> T): T {
+    /** [quick] : demandé depuis un autre appareil, où on l'attend déjà (4.14.0). */
+    private suspend fun <T> withSwitchFade(quick: Boolean = false, block: suspend () -> T): T {
         endSwitchFade()
         val p = player
         val now = nowPlaying.value
@@ -1413,17 +1442,17 @@ object PlayerHolder {
         // L'ancien baisse vite
         val start = android.os.SystemClock.uptimeMillis()
         while (true) {
-            val f = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / SWITCH_OUT_MS).coerceIn(0f, 1f)
+            val f = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / (if (quick) 100L else SWITCH_OUT_MS)).coerceIn(0f, 1f)
             if (player !== p || !p.playWhenReady) break
-            p.volume = 1f - f
+            p.level = 1f - f
             if (f >= 1f) break
             delay(16)
         }
-        p.volume = 0f
+        p.level = 0f
         val result = try {
             block()
         } catch (e: Throwable) {
-            p.volume = 1f
+            p.level = 1f
             throw e
         }
         // Le nouveau monte dès qu'il joue (il se charge peut-être encore : au plus 8 s, sinon plein volume)
@@ -1434,13 +1463,13 @@ object PlayerHolder {
                 }
                 val from = android.os.SystemClock.uptimeMillis()
                 while (player === p && p.playWhenReady) {
-                    val f = ((android.os.SystemClock.uptimeMillis() - from).toFloat() / SWITCH_IN_MS).coerceIn(0f, 1f)
-                    p.volume = f * f // monte doucement au début, comme l'oreille
+                    val f = ((android.os.SystemClock.uptimeMillis() - from).toFloat() / (if (quick) 250L else SWITCH_IN_MS)).coerceIn(0f, 1f)
+                    p.level = f * f // monte doucement au début, comme l'oreille
                     if (f >= 1f) break
                     delay(16)
                 }
             } finally {
-                if (player === p) p.volume = 1f
+                if (player === p) p.level = 1f
             }
         }
         return result
@@ -1451,7 +1480,7 @@ object PlayerHolder {
         val active = switchJob != null
         switchJob?.cancel()
         switchJob = null
-        if (active) player?.volume = 1f
+        if (active) player?.level = 1f
     }
 
     /** Le son d'un morceau de la file pour [incoming] : depuis le cache (avec le réseau derrière), ou le fichier du téléphone. */
@@ -1478,7 +1507,7 @@ object PlayerHolder {
         crossfadeJob = null
         releaseIncoming()
         // (seulement si un fondu tournait : sinon, il couperait le fondu de changement de morceau)
-        if (active) player?.volume = 1f
+        if (active) player?.level = 1f
     }
 
     // ---- Le morceau précédent, gardé ----
@@ -1557,6 +1586,29 @@ object PlayerHolder {
         syncPreload()
     }
 
+    private class Ahead(val url: String, val info: StreamInfo, val at: Long)
+
+    /** La fiche du morceau d'après le suivant (4.14.0) : deux « suivant » de suite n'attendent plus YouTube. Elle sert une fois. */
+    private var ahead: Ahead? = null
+    private var aheadJob: Job? = null
+
+    private fun takeAhead(url: String): StreamInfo? {
+        val known = ahead?.takeIf { sameTrack(it.url, url) } ?: return null
+        ahead = null
+        return known.info.takeIf { android.os.SystemClock.elapsedRealtime() - known.at < 30 * 60_000L }
+    }
+
+    private fun lookAhead(context: Context, index: Int) {
+        val item = queue.value.getOrNull(index) ?: return
+        if (item.isLive || sameTrack(ahead?.url, item.url) || LocalMusic.isLocal(item.url)) return
+        aheadJob?.cancel()
+        aheadJob = scope.launch {
+            delay(1_500) // (le suivant d'abord)
+            if (OfflineCache.playable(context, item.url, audioOnly = true) != null) return@launch
+            runCatching { YouTubeRepository.stream(item.url) }.onSuccess { ahead = Ahead(item.url, it, android.os.SystemClock.elapsedRealtime()) }
+        }
+    }
+
     private suspend fun preloadNext(context: Context) {
         val mine = ticket
         val index = queueIndex.value
@@ -1564,7 +1616,7 @@ object PlayerHolder {
         val item = queue.value.getOrNull(target) ?: return
         val local = LocalMusic.isLocal(item.url)
         val offline = if (local) null else OfflineCache.playable(context, item.url, audioOnly = true)
-        val info = if (local || offline != null) null else YouTubeRepository.stream(item.url)
+        val info = if (local || offline != null) null else takeAhead(item.url) ?: YouTubeRepository.stream(item.url)
         if (info != null && MediaSources.isLive(info)) return // un direct ne se prépare pas
         // Entre-temps, rien n'a bougé ?
         val p = player ?: return
@@ -1580,6 +1632,7 @@ object PlayerHolder {
             }
         }
         preloaded = Preloaded(target, item.url, info, offline)
+        lookAhead(context, target + 1)
     }
 
     /** Le morceau préparé joue maintenant : il devient le morceau en cours, et on prépare le suivant. */
@@ -1754,7 +1807,7 @@ object PlayerHolder {
     }
 
     /** Un morceau de la file touché (3.8.0) : comme [playAt], avec le fondu de changement. */
-    suspend fun chooseInQueue(context: Context, position: Int) = withSwitchFade { playAt(context, position) }
+    suspend fun chooseInQueue(context: Context, position: Int, quick: Boolean = false) = withSwitchFade(quick) { playAt(context, position) }
 
     /** Un morceau de la file de l'appareil qui a le son. Faux : c'est ici que ça se passe. */
     private fun chooseThere(item: VideoItem): Boolean {
@@ -2278,6 +2331,7 @@ object PlayerHolder {
 
     /** Un appui : l'effet pour le morceau en cours seulement. */
     fun setAudioPreset(preset: AudioPreset) {
+        if (following) return app.mikeneko.data.NearbyPlay.effect(preset, keep = false)
         presetTrack = nowPlaying.value?.url?.let { u -> app.mikeneko.data.trackKey(u) }
         if (preset == keptPreset.value) presetTrack = null
         applyPreset(preset)
@@ -2285,6 +2339,7 @@ object PlayerHolder {
 
     /** Le doigt maintenu 3 s : l'effet pour tous les morceaux. */
     fun keepAudioPreset(preset: AudioPreset) {
+        if (following) return app.mikeneko.data.NearbyPlay.effect(preset, keep = true)
         keptPreset.value = preset
         presetTrack = null
         applyPreset(preset)
@@ -2294,6 +2349,7 @@ object PlayerHolder {
     private fun watchPresetTrack() {
         scope.launch {
             nowPlaying.map { now -> now?.takeIf { it.audioOnly }?.url?.let { u -> app.mikeneko.data.trackKey(u) } }.distinctUntilChanged().collect { key ->
+                if (following) return@collect // (l'appareil copié le fait, et le dit)
                 val chosenFor = presetTrack ?: return@collect
                 if (key == null || key == chosenFor) return@collect
                 presetTrack = null

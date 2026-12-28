@@ -1,5 +1,14 @@
 package app.mikeneko.ui.components
 
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +67,34 @@ fun NearbyCurrent() {
                 modifier = Modifier.padding(start = 8.dp),
                 colors = SliderDefaults.colors(thumbColor = Pelage.Roux, activeTrackColor = Pelage.Roux),
             )
+        }
+    }
+}
+
+/** Les touches de volume règlent l'autre appareil (4.14.0) : son niveau, un instant, en haut de l'écran. */
+@Composable
+fun NearbyVolumePill(modifier: Modifier = Modifier) {
+    val device = soundElsewhere()
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        NearbyPlay.volumeTouched.collectLatest {
+            shown = true
+            delay(1_600)
+            shown = false
+        }
+    }
+    AnimatedVisibility(shown && device != null, modifier, enter = fadeIn(), exit = fadeOut()) {
+        Row(
+            Modifier.width(250.dp).background(Pelage.Coussin, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(MkIcons.Speaker, null, tint = Pelage.RouxClair, modifier = Modifier.size(20.dp))
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(device?.name.orEmpty(), color = Pelage.Creme, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(5.dp).background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(3.dp))) {
+                    Box(Modifier.fillMaxWidth((device?.volume ?: 0f).coerceIn(0f, 1f)).height(5.dp).background(Pelage.Roux, RoundedCornerShape(3.dp)))
+                }
+            }
         }
     }
 }

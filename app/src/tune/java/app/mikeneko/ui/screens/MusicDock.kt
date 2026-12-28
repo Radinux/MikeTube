@@ -171,6 +171,8 @@ internal fun MusicDockRow(
         val expected = if (size == 0) -1 else if (forward) (index + 1) % size else (index - 1 + size) % size
         scope.launch {
             val out = if (textWidth > 0f) textWidth + SWIPE_GAP else 400f
+            // Le son est sur un autre appareil : l'ordre part déjà, la pochette et lui arrivent ensemble (4.14.0)
+            if (target != null) app.mikeneko.data.NearbyPlay.slide(target)
             swipe.animateTo(if (forward) -out else out, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow))
             if (target != null) landed = target else leaving = now?.url
             swipe.snapTo(0f) // le voisin devient le titre affiché, exactement au même endroit

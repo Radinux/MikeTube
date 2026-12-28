@@ -197,7 +197,7 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
             pendingUntil = clock + (sampleRate * 0.04f).toLong()
             pendingLevel = level
             pendingFlux = flux
-            if (AudioSpectrum.listening) {
+            if (AudioSpectrum.noted) {
                 val i = written % MAX_EVENTS
                 positions[i] = position
                 pending = i
@@ -254,6 +254,12 @@ object BeatDetector : TeeAudioProcessor.AudioBufferSink {
             readAt++
         }
         return best
+    }
+
+    /** Les coups entre [from] et [to] (place, force), sans les prendre : pour les autres appareils (4.14.0). */
+    fun between(from: Long, to: Long): List<Pair<Long, Float>> {
+        val w = written
+        return (maxOf(0, w - MAX_EVENTS) until w).map { positions[it % MAX_EVENTS] to strengths[it % MAX_EVENTS] }.filter { it.first in from until to }
     }
 
     /**

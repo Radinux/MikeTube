@@ -114,8 +114,9 @@ fun MusicDockWindow(
                         bottom = pillBottom,
                         windowLeft = (startInset + 10.dp).toPx(),
                         windowRight = width - (endInset + 10.dp).toPx(),
-                        windowTop = (statusTop + 10.dp).toPx(),
-                        windowBottom = pillBottom,
+                        // 4.14.0 : toute la hauteur (avant, la page dépassait en haut et en bas, et le plateau était coupé)
+                        windowTop = (statusTop + 4.dp).toPx(),
+                        windowBottom = height - 6.dp.toPx(),
                     )
                 }
                 val pillBottom = height - (navBottom + MUSIC_DOCK_BOTTOM).toPx()

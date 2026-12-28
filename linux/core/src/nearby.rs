@@ -9,7 +9,7 @@
 //!   account once more: what's read always comes from YouTube.
 
 use std::collections::{HashMap, VecDeque};
-use std::net::{IpAddr, Ipv4Addr, SocketAddrV4, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -118,8 +118,18 @@ fn send(topic: &str) {
 }
 
 /// [`crate::remote`]'s packets, sent from a thread of their own.
-pub(crate) fn post(packets: Vec<Vec<u8>>) {
-    let _ = std::thread::Builder::new().name("nearby".into()).spawn(move || multicast(&packets));
+pub(crate) fn post(packets: Vec<Vec<u8>>, to: Vec<SocketAddr>) {
+    let _ = std::thread::Builder::new().name("nearby".into()).spawn(move || {
+        // Straight to the devices known first: Wi-Fi holds a multicast packet until the devices next wake up
+        if let Ok(socket) = UdpSocket::bind("0.0.0.0:0") {
+            for packet in &packets {
+                for to in &to {
+                    let _ = socket.send_to(packet, to);
+                }
+            }
+        }
+        multicast(&packets);
+    });
 }
 
 fn multicast(packets: &[Vec<u8>]) {
@@ -191,12 +201,12 @@ pub fn listen(mut heard: impl FnMut(Said) -> bool) {
                     }
                 }
             }
-            let size = match socket.recv_from(&mut buffer) {
-                Ok((size, _)) => size,
+            let (size, sender) = match socket.recv_from(&mut buffer) {
+                Ok(heard) => heard,
                 Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => continue,
                 Err(_) => break,
             };
-            if let Some(music) = crate::remote::read(&buffer[..size]) {
+            if let Some(music) = crate::remote::read(&buffer[..size], Some(sender.ip())) {
                 if !heard(Said::Music(music)) {
                     return;
                 }

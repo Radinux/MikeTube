@@ -37,6 +37,11 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
     /** Mis à true par l'écran qui affiche le spectre (sinon, rien n'est gardé sur le fil audio). */
     @Volatile var listening = false
 
+    /** Le lecteur d'un autre appareil montre cette vague (4.14.0, voir NearbyPlay). */
+    @Volatile var sending = false
+
+    val noted: Boolean get() = listening || sending
+
     /** La fréquence d'échantillonnage du son en cours. */
     @Volatile var sampleRate = 44_100
         private set
@@ -52,9 +57,9 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
     private val ring = FloatArray(RING)
 
     // Côté écran (fil principal) : la FFT et le lissage
-    private val re = FloatArray(N)
-    private val im = FloatArray(N)
     private val window = FloatArray(N) { (0.5 - 0.5 * cos(2 * PI * it / (N - 1))).toFloat() } // Hann
+    private val screen = Analyser()
+    private val now = FloatArray(BANDS)
     private val smooth = FloatArray(BANDS)
 
     override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
@@ -65,7 +70,7 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
     }
 
     override fun handleBuffer(buffer: ByteBuffer) {
-        if (!listening) return
+        if (!noted) return
         val b = buffer.duplicate().order(ByteOrder.nativeOrder())
         var w = written
         when (encoding) {
@@ -96,13 +101,33 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
     fun bandsAt(end: Long, out: FloatArray, steps: Float = 1f) {
         val rise = 1f - 0.45f.pow(steps)
         val fall = 1f - 0.86f.pow(steps)
-        val start = end - N
-        if (start < 0) return
-        for (i in 0 until N) {
-            re[i] = ring[((start + i) and (RING - 1).toLong()).toInt()] * window[i]
-            im[i] = 0f
+        if (!screen.at(end, now)) return
+        for (band in 0 until BANDS) {
+            smooth[band] += (now[band] - smooth[band]) * if (now[band] > smooth[band]) rise else fall
+            out[band] = smooth[band]
         }
-        fft(re, im)
+    }
+
+    /** Un calcul du spectre, avec sa mémoire : un par fil qui en a besoin. */
+    class Analyser {
+        private val re = FloatArray(N)
+        private val im = FloatArray(N)
+
+        /** Les hauteurs brutes (0 à 1) des [N] échantillons qui finissent à [end]. Faux : pas assez de son. */
+        fun at(end: Long, out: FloatArray): Boolean {
+            val start = end - N
+            if (start < 0) return false
+            for (i in 0 until N) {
+                re[i] = ring[((start + i) and (RING - 1).toLong()).toInt()] * window[i]
+                im[i] = 0f
+            }
+            fft(re, im)
+            bands(re, im, out)
+            return true
+        }
+    }
+
+    private fun bands(re: FloatArray, im: FloatArray, out: FloatArray) {
         val rate = sampleRate
         val binHz = rate.toDouble() / N
         val top = minOf(MAX_HZ, rate / 2.0)
@@ -115,9 +140,7 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
             for (k in from..to) peak = maxOf(peak, hypot(re[k], im[k]))
             // En décibels, ramenés de [-60 dB, 0 dB] à [0, 1] ; les aigus un peu relevés (ils sont plus faibles)
             val db = 20 * log10(peak / (N / 4f) + 1e-9f) + 6f * band / BANDS
-            val v = ((db + 60f) / 60f).coerceIn(0f, 1f)
-            smooth[band] += (v - smooth[band]) * if (v > smooth[band]) rise else fall
-            out[band] = smooth[band]
+            out[band] = ((db + 60f) / 60f).coerceIn(0f, 1f)
         }
     }
 

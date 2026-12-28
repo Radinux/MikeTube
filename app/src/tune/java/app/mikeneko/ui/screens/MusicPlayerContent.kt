@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -288,6 +289,13 @@ internal fun PlayerWindowContent(
                     }
                 }
             }
+            val away = app.mikeneko.ui.components.soundElsewhere()
+            val awayName: @Composable () -> Unit = {
+                if (away != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(app.mikeneko.ui.components.kindIcon(away), null, tint = Pelage.RouxClair, modifier = Modifier.size(16.dp))
+                    Text(away.name, Modifier.padding(start = 6.dp), color = Pelage.RouxClair, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             val controls: @Composable () -> Unit = {
                 if (live) {
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -295,7 +303,8 @@ internal fun PlayerWindowContent(
                         Text(stringResource(R.string.radio_screen_off), style = TextStyle(fontFamily = Rounded, color = Color(0xFFEDE6DF), fontSize = 13.sp, shadow = GlassTextShadow))
                     }
                 } else if (now != null) {
-                    TrackProgress(now?.url, state.open)
+                    // En paysage (4.14.0), pas de rangée pour lui : l'appareil qui a le son est entre les temps
+                    TrackProgress(now?.url, state.open, between = awayName.takeIf { landscape && away != null })
                 }
                 Spacer(Modifier.height(6.dp)) // 4.4.2 : 12 → 6 dp, pour la pochette
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -319,15 +328,13 @@ internal fun PlayerWindowContent(
                 }
                 // 4.4.0 : sous les commandes, juste les symboles : les appareils (cast, Bluetooth) et le minuteur ;
                 // 4.4.1 : entre les deux, le son (codec, débit) et où il sort
-                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                // 4.14.0 : en paysage, les appareils et le minuteur sont dans le plateau (tout tient sans défiler)
+                if (!landscape) Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     app.mikeneko.ui.components.DevicesButton()
                     Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                         // Le son est sur un autre appareil (4.13.0) : lequel, plutôt que son format
-                        val away = app.mikeneko.ui.components.soundElsewhere()
-                        if (now != null && away != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(app.mikeneko.ui.components.kindIcon(away), null, tint = Pelage.RouxClair, modifier = Modifier.size(16.dp))
-                            Text(away.name, Modifier.padding(start = 6.dp), color = Pelage.RouxClair, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        } else if (now != null) SoundInfo(now?.url)
+                        if (now != null && away != null) awayName()
+                        else if (now != null) SoundInfo(now?.url)
                     }
                     sleepButton()
                 }
@@ -337,7 +344,8 @@ internal fun PlayerWindowContent(
                     Modifier.fillMaxWidth().height(54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() }
                         .tonal(RoundedCornerShape(27.dp), androidx.compose.ui.graphics.lerp(app.mikeneko.ui.components.LocalNeuBase.current, Color.White, 0.08f), app.mikeneko.ui.components.LocalNeuAccent.current, light = 0.55f),
                 ) {
-                    Row(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (landscape) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { app.mikeneko.ui.components.DevicesButton() }
                         ActionSlot(MkIcons.Queue, stringResource(R.string.queue)) {
                             if (PlayerHolder.queue.value.isEmpty()) toast(context.getString(R.string.queue_empty)) else state.queueOpen = true
                         }
@@ -353,6 +361,7 @@ internal fun PlayerWindowContent(
                             ActionSlot(MkIcons.Share, stringResource(R.string.share), enabled = now != null) { now?.let { shareLink(context, it.title, it.url) } }
                             ActionSlot(MkIcons.Download, stringResource(R.string.download), enabled = now != null && !live) { now?.url?.let(onDownload) }
                         }
+                        if (landscape) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { sleepButton() }
                     }
                 }
             }
@@ -388,24 +397,22 @@ internal fun PlayerWindowContent(
                 }
             }
             if (landscape) {
-                // Paysage : la pochette à gauche, le reste à droite (qui défile : artiste, album)
-                Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    // 3.8.0 : réduire, Cast et minuteur sous la pochette (avant, sur la ligne du titre, qui
-                    // n'avait plus que quelques lettres) ; la pochette prend le reste de la hauteur
-                    // 4.4.0 : plus de bouton réduire sous la pochette (cast et minuteur : sous les commandes, à droite)
-                    if (app.mikeneko.Platform.DESKTOP) {
-                        // Sur ordinateur (fenêtre basse : la mise en page du téléphone en paysage), pas de glissé vers le
-                        // bas pour rabattre : la flèche du portrait, au-dessus de la pochette (collée au bord haut)
-                        Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f)) {
-                            minimizeNotch(Modifier.align(Alignment.TopCenter).offset(y = (-14).dp))
-                            Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = Alignment.Center) { coverArt() }
-                        }
-                    } else {
-                        Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                // Paysage : la pochette à gauche, le reste à droite (qui défile : artiste, album).
+                // 4.14.0 : la fenêtre a toute la hauteur, tous les boutons se voient, et la flèche qui rabat est là aussi
+                val tall = maxHeight - LANDSCAPE_TOP - LANDSCAPE_BOTTOM
+                val side = minOf(tall - LANDSCAPE_NOTCH, maxWidth * 0.42f)
+                Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = LANDSCAPE_TOP), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Box(Modifier.width(side).height(tall).zIndex(-1f)) {
+                        minimizeNotch(Modifier.align(Alignment.TopCenter).offset(y = -LANDSCAPE_TOP))
+                        Box(Modifier.fillMaxSize().padding(top = LANDSCAPE_NOTCH), contentAlignment = Alignment.Center) { coverArt() }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
-                        titleRow()
-                        controls()
+                        Column(Modifier.fillMaxWidth().heightIn(min = tall), verticalArrangement = Arrangement.SpaceBetween) {
+                            titleRow()
+                            Column { controls() }
+                        }
+                        Spacer(Modifier.height(LANDSCAPE_BOTTOM))
+                        if (now != null && away == null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SoundInfo(now?.url) }
                         MusicDetails(now, wanted = scroll.value > 0, onOpenArtist, onOpenAlbum)
                     }
                 }
@@ -464,6 +471,11 @@ private val NotchShape = androidx.compose.foundation.shape.GenericShape { size, 
     quadraticTo(flare, 0f, 0f, 0f)
     close()
 }
+
+/** En paysage (4.14.0) : les marges du haut et du bas (celle-ci passe sous le trait des gestes), et la place de la flèche. */
+private val LANDSCAPE_TOP = 12.dp
+private val LANDSCAPE_BOTTOM = 16.dp
+private val LANDSCAPE_NOTCH = 28.dp
 
 /** L'air entre la flèche et la pochette (4.4.2). */
 private val COVER_TOP = 26.dp
@@ -578,7 +590,7 @@ internal fun SoundInfo(key: String?) {
 
 /** La barre de progression du morceau, qu'on peut faire glisser, avec le temps écoulé et la durée. */
 @Composable
-internal fun TrackProgress(key: String?, active: Boolean) {
+internal fun TrackProgress(key: String?, active: Boolean, /** À la place de l'effet en cours, entre les temps. */ between: (@Composable () -> Unit)? = null) {
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var buffered by remember { mutableLongStateOf(0L) }
@@ -610,7 +622,9 @@ internal fun TrackProgress(key: String?, active: Boolean) {
             // L'effet audio en cours (3.3.0), au milieu de la ligne des temps, de la couleur du thème.
             // 3.7.0 : ici plutôt que sur une ligne à lui, qui poussait les boutons hors de la fenêtre
             Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                if (preset != app.mikeneko.player.AudioPreset.Normal) {
+                if (between != null) {
+                    between()
+                } else if (preset != app.mikeneko.player.AudioPreset.Normal) {
                     Text(
                         app.mikeneko.ui.components.presetName(preset),
                         style = clock.copy(color = Pelage.RouxClair, textAlign = TextAlign.Center),
@@ -708,8 +722,10 @@ internal fun SpectrumWave(
 ) {
     DisposableEffect(active) {
         AudioSpectrum.listening = active
+        app.mikeneko.data.NearbyPlay.showWave(active) // (le son est ailleurs : sa vague arrive par le réseau, 4.14.0)
         onDispose {
             AudioSpectrum.listening = false
+            app.mikeneko.data.NearbyPlay.showWave(false)
             BeatLights.calm() // (la pochette ne reste pas gonflée)
         }
     }
@@ -759,8 +775,14 @@ internal fun SpectrumWave(
                 if (now - drawn < WAVE_FRAME_NANOS) return@withFrameNanos
                 val steps = if (drawn == 0L) 1f else ((now - drawn) / 1e9f * 30f).coerceIn(0.1f, 3f)
                 drawn = now
-                AudioSpectrum.bandsAt(playhead.toLong(), bands, steps)
-                val beat = if (PlayerHolder.isPlaying.value) app.mikeneko.player.BeatDetector.take(playhead.toLong()) else 0f
+                val beat = if (app.mikeneko.data.NearbyPlay.following) {
+                    val at = PlayerHolder.progress().first
+                    app.mikeneko.data.NearbyWave.bandsAt(at, bands, steps)
+                    if (PlayerHolder.isPlaying.value) app.mikeneko.data.NearbyWave.beat(at) else 0f
+                } else {
+                    AudioSpectrum.bandsAt(playhead.toLong(), bands, steps)
+                    if (PlayerHolder.isPlaying.value) app.mikeneko.player.BeatDetector.take(playhead.toLong()) else 0f
+                }
                 BeatLights.feed(bands, PlayerHolder.isPlaying.value, now, beat) // les lumières de la pochette (3.9.0)
                 // Lissée avec ses voisines : une vague, pas des pics isolés
                 for (i in bands.indices) {

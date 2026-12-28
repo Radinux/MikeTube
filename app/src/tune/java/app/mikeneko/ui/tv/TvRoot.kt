@@ -371,12 +371,15 @@ private fun TvDevices(onClose: () -> Unit) {
             TvMenuLine(MkIcons.Cast, remember { NearbyPlay.ownName(context) }, Modifier.focusRequester(first), selected = current == null) {
                 if (passing == null && NearbyPlay.playHere()) onClose()
             }
+            // Le volume de la musique ici, que les autres appareils peuvent baisser (4.14.0)
+            val gain by PlayerHolder.gain.collectAsState()
+            if (current == null) TvVolumeLine(gain) { NearbyPlay.adjustOwn(it) }
             devices.forEach { device ->
                 key(device.id) {
                     TvMenuLine(kindIcon(device), device.name, selected = current?.id == device.id) {
                         if (passing == null && NearbyPlay.playOn(device)) onClose()
                     }
-                    if (current?.id == device.id && current.volume >= 0f) TvVolumeLine(current.volume)
+                    if (current?.id == device.id && current.volume >= 0f) TvVolumeLine(current.volume) { NearbyPlay.adjustVolume(it) }
                 }
             }
             if (passing != null) androidx.compose.material3.CircularProgressIndicator(
@@ -388,7 +391,7 @@ private fun TvDevices(onClose: () -> Unit) {
 
 /** Le volume de l'appareil qui joue : ← et → le règlent. */
 @Composable
-private fun TvVolumeLine(level: Float) {
+private fun TvVolumeLine(level: Float, onAdjust: (Float) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -402,7 +405,7 @@ private fun TvVolumeLine(level: Float) {
                     Key.DirectionRight -> 0.05f
                     else -> return@onPreviewKeyEvent false
                 }
-                if (event.type == KeyEventType.KeyDown) NearbyPlay.adjustVolume(by)
+                if (event.type == KeyEventType.KeyDown) onAdjust(by)
                 true
             }
             .focusable()

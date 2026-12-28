@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 use std::f32::consts::PI;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -25,6 +26,28 @@ pub struct Tap {
     /// The time to follow instead of the pipeline's.
     clock: Mutex<Option<Clock>>,
     sound: Mutex<Sound>,
+    /// The wave of the device that has the sound, shown instead of this one's.
+    far: Mutex<Option<Far>>,
+}
+
+/// The bands told by another device, dated in the song: shown when the song gets there.
+struct Far {
+    frames: VecDeque<(f64, [u8; BANDS])>,
+    hits: VecDeque<(f64, f32)>,
+    /// Where the song was (milliseconds), when, and how fast it goes (0: paused).
+    place: (f64, Instant, f64),
+}
+
+/// Between two frames told to the other devices, in milliseconds of the song.
+pub const FRAME: f64 = 50.0;
+/// Shown a touch after the sound: the network has the time to bring it.
+const LATE: f64 = 120.0;
+
+/// Frames of the bands heard soon, and the hits among them: their places from what is heard now (milliseconds).
+pub struct Coming {
+    pub from: f64,
+    pub bands: Vec<u8>,
+    pub hits: Vec<(f64, f32)>,
 }
 
 struct Sound {
@@ -43,6 +66,7 @@ impl Tap {
             pipeline: Mutex::new(Default::default()),
             clock: Mutex::new(None),
             sound: Mutex::new(Sound { rate: 48_000, ring: Vec::new(), written: 0, anchor: None, beats: Beats::new(48_000) }),
+            far: Mutex::new(None),
         }
     }
 
@@ -125,8 +149,94 @@ impl Tap {
     /// The bands (0 to 1, low to high) of what is heard now, and the hardest bass hit since the last call (0: none).
     /// `None`: not known.
     pub fn heard(&self, bands: &mut [f32; BANDS]) -> Option<f32> {
+        if let Some(far) = &mut *self.far.lock().unwrap() {
+            return far.at(bands);
+        }
         let now = self.now()?;
         self.sound.lock().unwrap().at(now, bands)
+    }
+}
+
+impl Tap {
+    /// Shows another device's wave from now on.
+    pub fn go_far(&self) {
+        *self.far.lock().unwrap() = Some(Far { frames: VecDeque::new(), hits: VecDeque::new(), place: (0.0, Instant::now(), 0.0) });
+    }
+
+    /// Where the other device's song is, in milliseconds; `speed` 0: paused.
+    pub fn far_at(&self, position: f64, speed: f64) {
+        if let Some(far) = &mut *self.far.lock().unwrap() {
+            far.place = (position, Instant::now(), speed);
+        }
+    }
+
+    /// Frames that follow each other, the first one at `from` (milliseconds in the song), and hits.
+    pub fn far_frames(&self, from: f64, bytes: &[u8], hits: impl Iterator<Item = (f64, f32)>) {
+        let Some(far) = &mut *self.far.lock().unwrap() else { return };
+        // (a jump, another song)
+        if far.frames.back().is_some_and(|(last, _)| from < last - 100.0 || from > last + 5000.0) {
+            far.frames.clear();
+            far.hits.clear();
+        }
+        far.frames.extend(bytes.as_chunks::<BANDS>().0.iter().enumerate().map(|(i, bands)| (from + i as f64 * FRAME, *bands)));
+        far.hits.extend(hits);
+        far.frames.drain(..far.frames.len().saturating_sub(200));
+        far.hits.drain(..far.hits.len().saturating_sub(200));
+    }
+
+    /// What will be heard soon, for the other devices: at least two frames past `next` (a sample), moved on.
+    pub fn coming(&self, next: &mut u64) -> Option<Coming> {
+        let now = self.now()?;
+        let sound = self.sound.lock().unwrap();
+        let playhead = sound.playhead(now)?;
+        let rate = sound.rate as f64;
+        if *next < playhead || *next > sound.written {
+            *next = playhead;
+        }
+        let hop = rate * FRAME / 1000.0;
+        let count = (((sound.written - *next) as f64 / hop) as usize).min(8);
+        if count < 2 {
+            return None;
+        }
+        let place = |sample: u64| (sample as f64 - playhead as f64) / rate * 1000.0;
+        let end = *next + (count as f64 * hop) as u64;
+        let from = place(*next);
+        let mut bytes = Vec::with_capacity(count * BANDS);
+        for i in 0..count {
+            let mut bands = [0.0; BANDS];
+            sound.bands(*next + (i as f64 * hop) as u64, &mut bands);
+            bytes.extend(bands.map(|b| (b * 255.0).round() as u8));
+        }
+        let hits = sound.beats.told(*next, end).into_iter().map(|(at, hard)| (place(at), hard)).collect();
+        *next = end;
+        Some(Coming { from, bands: bytes, hits })
+    }
+}
+
+impl Far {
+    fn at(&mut self, bands: &mut [f32; BANDS]) -> Option<f32> {
+        let (position, since, speed) = self.place;
+        if speed == 0.0 {
+            return None;
+        }
+        let now = position + since.elapsed().as_secs_f64() * 1000.0 * speed - LATE;
+        while self.frames.get(1).is_some_and(|(at, _)| *at <= now) {
+            self.frames.pop_front();
+        }
+        let (at, from) = self.frames.front().copied().filter(|(at, _)| (-FRAME..FRAME * 4.0).contains(&(now - at)))?;
+        let (after, to) = self.frames.get(1).copied().unwrap_or((at + FRAME, from));
+        let part = ((now - at) / (after - at).max(1.0)).clamp(0.0, 1.0) as f32;
+        for (i, out) in bands.iter_mut().enumerate() {
+            *out = (from[i] as f32 * (1.0 - part) + to[i] as f32 * part) / 255.0;
+        }
+        let mut best = 0f32;
+        while let Some((at, hard)) = self.hits.front().copied().filter(|(at, _)| *at <= now) {
+            self.hits.pop_front();
+            if now - at < 250.0 {
+                best = best.max(hard);
+            }
+        }
+        Some(best)
     }
 }
 
@@ -142,13 +252,25 @@ impl Sound {
         self.beats.reset();
     }
 
-    fn at(&mut self, now: f64, bands: &mut [f32; BANDS]) -> Option<f32> {
+    /// The sample heard at `now`.
+    fn playhead(&self, now: f64) -> Option<u64> {
         let (sample, time, speed) = self.anchor?;
         let playhead = sample as f64 + (now - time) * speed * self.rate as f64;
         let playhead = playhead.clamp(0.0, self.written as f64) as u64;
         if playhead < N as u64 || self.written - playhead > (RING - N) as u64 {
             return None;
         }
+        Some(playhead)
+    }
+
+    fn at(&mut self, now: f64, bands: &mut [f32; BANDS]) -> Option<f32> {
+        let playhead = self.playhead(now)?;
+        self.bands(playhead, bands);
+        Some(self.beats.take(playhead))
+    }
+
+    /// The bands of the sound that ends at `playhead` (at least `N` samples in).
+    fn bands(&self, playhead: u64, bands: &mut [f32; BANDS]) {
         let (mut re, mut im) = ([0f32; N], [0f32; N]);
         for (i, re) in re.iter_mut().enumerate() {
             let window = 0.5 - 0.5 * (2.0 * PI * i as f32 / (N - 1) as f32).cos();
@@ -166,7 +288,6 @@ impl Sound {
             let db = 20.0 * (peak / (N as f32 / 4.0) + 1e-9).log10() + 6.0 * b as f32 / BANDS as f32;
             *out = ((db + 60.0) / 60.0).clamp(0.0, 1.0);
         }
-        Some(self.beats.take(playhead))
     }
 }
 
@@ -323,6 +444,11 @@ impl Beats {
             self.usual += (rise - self.usual) * step;
             self.deviation += ((rise - self.usual).abs() - self.deviation) * step;
         }
+    }
+
+    /// The hits found between two samples, left for the screen here.
+    fn told(&self, from: u64, to: u64) -> Vec<(u64, f32)> {
+        self.found.iter().copied().filter(|(at, _)| (from..to).contains(at)).collect()
     }
 
     /// The hardest hit passed by `playhead` (the ones far behind don't count).

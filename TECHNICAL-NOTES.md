@@ -2402,6 +2402,20 @@ sent twice, its nonce tells the copy.
   for 10 minutes, doesn't get the music back: "play" starts it where it is pressed. A holder that is stopped closes the player everywhere.
 - Linux doesn't reorder its queue when shuffling (it picks the next song): a queue that arrives shuffled is put back in order with `u`.
 
+**Shared playback: effects, wave, volume, latency** (4.14.0). `etat` also has `fx`/`fk` (the song's effect, the kept one), `on` (a follower
+whose player is open) and `u` (the UDP port for direct messages); `file` has `fx`/`fk`; the order `effet` {v, j: kept for all}.
+- *Wave*: while a follower says `on`, the holder sends `onde` {v: song, p: place of the first frame, b: base64 of n × 40 bytes, one frame
+  per 50 ms of song, c: [[offset, strength × 100]]}, a few frames at a time, sent once. The frames are of sound already decoded but not heard
+  yet (about 0.5 s on Android, the sink's buffer on Linux), so they arrive ahead; a follower shows them by its own position in the song,
+  120 ms late (`NearbyWave`, `Tap::far_*`).
+- *Latency*: multicast over Wi-Fi waits for the access point's DTIM beacon and isn't acknowledged. Messages now also go by unicast to the
+  port each Android device tells; the nonce drops the copy. The Linux app sends directly but only listens to multicast (firewalls).
+  `suivant`/`precedent` carry the expected song (`v`), which the follower shows at once; other states are ignored for 2.5 s. A swipe sends its
+  order before its animation (`NearbyPlay.slide`), and what the device answers meanwhile waits for the cover to land. `PlayerHolder.lookAhead`
+  keeps the stream of the song after the preloaded one: the same number of requests to YouTube, one song earlier.
+- *TV volume*: `mFullVolumeDevices` includes HDMI, where `setStreamVolume` changes the index and not the sound. `PlayerHolder.gain` is
+  applied to `ExoPlayer.volume` (squared), on top of the fades, which now set `level`.
+
 **Devices nearby** (`linux/core/src/nearby.rs`, Android `data/NearbySync.kt`). After a change went through on the account, the app sends a
 small signed multicast message saying which kind of thing changed (`music`, `music-history`, `video`, `video-history`); the devices of the
 same account read that part again. No content travels: YouTube stays the only source, so a lost or forged message can't damage anything.

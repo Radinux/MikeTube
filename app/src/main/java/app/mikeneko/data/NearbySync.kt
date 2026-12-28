@@ -5,6 +5,7 @@ import android.net.wifi.WifiManager
 import app.mikeneko.BuildConfig
 import app.mikeneko.player.PlayerHolder
 import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -102,23 +103,34 @@ object NearbySync {
         multicast(bytes)
     }
 
-    /** Un paquet de [NearbyPlay], à la cantonade. */
-    internal fun cast(bytes: ByteArray) {
-        scope.launch { runCatching { multicast(bytes) } }
+    /**
+     * La prise des messages directs (4.14.0) : à la cantonade, le Wi-Fi garde un paquet jusqu'à son prochain réveil des appareils
+     * (et en perd) ; adressé à un seul, il part tout de suite. Son port est dans l'état de chaque appareil.
+     */
+    @Volatile private var direct: DatagramSocket? = null
+    internal val directPort: Int get() = direct?.localPort ?: 0
+
+    /** Un paquet de [NearbyPlay] : tout droit aux appareils connus ([to]), et à la cantonade ([copies] fois ; les doublons sont ignorés). */
+    internal fun cast(bytes: ByteArray, to: List<InetSocketAddress> = emptyList(), copies: Int = 2) {
+        scope.launch {
+            val socket = direct
+            if (socket != null) to.forEach { runCatching { socket.send(DatagramPacket(bytes, bytes.size, it)) } }
+            runCatching { multicast(bytes, copies) }
+        }
     }
 
-    private suspend fun multicast(bytes: ByteArray) {
+    private suspend fun multicast(bytes: ByteArray, copies: Int = 2) {
         val packet = DatagramPacket(bytes, bytes.size, InetAddress.getByName(GROUP), PORT)
         MulticastSocket().use { socket ->
             // (deux fois : le Wi-Fi en perd ; le second est ignoré si le premier est arrivé)
-            repeat(2) {
+            repeat(copies) { copy ->
+                if (copy > 0) delay(150)
                 networks().forEach { card ->
                     runCatching {
                         socket.networkInterface = card
                         socket.send(packet)
                     }
                 }
-                delay(150)
             }
         }
     }
@@ -159,6 +171,7 @@ object NearbySync {
             val lock = runCatching {
                 app.getSystemService(WifiManager::class.java)?.createMulticastLock("mikeneko-sync")?.apply { setReferenceCounted(false); acquire() }
             }.getOrNull()
+            launch { runCatching { hearDirect { isActive } } }
             try {
                 while (isActive) {
                     runCatching { hear(app) { isActive } }
@@ -167,6 +180,27 @@ object NearbySync {
             } finally {
                 runCatching { lock?.release() }
             }
+        }
+    }
+
+    private fun hearDirect(active: () -> Boolean) = DatagramSocket().use { socket ->
+        socket.soTimeout = 1_000
+        direct = socket
+        try {
+            val packet = DatagramPacket(ByteArray(1500), 1500)
+            while (active()) {
+                packet.length = 1500
+                try {
+                    socket.receive(packet)
+                } catch (_: SocketTimeoutException) {
+                    continue
+                } catch (_: java.net.PortUnreachableException) {
+                    continue
+                }
+                NearbyPlay.heard(packet.data.copyOf(packet.length), packet.address)
+            }
+        } finally {
+            if (direct === socket) direct = null
         }
     }
 
@@ -194,7 +228,7 @@ object NearbySync {
                 } catch (_: SocketTimeoutException) {
                     continue
                 }
-                if (NearbyPlay.heard(packet.data.copyOf(packet.length)) || !front) continue
+                if (NearbyPlay.heard(packet.data.copyOf(packet.length), packet.address) || !front) continue
                 val key = key ?: continue
                 val text = NearbyMessage.text(packet.data.copyOf(packet.length)) ?: continue
                 val (nonce, topic) = NearbyMessage.read(key, text, now / 1000) ?: continue

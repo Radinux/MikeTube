@@ -642,7 +642,7 @@ impl App {
         self.start_motions(open, place, panel, sheet);
         // The sound is only looked at while its wave shows
         if let Some(player) = &self.player {
-            player.spectrum().listen(lights::on() && self.player_open && player.is_playing());
+            player.spectrum().listen((lights::on() && self.player_open || self.remote.wave_wanted()) && player.is_playing());
         }
         Task::batch([task, remote, follow])
     }
@@ -1186,10 +1186,9 @@ impl App {
             Message::Jump(i) => {
                 if let Some(device) = self.remote.elsewhere()
                     && !device.cold
-                    && let Some(track) = self.queue.get(i)
+                    && i < self.queue.len()
                 {
-                    self.remote.choose(&track.id);
-                    return Task::none();
+                    return self.choose_there(i);
                 }
                 return self.start(i);
             }
@@ -1238,6 +1237,14 @@ impl App {
                 return self.follow_lyrics();
             }
             Message::ClosePlayer => self.player_open = false,
+            Message::Effect(preset) if self.following() => {
+                self.remote.effect(preset, false);
+                return self.remote_orders();
+            }
+            Message::KeepEffect(preset) if self.following() => {
+                self.remote.effect(preset, true);
+                return self.remote_orders();
+            }
             Message::Effect(preset) => {
                 self.effect_for = if preset == self.kept_effect { None } else { self.current().map(|t| t.id.clone()) };
                 if let Some(player) = &mut self.player {
@@ -1305,7 +1312,7 @@ impl App {
             Message::Stream(..) => {}
             Message::Toggle => return self.play_pause(!self.playing()),
             Message::Next => return self.advance(false),
-            Message::Previous if self.following() => self.remote.previous(),
+            Message::Previous if self.following() => return self.skip_there(false),
             Message::Previous => {
                 // The first press goes back to the start of the song, the next ones (within a few seconds) to the songs before
                 let again = self.previous_at.replace(Instant::now()).is_some_and(|at| at.elapsed() < PREVIOUS_AGAIN);
@@ -1927,8 +1934,7 @@ impl App {
     fn advance(&mut self, ended: bool) -> Task<Message> {
         let Some(i) = self.index else { return Task::none() };
         if self.following() {
-            self.remote.next();
-            return Task::none();
+            return self.skip_there(true);
         }
         if ended && self.repeat == Repeat::One {
             if let Some(player) = &mut self.player {

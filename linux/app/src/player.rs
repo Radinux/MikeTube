@@ -41,7 +41,10 @@ impl App {
             let live = self.current().is_some_and(|t| t.live);
             let here = self.player.as_ref().filter(|_| !live);
             let grid = self.art.as_ref().filter(|_| !live).map(|a| a.grid.clone());
-            layers = layers.push(crate::lights::player(rounded.radius.bottom_left, color, grid, here.map(|p| p.spectrum()), here.is_some() && self.playing()));
+            // (the sound is on another device: its wave comes from there)
+            let tap = if self.following() { (!live).then(|| self.remote.far()) } else { here.map(|p| p.spectrum()) };
+            let playing = tap.is_some() && self.playing();
+            layers = layers.push(crate::lights::player(rounded.radius.bottom_left, color, grid, tap, playing));
         }
         layers.push(content).push(container(self.notch(color)).center_x(Length::Fill)).into()
     }

@@ -32,6 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -199,7 +202,13 @@ fun MikenekoRoot(
     Box(Modifier.fillMaxSize().background(Pelage.Nuit)) {
         // Le fond est DANS la source : le verre recouvre alors vraiment ce qui est derrière
         Box(Modifier.fillMaxSize().backdropSource(backdrop).background(Pelage.Nuit)) {
-            Box(Modifier.fillMaxSize().then(contentInset).then(enterLayer)) {
+            // Paysage (4.14.0) : le bord de la page se fond dans la nuit, au lieu de s'arrêter net à côté du dock
+            val fade = if (landscape && showDock && !wide) Modifier.drawWithContent {
+                drawContent()
+                val width = 22.dp.toPx()
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Pelage.Nuit), startX = size.width - width, endX = size.width))
+            } else Modifier
+            Box(Modifier.fillMaxSize().then(contentInset).then(fade).then(enterLayer)) {
                 androidx.compose.runtime.key(route) {
                     when (route) {
                         Route.Bibliotheque -> DownloadsContent(downloadLink, top = 72.dp)
@@ -291,6 +300,8 @@ fun MikenekoRoot(
         // Barre d'état affichée (réglage « masquée » coupé) : une bande noire derrière elle
         val hideStatusBar by AppSettings.hideStatusBar.collectAsState()
         if (!hideStatusBar) StatusBarBand(Modifier.align(Alignment.TopCenter))
+
+        app.mikeneko.ui.components.NearbyVolumePill(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp))
 
         // Une mise à jour téléchargée : « Mettre à jour » tout de suite
         UpdatePill(backdrop, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 16.dp, end = 16.dp))
