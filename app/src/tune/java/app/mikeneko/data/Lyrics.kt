@@ -107,24 +107,6 @@ object LyricsRepository {
 }
 
 /**
- * Le recalage des paroles synchronisées, par morceau (2.24.0), en ms ajoutées aux temps des lignes :
- * sur LRCLIB, une même version mal calée est parfois recopiée sur toutes les autres (vu : 13 s de
- * retard). Gardé sur ce téléphone seulement.
- */
-object LyricsOffsets {
-    private const val PREFS = "paroles_decalage"
-    const val LIMIT = 120_000L
-
-    fun get(context: Context, track: String): Long = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(track, 0L)
-
-    fun set(context: Context, track: String, ms: Long) {
-        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        if (ms == 0L) edit.remove(track) else edit.putLong(track, ms.coerceIn(-LIMIT, LIMIT))
-        edit.apply()
-    }
-}
-
-/**
  * Les paroles gardées sur le téléphone avec les morceaux téléchargés (4.1.0) : un petit fichier JSON par
  * morceau (`paroles/<id>.json`, quelques Ko), lu avant le réseau, pour les avoir hors ligne. Un morceau sans
  * paroles trouvées a un fichier `.aucune` : on ne redemande qu'au bout d'une semaine.

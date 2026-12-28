@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.14.1: the lyrics ran ahead on the devices that copy the playback. The one with the sound said "playing" while its sound was
+  still loading, so the others already counted the time, until its next message 5 s later; the clock only shows whole seconds, the lyrics
+  gave it away. It now says so when the sound really starts, and once more a second later. The manual shift of a song's lyrics is also
+  the same on all of them.
 - [x] MikeTube 4.9.0: at startup, the button hops and makes a quarter turn with a small bounce each time it changes shape (triangle, square, pause);
   its coat turns with it. The landscape tabs have the liquid bubble too.
 - [x] MikeTune 4.14.0 (phone, tablet, TV) and MikeTune for Linux: **the shared playback, completed**.

@@ -140,12 +140,16 @@ internal fun LyricsPanel(
     // Le recalage de ce morceau (2.24.0) : mémorisé, et le mode « caler » le temps de le régler
     val context = LocalContext.current
     val trackKey = now?.url
-    var offset by remember(trackKey) { mutableLongStateOf(trackKey?.let { LyricsOffsets.get(context, it) } ?: 0L) }
+    // Le son est sur un autre appareil : son recalage à lui, sinon les paroles ne seraient pas au même endroit (4.14.1)
+    val away = app.mikeneko.data.NearbyPlay.elsewhere.collectAsState().value
+    val changes by LyricsOffsets.changes.collectAsState()
+    val offset = away?.lyricsOffset ?: remember(trackKey, changes) { trackKey?.let { LyricsOffsets.get(context, it) } ?: 0L }
     var adjusting by remember(trackKey) { mutableStateOf(false) }
     if (!visible) adjusting = false
     fun shift(ms: Long) {
-        offset = ms.coerceIn(-LyricsOffsets.LIMIT, LyricsOffsets.LIMIT)
-        trackKey?.let { LyricsOffsets.set(context, it, offset) }
+        val to = ms.coerceIn(-LyricsOffsets.LIMIT, LyricsOffsets.LIMIT)
+        trackKey?.let { LyricsOffsets.set(context, it, to) }
+        if (app.mikeneko.data.NearbyPlay.following) app.mikeneko.data.NearbyPlay.shiftLyrics(to)
     }
     // Le bouton de traduction (4.0.0) : sous chaque ligne, sa traduction dans la langue de l'appli, et
     // d'abord sa version en alphabet latin quand elle est dans une autre écriture (japonais en romaji…).

@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Pas de compte YouTube dans cette version pour ordinateur : pas d'autres appareils (voir `linux/`). */
 object NearbyPlay {
-    class Device(val id: String, val name: String, val kind: String, val cold: Boolean = false, val volume: Float = -1f)
+    class Device(val id: String, val name: String, val kind: String, val cold: Boolean = false, val volume: Float = -1f, val lyricsOffset: Long? = null)
 
     val devices: StateFlow<List<Device>> = MutableStateFlow(emptyList())
     val passing = MutableStateFlow<String?>(null)
@@ -20,6 +20,7 @@ object NearbyPlay {
     fun setVolume(level: Float) = Unit
     fun adjustVolume(by: Float) = false
     fun leave() = Unit
+    fun shiftLyrics(ms: Long) = Unit
     val volumeTouched = MutableSharedFlow<Unit>()
     fun slide(item: VideoItem) = Unit
     fun showWave(on: Boolean) = Unit

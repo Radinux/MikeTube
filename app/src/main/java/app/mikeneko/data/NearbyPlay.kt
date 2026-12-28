@@ -81,6 +81,8 @@ object NearbyPlay {
         /** L'effet audio du morceau, et celui gardé pour tous. */
         val effect: AudioPreset = AudioPreset.Normal,
         val keptEffect: AudioPreset = AudioPreset.Normal,
+        /** Le recalage des paroles du morceau, réglé là-bas (ms) ; null : il n'en parle pas. */
+        val lyricsOffset: Long? = null,
         /** Son lecteur est ouvert : il montre la vague de celui qui a le son. */
         val wave: Boolean = false,
         /** Il copie un autre appareil. */
@@ -196,13 +198,16 @@ object NearbyPlay {
             talking = scope.launch {
                 send(JSONObject().put("k", "qui"))
                 combine(
-                    combine(PlayerHolder.nowPlaying, PlayerHolder.playRequested, PlayerHolder.loading) { now, playing, loading -> Triple(now?.url, playing, loading) },
+                    combine(PlayerHolder.nowPlaying, PlayerHolder.playRequested, PlayerHolder.loading, PlayerHolder.isPlaying, LyricsOffsets.changes) { now, playing, loading, heard, lyrics -> listOf(now?.url, playing, loading, heard, lyrics) },
                     combine(PlayerHolder.queue, PlayerHolder.queueIndex) { queue, index -> queue to index },
                     combine(PlayerHolder.shuffle, PlayerHolder.repeat, PlayerHolder.autoMix) { shuffle, repeat, mix -> Triple(shuffle, repeat, mix) },
                     combine(PlayerHolder.audioPreset, PlayerHolder.keptPreset, waveShown) { effect, kept, wave -> Triple(effect, kept, wave) },
                     _elsewhere.map { it?.id }.distinctUntilChanged(),
                 ) { song, queue, modes, effects, from -> listOf(song, queue, modes, effects, from) }.distinctUntilChanged().collectLatest {
                     delay(150) // (un changement de morceau passe par plusieurs états)
+                    // Redit une fois le son bien parti : sa place exacte n'est pas connue dans le premier instant (4.14.1)
+                    sayState()
+                    delay(1_000)
                     while (true) {
                         sayState()
                         delay(EVERY_MS)
@@ -299,7 +304,10 @@ object NearbyPlay {
                 .put("e", volumeHere()?.let { (it * 100).roundToInt() } ?: -1)
                 .put("fx", PlayerHolder.audioPreset.value.id).put("fk", PlayerHolder.keptPreset.value.id)
             if (coldHere() || leaving) message.put("z", true)
-            if (PlayerHolder.loading.value) message.put("o", true)
+            // Demandé mais pas encore entendu (le son se charge) : sa place n'avance pas. Avant, les autres la comptaient déjà,
+            // et leurs paroles étaient en avance (4.14.1)
+            if (PlayerHolder.loading.value || (PlayerHolder.playRequested.value && !PlayerHolder.isPlaying.value)) message.put("o", true)
+            app?.let { message.put("y", LyricsOffsets.get(it, now?.url ?: url)) }
             if (live) message.put("dir", true)
         }
         if (leaving) message.put("fin", true)
@@ -360,6 +368,7 @@ object NearbyPlay {
                     shuffle = message.optBoolean("h"), repeat = Repeat.entries.firstOrNull { it.name == message.optString("b") } ?: Repeat.Off,
                     mix = message.optBoolean("w"), volume = message.optInt("e", -1).let { if (it in 0..100) it / 100f else -1f },
                     effect = AudioPreset.of(message.optString("fx")), keptEffect = AudioPreset.of(message.optString("fk")),
+                    lyricsOffset = if (message.has("y")) message.optLong("y").coerceIn(-LyricsOffsets.LIMIT, LyricsOffsets.LIMIT) else null,
                     follows = message.optBoolean("suit"), wave = message.optBoolean("on"),
                     address = message.optInt("u").takeIf { it in 1..65535 }?.let { java.net.InetSocketAddress(address, it) },
                 )
@@ -549,7 +558,7 @@ object NearbyPlay {
         expect {
             copy(
                 title = item.title, artist = item.channel, image = item.thumbnail, track = id, index = at, playing = true, loading = true,
-                positionMs = 0L, durationMs = item.durationSec.coerceAtLeast(0L) * 1000, live = item.isLive, effect = keptEffect,
+                positionMs = 0L, durationMs = item.durationSec.coerceAtLeast(0L) * 1000, live = item.isLive, effect = keptEffect, lyricsOffset = null,
             )
         }
     }
@@ -622,6 +631,12 @@ object NearbyPlay {
     internal fun effect(preset: AudioPreset, keep: Boolean) {
         command("effet") { put("v", preset.id).put("j", keep) }
         expect { copy(effect = preset, keptEffect = if (keep) preset else keptEffect) }
+    }
+
+    /** Les paroles recalées ici : gardées par l'appareil qui a le son, et montrées pareil partout. */
+    fun shiftLyrics(ms: Long) {
+        command("paroles") { put("y", ms) }
+        expect { copy(lyricsOffset = ms) }
     }
 
     // ---- la vague du son, pour les lecteurs ouverts sur les autres appareils
@@ -772,6 +787,7 @@ object NearbyPlay {
                     "volume" -> message.optInt("e", -1).takeIf { it in 0..100 }?.let { setVolumeHere(it / 100f) }
                     "arret" -> PlayerHolder.stop()
                     "effet" -> AudioPreset.of(message.optString("v")).let { if (message.optBoolean("j")) PlayerHolder.keepAudioPreset(it) else PlayerHolder.setAudioPreset(it) }
+                    "paroles" -> PlayerHolder.nowPlaying.value?.let { LyricsOffsets.set(context, it.url, message.optLong("y")) }
                     "vue" -> return sendView(message.optJSONArray("l"))
                     else -> return
                 }
