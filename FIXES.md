@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune: the open music window and its wave are **liquid glass again** (as before 4.4.0): the edges bend the page behind, and the
+  wave bends it too, softened and darkened so no sharp bits of the page show. The beat's flash is lighter and stronger.
 - [x] MikeTune: a **flash of light around the cover on every beat**, in the cover's bright color, on top of the ambient light. To check on
   the phone and the TV.
 - [x] MikeTune: **swipe the big cover** of the open player to change songs (left: next, right: previous), the neighbor's cover following

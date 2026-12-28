@@ -12,7 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,8 +54,11 @@ fun LiquidWave(
     color: () -> Color,
     modifier: Modifier = Modifier,
     floor: Dp = 3.dp,
-    bezel: Dp = 18.dp,
-    refraction: Dp = 16.dp,
+    bezel: Dp = 26.dp,
+    refraction: Dp = 26.dp,
+    /** Le flou de ce qui est derrière, et le voile posé dessus (4.11.0). */
+    soften: Dp = 0.dp,
+    veil: Color = Color.Transparent,
 ) {
     require(levels.size == WAVE_POINTS)
     var position by remember { mutableStateOf(Offset.Zero) }
@@ -70,12 +75,23 @@ fun LiquidWave(
                     for (i in 0 until WAVE_POINTS) crest[i] = h - (min + levels[i] * (h - min)).coerceAtMost(h)
                     renderEffect = shader.effect(size.width, h, crest, bezel.toPx(), refraction.toPx(), color()).asComposeRenderEffect()
                 }
-            }
-            .drawBehind {
-                val offset = position - backdrop.origin
-                translate(-offset.x, -offset.y) { drawLayer(backdrop.layer) }
             },
-    )
+    ) {
+        // Dans sa propre couche : la page floutée est gardée d'une image à l'autre, seule la vague change
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    clip = true
+                    if (soften > 0.dp && Build.VERSION.SDK_INT >= 31) renderEffect = BlurEffect(soften.toPx(), soften.toPx(), TileMode.Clamp)
+                }
+                .drawBehind {
+                    val offset = position - backdrop.origin
+                    translate(-offset.x, -offset.y) { drawLayer(backdrop.layer) }
+                    drawRect(veil)
+                },
+        )
+    }
 }
 
 const val WAVE_POINTS = 40
@@ -145,7 +161,9 @@ half4 main(float2 coord) {
     if (d <= -1.0) { return half4(0.0); }
     float edge = clamp(d + 1.0, 0.0, 1.0); // bord adouci sur un pixel
     float2 outward = normalize(float2(slope, -1.0));
-    float bend = pow(1.0 - clamp(d / bezel, 0.0, 1.0), 2.5);
+    // 4.11.0 : un bord plus bombé (la courbure descend plus loin sous la crête)
+    float s = 1.0 - clamp(d / bezel, 0.0, 1.0);
+    float bend = s * s;
     float2 offset = -outward * bend * refraction;
     // 4.3.1 : plus de frange arc-en-ciel (un décalage par couleur)
     float3 glass = float3(content.eval(coord + offset).rgb);
@@ -155,6 +173,9 @@ half4 main(float2 coord) {
     // Reflet sur la crête, clair et un peu teinté
     float rim = 1.0 - smoothstep(0.0, 3.0, d);
     col = mix(col, mix(float3(1.0), tint.rgb, 0.35), rim * 0.8);
+    // La lumière prise dans l'épaisseur du verre, sous la crête
+    col += mix(float3(1.0), tint.rgb, 0.5) * (bend * 0.16);
+    col = min(col, float3(1.0));
     float alpha = edge * (1.0 - smoothstep(0.1, 1.0, depth)) * 0.9;
     return half4(half3(col * alpha), half(alpha));
 }

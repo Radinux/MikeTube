@@ -326,10 +326,11 @@ internal fun PlayerWindowContent(
                 SpectrumWave(
                     state.open,
                     coverColor,
-                    // 4.4.2 : la fenêtre n'est plus en verre : la vague réfracte son fond à elle, plus la page derrière
-                    // (on voyait des bouts de la page à travers, autour du bouton Appareils)
-                    glass,
+                    // 4.11.0 : la fenêtre est de nouveau en verre : la vague réfracte la page derrière elle, adoucie
+                    // et assombrie (en 4.4.2, on en voyait des bouts nets autour du bouton Appareils)
+                    page,
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(maxHeight * if (landscape) 0.46f else 0.28f),
+                    throughWindow = true,
                 )
             }
             // La flèche qui rabat le lecteur, dans son encoche sombre qui descend du bord haut de la fenêtre
@@ -663,6 +664,8 @@ internal fun SpectrumWave(
     cover: Color,
     backdrop: Backdrop,
     modifier: Modifier,
+    /** [backdrop] est la page derrière la fenêtre en verre : adoucie et assombrie comme par la fenêtre. */
+    throughWindow: Boolean = false,
 ) {
     DisposableEffect(active) {
         AudioSpectrum.listening = active
@@ -733,7 +736,7 @@ internal fun SpectrumWave(
     }
     // Sur une TV (4.6.0), la vague dessinée en courbes : le shader du verre liquide tenait 18 images/s sur leur puce
     if (liquidWaveSupported && !LocalTv.current) {
-        LiquidWave(backdrop, levels, frame = { frame }, color = { color }, modifier = modifier)
+        LiquidWave(backdrop, levels, frame = { frame }, color = { color }, modifier = modifier, soften = if (throughWindow) 9.dp else 0.dp, veil = if (throughWindow) lerp(cover, Pelage.Nuit, 0.7f).copy(alpha = 0.5f) else Color.Transparent)
         return
     }
     val line = remember { Path() }

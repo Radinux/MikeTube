@@ -208,9 +208,8 @@ fun MusicDockWindow(
             bezel = 22.dp,
             refraction = 22.dp,
             tint = pillColor.copy(alpha = 0.5f),
-            // 4.4.0 : la fenêtre ouverte n'est plus en verre liquide ; 4.4.2 : elle garde le verre dépoli (le flou),
-            // seule la réfraction des bords s'efface pendant que la fenêtre apparaît (la pilule reste liquide)
-            liquid = { 1f - ((state.expand.value - 0.3f) / 0.4f).coerceIn(0f, 1f) },
+            // 4.11.0, à la demande : la fenêtre ouverte est de nouveau en verre liquide, comme la pilule (de 4.4.0 à
+            // 4.10, la réfraction s'effaçait à l'ouverture et il ne restait que le dépoli)
             onClick = if (state.open) null else ({ state.expand() }),
         ) {
             // La pilule : visible au début du geste, elle s'efface vite

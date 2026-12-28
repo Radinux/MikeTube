@@ -836,6 +836,8 @@ A full screen player like YouTube's; next shorts = the original list, then the s
 - 2.6.6: the wave must refract **the page behind the window** (`MusicDockWindow`'s `Backdrop`, passed
   to `PlayerWindowContent` as `page`), not the window veil's `Backdrop`. With the veil, it redrew it on
   top of itself: opaque, and the refraction of a blurred gradient is invisible.
+- 4.11.0: from 4.4.2 to 4.10 the wave refracted the veil (window without refraction); it refracts the page again, blurred (9 dp) and
+  veiled in an inner layer of its own, under the layer that carries the wave's shader. TV and wide player: still their own background.
 
 ---
 

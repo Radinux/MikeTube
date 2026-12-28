@@ -509,6 +509,7 @@ object PlayerHolder {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            android.util.Log.w("Mikeneko", "lecture impossible : ${e.javaClass.simpleName} : ${e.message}")
             onError(e)
         }
     }
