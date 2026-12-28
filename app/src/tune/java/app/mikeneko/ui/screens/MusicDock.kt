@@ -162,7 +162,7 @@ internal fun MusicDockRow(
             PlayerHolder.seekTo(0)
             return
         }
-        // Sa place attendue dans la file : un morceau présent deux fois ne renvoie pas à sa première place
+        // Sa place attendue dans la file ([playSwiped])
         val size = queue.size
         val expected = if (size == 0) -1 else if (forward) (index + 1) % size else (index - 1 + size) % size
         scope.launch {
@@ -170,19 +170,8 @@ internal fun MusicDockRow(
             swipe.animateTo(if (forward) -out else out, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow))
             if (target != null) landed = target else leaving = now?.url
             swipe.snapTo(0f) // le voisin devient le titre affiché, exactement au même endroit
-            // 3.11.0 : on lance le morceau affiché lui-même, pas « celui d'après dans la file » : deux
-            // glissés rapprochés (le premier encore dans son fondu de sortie) montraient un morceau et
-            // en lançaient un autre
-            val current = PlayerHolder.queue.value
-            val at = target?.let { t ->
-                expected.takeIf { sameTrack(current.getOrNull(it)?.url, t.url) } ?: current.indexOfFirst { sameTrack(it.url, t.url) }
-            } ?: -1
             runCatching {
-                when {
-                    at >= 0 -> PlayerHolder.chooseInQueue(context, at)
-                    forward -> PlayerHolder.next(context)
-                    else -> PlayerHolder.previous(context, restartFirst = false)
-                }
+                playSwiped(context, target, expected, forward)
             }.onFailure {
                 landed = null
                 leaving = null

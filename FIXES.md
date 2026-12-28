@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune: **swipe the big cover** of the open player to change songs (left: next, right: previous), the neighbor's cover following
+  the finger. To check on the phone.
+- [x] MikeTune, Android and Linux: the **previous button** always goes back to the start of the song first; pressed again within 4 s, it
+  goes to the song before, and so on. Notification, headset and media keys too.
 - [x] MikeTune, MikeTube and MikeTune for Linux: **devices with the same YouTube account on the same network tell each other** when they
   change something on it, so the others read it at once (a few seconds instead of 30 s to 2 min), while the app is open. Tested between
   two programs on one computer; to check between a phone, a TV and a computer.

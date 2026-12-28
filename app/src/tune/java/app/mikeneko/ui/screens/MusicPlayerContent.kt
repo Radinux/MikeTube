@@ -213,27 +213,8 @@ internal fun PlayerWindowContent(
                 // Derrière la pochette (3.9.0) : des lumières qui tapent avec la basse et les temps forts
                 Box(contentAlignment = Alignment.Center) {
                 if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize())
-                Box(
-                    Modifier
-                        .fillMaxWidth() // 4.4.0 : plus grande (avant, 90 % de la largeur)
-                        .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                        .graphicsLayer {
-                            // Elle « tape » sur les temps forts (lu au dessin : rien ne se recompose)
-                            val beat = beatScale()
-                            scaleX = beat
-                            scaleY = beat
-                        }
-                        .shadow(22.dp, RoundedCornerShape(26.dp))
-                        .border(3.dp, Pelage.Creme, RoundedCornerShape(26.dp))
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(Pelage.RouxNuit),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (art == null) {
-                        Icon(MkIcons.Music, null, tint = Pelage.Texte.copy(alpha = 0.6f), modifier = Modifier.size(72.dp))
-                    }
-                    AsyncImage(art, stringResource(R.string.artwork), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
+                // 4.4.0 : plus grande (avant, 90 % de la largeur). 4.11.0 : un glissé change de morceau
+                SwipeCover(now, art, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true))
                 }
             
             }

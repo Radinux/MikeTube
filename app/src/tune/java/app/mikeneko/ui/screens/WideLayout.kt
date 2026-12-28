@@ -522,24 +522,7 @@ private fun WidePlayerContent(
                     Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 10.dp).zIndex(-1f), contentAlignment = Alignment.Center) {
                         Box(contentAlignment = Alignment.Center) {
                             if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize())
-                            Box(
-                                Modifier
-                                    .fillMaxHeight()
-                                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                                    .graphicsLayer {
-                                        val beat = beatScale()
-                                        scaleX = beat
-                                        scaleY = beat
-                                    }
-                                    .shadow(22.dp, RoundedCornerShape(26.dp))
-                                    .border(3.dp, Pelage.Creme, RoundedCornerShape(26.dp))
-                                    .clip(RoundedCornerShape(26.dp))
-                                    .background(Pelage.RouxNuit),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (art == null) Icon(MkIcons.Music, null, tint = Pelage.Texte.copy(alpha = 0.6f), modifier = Modifier.size(72.dp))
-                                AsyncImage(art, stringResource(R.string.artwork), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            }
+                            SwipeCover(now, art, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
                         }
                     }
                     // Le titre, « pas pour moi » et le cœur

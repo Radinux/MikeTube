@@ -1578,14 +1578,22 @@ object PlayerHolder {
     /** Un morceau de la file touché (3.8.0) : comme [playAt], avec le fondu de changement. */
     suspend fun chooseInQueue(context: Context, position: Int) = withSwitchFade { playAt(context, position) }
 
+    private const val PREVIOUS_AGAIN_MS = 4_000L
+    private var previousAt = -PREVIOUS_AGAIN_MS
+
     /**
-     * Précédent : après 3 s d'un morceau, on revient à son début (comme tous les lecteurs de musique).
+     * Précédent : le premier appui remet le morceau au début, le suivant (dans les 4 s) passe à celui d'avant, et ainsi
+     * de suite (4.11.0 ; avant, un appui dans les 3 premières secondes passait tout de suite à celui d'avant).
      * [restartFirst] = false (le glissé sur la capsule, 3.2.2) : toujours le morceau d'avant.
      */
     suspend fun previous(context: Context, restartFirst: Boolean = true) {
         val p = player
         val now = nowPlaying.value
-        if (restartFirst && p != null && now != null && !now.live && progress().first > 3_000) {
+        val at = android.os.SystemClock.elapsedRealtime()
+        val again = at - previousAt < PREVIOUS_AGAIN_MS
+        previousAt = at
+        // (déjà au début, en pause : rien à remettre)
+        if (restartFirst && !again && p != null && now != null && !now.live && progress().first > 500) {
             seekTo(0)
             return
         }

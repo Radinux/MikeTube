@@ -29,7 +29,7 @@ mod widgets;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use iced::widget::{column, container, image, row, space, stack};
 use iced::{Element, Length, Size, Subscription, Task, Theme};
@@ -220,6 +220,8 @@ struct App {
     repeat: Repeat,
     /// Waiting for the stream of the current song (yt-dlp, then the server's few seconds).
     loading: bool,
+    /// The last press of "previous".
+    previous_at: Option<Instant>,
     /// Counts the songs asked for: a late stream of an older request is dropped.
     request: u64,
     /// The start already tried again after an error (its `request`), and where the song goes on.
@@ -492,6 +494,7 @@ impl App {
                 _ => Repeat::Off,
             },
             loading: false,
+            previous_at: None,
             request: 0,
             retried: None,
             resume_from: None,
@@ -1280,17 +1283,17 @@ impl App {
             Message::Toggle => return self.play_pause(!self.playing()),
             Message::Next => return self.advance(false),
             Message::Previous => {
-                // Back to the start of the song after a few seconds, else the song before
-                match self.index {
-                    Some(i) => {
-                        if self.position < 4.0
-                            && let Some(before) = self.order.before(&self.queue, i, self.shuffle)
-                        {
-                            return self.start(before);
-                        }
-                        self.seek_to(0.0);
+                // The first press goes back to the start of the song, the next ones (within a few seconds) to the songs before
+                let again = self.previous_at.replace(Instant::now()).is_some_and(|at| at.elapsed() < PREVIOUS_AGAIN);
+                let live = self.current().is_some_and(|t| t.live);
+                if let Some(i) = self.index {
+                    // (already at the start, paused, or a live radio: nothing to go back to)
+                    if (again || live || self.position < 0.5)
+                        && let Some(before) = self.order.before(&self.queue, i, self.shuffle)
+                    {
+                        return self.start(before);
                     }
-                    None => {}
+                    self.seek_to(0.0);
                 }
             }
             Message::Drag(at) => self.dragging = Some(at),
@@ -1955,6 +1958,9 @@ fn export_folder_name(name: &str) -> String {
     let clean = clean.trim().trim_start_matches('.').to_string();
     if clean.is_empty() { "MikeTune".into() } else { clean }
 }
+
+/// A second press of "previous" within this time goes to the song before.
+const PREVIOUS_AGAIN: Duration = Duration::from_secs(4);
 
 /// The search field (Ctrl+F focuses it).
 pub const SEARCH: &str = "search";
