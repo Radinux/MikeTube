@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] Both apps, 4.12.2 / 4.7.2, and MikeTune for Linux: **more calico patches on the icons**, brown ones too: the record of MikeTune, the
+  play button of MikeTube (launcher, TV banner, splash). The record that spins at startup also has patches where the cat hides it at rest.
+- [x] MikeTune 4.12.2: the beat's light **spreads**: on each beat a wave of the cover's color leaves its edge, slows down as it goes out,
+  and fades with a long soft end (0.9 s). The flash at the edge stays. To check on the phone and TV.
 - [x] MikeTune 4.12.2 (phone, tablet, TV) and MikeTune for Linux: **pick a device, the music plays there**. In the Devices list, a tap on
   another device moves the music to it, a tap on *This phone* brings it here, at the same place with the queue; it also works between two
   other devices, without coming through this one. No more *Listen here* / *Send my music* under each device. A device with MikeTune

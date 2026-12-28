@@ -49,6 +49,11 @@ object BeatLights {
     /** L'éclat du dernier temps fort (4.11.0) : comme [kick], mais il s'éteint plus doucement (~0,4 s). */
     var flash by mutableFloatStateOf(0f)
         private set
+    /** La vague de lumière du battement (4.12.2) : sa force, et son âge (0 : elle part de la pochette, 1 : éteinte). */
+    var wave by mutableFloatStateOf(0f)
+        private set
+    var waveAge by mutableFloatStateOf(1f)
+        private set
     /** Où est l'énergie du son : 0 = tout en bas (graves), 1 = tout en haut (aigus). */
     var dominant by mutableFloatStateOf(0.1f)
         private set
@@ -78,6 +83,8 @@ object BeatLights {
     fun calm() {
         kick = 0f
         flash = 0f
+        wave = 0f
+        waveAge = 1f
         lastFrame = 0L
         frame++
     }
@@ -146,8 +153,24 @@ object BeatLights {
         }
         flash = maxOf(flash * 0.86f.pow(steps), if (playing) beat.coerceIn(0f, 1f) else 0f)
         if (flash < 0.01f) flash = 0f
+        // Une nouvelle vague part quand la précédente est déjà loin, ou si le coup est plus fort que ce qu'il en reste
+        waveAge = (waveAge + dt / WAVE_S).coerceAtMost(1f)
+        val hit = if (playing) beat.coerceIn(0f, 1f) else 0f
+        if (hit > 0.05f && (waveAge > 0.45f || hit > waveLight() + 0.25f)) {
+            wave = hit
+            waveAge = 0f
+        }
         frame++
     }
+
+    /** La lumière de la vague : vive au départ, puis une longue fin très douce. */
+    fun waveLight(): Float = (1f - waveAge).let { wave * it * it * it.pow(0.4f) }
+
+    /** Son étendue (0 à 1) : elle part vite et ralentit. */
+    fun waveReach(): Float = 1f - (1f - waveAge).let { it * it }
+
+    /** Le temps qu'une vague met à s'éteindre (s). */
+    private const val WAVE_S = 0.9f
 
     const val LEVELS = 48
     const val PARTICLES = 40
@@ -210,6 +233,19 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
                 modifier = Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(AMBIENT_SIZE / SPREAD),
             )
         }
+        // La vague du battement (4.12.2) : la même couleur, plus floue, qui s'étend autour de la pochette en s'éteignant
+        Box(
+            modifier.then(spread).graphicsLayer {
+                BeatLights.frame
+                val grow = 0.9f + 0.36f * BeatLights.waveReach()
+                scaleX = grow
+                scaleY = grow
+                alpha = 0.85f * BeatLights.waveLight()
+            }
+                .graphicsLayer { renderEffect = BlurEffect(WAVE_BLUR.toPx(), WAVE_BLUR.toPx(), TileMode.Decal) },
+        ) {
+            Box(Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(FLASH_SIZE / SPREAD).background(color, RoundedCornerShape(40.dp)))
+        }
         // L'éclat du battement : son flou aussi est calculé une fois ; éteint, il n'est pas dessiné
         Box(
             modifier.then(spread).graphicsLayer {
@@ -230,6 +266,9 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
             BeatLights.frame
             val half = size.minDimension / SPREAD / 2f
             val p = (0.35f + 0.5f * BeatLights.bass + 0.6f * BeatLights.flash).coerceAtMost(1f)
+            val far = half * (1.2f + 0.4f * BeatLights.waveReach())
+            val wave = 0.4f * BeatLights.waveLight()
+            if (wave > 0f) drawCircle(Brush.radialGradient(0.5f to color.copy(alpha = wave), 1f to Color.Transparent, center = center, radius = far), radius = far)
             drawCircle(
                 Brush.radialGradient(0f to color.copy(alpha = 0.55f * p), 0.7f to color.copy(alpha = 0.25f * p), 1f to Color.Transparent, center = center, radius = half * 1.35f),
                 radius = half * 1.35f,
@@ -244,6 +283,8 @@ private val AMBIENT_BLUR = 30.dp
 /** L'éclat du battement, plus près de la pochette que la lumière d'ambiance. */
 private const val FLASH_SIZE = 1.17f
 private val FLASH_BLUR = 16.dp
+/** Le flou de la vague : plus large, elle n'a pas de bord net en s'éloignant. */
+private val WAVE_BLUR = 28.dp
 /** Un peu plus saturée que la pochette : la lumière garde ses couleurs une fois floutée. */
 private val AMBIENT_COLORS = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.35f) })
 
