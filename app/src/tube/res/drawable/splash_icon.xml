@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L'icône de l'écran de démarrage d'Android 12+ pour MikeTube (4.8.0) : le bouton lecture et le chat de l'icône, sans le fond,
+     à la taille et à la place où BootScreen les reprend pour les animer (192 dp sur les 288 dp de la zone d'icône, centré) -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/splash_play"
+    android:inset="16.67%" />

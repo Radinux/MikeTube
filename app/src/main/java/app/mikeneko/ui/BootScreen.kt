@@ -82,6 +82,8 @@ object BootScreen {
             if (app.mikeneko.BuildConfig.MUSIC) {
                 delay(MIN_SPIN_MS - (SystemClock.uptimeMillis() - start))
                 withTimeoutOrNull(COVERS_WAIT_MS) { BootCovers.settled() }
+            } else {
+                delay(MIN_MORPH_MS - (SystemClock.uptimeMillis() - start))
             }
             waiting.cancel()
             progress.animateTo(1f, tween(FILL_MS, easing = FastOutSlowInEasing))
@@ -109,7 +111,7 @@ object BootScreen {
                 scaleY = scale
             }
             // Le logo pile à la place de celui d'Android (centré, à la même taille) : on passe de l'un à
-            // l'autre sans saut ; le nom apparaît dessous. MikeTube : le chat ; MikeTune : le vinyle (4.2.1)
+            // l'autre sans saut ; le nom apparaît dessous. MikeTube : le bouton lecture (4.8.0) ; MikeTune : le vinyle (4.2.1)
             app.mikeneko.Flavor.BootLogo(grown)
             // Le cercle de progression : un anneau pâle, rempli dans la couleur d'accent depuis le haut.
             // Il n'est pas sur l'écran d'Android : il apparaît en fondu avec le nom
@@ -144,6 +146,8 @@ object BootScreen {
     /** MikeTune : le disque tourne au moins ce temps, puis attend les pochettes, au plus [COVERS_WAIT_MS]. */
     private const val MIN_SPIN_MS = 2_000L
     private const val COVERS_WAIT_MS = 3_000L
+    /** MikeTube (4.8.0) : au moins le temps de passer de lecture à carré, puis à pause. */
+    private const val MIN_MORPH_MS = 1_400L
     private const val THUMBNAILS_MS = 250L
 
     /** Durée de Compose : à ANIMATION_SPEED = 2, l'effacement dure en vrai la moitié. */

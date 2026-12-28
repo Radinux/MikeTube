@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le démarrage de MikeTube (4.8.0) : le bouton lecture de l'icône devient un carré, puis s'ouvre en deux barres de pause, et
+     revient. Un AnimatedVectorDrawable, animé par Android sur le fil du rendu ; BootPlay le relance à la fin de chaque tour.
+     Le pelage ne bouge pas : c'est le fond (#141210, celui de l'écran) qui le recouvre, percé de la forme (un clip-path n'est
+     pas lissé). Même cadre que boot_play_cat et splash_play. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="192dp" android:height="192dp" android:viewportWidth="496" android:viewportHeight="496">
+            <group android:translateX="-8" android:translateY="-8">
+                <path android:fillColor="#FFF6E9" android:pathData="M100,80 H440 V440 H100 Z" />
+                <path android:fillColor="#F58A2E" android:pathData="M190 40 H470 V262 C400 280 384 226 330 214 C260 200 200 150 190 40Z" />
+                <path android:fillColor="#33272A" android:pathData="M470 292 V470 H270 C262 400 292 372 326 330 C352 296 400 268 470 284Z" />
+                <path android:fillColor="#33272A" android:pathData="M110 60 C176 66 190 104 176 136 C164 164 146 158 140 184 C134 206 118 206 104 202Z" />
+                <path android:fillColor="#8F4E2B" android:pathData="M104 230 C142 220 168 244 158 270 C148 292 120 296 104 292Z" />
+                <path android:fillColor="#8F4E2B" android:pathData="M300 336 C288 318 302 298 324 300 C340 302 348 288 364 288 C382 290 390 308 378 322 C368 334 350 332 338 342 C326 352 308 350 300 336Z" />
+                <path android:fillColor="#33272A" android:pathData="M262 164 C282 148 312 160 312 184 C312 200 332 210 324 228 C314 244 284 238 276 220 C270 206 248 204 246 186 C246 176 254 170 262 164Z" />
+                <path android:fillColor="#FFF6E9" android:pathData="M450 300 C405 322 385 350 345 358 C310 366 292 388 235 414 V450 H450 Z" />
+                <path android:name="forme" android:fillColor="#141210" android:fillType="evenOdd" android:pathData="M-10,-10 L522,-10 L522,522 L-10,522 Z M124.00,140.08 C124.00,95.90 171.42,67.94 210.08,89.33 L416.07,203.30 C436.10,214.39 446.07,234.35 445.99,254.27 L445.99,254.27 C445.92,274.19 435.81,294.08 415.70,305.01 L209.70,417.00 C171.06,438.02 124.00,410.04 124.00,366.05 Z" />
+                <path android:name="barres" android:fillColor="#141210" android:pathData="M256.00,119.00 L256.00,121.00 C256.00,121.00 256.00,121.00 256.00,121.00 L256.00,389.00 C256.00,389.00 256.00,389.00 256.00,389.00 L256.00,391.00 L256.00,391.00 L256.00,389.00 C256.00,389.00 256.00,389.00 256.00,389.00 L256.00,121.00 C256.00,121.00 256.00,121.00 256.00,121.00 L256.00,119.00 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="forme">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="360" android:duration="420"
+                    android:valueFrom="M-10,-10 L522,-10 L522,522 L-10,522 Z M124.00,140.08 C124.00,95.90 171.42,67.94 210.08,89.33 L416.07,203.30 C436.10,214.39 446.07,234.35 445.99,254.27 L445.99,254.27 C445.92,274.19 435.81,294.08 415.70,305.01 L209.70,417.00 C171.06,438.02 124.00,410.04 124.00,366.05 Z"
+                    android:valueTo="M-10,-10 L522,-10 L522,522 L-10,522 Z M122.00,171.00 C122.00,143.39 144.39,121.00 172.00,121.00 L340.00,121.00 C367.61,121.00 390.00,143.39 390.00,171.00 L390.00,339.00 C390.00,366.61 367.61,389.00 340.00,389.00 L172.00,389.00 C144.39,389.00 122.00,366.61 122.00,339.00 Z"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="200" android:duration="420"
+                    android:valueFrom="M-10,-10 L522,-10 L522,522 L-10,522 Z M122.00,171.00 C122.00,143.39 144.39,121.00 172.00,121.00 L340.00,121.00 C367.61,121.00 390.00,143.39 390.00,171.00 L390.00,339.00 C390.00,366.61 367.61,389.00 340.00,389.00 L172.00,389.00 C144.39,389.00 122.00,366.61 122.00,339.00 Z"
+                    android:valueTo="M-10,-10 L522,-10 L522,522 L-10,522 Z M122.00,145.00 C122.00,122.91 139.91,105.00 162.00,105.00 L350.00,105.00 C372.09,105.00 390.00,122.91 390.00,145.00 L390.00,365.00 C390.00,387.09 372.09,405.00 350.00,405.00 L162.00,405.00 C139.91,405.00 122.00,387.09 122.00,365.00 Z"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="360" android:duration="420"
+                    android:valueFrom="M-10,-10 L522,-10 L522,522 L-10,522 Z M122.00,145.00 C122.00,122.91 139.91,105.00 162.00,105.00 L350.00,105.00 C372.09,105.00 390.00,122.91 390.00,145.00 L390.00,365.00 C390.00,387.09 372.09,405.00 350.00,405.00 L162.00,405.00 C139.91,405.00 122.00,387.09 122.00,365.00 Z"
+                    android:valueTo="M-10,-10 L522,-10 L522,522 L-10,522 Z M124.00,140.08 C124.00,95.90 171.42,67.94 210.08,89.33 L416.07,203.30 C436.10,214.39 446.07,234.35 445.99,254.27 L445.99,254.27 C445.92,274.19 435.81,294.08 415.70,305.01 L209.70,417.00 C171.06,438.02 124.00,410.04 124.00,366.05 Z"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="barres">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="980" android:duration="420"
+                    android:valueFrom="M256.00,119.00 L256.00,121.00 C256.00,121.00 256.00,121.00 256.00,121.00 L256.00,389.00 C256.00,389.00 256.00,389.00 256.00,389.00 L256.00,391.00 L256.00,391.00 L256.00,389.00 C256.00,389.00 256.00,389.00 256.00,389.00 L256.00,121.00 C256.00,121.00 256.00,121.00 256.00,121.00 L256.00,119.00 Z"
+                    android:valueTo="M188.00,103.00 L188.00,105.00 C206.78,105.00 222.00,120.22 222.00,139.00 L222.00,371.00 C222.00,389.78 206.78,405.00 188.00,405.00 L188.00,407.00 L324.00,407.00 L324.00,405.00 C305.22,405.00 290.00,389.78 290.00,371.00 L290.00,139.00 C290.00,120.22 305.22,105.00 324.00,105.00 L324.00,103.00 Z"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="220" android:duration="240"
+                    android:valueFrom="M188.00,103.00 L188.00,105.00 C206.78,105.00 222.00,120.22 222.00,139.00 L222.00,371.00 C222.00,389.78 206.78,405.00 188.00,405.00 L188.00,407.00 L324.00,407.00 L324.00,405.00 C305.22,405.00 290.00,389.78 290.00,371.00 L290.00,139.00 C290.00,120.22 305.22,105.00 324.00,105.00 L324.00,103.00 Z"
+                    android:valueTo="M256.00,119.00 L256.00,121.00 C256.00,121.00 256.00,121.00 256.00,121.00 L256.00,389.00 C256.00,389.00 256.00,389.00 256.00,389.00 L256.00,391.00 L256.00,391.00 L256.00,389.00 C256.00,389.00 256.00,389.00 256.00,389.00 L256.00,121.00 C256.00,121.00 256.00,121.00 256.00,121.00 L256.00,119.00 Z"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

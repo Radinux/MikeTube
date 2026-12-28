@@ -1369,7 +1369,10 @@ users: the point is to take them from the videos really watched.
   4.9.0: the record is `boot_vinyl_spin.xml`, an `AnimatedVectorDrawable` in an `ImageView`: it runs on the render thread, so
   the main thread composing the home page can't stall it (the Compose `rotationZ` did). Its patches are cut at the rim in the
   path data, not with `clip-path`. The ring is still Compose.
-  4.12.2 / 4.7.2: more patches (orange, black, brown `#8F4E2B`), drawn in the two `docs/*-logo.svg`, from which everything is rendered.
+  MikeTube 4.8.0: `ui/BootPlay.kt`, same frame and size (192 dp). `boot_play_morph.xml` morphs a path of 4 rounded corners (triangle:
+  the tip counts as two); the coat is still, covered by the background color pierced with that path (`evenOdd`), so its edge is
+  smooth. The two bars are a second path that opens in the middle. The render thread doesn't loop a sequence: restarted by a callback.
+  4.12.2 / 4.8.0: more patches (orange, black, brown `#8F4E2B`), drawn in the two `docs/*-logo.svg`, from which everything is rendered.
   `boot_vinyl_spin.xml` has two more, under the cat at angle 0: they must stay inside its outline, or the splash and the record differ.
 - 3.0.2: `BarsGlow` (FullscreenPlayer.kt): `PlayerHolder.videoAspect` (from `onVideoSizeChanged`) gives
   the Fit rect of the picture; the backdrop layer (whole screen, bars included) is scaled around the

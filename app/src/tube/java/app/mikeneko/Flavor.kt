@@ -1,5 +1,6 @@
 package app.mikeneko
 
+import androidx.compose.foundation.layout.size
 import app.mikeneko.data.Comments
 import app.mikeneko.ui.components.VideoMenu
 import app.mikeneko.ui.icons.MkIcons
@@ -30,9 +31,9 @@ object Flavor {
     /** Pas de travail en fond propre à MikeTube. */
     fun busy(): Boolean = false
 
-    /** Le logo de l'écran de démarrage : le chat (la même taille que dans drawable/splash_icon.xml). */
+    /** Le logo de l'écran de démarrage (4.8.0) : le bouton lecture de l'icône, qui devient carré puis pause, derrière le chat. */
     @androidx.compose.runtime.Composable
-    fun BootLogo(modifier: androidx.compose.ui.Modifier) = app.mikeneko.ui.components.Mascot(modifier, size = BOOT_LOGO_SIZE)
+    fun BootLogo(modifier: androidx.compose.ui.Modifier) = app.mikeneko.ui.BootPlay(modifier.size(BOOT_LOGO_SIZE))
 
     /** Les mix viennent de YouTube (des vidéos), pas de la radio de YouTube Music. */
     const val MUSIC_RADIO = false
@@ -40,7 +41,8 @@ object Flavor {
     /** Commander MikeTube sur une TV liée (4.3.0). */
     const val TV_REMOTE = true
 
-    val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(110f)
+    /** La même taille que dans drawable/splash_icon.xml (192 dp sur 288 : le rond qu'Android laisse voir). */
+    val BOOT_LOGO_SIZE = androidx.compose.ui.unit.Dp(192f)
 
     /** Le tuto de MikeTube : les vidéos (la musique est dans MikeTune). */
     val TUTORIAL_PAGES = listOf(

@@ -4,7 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
-- [x] Both apps, 4.12.2 / 4.7.2, and MikeTune for Linux: **more calico patches on the icons**, brown ones too: the record of MikeTune, the
+- [x] MikeTube 4.8.0: **a new startup**: the play button of the icon morphs into a square, then into a pause button, and again, while the cat
+  sleeps in front. It stays at least 1.4 s, the time to see the pause button. To check on the phone and TV.
+- [x] Both apps, 4.12.2 / 4.8.0, and MikeTune for Linux: **more calico patches on the icons**, brown ones too: the record of MikeTune, the
   play button of MikeTube (launcher, TV banner, splash). The record that spins at startup also has patches where the cat hides it at rest.
 - [x] MikeTune 4.12.2: the beat's light **spreads**: on each beat a wave of the cover's color leaves its edge, slows down as it goes out,
   and fades with a long soft end (0.9 s). The flash at the edge stays. To check on the phone and TV.
