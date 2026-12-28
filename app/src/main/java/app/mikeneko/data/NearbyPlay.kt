@@ -1,7 +1,9 @@
 package app.mikeneko.data
 
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.widget.Toast
 import app.mikeneko.BuildConfig
 import app.mikeneko.R
@@ -126,13 +128,18 @@ object NearbyPlay {
         NearbySync.cast(PlayPacket.write(key, message.toString()))
     }
 
+    /** Le nom de l'appareil lui-même, celui de ses réglages (4.12.1) : le pseudo est le même partout, il ne dit pas où ça joue. */
+    private fun ownName(context: Context): String =
+        runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android"
+
     private fun sayState() {
         val context = app ?: return
         val now = PlayerHolder.nowPlaying.value?.takeIf { it.audioOnly }
         val item = PlayerHolder.queue.value.getOrNull(PlayerHolder.queueIndex.value)?.takeIf { sameTrack(it.url, now?.url) }
         val message = JSONObject()
             .put("k", "etat")
-            .put("nom", LocalSync.deviceName().take(60))
+            .put("nom", ownName(context).take(60))
             .put("g", if (Tv.detect(context)) "tv" else "phone")
         if (now != null) {
             message.put("t", now.title.take(120)).put("c", now.channel.take(80))

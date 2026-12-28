@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.12.1 (phone): the other devices show **the phone's own name** (the one in its system settings) instead of the profile's
+  username, which is the same everywhere. Names in the sync settings don't change. To check on the phone.
 - [x] MikeTune 4.12.0 (phone, TV) and MikeTune for Linux: **the music goes from one device to another**. With the same YouTube account on
   the same network, each device shows what the others play: a card on Home while another one plays and nothing plays here, a shelf on
   TV, and "Your devices" in the Devices window. They can be paused or played from there; *Listen here* goes on at the same place with
