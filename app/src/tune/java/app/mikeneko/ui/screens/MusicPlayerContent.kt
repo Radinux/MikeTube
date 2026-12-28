@@ -211,13 +211,17 @@ internal fun PlayerWindowContent(
             // petite flèche au centre en haut (portrait)
             val coverArt: @Composable () -> Unit = {
                 // Derrière la pochette (3.9.0) : des lumières qui tapent avec la basse et les temps forts
+                val turned by animateFloatAsState(if (state.lyricsOpen && now != null && !live) 1f else 0f, tween(450), label = "paroles")
                 Box(contentAlignment = Alignment.Center) {
-                if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize())
+                // (sous les paroles, la lumière baisse : le texte reste lisible)
+                if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize().graphicsLayer {
+                    alpha = 1f - 0.75f * turned
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // (sinon la lumière est coupée au carré de la pochette)
+                })
                 // 4.4.0 : plus grande (avant, 90 % de la largeur). 4.11.0 : un glissé change de morceau
                 // 4.11.0 : le bouton des paroles les fait apparaître à la place de la pochette, et la ramène
                 val lyrics = state.lyricsOpen && now != null && !live
                 androidx.activity.compose.BackHandler(enabled = lyrics) { state.lyricsOpen = false }
-                val turned by animateFloatAsState(if (lyrics) 1f else 0f, tween(450), label = "paroles")
                 Box(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
                     if (turned < 1f) {
                         SwipeCover(now, art, Modifier.fillMaxSize().graphicsLayer {
@@ -227,7 +231,7 @@ internal fun PlayerWindowContent(
                         })
                     }
                     if (lyrics || turned > 0f) {
-                        LyricsCard(coverColor, Modifier.fillMaxSize().graphicsLayer {
+                        LyricsInPlace(Modifier.fillMaxSize().graphicsLayer {
                             alpha = (turned * 1.6f - 0.6f).coerceIn(0f, 1f)
                             scaleX = 0.92f + 0.08f * turned
                             scaleY = scaleX

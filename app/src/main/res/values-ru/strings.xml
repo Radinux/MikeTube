@@ -603,6 +603,7 @@
     <string name="lyrics_instrumental">Инструментал</string>
     <string name="lyrics_instrumental_text">Без слов: только музыка.</string>
     <string name="lyrics_source">Тексты: YouTube Music, LRCLIB (lrclib.net)</string>
+    <string name="lyrics_translation_genius">Перевод: сообщество Genius</string>
     <string name="lyrics_translate">Перевести текст</string>
     <string name="lyrics_sync">Не совпадает?</string>
     <string name="lyrics_sync_offset">Сдвиг %1$s</string>
@@ -755,6 +756,7 @@
     <string name="accent_sora">Сора</string>
     <string name="accent_yuzu">Юдзу</string>
     <string name="accent_hojicha">Ходзитя</string>
+    <string name="accent_system">Цвета телефона (Material)</string>
     <string name="accent_custom">Ваш цвет</string>
     <string name="accent_add">Выбрать свой цвет</string>
     <string name="accent_picker_title">Ваш цвет</string>

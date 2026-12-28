@@ -84,7 +84,14 @@ object AppSettings {
             ?.split(',')?.mapNotNull { it.toIntOrNull()?.let { argb -> androidx.compose.ui.graphics.Color(argb) } }
             ?: listOfNotNull(Appearance.custom)
         Appearance.accent = Accent.of(prefs.getString("accent", null), Appearance.custom)
+        followSystemColors(context)
         Appearance.amoled = prefs.getBoolean("amoled", false)
+    }
+
+    /** Si on suit les couleurs Material du téléphone : les relire (au lancement, et au retour : le fond d'écran a pu changer). */
+    fun followSystemColors(context: Context) {
+        if (prefs.getString("accent", null) != Accent.SYSTEM) return
+        app.mikeneko.ui.theme.systemAccent(context)?.let { if (it != Appearance.accent) Appearance.accent = it }
     }
 
     /** La couleur d'accent (2.9.0). */

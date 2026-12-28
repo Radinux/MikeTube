@@ -223,6 +223,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        AppSettings.followSystemColors(this) // le fond d'écran (et ses couleurs) a pu changer
         leaveJob?.cancel()
         if (stopWatchingIdle()) return
         // Un téléchargement de playlist figé pendant que l'appli était quittée repart

@@ -3,8 +3,6 @@ package app.mikeneko.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -22,9 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,10 +40,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -51,6 +57,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -66,6 +73,7 @@ import app.mikeneko.ui.components.Capsule
 import app.mikeneko.ui.components.EmptyCat
 import app.mikeneko.ui.components.Loading
 import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.ui.theme.GlassTextShadow
 import app.mikeneko.ui.theme.Pelage
 import kotlinx.coroutines.delay
 
@@ -77,12 +85,11 @@ private sealed interface LyricsState {
 }
 
 /**
- * Les paroles à la place de la pochette (4.11.0, à la demande ; avant, une fenêtre par-dessus le lecteur) : une carte de
- * la même forme, dans la couleur du morceau. Les commandes du lecteur restent en dessous.
+ * Les paroles à la place de la pochette (4.11.0, à la demande ; avant, une fenêtre par-dessus le lecteur) : juste le
+ * texte, centré, posé sur le fond du lecteur, qui s'efface en haut et en bas. Les commandes restent en dessous.
  */
 @Composable
-internal fun LyricsCard(cover: Color, modifier: Modifier) {
-    val shape = RoundedCornerShape(26.dp)
+internal fun LyricsInPlace(modifier: Modifier) {
     // Au bout des paroles, le défilement s'arrête là : sans ça, tirer vers le bas rabattait tout le lecteur
     val stay = remember {
         object : NestedScrollConnection {
@@ -90,26 +97,29 @@ internal fun LyricsCard(cover: Color, modifier: Modifier) {
             override suspend fun onPostFling(consumed: Velocity, available: Velocity) = available
         }
     }
-    Box(
-        modifier
-            .shadow(22.dp, shape)
-            .border(3.dp, Pelage.Creme, shape)
-            .clip(shape)
-            .background(lerp(cover, Pelage.Nuit, 0.72f))
-            .nestedScroll(stay),
-    ) {
-        LyricsPanel(visible = true, compact = true) { content -> Column(Modifier.fillMaxSize()) { content(Modifier) } }
+    ProvideTextStyle(LocalTextStyle.current.copy(textAlign = TextAlign.Center, shadow = GlassTextShadow)) {
+        LyricsPanel(visible = true, bare = true) { content -> Column(modifier.nestedScroll(stay)) { content(Modifier) } }
     }
 }
 
+/** Le contenu s'efface en haut et en bas. */
+private fun Modifier.fadedEnds(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, 0.22f to Color.Black, 0.78f to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
 /**
- * Les paroles et leurs boutons, posés dans [frame] : la carte du téléphone ([LyricsCard]), ou le lecteur du grand écran.
- * [compact] : les boutons et la source sur une seule ligne, pour laisser la place aux paroles.
+ * Les paroles et leurs boutons, posés dans [frame] : à la place de la pochette ([LyricsInPlace]), ou le lecteur du grand écran.
+ * [bare] : juste le texte centré, en fondu haut et bas ; les boutons sont de simples symboles dessous.
  */
 @Composable
 internal fun LyricsPanel(
     visible: Boolean,
-    compact: Boolean = false,
+    bare: Boolean = false,
     /** Garder l'écran allumé (sur TV : seulement pendant que ça joue). */
     keepScreenOn: Boolean = visible,
     frame: @Composable (content: @Composable ColumnScope.(handle: Modifier) -> Unit) -> Unit,
@@ -199,7 +209,7 @@ internal fun LyricsPanel(
     }
 
     frame { handle ->
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().then(if (bare && state is LyricsState.Found) Modifier.fadedEnds() else Modifier)) {
                         when (val s = state) {
                             LyricsState.Loading -> Loading(Modifier.align(Alignment.Center))
                             LyricsState.NotFound -> EmptyCat(
@@ -208,9 +218,10 @@ internal fun LyricsPanel(
                                 Modifier.align(Alignment.Center),
                             )
                             is LyricsState.Found -> when {
-                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(shown.lyrics ?: s.lyrics, shown.roman, shown.translated, offset, adjusting, ::shift)
+                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(shown.lyrics ?: s.lyrics, shown.roman, shown.translated, offset, adjusting, ::shift, center = bare)
                                 !s.lyrics.plain.isNullOrBlank() -> Column(
-                                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
+                                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = if (bare) 70.dp else 16.dp),
+                                    horizontalAlignment = if (bare) Alignment.CenterHorizontally else Alignment.Start,
                                 ) {
                                     shown.lines.forEachIndexed { i, line ->
                                         Text(line, color = Pelage.Texte, fontSize = 17.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
@@ -250,40 +261,40 @@ internal fun LyricsPanel(
                             ) { adjusting = !adjusting }
                         }
                     }
-                    // La traduction vient (en partie) de Genius (4.2.3) : on le dit
-                    val source = stringResource(R.string.lyrics_source) +
-                        if (translated != null && translation?.genius == true) " · " + stringResource(R.string.lyrics_translation_genius) else ""
-                    if (compact) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, bottom = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            translateButton()
-                            Text(source, Modifier.weight(1f), color = Pelage.Gris.copy(alpha = 0.7f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            syncButton()
+                    if (bare) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            BareButton(MkIcons.Translate, stringResource(R.string.lyrics_translate), translateOn) {
+                                translateOn = !translateOn
+                                prefs.edit().putBoolean("traduire", translateOn).apply()
+                            }
+                            Spacer(Modifier.weight(1f)) // (la source des paroles : dans Réglages › À propos)
+                            if (synced) {
+                                BareButton(
+                                    if (adjusting) MkIcons.Check else MkIcons.Clock,
+                                    stringResource(if (adjusting) R.string.lyrics_sync_done else R.string.lyrics_sync),
+                                    adjusting || offset != 0L,
+                                ) { adjusting = !adjusting }
+                            }
                         }
                     } else {
-                        // Les boutons à droite, la source en dessous sur une ligne (4.0.0 : à côté de deux boutons,
-                        // elle n'avait plus de largeur et s'écrivait une lettre par ligne, très haut, sur les paroles)
-                        // (et passent à la ligne s'ils ne tiennent pas côte à côte, avec un grand texte)
+                        // (les boutons passent à la ligne s'ils ne tiennent pas côte à côte, avec un grand texte)
                         androidx.compose.foundation.layout.FlowRow(
-                            Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 6.dp),
+                            Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             translateButton()
                             syncButton()
                         }
-                        Text(
-                            source,
-                            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 8.dp),
-                            color = Pelage.Gris.copy(alpha = 0.7f),
-                            fontSize = 11.sp,
-                            maxLines = 2, // la mention de Genius en plus
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
+    }
+}
+
+/** Un symbole seul, sans fond ; allumé quand [on]. */
+@Composable
+private fun BareButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = if (on) Pelage.RouxClair else Color.White.copy(alpha = 0.7f), modifier = Modifier.size(21.dp))
     }
 }
 
@@ -329,7 +340,7 @@ private const val REACTION_MS = 300L
  * saute plus : il dit « c'est elle qu'on entend », et le décalage se cale dessus.
  */
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List<String?>?, offset: Long, adjusting: Boolean, shift: (Long) -> Unit) {
+private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List<String?>?, offset: Long, adjusting: Boolean, shift: (Long) -> Unit, center: Boolean = false) {
     val lines = lyrics.synced
     val list = rememberLazyListState()
     var position by remember { mutableLongStateOf(PlayerHolder.progress().first) }
@@ -344,19 +355,19 @@ private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val middle = with(LocalDensity.current) { (maxHeight * 0.38f).roundToPx() }
         LaunchedEffect(current) {
-            if (current >= 0 && !list.isScrollInProgress) list.animateScrollToItem(current, -middle)
+            if (current >= 0 && !list.isScrollInProgress) list.animateScrollToItem(current, if (center) 0 else -middle) // (centré : la marge du haut place déjà la ligne)
         }
         LazyColumn(
             Modifier.fillMaxSize(),
             state = list,
-            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 16.dp, bottom = maxHeight * 0.6f),
+            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = if (center) maxHeight * 0.38f else 16.dp, bottom = maxHeight * 0.6f),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(lines) { index, line ->
                 val active = index == current
                 val color by animateColorAsState(
                     when {
-                        active -> Pelage.RouxClair
+                        active -> if (center) Color.White else Pelage.RouxClair
                         index < current -> Pelage.Texte.copy(alpha = 0.45f)
                         else -> Pelage.Texte.copy(alpha = 0.8f)
                     },
@@ -374,6 +385,7 @@ private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List
                                 PlayerHolder.seekTo((line.timeMs + offset).coerceAtLeast(0L))
                             }
                         },
+                    horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
                     Text(
                         line.text.ifBlank { "♪" },

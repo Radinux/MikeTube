@@ -547,6 +547,15 @@ private fun AppearanceSection() {
                         if (selected) Icon(MkIcons.Check, null, tint = Pelage.Encre, modifier = Modifier.size(22.dp))
                     }
                 }
+                // Les couleurs Material du téléphone (4.11.0), en premier, marquées d'un petit téléphone
+                val colorContext = LocalContext.current
+                val system = remember { app.mikeneko.ui.theme.systemAccent(colorContext) }
+                if (system != null && !LocalTv.current) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Bubble(system.base, stringResource(system.label), accent.id == Accent.SYSTEM) { AppSettings.setAccent(system) }
+                        if (accent.id != Accent.SYSTEM) Icon(MkIcons.Phone, null, tint = Pelage.Encre, modifier = Modifier.size(22.dp))
+                    }
+                }
                 Accent.presets.forEach { option ->
                     Bubble(option.base, stringResource(option.label), option.id == accent.id) { AppSettings.setAccent(option) }
                 }
@@ -669,6 +678,11 @@ private fun AboutSection(context: Context) {
             runCatching { uri.openUri(SISTER_PAGE) }
         }
         Divider()
+        // D'où viennent les paroles (4.11.0 ; avant, écrit sous les paroles)
+        if (app.mikeneko.BuildConfig.MUSIC) {
+            AboutRow(MkIcons.Lyrics, stringResource(R.string.lyrics_source), stringResource(R.string.lyrics_translation_genius)) { runCatching { uri.openUri("https://lrclib.net") } }
+            Divider()
+        }
         AboutRow(MkIcons.Globe, stringResource(R.string.about_source), stringResource(R.string.about_license)) { runCatching { uri.openUri(SOURCE_PAGE) } }
         Divider()
         Text(stringResource(R.string.settings_credits), Modifier.padding(start = 16.dp, top = 14.dp), color = Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)

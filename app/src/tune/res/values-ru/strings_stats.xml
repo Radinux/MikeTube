@@ -53,5 +53,4 @@
         <item quantity="many">%1$d пропусков</item>
         <item quantity="other">%1$d пропуска</item>
     </plurals>
-    <string name="lyrics_translation_genius">Перевод: сообщество Genius</string>
 </resources>

@@ -580,6 +580,7 @@
     <string name="lyrics_instrumental">Instrumental</string>
     <string name="lyrics_instrumental_text">Sin letra: solo música.</string>
     <string name="lyrics_source">Letras: YouTube Music, LRCLIB (lrclib.net)</string>
+    <string name="lyrics_translation_genius">Traducción: comunidad de Genius</string>
     <string name="lyrics_translate">Traducir la letra</string>
     <string name="lyrics_sync">¿Desincronizada?</string>
     <string name="lyrics_sync_offset">Desplazada %1$s</string>
@@ -730,6 +731,7 @@
     <string name="accent_sora">Sora</string>
     <string name="accent_yuzu">Yuzu</string>
     <string name="accent_hojicha">Hojicha</string>
+    <string name="accent_system">Colores del teléfono (Material)</string>
     <string name="accent_custom">Tu color</string>
     <string name="accent_add">Elegir tu propio color</string>
     <string name="accent_picker_title">Tu color</string>

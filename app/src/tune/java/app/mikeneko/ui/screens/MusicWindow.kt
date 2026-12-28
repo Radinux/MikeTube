@@ -186,6 +186,8 @@ fun MusicDockWindow(
                 holding = false
             }
         }
+        // Sous les paroles (4.11.0), le verre se trouble : la page derrière ne gêne plus la lecture
+        val frost by androidx.compose.animation.core.animateDpAsState(if (state.lyricsOpen) 30.dp else 0.dp, androidx.compose.animation.core.tween(450), label = "trouble")
         LiquidGlass(
             backdrop,
             Modifier
@@ -209,6 +211,7 @@ fun MusicDockWindow(
             bezel = 32.dp, // 4.11.0 : plus bombé (avant : 22 et 22)
             refraction = 28.dp, // (42 : le bord lisait trop loin, la page n'y montait plus)
             tint = pillColor.copy(alpha = 0.5f),
+            frost = frost,
             // 4.11.0, à la demande : la fenêtre ouverte est de nouveau en verre liquide, comme la pilule (de 4.4.0 à
             // 4.10, la réfraction s'effaçait à l'ouverture et il ne restait que le dépoli)
             onClick = if (state.open) null else ({ state.expand() }),
@@ -254,7 +257,7 @@ fun MusicDockWindow(
             ) {
                 PlayerWindowContent(state, backdrop, onDownload, onOpenArtist, onOpenAlbum)
                 // Le relief du bord bombé, par-dessus le fond de la fenêtre (il cachait celui du verre)
-                Box(Modifier.matchParentSize().convexEdge(34.dp, 20.dp))
+                Box(Modifier.matchParentSize().convexEdge(34.dp, 20.dp, app.mikeneko.ui.components.vivid(pillColor)))
             }
         }
     }

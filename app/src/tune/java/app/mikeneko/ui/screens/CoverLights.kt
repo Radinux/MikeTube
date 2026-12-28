@@ -162,7 +162,7 @@ private const val SPREAD = 1.6f
 /**
  * Autour de la pochette : un éclairage d'ambiance (4.4.2, à la demande, comme l'éclairage derrière une télé).
  * Derrière la pochette, la même image agrandie et très floue, un peu plus saturée : chaque côté rayonne de la
- * couleur de son propre bord. Sur chaque battement (4.11.0), un éclat clair, de la couleur de la pochette, s'allume à son
+ * couleur de son propre bord. Sur chaque battement (4.11.0), un éclat de la couleur vive de la pochette (sans blanc : il délavait tout) s'allume à son
  * bord et s'éteint. Sans le blanc du halo d'avant (3.9.0 à 4.4.1 : un liquide en AGSL, ajouté en
  * mode « plus », qui délavait tout). Elle respire avec la basse et pulse sur les temps forts. Avant Android 12
  * (pas de flou) : une lueur de la couleur de la pochette.
@@ -222,7 +222,7 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
             }
                 .graphicsLayer { renderEffect = BlurEffect(FLASH_BLUR.toPx(), FLASH_BLUR.toPx(), TileMode.Decal) },
         ) {
-            Box(Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(FLASH_SIZE / SPREAD).background(androidx.compose.ui.graphics.lerp(color, Color.White, 0.45f), RoundedCornerShape(34.dp)))
+            Box(Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(FLASH_SIZE / SPREAD).background(color, RoundedCornerShape(34.dp)))
         }
     } else {
         // Avant Android 12 : une lueur de la couleur de la pochette, qui suit la basse

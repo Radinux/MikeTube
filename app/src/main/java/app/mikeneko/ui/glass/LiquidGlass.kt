@@ -196,12 +196,12 @@ fun LiquidGlass(
 
 /**
  * Le relief d'un bord de verre bombé (4.11.0) : la lumière vient d'en haut à gauche, elle s'accroche au bord de ce côté
- * et l'ombre se pose en face ; le tout s'éteint sur [width] vers l'intérieur. Des traits emboîtés, dessinés une fois :
+ * et l'ombre se pose en face ; le tout s'éteint sur [width] vers l'intérieur. [light] : la couleur de cette lumière. Des traits emboîtés, dessinés une fois :
  * rien n'est recalculé pendant que la musique joue.
  */
-fun Modifier.convexEdge(cornerRadius: Dp, width: Dp): Modifier = drawWithCache {
+fun Modifier.convexEdge(cornerRadius: Dp, width: Dp, light: Color = Color.White): Modifier = drawWithCache {
     val brush = Brush.linearGradient(
-        0f to Color.White, 0.3f to Color.White.copy(alpha = 0.35f), 0.5f to Color.Transparent,
+        0f to light, 0.3f to light.copy(alpha = 0.35f), 0.5f to light.copy(alpha = 0f),
         0.7f to Color.Black.copy(alpha = 0.45f), 1f to Color.Black,
     )
     val step = width.toPx() / EDGE_STEPS

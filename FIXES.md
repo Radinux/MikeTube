@@ -4,12 +4,16 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
-- [x] MikeTune (phone): **lyrics in the cover's place** instead of a window over the player: the lyrics button swaps the cover for a
-  card of the same shape (`LyricsCard`) and back; the controls stay under it. The tray's button lights up while they show.
+- [x] Both apps, Android 12+: **the phone's Material colors** (from the wallpaper) as a choice in Settings › Appearance: accent,
+  backgrounds and tonal buttons use the system's own tones (`ui/theme/SystemColors.kt`), read again each time the app comes back.
+- [x] MikeTune (phone): **lyrics in the cover's place** instead of a window over the player: the lyrics button swaps the cover for
+  the text alone, centered, fading at the top and bottom (`LyricsInPlace`), and back; the light behind dims meanwhile. The controls
+  stay under it, the tray's button lights up. Where the lyrics come from is now said in Settings › About.
 - [x] MikeTune (phone and TV): the boot screen's record **spins until the covers are loaded** (`ui/BootCovers.kt` counts the images
   loading): at least 2 s, then at most 3 s more for the covers; 7 s in all at worst, without network.
 - [x] MikeTune: the open music window and its wave are **liquid glass again** (as before 4.4.0): the edges bend the page behind, and the
-  wave bends it too, softened and darkened so no sharp bits of the page show. Both have more convex edges, with light and shade on the window's rim. The beat's flash is lighter and stronger.
+  wave bends it too, softened and darkened so no sharp bits of the page show. Both have more convex edges, with light and shade on the window's rim. The beat's flash and
+  the rim's light keep the cover's vivid color (no white added).
 - [x] MikeTune: a **flash of light around the cover on every beat**, in the cover's bright color, on top of the ambient light. To check on
   the phone and the TV.
 - [x] MikeTune: **swipe the big cover** of the open player to change songs (left: next, right: previous), the neighbor's cover following

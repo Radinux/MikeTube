@@ -568,6 +568,7 @@
     <string name="lyrics_instrumental">インスト</string>
     <string name="lyrics_instrumental_text">歌詞なし：音楽だけ。</string>
     <string name="lyrics_source">歌詞：YouTube Music、LRCLIB（lrclib.net）</string>
+    <string name="lyrics_translation_genius">翻訳：Genius コミュニティ</string>
     <string name="lyrics_translate">歌詞を翻訳</string>
     <string name="lyrics_sync">ずれてる？</string>
     <string name="lyrics_sync_offset">%1$s ずらし中</string>
@@ -713,6 +714,7 @@
     <string name="accent_sora">空</string>
     <string name="accent_yuzu">柚子</string>
     <string name="accent_hojicha">ほうじ茶</string>
+    <string name="accent_system">端末の色（Material）</string>
     <string name="accent_custom">あなたの色</string>
     <string name="accent_add">自分の色を選ぶ</string>
     <string name="accent_picker_title">あなたの色</string>

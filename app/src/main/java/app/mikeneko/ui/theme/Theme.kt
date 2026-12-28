@@ -21,12 +21,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import app.mikeneko.R
 
+/** Les fonds et les boutons tonals d'un accent qui a les siens (les couleurs Material du téléphone, 4.11.0). */
+data class Surfaces(val night: Color, val cushion: Color, val edge: Color, val tonal: Color, val onTonal: Color)
+
 /**
  * Une couleur d'accent au choix (2.9.0, Réglages › Apparence) : la couleur des boutons, capsules,
  * barres et liens. Calico (le roux du logo) par défaut ; pas de violet. [night] : le fond très
  * sombre teinté (pochettes absentes, pages sans image).
  */
-data class Accent(val id: String, @StringRes val label: Int, val base: Color, val light: Color, val dark: Color, val night: Color) {
+data class Accent(val id: String, @StringRes val label: Int, val base: Color, val light: Color, val dark: Color, val night: Color, val surfaces: Surfaces? = null) {
     companion object {
         val Calico = Accent("roux", R.string.accent_calico, Color(0xFFE07A2E), Color(0xFFF5A564), Color(0xFFC45A1C), Color(0xFF3A2418))
         val Sakura = Accent("sakura", R.string.accent_sakura, Color(0xFFE8789A), Color(0xFFF6A9C0), Color(0xFFC4547A), Color(0xFF3A1A26))
@@ -44,6 +47,8 @@ data class Accent(val id: String, @StringRes val label: Int, val base: Color, va
         val presets = listOf(Calico, Sakura, Ocean, Matcha, Cherry, Mint, Amber, Sora, Yuzu, Hojicha)
 
         const val CUSTOM = "perso"
+        /** Les couleurs Material du téléphone ([systemAccent]). */
+        const val SYSTEM = "systeme"
 
         /** La couleur choisie au cercle (2.16.0) : ses nuances plus claire, plus foncée et de nuit s'en déduisent. */
         fun custom(color: Color): Accent {
@@ -81,9 +86,9 @@ object Appearance {
 
 /** La palette « pelage » de la maquette ; l'accent et les fonds suivent [Appearance] (2.9.0). */
 object Pelage {
-    val Nuit: Color get() = if (Appearance.amoled) Color.Black else Color(0xFF141210)
-    val Coussin: Color get() = if (Appearance.amoled) Color(0xFF0E0E0E) else Color(0xFF1F1B18)
-    val Bord: Color get() = if (Appearance.amoled) Color(0xFF1E1E1E) else Color(0xFF2A2420)
+    val Nuit: Color get() = if (Appearance.amoled) Color.Black else Appearance.accent.surfaces?.night ?: Color(0xFF141210)
+    val Coussin: Color get() = if (Appearance.amoled) Color(0xFF0E0E0E) else Appearance.accent.surfaces?.cushion ?: Color(0xFF1F1B18)
+    val Bord: Color get() = if (Appearance.amoled) Color(0xFF1E1E1E) else Appearance.accent.surfaces?.edge ?: Color(0xFF2A2420)
     val Roux: Color get() = Appearance.accent.base
     val RouxClair: Color get() = Appearance.accent.light
     val RouxFonce: Color get() = Appearance.accent.dark
@@ -146,8 +151,8 @@ fun MikenekoTheme(content: @Composable () -> Unit) {
             onSecondary = Pelage.Encre,
             // Boutons tonals et capsules non choisies : clairs (2.10.0, demandé), une crème légèrement
             // teintée de l'accent, texte foncé ; les choisis sont pleins de l'accent
-            secondaryContainer = lerp(Pelage.Creme, Pelage.RouxClair, 0.3f),
-            onSecondaryContainer = Pelage.Encre,
+            secondaryContainer = Appearance.accent.surfaces?.tonal ?: lerp(Pelage.Creme, Pelage.RouxClair, 0.3f),
+            onSecondaryContainer = Appearance.accent.surfaces?.onTonal ?: Pelage.Encre,
             tertiary = Pelage.Creme,
             onTertiary = Pelage.Encre,
             background = Pelage.Nuit,
