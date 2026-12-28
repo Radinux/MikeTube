@@ -84,7 +84,7 @@ import app.mikeneko.ui.screens.CoverLights
 import app.mikeneko.ui.screens.LyricsPanel
 import app.mikeneko.ui.screens.QueuePanel
 import app.mikeneko.ui.screens.SpectrumWave
-import app.mikeneko.ui.screens.beatScale
+import app.mikeneko.ui.screens.SwipeCover
 import app.mikeneko.ui.screens.musicNow
 import app.mikeneko.ui.theme.Pelage
 import coil3.compose.AsyncImage
@@ -185,25 +185,7 @@ internal fun TvMusicPlayer(focus: FocusRequester, actions: TvActions, covered: B
             Column(Modifier.weight(0.46f).fillMaxHeight().focusRestorer(playButton).focusGroup(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 16.dp, top = 6.dp).zIndex(-1f), contentAlignment = Alignment.Center) {
                     if (now != null && !live) CoverLights(coverColor, art, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
-                    val shape = RoundedCornerShape(26.dp)
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                            .graphicsLayer {
-                                val beat = beatScale()
-                                scaleX = beat
-                                scaleY = beat
-                            }
-                            .shadow(22.dp, shape)
-                            .border(3.dp, Pelage.Creme, shape)
-                            .clip(shape)
-                            .background(Pelage.RouxNuit),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (art == null) Icon(MkIcons.Music, null, tint = Pelage.Texte.copy(alpha = 0.6f), modifier = Modifier.size(72.dp))
-                        AsyncImage(art, stringResource(R.string.artwork), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    }
+                    SwipeCover(now, art, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true), remote = true)
                 }
                 Text(
                     now?.title ?: stringResource(R.string.radio_pick),

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
@@ -75,9 +82,10 @@ private const val GAP = 0.08f
 /**
  * La grande pochette du lecteur ouvert. Un glissé vers la gauche passe au morceau suivant, vers la droite à celui
  * d'avant (4.11.0, comme sur la capsule) : la pochette suit le doigt, sa voisine arrive à côté.
+ * [remote] (la TV) : pas de doigt, la pochette prend le focus ; ← et → changent de morceau, OK met en pause.
  */
 @Composable
-internal fun SwipeCover(now: NowPlaying?, art: Any?, modifier: Modifier) {
+internal fun SwipeCover(now: NowPlaying?, art: Any?, modifier: Modifier, remote: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -103,6 +111,8 @@ internal fun SwipeCover(now: NowPlaying?, art: Any?, modifier: Modifier) {
         leaving = null
     }
 
+    var focused by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
     val canSwipe = now != null && (queue.size > 1 || mixing)
     val pending = if (loading) queue.getOrNull(queueIndex)?.takeIf { it.url != now?.url } else null
     val size = queue.size
@@ -171,6 +181,23 @@ internal fun SwipeCover(now: NowPlaying?, art: Any?, modifier: Modifier) {
                     scope.launch { swipe.snapTo(to) }
                 }
             }
+            .then(
+                if (!remote) Modifier else Modifier
+                    .onFocusChanged { focused = it.isFocused; held = false }
+                    .onPreviewKeyEvent { event ->
+                        val side = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+                        val ok = event.key == Key.DirectionCenter || event.key == Key.Enter
+                        // (touche maintenue : un seul morceau à la fois)
+                        val first = event.type == KeyEventType.KeyDown && !held
+                        if (side || ok) held = event.type == KeyEventType.KeyDown
+                        if (first) {
+                            if (side && canSwipe && !swipe.isRunning) skipTo(event.key == Key.DirectionRight)
+                            if (ok && now != null) PlayerHolder.togglePlay()
+                        }
+                        side || ok
+                    }
+                    .focusable(),
+            )
             .semantics {
                 if (canSwipe) {
                     customActions = listOf(
@@ -198,16 +225,16 @@ internal fun SwipeCover(now: NowPlaying?, art: Any?, modifier: Modifier) {
             scaleY = beat
             translationX = swipe.value
             alpha = if (leaving != null) 0f else (1.5f - abs(swipe.value) / width).coerceIn(0f, 1f)
-        })
+        }, lit = focused)
     }
 }
 
 /** Une pochette dans son cadre. */
 @Composable
-private fun Frame(art: Any?, label: String?, modifier: Modifier) {
+private fun Frame(art: Any?, label: String?, modifier: Modifier, lit: Boolean = false) {
     val shape = RoundedCornerShape(26.dp)
     Box(
-        modifier.fillMaxSize().shadow(22.dp, shape).border(3.dp, Pelage.Creme, shape).clip(shape).background(Pelage.RouxNuit),
+        modifier.fillMaxSize().shadow(22.dp, shape).border(if (lit) 6.dp else 3.dp, if (lit) Pelage.RouxClair else Pelage.Creme, shape).clip(shape).background(Pelage.RouxNuit),
         contentAlignment = Alignment.Center,
     ) {
         if (art == null) Icon(MkIcons.Music, null, tint = Pelage.Texte.copy(alpha = 0.6f), modifier = Modifier.size(72.dp))
