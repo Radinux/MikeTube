@@ -95,6 +95,7 @@ fn shots() {
     shot(&app, &mut renderer, "home", away);
     app.remote.pretend("My phone", "phone", Some(&songs[1]), true);
     app.remote.pretend("Living room", "tv", None, false);
+    let _ = app.mirror();
     shot(&app, &mut renderer, "home-elsewhere", away);
 
     app.sheet = Some(Sheet::Devices);
@@ -102,6 +103,11 @@ fn shots() {
     shot(&app, &mut renderer, "devices-elsewhere", away);
     app.sheet = None;
     app.motion.sheet = iced::animation::Animation::new(false);
+    app.player_open = true;
+    app.motion.player = iced::animation::Animation::new(true);
+    shot(&app, &mut renderer, "player-elsewhere", away);
+    app.player_open = false;
+    app.motion.player = iced::animation::Animation::new(false);
     app.remote = Default::default();
 
     app.new_queue(songs.clone(), Some(List::Page(Place::Playlist(playlist.clone()))));

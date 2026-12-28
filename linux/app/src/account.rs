@@ -507,6 +507,7 @@ impl App {
     }
 
     fn exit(&mut self) -> Task {
+        self.remote_leave();
         self.keep(true);
         if let Some(player) = &mut self.player {
             player.close();

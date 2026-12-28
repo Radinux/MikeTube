@@ -141,10 +141,11 @@ impl App {
         left = left.push(transport);
         // What the sound is, as on the phone (under the buttons), and where it plays
         let t = i18n::texts();
-        let casting = self.player.as_ref().and_then(|p| p.casting()).map(|(d, _)| d.name.clone());
-        let away = casting.is_some();
-        let place = casting.unwrap_or_else(|| t.devices.to_string());
-        let devices = button(row![icon(if away { icons::cast() } else { icons::devices() }, 16.0, if away { style::ROUX_CLAIR } else { BRUME }), text(place).size(12).font(style::BOLD).color(if away { style::ROUX_CLAIR } else { BRUME })].spacing(6).align_y(Alignment::Center))
+        let casting = self.player.as_ref().and_then(|p| p.casting()).map(|(d, _)| (d.name.clone(), icons::cast()));
+        let elsewhere = self.remote.elsewhere().map(|d| (d.name.clone(), crate::remote::glyph(d))).or(casting);
+        let away = elsewhere.is_some();
+        let (place, picture) = elsewhere.unwrap_or_else(|| (t.devices.to_string(), icons::devices()));
+        let devices = button(row![icon(picture, 16.0, if away { style::ROUX_CLAIR } else { BRUME }), text(place).size(12).font(style::BOLD).color(if away { style::ROUX_CLAIR } else { BRUME })].spacing(6).align_y(Alignment::Center))
             .on_press(Message::Devices)
             .padding([6, 12])
             .style(style::capsule(false));

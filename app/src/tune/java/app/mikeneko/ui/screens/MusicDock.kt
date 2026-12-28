@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,8 +62,8 @@ import app.mikeneko.data.VideoItem
 import app.mikeneko.data.sameTrack
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.kindIcon
-import app.mikeneko.ui.components.nearbyClock
-import app.mikeneko.ui.components.rememberNearbyFraction
+import app.mikeneko.ui.components.playerClock
+import app.mikeneko.ui.components.soundElsewhere
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.GlassTextShadow
 import app.mikeneko.ui.theme.Pelage
@@ -252,6 +251,7 @@ internal fun MusicDockRow(
                     translationX = offset
                     alpha = if (hidden) 0f else 1f - (abs(offset) / travel).coerceIn(0f, 0.9f)
                 },
+                device = soundElsewhere()?.takeIf { now != null },
             )
             val neighbour = when {
                 offset < 0f -> nextItem
@@ -276,53 +276,6 @@ internal fun MusicDockRow(
     }
 }
 
-/**
- * La pilule quand la musique joue sur un autre de tes appareils (4.12.1) : son morceau, le nom de l'appareil, et de quoi
- * la mettre en pause ou passer au suivant, là-bas. [onDevices] : choisir où elle joue.
- */
-@Composable
-internal fun ElsewhereDockRow(device: NearbyPlay.Device, spinning: () -> Boolean, onDevices: () -> Unit) {
-    val passing by NearbyPlay.passing.collectAsState()
-    val clock = nearbyClock(device)
-    Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        DockVinyl(device.image, device.playing, spinning)
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            Text(
-                device.title,
-                style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(kindIcon(device), null, tint = Pelage.RouxClair, modifier = Modifier.size(14.dp))
-                Text(
-                    device.name,
-                    Modifier.weight(1f, fill = false).padding(start = 5.dp),
-                    style = TextStyle(fontFamily = Rounded, color = Pelage.RouxClair, fontSize = 12.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (clock.isNotEmpty()) Text(
-                    clock,
-                    Modifier.padding(start = 6.dp),
-                    style = TextStyle(fontFamily = Rounded, color = Color(0xFFEDE6DF), fontSize = 11.sp, shadow = GlassTextShadow),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-        if (passing != null) {
-            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Pelage.RouxClair) }
-        } else {
-            IconTap(MkIcons.Devices, stringResource(R.string.devices), onDevices)
-        }
-        IconTap(if (device.playing) MkIcons.Pause else MkIcons.Play, stringResource(if (device.playing) R.string.pause else R.string.play)) {
-            if (device.playing) NearbyPlay.pause(device) else NearbyPlay.play(device)
-        }
-        IconTap(MkIcons.Next, stringResource(R.string.radio_next)) { NearbyPlay.next(device) }
-    }
-}
-
 @Composable
 private fun IconTap(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
@@ -335,7 +288,7 @@ private const val SWIPE_GAP = 40f
 
 /** Le titre et la ligne du dessous d'un morceau, dans la pilule. */
 @Composable
-private fun TrackText(title: String, subtitle: String, modifier: Modifier = Modifier) {
+private fun TrackText(title: String, subtitle: String, modifier: Modifier = Modifier, device: NearbyPlay.Device? = null) {
     Column(modifier.fillMaxWidth()) {
         Text(
             title,
@@ -343,7 +296,24 @@ private fun TrackText(title: String, subtitle: String, modifier: Modifier = Modi
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
+        // Le son est sur un autre appareil (4.13.0) : son nom et où en est le morceau, à la place de l'artiste
+        if (device != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(kindIcon(device), null, tint = Pelage.RouxClair, modifier = Modifier.size(14.dp))
+            Text(
+                device.name,
+                Modifier.weight(1f, fill = false).padding(start = 5.dp),
+                style = TextStyle(fontFamily = Rounded, color = Pelage.RouxClair, fontSize = 12.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                playerClock(),
+                Modifier.padding(start = 6.dp),
+                style = TextStyle(fontFamily = Rounded, color = Color(0xFFEDE6DF), fontSize = 11.sp, shadow = GlassTextShadow),
+                maxLines = 1,
+                softWrap = false,
+            )
+        } else Text(
             subtitle,
             style = TextStyle(fontFamily = Rounded, color = Color(0xFFEDE6DF), fontSize = 12.sp, shadow = GlassTextShadow),
             maxLines = 1,
@@ -448,7 +418,7 @@ private val VINYL_GROOVE = Color(0xFF2A2624)
  * se voit ; seul le dessin suit (rien ne se recompose).
  */
 @Composable
-internal fun DockProgressBand(key: String?, visible: () -> Boolean, modifier: Modifier = Modifier, elsewhere: NearbyPlay.Device? = null) {
+internal fun DockProgressBand(key: String?, visible: () -> Boolean, modifier: Modifier = Modifier) {
     val playing = PlayerHolder.isPlaying.collectAsState().value && key != null
     var fraction by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(key, playing) {
@@ -465,9 +435,7 @@ internal fun DockProgressBand(key: String?, visible: () -> Boolean, modifier: Mo
             if (playing) app.mikeneko.ui.components.smoothPlayerProgress { fraction = it }
         }
     }
-    // La musique d'un autre appareil (4.12.1) : sa progression à lui, en direct
-    val away = elsewhere?.let { rememberNearbyFraction(it, visible = visible) }
-    if (key == null && away == null) return
+    if (key == null) return
     Spacer(
         modifier.drawWithCache {
             val stroke = 2.5.dp.toPx()
@@ -492,7 +460,7 @@ internal fun DockProgressBand(key: String?, visible: () -> Boolean, modifier: Mo
             val style = Stroke(stroke, cap = StrokeCap.Round)
             onDrawBehind {
                 drawPath(outline, Color.White.copy(alpha = 0.12f), style = Stroke(stroke))
-                val f = away?.floatValue ?: fraction
+                val f = fraction
                 if (f > 0f && length > 0f) {
                     done.reset()
                     measure.getSegment(0f, length * f, done, true)

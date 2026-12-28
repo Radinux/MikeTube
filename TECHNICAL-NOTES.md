@@ -2383,24 +2383,24 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
-**Music between devices** (4.12.0; Android `data/NearbyPlay.kt` + `NearbyMessage.kt`, `linux/core/src/remote.rs`; MikeTune only). JSON
-messages through the same multicast as *Devices nearby* (so no firewall port to open), in a TXT record named `mikeneko-play.local`,
-encrypted with AES-256-GCM. The key is SHA-256 of `mikeneko play 1 <datasyncId>`: it is as secret as that id, which only devices signed
-in to the account get from YouTube. Older versions ignore these packets.
-- Common keys: `k` kind, `i` sender, `s` seconds (±120 s accepted), `a` addressee; the GCM nonce doubles as the message's number (each
-  packet is sent twice). `qui` asks everybody's state; `etat` is sent on each change and every 5 s (gone after 16 s of silence).
-- `ordre` (`o`: `pause`, `lire`, `suivant`, `donne`) is only obeyed when addressed. `donne` asks for the queue: at most 30 songs before
-  and 150 after, zlib then base64, in parts of 720 bytes (`file`: number `n`, part `p` of `de`). Missing parts are asked again
-  (`manque`), the end is confirmed (`recu`), and only then does the giver pause. No answer after 5 tries of 1.2 s: a message says so.
-- Android listens while the app is in front, while music plays, and 10 minutes after it pauses. In the background only music messages are
-  heeded. `PlayerHolder.resumeQueue` keeps the received order even with shuffle on.
-- 4.12.1: `etat` also has `l` (length, ms) and `r` (speed), so the others move the progress by themselves between two states
-  (`positionNow`); without `l` (4.12.0, a live radio) there is no progress. Two more orders: `precedent`, `va` (`p`: ms).
-  `deviceToShow` (Android) / `Remote::choose` (Linux) pick the device the capsule shows: none while music is requested here; else the
-  one already shown while it plays, or another that plays; paused, it stays.
-- 4.12.2: `donne` can carry `vers` (the device to give to, instead of the one that asks) and `n`: the same request repeated after it is
-  done isn't obeyed twice. The one that asked waits until the target plays and the source doesn't. Needs 4.12.2 on the source only.
-- 4.12.1: `nom` is the system's device name (`Settings.Global.DEVICE_NAME`), no longer the profile's username.
+**One playback for all the devices** (4.13.0; Android `data/NearbyPlay.kt` + `NearbyMessage.kt`, `linux/core/src/remote.rs` +
+`linux/app/src/remote.rs`; MikeTune only). JSON messages through the same multicast as *Devices nearby* (so no firewall port to open), in a
+TXT record named `mikeneko-play.local`, AES-256-GCM with a key made from the account's id (SHA-256 of `mikeneko play 1 <id>`); each packet is
+sent twice, its nonce tells the copy.
+- **Who has the sound.** Every device says its state (`etat`) on each change and every 5 s; silent for 16 s, it is gone. The one with the
+  sound adds its song and `d`, the time it took the sound (always later than the latest one heard of). `soundHolder` / `sound_holder` sorts by
+  (playing, `d`, really had it, id): the same answer everywhere, so two sounds never last. The others say `suit` (they follow).
+- **Following.** The local player is emptied and `PlayerHolder`'s flows (Linux: `App`'s fields) become a copy: the screens don't know the
+  difference. The functions that command the player start with "following? then send an `ordre`". What is asked shows at once (`expect`), the
+  state that comes back confirms.
+- **The queue** has a version in the state (`f`, with the song's place `x`). A follower that doesn't have it asks (`vue`); it is sent to all, in
+  720-byte compressed parts, and the missing ones are asked again. At most 460 songs around the current one. `u`: the order before the shuffle.
+- **A queue to play** (`file`, then `manque` / `recu`): a song started on a follower, or the sound moved to another device. The receiver takes
+  the sound; the last holder sees it in its state and starts following: nobody is told to stop. For 2.5 s after sending a song, what the
+  holder still says about the one before is ignored.
+- **Leaving.** An app that closes says `fin`; the others keep the song paused, all with the same `d`, marked *cold*. A cold holder, or one paused
+  for 10 minutes, doesn't get the music back: "play" starts it where it is pressed. A holder that is stopped closes the player everywhere.
+- Linux doesn't reorder its queue when shuffling (it picks the next song): a queue that arrives shuffled is put back in order with `u`.
 
 **Devices nearby** (`linux/core/src/nearby.rs`, Android `data/NearbySync.kt`). After a change went through on the account, the app sends a
 small signed multicast message saying which kind of thing changed (`music`, `music-history`, `video`, `video-history`); the devices of the

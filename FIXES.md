@@ -4,6 +4,16 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.13.0 (phone, tablet, TV) and MikeTune for Linux: **one playback for all the devices**. With the same YouTube account on the
+  same Wi-Fi, they all show the same song, the same queue, at the same place; only one has the sound. The full player opens on every one of
+  them, and its buttons (next, pause, seek, queue, shuffle, repeat, volume) command the device that plays, whose name shows in place of the
+  artist. A song started anywhere plays on the device that has the sound; picking another one in the Devices list moves the sound there.
+  When that device leaves, the song stays on the others, paused, and goes on where "play" is pressed. Limits: files of a device only play
+  on it; effects and speed stay those of each device; the sound wave is flat where there is no sound; every device needs this version.
+  Tested: the choice of the device (both languages), three devices passing the sound with lost packets (Linux). **To check on real devices**.
+- [x] MikeTune 4.13.0 on TV: **a new layout**. No more side bar: what plays at the top left, Home / Search / Library in the middle, settings
+  and the account at the right. On the home, the focused shortcut shows large at the top with its cover behind, eight shortcuts (favorites,
+  playlists, mixes, last songs), then the shelves. Seen in a picture; the remote's way through it is **to check on the TV**.
 - [x] MikeTube 4.8.0: **a new startup**: the play button of the icon morphs into a square, then into a pause button, and again, while the cat
   sleeps in front. It stays at least 1.4 s, the time to see the pause button. To check on the phone and TV.
 - [x] Both apps, 4.12.2 / 4.8.0, and MikeTune for Linux: **more calico patches on the icons**, brown ones too: the record of MikeTune, the

@@ -137,6 +137,11 @@ class MainActivity : ComponentActivity() {
             }
             return true
         }
+        // Le son est sur un autre appareil du compte (4.13.0) : les touches règlent le sien
+        if (!onTv && app.mikeneko.data.NearbyPlay.following && (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) return true
+            if (app.mikeneko.data.NearbyPlay.adjustVolume(if (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) 0.05f else -0.05f)) return true
+        }
         return super.dispatchKeyEvent(event)
     }
 
@@ -172,14 +177,14 @@ class MainActivity : ComponentActivity() {
         if (!onTv) return
         leaveJob = lifecycleScope.launch {
             delay(DREAM_MS)
-            if (!dreaming) PlayerHolder.pause()
+            if (!dreaming) PlayerHolder.pauseHere()
         }
     }
 
     /** Sur TV, 5 min après l'avoir quittée (4.8.0 / 4.5.0) ; sur téléphone, 15. */
     private val idleClearMs by lazy { if (onTv) IDLE_CLEAR_TV_MS else IDLE_CLEAR_MS }
 
-    private fun busy() = PlayerHolder.isPlaying.value ||
+    private fun busy() = PlayerHolder.playingHere ||
         Downloads.tasks.value.any { it.status == Downloads.Status.EN_COURS || it.status == Downloads.Status.EN_ATTENTE } ||
         PlaylistDownloads.busy || app.mikeneko.Flavor.busy() || AppUpdates.state.value is AppUpdates.State.Downloading
 
@@ -249,7 +254,7 @@ class MainActivity : ComponentActivity() {
             watchIdle()
             // Une mise à jour téléchargée s'installe maintenant (elle ferme l'appli), sauf si une musique
             // joue en fond (les vidéos viennent d'être mises en pause juste au-dessus)
-            val musicPlaying = PlayerHolder.nowPlaying.value?.audioOnly == true && PlayerHolder.isPlaying.value
+            val musicPlaying = PlayerHolder.nowPlaying.value?.audioOnly == true && PlayerHolder.playingHere
             AppUpdates.installIfReady(this, playing = musicPlaying)
             // Ce qui n'est pas encore parti dans le coffre GitHub part maintenant (2.19.2)
             app.mikeneko.data.GitHubSync.foreground(this, visible = false)

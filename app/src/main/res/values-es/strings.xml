@@ -944,9 +944,8 @@
     <string name="devices_bluetooth_pick">Elegir un dispositivo Bluetooth</string>
     <string name="devices_headphones">Auriculares</string>
     <string name="devices_wifi">En el Wi‑Fi</string>
+    <string name="nearby_current">Sonando en</string>
     <string name="nearby_title">Tus dispositivos</string>
-    <string name="nearby_idle">Nada en reproducción</string>
-    <string name="nearby_take">Escuchar aquí</string>
     <string name="nearby_no_answer">%1$s no responde</string>
     <string name="nearby_file_only">Esta canción es un archivo de este dispositivo: no se puede enviar</string>
     <string name="tv_connect">Conectar una TV</string>

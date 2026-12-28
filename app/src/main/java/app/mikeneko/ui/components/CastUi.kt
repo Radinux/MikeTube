@@ -95,7 +95,7 @@ fun DevicesButton(modifier: Modifier = Modifier, size: Dp = 48.dp) {
     val output by app.mikeneko.player.AudioOutputs.current.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { app.mikeneko.player.AudioOutputs.watch(context) }
     var open by remember { mutableStateOf(false) }
-    val away = session?.phase == Cast.Phase.Connected || output.kind != app.mikeneko.player.AudioOutputs.Kind.Speaker
+    val away = soundElsewhere() != null || session?.phase == Cast.Phase.Connected || output.kind != app.mikeneko.player.AudioOutputs.Kind.Speaker
     NeuButton(
         MkIcons.Devices,
         stringResource(R.string.devices),
@@ -165,8 +165,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.flow.merge(app.mikeneko.data.NearbyPlay.given, app.mikeneko.data.NearbyPlay.arrived).collect { close() }
     }
-    val elsewhere by app.mikeneko.data.NearbyPlay.elsewhere.collectAsState()
-    val passing by app.mikeneko.data.NearbyPlay.passing.collectAsState()
+    val elsewhere = soundElsewhere()
     AnimatedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (outputs) R.string.devices_title else R.string.cast_title), fontWeight = FontWeight.ExtraBold) },
@@ -174,6 +173,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val current = session
                 if (outputs) {
+                    NearbyCurrent()
                     val output by app.mikeneko.player.AudioOutputs.current.collectAsState()
                     val casting = current?.phase == Cast.Phase.Connected
                     val phoneName = when (output.kind) {
@@ -190,7 +190,6 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                         phoneName,
                         if (output.kind == app.mikeneko.player.AudioOutputs.Kind.Speaker) null else stringResource(R.string.devices_this_phone),
                         active = !casting && elsewhere == null,
-                        busy = elsewhere != null && passing == elsewhere?.id,
                     ) {
                         // La musique joue ici : on arrête le cast, et celle d'un autre appareil continue ici (4.12.2)
                         if (casting) Cast.disconnect()

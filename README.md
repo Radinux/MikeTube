@@ -137,7 +137,7 @@ account sign-in, song recognition) are not there yet.
 
 - **MikeTune on TV** (4.6.0, Android TV, Google TV): install the same APK (32-bit TVs: the one ending in `armeabi-v7a`). Your home rows,
   library and search driven by the remote, and a full-screen player with the lyrics next to the cover. *Back* leaves the
-  player and the music goes on: it stays at the top of the side bar. Hold *OK* on a song for its menu. Sign in with the
+  player and the music goes on: it stays at the top left. Hold *OK* on a song for its menu. Sign in with the
   QR code of the Account tab.
 - **MikeTube on TV** (Android TV, Google TV): install the same APK, it appears in the TV launcher with an interface
   made for the remote. A side rail (Search, Home, Subscriptions, Library, Account, Settings), rows of videos under
@@ -146,9 +146,9 @@ account sign-in, song recognition) are not there yet.
   Its quick settings hold the quality, audio language, subtitles, speed, autoplay and loop. Shorts have their own row on Home and their own player: up and down change the short.
 - **Audio language** (4.3.1): on a dubbed video, pick the language in the player's settings; the next video starts in its
   original language again.
-- **Music from one device to another** (MikeTune 4.12.0, and MikeTune for Linux): with the same YouTube account on the same Wi-Fi, the
-  music capsule shows what your other devices play, with its live progress, and can pause it. In the *Devices* list, tap a device: the music
-  goes on there, at the same place, with the queue; tap this phone to bring it back (4.12.2). MikeTune must be open or playing there.
+- **One playback on all your devices** (MikeTune 4.13.0, and MikeTune for Linux): with the same YouTube account on the same Wi-Fi, your phone,
+  TV and computer show the same song, the same queue, at the same place, and only one has the sound. Open the player on any of them to command
+  it (next, pause, queue, shuffle, volume); in the *Devices* list, tap a device to move the sound there. Files of a device only play on it.
 - **Direct cast to MikeTube on TV** (4.3.1): with MikeTube open on the TV, tap the cast button on the phone and pick
   the TV; the first time, type the code it shows. It plays the video itself, at its own quality; the phone becomes the remote (play/pause, seek, next,
   speed, volume keys) and follows what you pick with the TV's remote. Both need MikeTube 4.3.1.

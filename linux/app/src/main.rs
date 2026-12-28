@@ -178,6 +178,16 @@ pub enum Repeat {
     One,
 }
 
+impl From<u8> for Repeat {
+    fn from(mode: u8) -> Repeat {
+        match mode {
+            1 => Repeat::All,
+            2 => Repeat::One,
+            _ => Repeat::Off,
+        }
+    }
+}
+
 struct App {
     music: Option<Music>,
     player: Option<Player>,
@@ -230,10 +240,8 @@ struct App {
     resume_from: Option<f64>,
     /// The account's other devices on this network.
     remote: miketune_core::remote::Remote,
-    /// The color of the cover playing on another device (its address first).
-    remote_color: Option<(String, iced::Color)>,
-    /// Its progress bar is being dragged (seconds).
-    remote_drag: Option<f64>,
+    /// The places of the queue's songs before the shuffle, when the queue came shuffled from another device.
+    plain: Vec<usize>,
     position: f64,
     duration: f64,
     /// While the progress bar is dragged: where it is (the seek happens on release).
@@ -496,19 +504,14 @@ impl App {
             index: None,
             from: None,
             shuffle: session.shuffle,
-            repeat: match session.repeat {
-                1 => Repeat::All,
-                2 => Repeat::One,
-                _ => Repeat::Off,
-            },
+            repeat: Repeat::from(session.repeat),
             loading: false,
             previous_at: None,
             request: 0,
             retried: None,
             resume_from: None,
             remote: Default::default(),
-            remote_color: None,
-            remote_drag: None,
+            plain: Vec::new(),
             position: 0.0,
             duration: 0.0,
             dragging: None,
@@ -591,11 +594,17 @@ impl App {
     }
 
     fn playing(&self) -> bool {
+        if let Some(device) = self.remote.elsewhere() {
+            return device.playing;
+        }
         self.current().is_some() && self.player.as_ref().is_some_and(|p| p.is_playing())
     }
 
-    /// The volume shown and changed: this computer's, or the Cast device's.
+    /// The volume shown and changed: this computer's, the Cast device's, or that of the device that has the sound.
     fn level(&self) -> f32 {
+        if let Some(device) = self.remote.elsewhere() {
+            return device.volume.unwrap_or(1.0);
+        }
         self.player.as_ref().and_then(|p| p.cast_volume()).map_or(self.volume, |v| v as f32)
     }
 
@@ -617,7 +626,9 @@ impl App {
         }
         let (open, place, panel) = (self.player_open, self.place.clone(), self.panel);
         let sheet = self.sheet.as_ref().map(std::mem::discriminant);
+        let ticked = matches!(message, Message::Tick);
         let task = self.react(message);
+        let remote = if ticked { Task::batch([self.sleep_tick(), self.remote_tick()]) } else { Task::none() };
         self.refresh_order();
         let follow = self.follow_source();
         if place != self.place && !std::mem::take(&mut self.going_back) {
@@ -633,7 +644,7 @@ impl App {
         if let Some(player) = &self.player {
             player.spectrum().listen(lights::on() && self.player_open && player.is_playing());
         }
-        Task::batch([task, follow])
+        Task::batch([task, remote, follow])
     }
 
     /// Starts the movements for what just changed: the player going up or down, a new page, a new panel, a
@@ -716,12 +727,10 @@ impl App {
                     Command::Previous => return self.update(Message::Previous),
                     Command::Volume(volume) => return self.update(Message::Volume(volume as f32)),
                     Command::Shuffle(shuffle) => {
-                        self.shuffle = shuffle;
-                        return self.repick();
+                        return self.set_shuffle(shuffle);
                     }
                     Command::Loop(repeat) => {
-                        self.repeat = repeat;
-                        return self.repick();
+                        return self.set_repeat(repeat);
                     }
                     Command::Raise => return self.window.map(iced::window::gain_focus).unwrap_or_else(Task::none),
                     Command::Quit => return self.leave(),
@@ -841,6 +850,10 @@ impl App {
                 if let Some(player) = &mut self.player {
                     player.cast_to(device);
                 }
+                // The sound was on another device: this computer has it now, and casts it
+                if self.following() {
+                    return self.take_here();
+                }
             }
             Message::StopCast => {
                 if let Some(player) = &mut self.player {
@@ -956,12 +969,7 @@ impl App {
             }
             Message::Enqueue(track) => {
                 self.sheet = None;
-                if self.index.is_none() {
-                    self.new_queue(vec![track], None);
-                    return self.start(0);
-                }
-                self.queue.push(track);
-                return self.repick();
+                return self.enqueue(track);
             }
             Message::StartMix(track) => {
                 self.sheet = None;
@@ -1083,12 +1091,8 @@ impl App {
             Message::CloseSheet => self.close_sheet(),
             Message::Recognize => {
                 self.resume = self.playing();
-                if self.resume
-                    && let Some(player) = &mut self.player
-                {
-                    player.toggle();
-                }
-                return self.listen();
+                let pause = if self.resume { self.play_pause(false) } else { Task::none() };
+                return Task::batch([pause, self.listen()]);
             }
             Message::Heard(heard) => {
                 if !matches!(self.sheet, Some(Sheet::Finder(Finder::Listening(_)))) {
@@ -1179,7 +1183,16 @@ impl App {
                 let i = random(self.queue.len());
                 return self.start(i);
             }
-            Message::Jump(i) => return self.start(i),
+            Message::Jump(i) => {
+                if let Some(device) = self.remote.elsewhere()
+                    && !device.cold
+                    && let Some(track) = self.queue.get(i)
+                {
+                    self.remote.choose(&track.id);
+                    return Task::none();
+                }
+                return self.start(i);
+            }
             Message::QueueRemove(i) => {
                 self.sheet = None;
                 return self.remove_from_queue(i);
@@ -1244,16 +1257,14 @@ impl App {
                 return self.follow_lyrics();
             }
             Message::Shuffle => {
-                self.shuffle = !self.shuffle;
-                return self.repick();
+                return self.set_shuffle(!self.shuffle);
             }
             Message::Repeat => {
-                self.repeat = match self.repeat {
+                return self.set_repeat(match self.repeat {
                     Repeat::Off => Repeat::All,
                     Repeat::All => Repeat::One,
                     Repeat::One => Repeat::Off,
-                };
-                return self.repick();
+                });
             }
             Message::Mute => {
                 // The speaker cuts the sound, and gives back the level it had
@@ -1294,6 +1305,7 @@ impl App {
             Message::Stream(..) => {}
             Message::Toggle => return self.play_pause(!self.playing()),
             Message::Next => return self.advance(false),
+            Message::Previous if self.following() => self.remote.previous(),
             Message::Previous => {
                 // The first press goes back to the start of the song, the next ones (within a few seconds) to the songs before
                 let again = self.previous_at.replace(Instant::now()).is_some_and(|at| at.elapsed() < PREVIOUS_AGAIN);
@@ -1310,11 +1322,11 @@ impl App {
             }
             Message::Drag(at) => self.dragging = Some(at),
             Message::Release => {
-                if let (Some(at), Some(player)) = (self.dragging.take(), &mut self.player) {
-                    player.seek(at);
-                    self.position = at;
+                if let Some(at) = self.dragging.take() {
+                    self.seek_to(at);
                 }
             }
+            Message::Volume(volume) if self.following() => self.remote.set_volume(volume),
             Message::Volume(volume) => {
                 // (casting: the device's volume, this computer's stays as it was)
                 if self.player.as_ref().is_none_or(|p| p.casting().is_none()) {
@@ -1329,9 +1341,7 @@ impl App {
             Message::Animate(_) => {}
             Message::Tick => {
                 self.keep(false);
-                self.sleep_tick();
                 self.toast_tick();
-                self.remote_tick();
                 if self.frame.stale() {
                     self.frame = frame::Look::load();
                 }
@@ -1382,7 +1392,7 @@ impl App {
                         album: track.and_then(|t| t.album.clone()),
                         art: track.and_then(|t| t.cover.clone().or_else(|| t.thumbnail.clone())),
                         length: self.duration,
-                        playing: player.is_playing(),
+                        playing: self.playing(),
                         position: self.position,
                         volume: self.level() as f64,
                         shuffle: self.shuffle,
@@ -1476,6 +1486,11 @@ impl App {
             return;
         }
         let end = if self.duration > 0.0 { self.duration } else { f64::MAX };
+        if self.following() {
+            self.position = at.clamp(0.0, end);
+            return self.remote.seek((self.position * 1000.0) as u64);
+        }
+        self.remote.moved();
         if let Some(player) = &mut self.player {
             self.position = at.clamp(0.0, end);
             player.seek(self.position);
@@ -1495,6 +1510,13 @@ impl App {
     /// Plays the song at `i` of the queue: its stream, and its cover for the backdrop.
     fn start(&mut self, i: usize) -> Task<Message> {
         let Some(track) = self.queue.get(i).cloned().filter(|_| self.music.is_some()) else { return Task::none() };
+        // Another device has the sound: it plays there. (Paused there for long: here)
+        if let Some(device) = self.remote.elsewhere() {
+            if !device.cold {
+                return self.play_there(i, false);
+            }
+            self.remote.take_over();
+        }
         self.note_listen();
         self.heard = Some((track.clone(), 0.0, 0.0));
         self.index = Some(i);
@@ -1575,6 +1597,14 @@ impl App {
         if self.current().is_none() {
             return Task::none();
         }
+        if let Some(device) = self.remote.elsewhere() {
+            // (it hasn't played for long: the music starts again here)
+            if play && device.cold && device.track.is_some() {
+                return self.take_here();
+            }
+            self.remote.set_playing(play);
+            return self.remote_orders();
+        }
         let Some(player) = &mut self.player else { return Task::none() };
         if play && !self.loading && !player.is_loaded() {
             self.error = None;
@@ -1626,7 +1656,7 @@ impl App {
     /// Picks the next song now and resolves its stream while this one plays: the change of song is then immediate.
     fn prefetch_next(&mut self) -> Task<Message> {
         let (Some(music), Some(i)) = (self.music.clone(), self.index) else { return Task::none() };
-        if self.repeat == Repeat::One {
+        if self.repeat == Repeat::One || self.following() {
             return Task::none();
         }
         let Some(next) = self.pick_after(i).filter(|next| *next != i) else { return Task::none() };
@@ -1659,11 +1689,19 @@ impl App {
 
     /// Plays `track` then its radio.
     fn radio(&mut self, track: Track) -> Task<Message> {
-        let Some(music) = self.music.clone() else { return Task::none() };
         self.new_queue(vec![track.clone()], None);
+        if self.remote.elsewhere().is_some_and(|d| !d.cold) {
+            // (the device that plays it finds the radio itself)
+            return self.play_there(0, true);
+        }
+        Task::batch([self.start(0), self.ask_radio(track)])
+    }
+
+    /// The radio of the song that plays: it comes after it in the queue.
+    fn ask_radio(&self, track: Track) -> Task<Message> {
+        let Some(music) = self.music.clone() else { return Task::none() };
         let id = track.id.clone();
-        let radio = Task::perform(async move { music.radio(&id).await }, move |r| Message::RadioTracks(track.id.clone(), r));
-        Task::batch([self.start(0), radio])
+        Task::perform(async move { music.radio(&id).await }, move |r| Message::RadioTracks(track.id.clone(), r))
     }
 
     /// Opens the recognition window and listens (again).
@@ -1696,9 +1734,12 @@ impl App {
         if matches!(self.sheet.take(), Some(Sheet::Finder(_)))
             && std::mem::take(&mut self.resume)
             && !self.playing()
-            && let Some(player) = &mut self.player
         {
-            player.toggle();
+            if self.following() {
+                self.remote.set_playing(true);
+            } else if let Some(player) = &mut self.player {
+                player.toggle();
+            }
         }
     }
 
@@ -1885,6 +1926,10 @@ impl App {
     /// other song of the queue; at the end, "repeat all" goes back to the first.
     fn advance(&mut self, ended: bool) -> Task<Message> {
         let Some(i) = self.index else { return Task::none() };
+        if self.following() {
+            self.remote.next();
+            return Task::none();
+        }
         if ended && self.repeat == Repeat::One {
             if let Some(player) = &mut self.player {
                 player.seek(0.0);

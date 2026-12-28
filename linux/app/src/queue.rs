@@ -44,6 +44,7 @@ impl App {
         };
         self.source_at = self.library.revision();
         self.queue = tracks;
+        self.plain.clear();
         self.from = from;
     }
 
@@ -63,13 +64,56 @@ impl App {
             self.new_queue(vec![track], None);
             return self.start(0);
         };
+        if self.following() {
+            self.remote.play_next(&track);
+            return Task::none();
+        }
         self.order.play_next(&mut self.queue, &mut index, track);
         self.index = Some(index);
         self.repick()
     }
 
+    /// At the end of the queue.
+    pub fn enqueue(&mut self, track: Track) -> Task<Message> {
+        if self.index.is_none() {
+            self.new_queue(vec![track], None);
+            return self.start(0);
+        }
+        if self.following() {
+            self.remote.enqueue(&track);
+            return Task::none();
+        }
+        self.queue.push(track);
+        self.repick()
+    }
+
+    pub fn set_shuffle(&mut self, on: bool) -> Task<Message> {
+        self.shuffle = on;
+        if self.following() {
+            self.remote.shuffle(on);
+            return self.remote_orders();
+        }
+        self.repick()
+    }
+
+    pub fn set_repeat(&mut self, repeat: Repeat) -> Task<Message> {
+        self.repeat = repeat;
+        if self.following() {
+            self.remote.repeat(repeat as u8);
+            return self.remote_orders();
+        }
+        self.repick()
+    }
+
     pub fn remove_from_queue(&mut self, at: usize) -> Task<Message> {
         let Some(mut index) = self.index else { return Task::none() };
+        if self.following() {
+            // (its queue, without the song, comes back a moment later)
+            if let Some(track) = self.queue.get(at).filter(|_| at != index) {
+                self.remote.remove(&track.id);
+            }
+            return Task::none();
+        }
         if !queue::remove(&mut self.queue, &mut index, at) {
             return Task::none();
         }
@@ -81,7 +125,7 @@ impl App {
     /// playing one stays.
     pub fn follow_source(&mut self) -> Task<Message> {
         let revision = self.library.revision();
-        if revision == self.source_at {
+        if revision == self.source_at || self.following() {
             return Task::none();
         }
         self.source_at = revision;
@@ -182,15 +226,16 @@ impl App {
     // ------------------------------------------------------------------ sleep timer, messages
 
     /// The timer's end: the music pauses.
-    pub fn sleep_tick(&mut self) {
+    pub fn sleep_tick(&mut self) -> Task<Message> {
         if let Some(Sleep::At(at)) = self.sleep
             && Instant::now() >= at
         {
             self.sleep = None;
-            if let Some(player) = self.player.as_mut().filter(|_| self.index.is_some()) {
-                player.set_playing(false);
+            if self.playing() {
+                return self.play_pause(false);
             }
         }
+        Task::none()
     }
 
     /// A message leaves after a while (not the one telling that nothing can play here).

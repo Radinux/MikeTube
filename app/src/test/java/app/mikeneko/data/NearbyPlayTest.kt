@@ -32,16 +32,41 @@ class NearbyPlayTest {
         assertNull(PlayPacket.join(parts.dropLast(1)))
     }
 
-    /** La capsule : la musique d'ici d'abord, puis l'appareil qui joue ; en pause il reste. */
-    @Test fun whatTheCapsuleShows() {
-        fun device(id: String, playing: Boolean, title: String = "Song") = NearbyPlay.Device(id, id, "tv", title, "", null, null, playing, 0L, 0L)
-        val tv = device("tv", true)
-        val pc = device("pc", true)
-        assertNull(deviceToShow(listOf(tv), here = true, shown = "tv"))
-        assertEquals("tv", deviceToShow(listOf(pc, tv), here = false, shown = "tv")?.id)
-        assertEquals("pc", deviceToShow(listOf(pc, device("tv", false)), here = false, shown = "tv")?.id)
-        assertEquals("tv", deviceToShow(listOf(device("tv", false)), here = false, shown = "tv")?.id)
-        assertNull(deviceToShow(listOf(device("tv", false)), here = false, shown = null))
-        assertNull(deviceToShow(listOf(device("tv", false, title = "")), here = false, shown = "tv"))
+    private fun device(id: String, since: Long, playing: Boolean = true, cold: Boolean = false, title: String = "Song") =
+        NearbyPlay.Device(id, id, "tv", title = title, playing = playing, since = since, cold = cold)
+
+    /** Un seul appareil a le son, et tous désignent le même. */
+    @Test fun whoHasTheSound() {
+        val tv = device("tv", 100)
+        // Personne ici : on copie celui qui joue
+        assertEquals("tv", soundHolder(listOf(tv), null)?.id)
+        assertNull(soundHolder(listOf(device("tv", 0)), null))
+        assertNull(soundHolder(listOf(device("tv", 100, title = "")), null))
+        // « Ça joue ici » : le dernier qui l'a dit
+        assertNull(soundHolder(listOf(tv), device("me", 200)))
+        assertEquals("tv", soundHolder(listOf(device("tv", 300)), device("me", 200))?.id)
+        // Celui qui joue passe devant une pause plus récente (le téléphone rentre à la maison avec sa musique)
+        assertNull(soundHolder(listOf(device("tv", 300, playing = false)), device("me", 200)))
+        // L'appareil disparu puis revenu reprend sa place à ceux qui avaient gardé son morceau
+        assertEquals("tv", soundHolder(listOf(device("tv", 100, playing = false)), device("zz", 100, playing = false, cold = true))?.id)
+    }
+
+    /** Vu de chaque appareil, il n'y a jamais deux sons, ni aucun. */
+    @Test fun everyDeviceAgrees() {
+        val all = listOf(device("a", 100), device("b", 100), device("c", 90), device("d", 120, playing = false), device("e", 100, cold = true))
+        val holders = all.filter { me -> soundHolder(all - me, me) == null }
+        assertEquals(1, holders.size)
+        all.filter { it != holders.single() }.forEach { me -> assertEquals(holders.single(), soundHolder(all - me, me)) }
+        assertEquals(holders.single(), soundHolder(all, null))
+    }
+
+    /** L'ordre d'avant l'aléatoire voyage avec la file. */
+    @Test fun theOrderBeforeShuffle() {
+        fun song(id: String) = VideoItem("https://www.youtube.com/watch?v=$id", id, "", null)
+        val plain = listOf("a", "b", "c").map(::song)
+        assertEquals("[1,2,0]", plainOrder(listOf(plain[2], plain[0], plain[1]), plain).toString())
+        assertEquals("[]", plainOrder(plain, null).toString())
+        // (la file envoyée peut n'être qu'une partie)
+        assertEquals("[0]", plainOrder(listOf(plain[1]), plain).toString())
     }
 }

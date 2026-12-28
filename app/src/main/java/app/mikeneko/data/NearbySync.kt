@@ -22,6 +22,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -134,7 +136,7 @@ object NearbySync {
             app = context.applicationContext
             front = on
             if (watching == null && BuildConfig.MUSIC) watching = scope.launch {
-                PlayerHolder.playRequested.collectLatest { playing ->
+                combine(PlayerHolder.playRequested, NearbyPlay.elsewhere) { playing, from -> playing && from == null }.distinctUntilChanged().collectLatest { playing ->
                     if (!playing) delay(MUSIC_KEPT_MS)
                     music = playing
                     update()

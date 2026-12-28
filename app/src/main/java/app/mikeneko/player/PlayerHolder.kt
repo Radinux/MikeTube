@@ -97,7 +97,7 @@ object PlayerHolder {
                 since = 0L
             }
             combine(
-                nowPlaying.map { it?.takeIf { now -> now.audioOnly && !now.live } }.distinctUntilChanged { a, b -> a?.url == b?.url },
+                heardHere.map { it?.takeIf { now -> now.audioOnly && !now.live } }.distinctUntilChanged { a, b -> a?.url == b?.url },
                 isPlaying,
             ) { now, playing -> now to playing }.collect { (now, playing) ->
                 if (now?.url != current?.url) {
@@ -153,6 +153,135 @@ object PlayerHolder {
     private fun ownPosition(now: NowPlaying?) {
         positionOwner = now?.takeIf { !it.audioOnly && !it.live && !playingShort }?.videoId?.takeIf { it.isNotBlank() }
     }
+    // ---- Une lecture pour tous les appareils (4.13.0, voir NearbyPlay) ----
+    //
+    // Le son est sur un autre appareil du compte ([following]) : ce lecteur-ci est vide, et tout ce que lisent les écrans
+    // (morceau, file, position, modes) est la copie du sien ; les commandes partent là-bas.
+
+    private val following: Boolean get() = app.mikeneko.data.NearbyPlay.following
+
+    /** Le morceau affiché n'est pas (ou pas encore) dans ce lecteur : il ne compte pas dans les écoutes d'ici. */
+    private val silent = MutableStateFlow(false)
+
+    /** Où reprendre (position, durée) le morceau affiché quand il n'est pas dans ce lecteur : l'autre appareil a disparu. */
+    internal var parked: Pair<Long, Long>? = null
+        private set
+
+    /** Ce qui joue vraiment ici. */
+    private val heardHere by lazy { combine(nowPlaying, silent) { now, away -> now.takeIf { !away } } }
+
+    /** La file d'avant l'aléatoire. */
+    internal val plainOrder: List<VideoItem>? get() = unshuffled
+
+    /** La musique joue ici, pas sur un autre appareil. */
+    val playingHere: Boolean get() = isPlaying.value && !following
+
+    /** Le son est ailleurs : ce lecteur se vide (sa notification part avec), les écrans suivent l'autre. */
+    internal fun follow() {
+        parked = null
+        silent.value = true
+        ticket++
+        endCrossfade()
+        endSwitchFade()
+        dropPreload()
+        kept = null
+        mixJob?.cancel()
+        if (app.mikeneko.cast.Cast.active) app.mikeneko.cast.Cast.disconnect(resumeLocally = false)
+        info = null
+        watcher?.cancel()
+        player?.run {
+            pause()
+            stop()
+            clearMediaItems()
+        }
+    }
+
+    /** L'état de [device], celui qui a le son. [inQueue] : sa file est déjà là. */
+    internal fun mirror(context: Context, device: app.mikeneko.data.NearbyPlay.Device, inQueue: Boolean) {
+        appContext = context.applicationContext
+        val items = queue.value
+        val url = device.track?.let { "https://www.youtube.com/watch?v=$it" } ?: "mikeneko-ailleurs://${device.id}/${device.title.hashCode()}"
+        if (inQueue && device.index in items.indices) queueIndex.value = device.index
+        val item = items.firstOrNull { sameTrack(it.url, url) }
+        val shown = nowPlaying.value
+        if (shown == null || !shown.audioOnly || !sameTrack(shown.url, url)) {
+            nowPlaying.value = NowPlaying(
+                url = item?.url ?: url,
+                videoId = device.track.orEmpty(),
+                title = device.title,
+                channel = device.artist,
+                thumbnail = item?.thumbnail ?: device.image,
+                audioOnly = true,
+                live = device.live,
+                views = -1,
+                likes = -1,
+                album = item?.album,
+                albumId = item?.albumId,
+                artistId = item?.artistId,
+            )
+        } else if (item != null && shown.artistId == null && item.artistId != null) {
+            nowPlaying.value = shown.copy(album = item.album, albumId = item.albumId, artistId = item.artistId)
+        }
+        shuffle.value = device.shuffle
+        repeat.value = device.repeat
+        autoMix.value = device.mix
+        autoMixOffered.value = device.mix || items.size <= 1
+        loading.value = device.loading
+        playRequested.value = device.playing
+        isPlaying.value = device.playing && !device.loading
+    }
+
+    /** La file de l'appareil copié. */
+    internal fun mirrorQueue(items: List<VideoItem>, index: Int, plain: List<VideoItem>?) {
+        val list = items.distinctBy { it.url }
+        unshuffled = plain
+        queueSource = emptySet()
+        queue.value = list
+        queueIndex.value = index.coerceIn(-1, list.lastIndex)
+    }
+
+    /** On ne copie plus. [at] : où en est le morceau ; null : tout est arrêté. [still] : le son arrive ici, l'écran ne change pas. */
+    internal fun unfollow(at: Pair<Long, Long>?, still: Boolean = false) {
+        parked = at
+        if (still) return
+        loading.value = false
+        isPlaying.value = false
+        playRequested.value = false
+        if (at == null) {
+            nowPlaying.value = null
+            queue.value = emptyList()
+            queueIndex.value = -1
+            unshuffled = null
+        }
+    }
+
+    /** Le morceau affiché joue ici, là où il en était. */
+    internal fun resumeParked(context: Context) {
+        val now = nowPlaying.value ?: return
+        val at = parked?.first ?: 0L
+        val place = queue.value.indexOfFirst { sameTrack(it.url, now.url) }
+        if (place < 0) {
+            queue.value = listOf(VideoItem(now.url, now.title, now.channel, now.thumbnail, isLive = now.live, album = now.album, albumId = now.albumId, artistId = now.artistId))
+            queueIndex.value = 0
+        } else if (place != queueIndex.value && !sameTrack(queue.value.getOrNull(queueIndex.value)?.url, now.url)) {
+            queueIndex.value = place
+        }
+        launchPlayback(onError = {
+            isPlaying.value = false
+            playRequested.value = false
+            android.widget.Toast.makeText(context, context.getString(app.mikeneko.R.string.error_play_video, it.message.orEmpty()), android.widget.Toast.LENGTH_SHORT).show()
+        }) {
+            play(context, now.url, audioOnly = true, startAtMs = if (now.live) 0L else at)
+            prefetchMix()
+        }
+    }
+
+    /** L'aléatoire et la répétition d'une file qui arrive déjà rangée. */
+    internal fun takeModes(shuffled: Boolean, mode: Repeat) {
+        shuffle.value = shuffled
+        setRepeat(mode)
+    }
+
     private var watcher: Job? = null
 
     private const val HEARD_SECONDS = 10
@@ -294,7 +423,7 @@ object PlayerHolder {
         // « Récemment écoutés » : chaque morceau ou direct qui démarre en audio
         val history = MusicHistory.get(context)
         scope.launch {
-            nowPlaying.map { it?.takeIf { now -> now.audioOnly } }.distinctUntilChanged { a, b -> a?.url == b?.url }.collect { now ->
+            heardHere.map { it?.takeIf { now -> now.audioOnly } }.distinctUntilChanged { a, b -> a?.url == b?.url }.collect { now ->
                 if (now == null) return@collect
                 val item = queue.value.firstOrNull { sameTrack(it.url, now.url) }
                     ?: VideoItem(now.url, now.title, cleanArtist(now.channel), now.thumbnail, isLive = now.live)
@@ -303,7 +432,7 @@ object PlayerHolder {
         }
         // Écouté 10 s (pauses exclues) : il va dans l'historique du compte (4.10.0)
         scope.launch {
-            nowPlaying.map { now -> now?.takeIf { it.audioOnly && !it.live }?.videoId }.distinctUntilChanged().collectLatest { id ->
+            heardHere.map { now -> now?.takeIf { it.audioOnly && !it.live }?.videoId }.distinctUntilChanged().collectLatest { id ->
                 if (id.isNullOrBlank()) return@collectLatest
                 var seconds = 0
                 while (seconds < HEARD_SECONDS) {
@@ -375,13 +504,21 @@ object PlayerHolder {
                 }
 
                 override fun onIsPlayingChanged(playing: Boolean) {
-                    if (app.mikeneko.cast.Cast.active) return // l'état vient de l'appareil (castState)
+                    if (app.mikeneko.cast.Cast.active || silent.value) return // l'état vient de l'appareil (castState, mirror)
                     isPlaying.value = playing
                     if (!playing) saveVideoPosition() // pause, appli quittée…
                 }
 
                 override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                     if (!playWhenReady) endSwitchFade() // en pause : le fondu s'arrête (volume rendu)
+                    // Lecteur vide, son ailleurs : « lecture » (écouteurs…) commande l'autre appareil
+                    if (silent.value && created.mediaItemCount == 0) {
+                        if (playWhenReady) {
+                            created.pause()
+                            if (!playRequested.value) togglePlay()
+                        }
+                        return
+                    }
                     // Pendant le cast (3.4.0) : le téléphone ne joue pas ; « lecture » (notification,
                     // écouteurs…) part vers l'appareil
                     if (playWhenReady && app.mikeneko.cast.Cast.active) {
@@ -403,7 +540,7 @@ object PlayerHolder {
                 }
 
                 override fun onPlaybackStateChanged(state: Int) {
-                    buffering.value = state == Player.STATE_BUFFERING
+                    buffering.value = state == Player.STATE_BUFFERING && !silent.value
                     updatePlayRequested(created)
                     // (un lecteur vide n'a rien « fini » : ce n'est pas la fin d'un morceau)
                     if (state == Player.STATE_ENDED && created.mediaItemCount > 0) {
@@ -524,12 +661,13 @@ object PlayerHolder {
     }
 
     /** Reprend une file venue d'un autre appareil ([app.mikeneko.data.NearbyPlay]) : dans son ordre à lui, à l'endroit où il en était. */
-    suspend fun resumeQueue(context: Context, items: List<VideoItem>, start: Int, atMs: Long, mix: Boolean) {
+    suspend fun resumeQueue(context: Context, items: List<VideoItem>, start: Int, atMs: Long, mix: Boolean, plain: List<VideoItem>? = null) {
         val chosen = items.getOrNull(start) ?: return
         setQueue(items, start, mix)
         // (déjà mélangée là-bas, si elle l'était)
         queue.value = items.distinctBy { it.url }
         queueIndex.value = queue.value.indexOfFirst { it.url == chosen.url }
+        unshuffled = plain
         withSwitchFade { play(context, chosen.url, audioOnly = true, startAtMs = atMs) }
         prefetchMix()
     }
@@ -543,6 +681,7 @@ object PlayerHolder {
 
     /** Coupe ou relance le mix auto sur la file en cours. */
     fun setAutoMix(on: Boolean) {
+        if (following) return app.mikeneko.data.NearbyPlay.mix(on)
         autoMix.value = on
         if (!on) {
             mixJob?.cancel()
@@ -556,6 +695,7 @@ object PlayerHolder {
     // ---- Aléatoire / répéter ----
 
     fun setShuffle(on: Boolean) {
+        if (following) return app.mikeneko.data.NearbyPlay.shuffle(on)
         shuffle.value = on
         prefs?.edit()?.putBoolean("aleatoire", on)?.apply()
         val items = queue.value
@@ -580,6 +720,7 @@ object PlayerHolder {
     }
 
     fun setRepeat(mode: Repeat) {
+        if (following) return app.mikeneko.data.NearbyPlay.repeat(mode)
         repeat.value = mode
         prefs?.edit()?.putString("repeter", mode.name)?.apply()
         val now = nowPlaying.value
@@ -598,6 +739,7 @@ object PlayerHolder {
     fun moveInQueue(from: Int, to: Int) {
         val items = queue.value.toMutableList()
         if (from !in items.indices || to !in items.indices || from == to) return
+        if (following) app.mikeneko.data.NearbyPlay.move(items[from], items[to]) // (et ici tout de suite : le doigt la tient)
         val current = queueIndex.value
         items.add(to, items.removeAt(from))
         queue.value = items
@@ -614,6 +756,7 @@ object PlayerHolder {
         val items = queue.value
         if (index !in items.indices || index == queueIndex.value) return
         val removed = items[index]
+        if (following) app.mikeneko.data.NearbyPlay.remove(removed)
         queue.value = items.toMutableList().apply { removeAt(index) }
         unshuffled = unshuffled?.filterNot { it.url == removed.url }
         if (index < queueIndex.value) queueIndex.value--
@@ -626,6 +769,7 @@ object PlayerHolder {
      */
     fun removedFromList(before: List<VideoItem>, after: List<VideoItem>) {
         scope.launch { // (la synchro appelle depuis un autre fil)
+            if (following) return@launch // (l'appareil qui joue le fait de son côté)
             val gone = QueueSource.gone(queueSource, before.map { it.url }, after.map { it.url })
             if (gone.isEmpty()) return@launch
             queueSource = queueSource - gone
@@ -644,6 +788,7 @@ object PlayerHolder {
     fun playNext(item: VideoItem) {
         val current = queue.value.getOrNull(queueIndex.value)
         if (current != null && sameTrack(current.url, item.url)) return
+        if (following) app.mikeneko.data.NearbyPlay.queueNext(item)
         val items = queue.value.filterNot { sameTrack(it.url, item.url) }.toMutableList()
         val index = items.indexOfFirst { it.url == current?.url } // -1 : rien en cours, il passe en premier
         items.add(index + 1, item)
@@ -655,6 +800,7 @@ object PlayerHolder {
     /** « Ajouter à la file » : à la fin. */
     fun addToQueue(item: VideoItem) {
         if (queue.value.any { it.url == item.url }) return
+        if (following) app.mikeneko.data.NearbyPlay.queueLast(item)
         queue.value = queue.value + item
         unshuffled = unshuffled?.let { it + item }
     }
@@ -669,6 +815,13 @@ object PlayerHolder {
         autoPlay: Boolean = true,
         short: Boolean = false,
     ) {
+        // Le son est sur un autre appareil : le morceau part là-bas, avec sa file (4.13.0)
+        if (following && audioOnly) {
+            val at = queue.value.indexOfFirst { sameTrack(it.url, url) }
+            if (at < 0) setQueue(listOf(VideoItem(url, url, "", null)), 0)
+            else if (!sameTrack(queue.value.getOrNull(queueIndex.value)?.url, url)) queueIndex.value = at
+            if (app.mikeneko.data.NearbyPlay.playThere()) return
+        }
         endCrossfade() // une autre lecture : le morceau qui finissait en fondu s'arrête
         if (!audioOnly) endSwitchFade() // une vidéo : pas de fondu de musique en cours
         // Un short : il tourne en boucle, repart toujours du début et ne prend pas de place dans la reprise
@@ -888,7 +1041,7 @@ object PlayerHolder {
 
     private fun canPreload(): Boolean {
         val now = nowPlaying.value ?: return false
-        return player != null && now.audioOnly && !now.live && repeat.value != Repeat.One &&
+        return player != null && !silent.value && now.audioOnly && !now.live && repeat.value != Repeat.One &&
             sleepTimer.value != SleepTimer.EndOfVideo && sameTrack(queue.value.getOrNull(queueIndex.value)?.url, now.url)
     }
 
@@ -1020,6 +1173,7 @@ object PlayerHolder {
     /** Une session commence : le téléphone se met en pause (le fondu en cours s'arrête). */
     fun castStarted() {
         scope.launch {
+            if (following) app.mikeneko.data.NearbyPlay.takeOver() // c'est ce téléphone qui a le son, sur l'appareil choisi
             endCrossfade()
             endSwitchFade()
             player?.pause()
@@ -1029,7 +1183,16 @@ object PlayerHolder {
     /** La session est finie ; [atMs] : le téléphone reprend là (en lecture si [play]), sinon il reste où il était. */
     fun castStopped(atMs: Long?, play: Boolean = false) {
         scope.launch {
+            if (following) return@launch
             val now = nowPlaying.value
+            // Le morceau n'a jamais été dans ce lecteur (casté depuis la musique d'un autre appareil)
+            if (silent.value && now != null) {
+                parked = (atMs ?: 0L) to (parked?.second ?: 0L)
+                isPlaying.value = false
+                playRequested.value = false
+                appContext?.takeIf { play }?.let(::resumeParked)
+                return@launch
+            }
             if (atMs != null && now != null && !now.live) player?.seekTo(atMs)
             isPlaying.value = false
             playRequested.value = false
@@ -1344,6 +1507,8 @@ object PlayerHolder {
         source: MediaSource? = null,
         item: MediaItem? = null,
     ) {
+        silent.value = false // le morceau est ici (4.13.0)
+        parked = null
         // La vidéo qu'on quitte : sa position est gardée avant que le lecteur change de flux
         saveVideoPosition()
         positionOwner = null
@@ -1583,12 +1748,20 @@ object PlayerHolder {
 
     /** Suivant (bouton) : au bout de la file, le mix se prolonge, sinon on repart au début. */
     suspend fun next(context: Context) {
+        if (following) return app.mikeneko.data.NearbyPlay.next()
         if (autoMix.value && queueIndex.value >= queue.value.size - 1) extendMix()
         withSwitchFade { playAt(context, queueIndex.value + 1) }
     }
 
     /** Un morceau de la file touché (3.8.0) : comme [playAt], avec le fondu de changement. */
     suspend fun chooseInQueue(context: Context, position: Int) = withSwitchFade { playAt(context, position) }
+
+    /** Un morceau de la file de l'appareil qui a le son. Faux : c'est ici que ça se passe. */
+    private fun chooseThere(item: VideoItem): Boolean {
+        if (!following || app.mikeneko.data.NearbyPlay.elsewhere.value?.cold == true) return false
+        app.mikeneko.data.NearbyPlay.choose(item)
+        return true
+    }
 
     private const val PREVIOUS_AGAIN_MS = 4_000L
     private var previousAt = -PREVIOUS_AGAIN_MS
@@ -1599,6 +1772,7 @@ object PlayerHolder {
      * [restartFirst] = false (le glissé sur la capsule, 3.2.2) : toujours le morceau d'avant.
      */
     suspend fun previous(context: Context, restartFirst: Boolean = true) {
+        if (following) return app.mikeneko.data.NearbyPlay.previous(restartFirst)
         val p = player
         val now = nowPlaying.value
         val at = android.os.SystemClock.elapsedRealtime()
@@ -1665,6 +1839,7 @@ object PlayerHolder {
 
     /** Proche de la fin de la file en mix auto : on charge la suite en avance (sans attendre la fin). */
     private fun prefetchMix() {
+        if (following) return
         if (!autoMix.value || queueIndex.value < queue.value.size - 3) return
         if (mixJob?.isActive == true) return
         mixJob = scope.launch { runCatching { extendMix() } }
@@ -1770,6 +1945,7 @@ object PlayerHolder {
         val items = queue.value
         if (items.isEmpty()) return
         val target = ((position % items.size) + items.size) % items.size
+        if (chooseThere(items[target])) return
         val p = player
         val now = nowPlaying.value
         if (p != null && now != null && now.audioOnly) {
@@ -1829,8 +2005,16 @@ object PlayerHolder {
 
     /** Pause si la lecture est demandée (même pendant un chargement), sinon lecture ; vidéo finie : on la relance. */
     fun togglePlay() {
+        if (following) {
+            app.mikeneko.data.NearbyPlay.toggle()
+            return
+        }
         if (app.mikeneko.cast.Cast.active) {
             app.mikeneko.cast.Cast.togglePlay()
+            return
+        }
+        if (parked != null) {
+            appContext?.let(::resumeParked)
             return
         }
         val p = player ?: return
@@ -1844,12 +2028,19 @@ object PlayerHolder {
     }
 
     private fun updatePlayRequested(p: Player) {
+        if (silent.value) return
         playRequested.value = p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE
     }
 
     fun pause() {
+        if (following) return app.mikeneko.data.NearbyPlay.pause()
         if (app.mikeneko.cast.Cast.active) app.mikeneko.cast.Cast.pause()
         player?.pause()
+    }
+
+    /** On quitte l'appli : seulement ce qui joue ici, jamais l'appareil qu'on copie. */
+    fun pauseHere() {
+        if (!following) pause()
     }
 
     /**
@@ -1861,8 +2052,14 @@ object PlayerHolder {
     }
 
     fun seekTo(positionMs: Long) {
+        if (following) return app.mikeneko.data.NearbyPlay.seek(positionMs)
+        app.mikeneko.data.NearbyPlay.moved()
         if (app.mikeneko.cast.Cast.active) {
             app.mikeneko.cast.Cast.seek(positionMs)
+            return
+        }
+        parked?.let {
+            parked = positionMs to it.second
             return
         }
         player?.seekTo(positionMs)
@@ -1870,7 +2067,7 @@ object PlayerHolder {
 
     /** Avancer (positif) ou reculer (négatif), sans sortir de la vidéo. */
     fun seekBy(deltaMs: Long) {
-        if (app.mikeneko.cast.Cast.active) {
+        if (app.mikeneko.cast.Cast.active || silent.value) {
             val (position, duration) = progress()
             seekTo((position + deltaMs).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE))
             return
@@ -1882,13 +2079,23 @@ object PlayerHolder {
 
     /** Position et durée en ms (durée 0 si inconnue, par exemple en direct). */
     fun progress(): Pair<Long, Long> =
-        if (app.mikeneko.cast.Cast.active) app.mikeneko.cast.Cast.progress()
-        else player?.let { it.currentPosition to it.duration.coerceAtLeast(0) } ?: (0L to 0L)
+        if (following) progressThere()
+        else if (app.mikeneko.cast.Cast.active) app.mikeneko.cast.Cast.progress()
+        else parked ?: player?.let { it.currentPosition to it.duration.coerceAtLeast(0) } ?: (0L to 0L)
+
+    private fun progressThere(): Pair<Long, Long> {
+        val device = app.mikeneko.data.NearbyPlay.elsewhere.value ?: return 0L to 0L
+        val known = device.durationMs.takeIf { it > 0 || device.live } ?: (queue.value.getOrNull(queueIndex.value)?.durationSec ?: 0L).coerceAtLeast(0L) * 1000
+        return device.positionNow() to known
+    }
 
     /** Jusqu'où la vidéo / le morceau en cours est déjà chargé (ms). */
-    fun bufferedPosition(): Long = if (app.mikeneko.cast.Cast.active) progress().first else player?.bufferedPosition ?: 0L
+    fun bufferedPosition(): Long = if (app.mikeneko.cast.Cast.active || silent.value) progress().first else player?.bufferedPosition ?: 0L
 
+    /** Le lecteur fermé. Une seule lecture pour tous : l'appareil qui a le son s'arrête aussi. */
     fun stop() {
+        if (following) return app.mikeneko.data.NearbyPlay.stop()
+        parked = null
         endCrossfade()
         endSwitchFade()
         app.mikeneko.cast.Cast.disconnect(resumeLocally = false) // le lecteur fermé : l'appareil s'arrête aussi
@@ -1938,7 +2145,7 @@ object PlayerHolder {
         if (!queue.value.mapTo(HashSet()) { keyOf(it.url) }.containsAll(ids)) return
         val now = nowPlaying.value
         val playingIt = now != null && now.audioOnly && keyOf(now.url) in ids
-        if (!playingIt) return
+        if (!playingIt || following) return
         stop()
         mixJob?.cancel()
         mixJob = null
@@ -1966,7 +2173,8 @@ object PlayerHolder {
      * prochaine ouverture repart de zéro, comme après un vrai redémarrage.
      */
     fun reset() {
-        stop()
+        app.mikeneko.data.NearbyPlay.leave()
+        if (!following) stop() // (quitter ici n'arrête pas l'autre appareil)
         resetAudioPreset() // 4.2.8 : sortie de l'appli : les effets repartent sur « Normal »
         player?.stop()
         player?.clearMediaItems()

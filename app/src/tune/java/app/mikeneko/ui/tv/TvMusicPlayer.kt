@@ -192,7 +192,14 @@ internal fun TvMusicPlayer(focus: FocusRequester, actions: TvActions, covered: B
                     Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     color = Pelage.Creme, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
                 )
-                Text(now?.channel.orEmpty(), color = Pelage.Texte.copy(alpha = 0.8f), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(now?.channel.orEmpty(), Modifier.weight(1f, fill = false), color = Pelage.Texte.copy(alpha = 0.8f), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Le son est sur un autre appareil (4.13.0)
+                    app.mikeneko.ui.components.soundElsewhere()?.let { away ->
+                        androidx.compose.material3.Icon(app.mikeneko.ui.components.kindIcon(away), null, tint = Pelage.RouxClair, modifier = Modifier.padding(start = 14.dp).size(17.dp))
+                        Text(away.name, Modifier.padding(start = 6.dp), color = Pelage.RouxClair, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
                 if (live) Tag(stringResource(R.string.live_badge), Modifier.padding(vertical = 12.dp), background = Pelage.Roux) else TvSeekBar(now?.url)
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvRoundButton(MkIcons.Shuffle, stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on), size = 46.dp, tint = lit(shuffle)) { PlayerHolder.setShuffle(!shuffle) }
@@ -217,7 +224,7 @@ internal fun TvMusicPlayer(focus: FocusRequester, actions: TvActions, covered: B
                     TvRoundButton(MkIcons.Queue, stringResource(R.string.queue), size = 42.dp, tint = lit(panel == TvPanel.Queue)) { show(TvPanel.Queue) }
                     if (!live) TvRoundButton(MkIcons.Equalizer, stringResource(R.string.audio_effects), size = 42.dp, tint = lit(preset != AudioPreset.Normal)) { show(TvPanel.Effects) }
                     TvRoundButton(MkIcons.Moon, stringResource(R.string.sleep_timer), size = 42.dp, tint = lit(timer != SleepTimer.Off)) { show(TvPanel.Timer) }
-                    TvRoundButton(MkIcons.Devices, stringResource(R.string.devices), size = 42.dp) { actions.devices() }
+                    TvRoundButton(MkIcons.Devices, stringResource(R.string.devices), size = 42.dp, tint = lit(app.mikeneko.ui.components.soundElsewhere() != null)) { actions.devices() }
                     TvRoundButton(MkIcons.More, stringResource(R.string.more_options), size = 42.dp) { current()?.let { actions.menu(TvTrackMenuOf(it)) } }
                 }
             }

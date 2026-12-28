@@ -16,17 +16,21 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,10 +58,14 @@ import app.mikeneko.ui.screens.coverModel
 import app.mikeneko.ui.screens.greeting
 import app.mikeneko.ui.screens.rememberPlayingFrom
 import app.mikeneko.ui.theme.Pelage
+import kotlinx.coroutines.launch
 
-/** L'accueil de MikeTune sur TV : les mêmes rangées que sur le téléphone, en grandes pochettes. */
+/**
+ * L'accueil de MikeTune sur TV : en haut, huit raccourcis (favoris, playlists, mix, derniers morceaux) et celui qu'on a choisi en
+ * grand ([hero], 4.13.0) ; dessous, les mêmes rangées que sur le téléphone, en grandes pochettes.
+ */
 @Composable
-internal fun TvMusicHome(actions: TvActions) {
+internal fun TvMusicHome(actions: TvActions, hero: TvHeroState) {
     val context = LocalContext.current
     val state = remember { MusicState(context) }
     val favorites by remember { Favorites.get(context) }.items.collectAsState()
@@ -82,19 +90,64 @@ internal fun TvMusicHome(actions: TvActions) {
         )
     }
 
+    val favoritesTitle = stringResource(R.string.favorites_title)
+    val resources = LocalResources.current
+    val tiles = remember(favorites, playlists, forYou, recent, playingList, resources) {
+        fun count(n: Int) = resources.getQuantityString(R.plurals.track_count, n, n)
+        val songs = favorites.filter { !it.isLive }
+        val lists = playlists.pinnedFirst().take(5).map { pl ->
+            TvTile("pl:" + pl.id, pl.coverModel(), pl.name, count(pl.items.size), playing = playingList == "pl:" + pl.id) { actions.open(MusicPage.MyPlaylist(pl.id)) }
+        }
+        val mixes = forYou?.mixes.orEmpty().take(2).map { mix ->
+            TvTile("mix:" + mix.id, mix.coverModel(), mix.title, count(mix.tracks.size), playing = playingList == "mix:" + mix.id) { actions.open(MusicPage.Generated(mix)) }
+        }
+        val tracks = recent.take(8).map { track ->
+            TvTile("t:" + track.url, track.thumbnail, track.title, track.channel, onMenu = { actions.menu(TvTrackMenuOf(track)) }) {
+                if (track.isLive) actions.play(listOf(track), 0) else actions.mix(track)
+            }
+        }
+        (listOf(TvTile("favoris", songs.firstOrNull()?.thumbnail, favoritesTitle, count(songs.size), icon = MkIcons.HeartFilled, playing = playingList == "favoris") { actions.open(MusicPage.Favorites) }) +
+            lists + mixes + tracks).take(8)
+    }
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Le raccourci montré en haut, à jour (sa pochette a pu arriver depuis) ; au départ, le premier
+    LaunchedEffect(tiles) { hero.tile = tiles.firstOrNull { it.key == hero.tile?.key } ?: tiles.firstOrNull() }
+    LaunchedEffect(list) {
+        hero.fade = { if (list.firstVisibleItemIndex > 0) 0f else 1f - (list.firstVisibleItemScrollOffset / 300f).coerceIn(0f, 1f) }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize().focusRestorer(),
-        contentPadding = PaddingValues(top = Tv.SAFE_V, bottom = Tv.SAFE_V),
+        state = list,
+        contentPadding = PaddingValues(bottom = Tv.SAFE_V),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item(key = "bonjour") {
-            Text(stringResource(greeting()), Modifier.padding(start = 24.dp), color = Pelage.Creme, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        item(key = "raccourcis") {
+            Column {
+                TvHeroTitle(hero, stringResource(greeting()))
+                TvTiles(tiles) { tile ->
+                    hero.tile = tile
+                    // Remonté sur les raccourcis : le haut revient en entier avec eux
+                    scope.launch { list.animateScrollToItem(0) }
+                }
+            }
         }
-        if (recent.isNotEmpty()) {
-            item(key = "recents") {
-                TvShelf(stringResource(R.string.music_recent)) {
-                    items(recent, key = { it.url }) { track ->
-                        TvTrackCard(track, actions) { if (track.isLive) actions.play(listOf(track), 0) else actions.mix(track) }
+        forYou?.tracks?.takeIf { it.isNotEmpty() }?.let { tracks ->
+            item(key = "pour_toi") {
+                TvShelf(stringResource(R.string.music_for_you)) {
+                    itemsIndexed(tracks, key = { _, it -> it.url }) { index, track -> TvTrackCard(track, actions) { actions.play(tracks, index) } }
+                }
+            }
+        }
+        forYou?.mixes?.takeIf { it.isNotEmpty() }?.let { mixes ->
+            item(key = "tes_mix") {
+                TvShelf(stringResource(R.string.music_your_mixes)) {
+                    items(mixes, key = { it.id }) { mix ->
+                        TvCoverCard(
+                            mix.coverModel(), mix.title, pluralStringResource(R.plurals.track_count, mix.tracks.size, mix.tracks.size),
+                            playing = playingList == "mix:" + mix.id,
+                        ) { actions.open(MusicPage.Generated(mix)) }
                     }
                 }
             }
@@ -116,21 +169,11 @@ internal fun TvMusicHome(actions: TvActions) {
                 }
             }
         }
-        forYou?.tracks?.takeIf { it.isNotEmpty() }?.let { tracks ->
-            item(key = "pour_toi") {
-                TvShelf(stringResource(R.string.music_for_you)) {
-                    itemsIndexed(tracks, key = { _, it -> it.url }) { index, track -> TvTrackCard(track, actions) { actions.play(tracks, index) } }
-                }
-            }
-        }
-        forYou?.mixes?.takeIf { it.isNotEmpty() }?.let { mixes ->
-            item(key = "tes_mix") {
-                TvShelf(stringResource(R.string.music_your_mixes)) {
-                    items(mixes, key = { it.id }) { mix ->
-                        TvCoverCard(
-                            mix.coverModel(), mix.title, pluralStringResource(R.plurals.track_count, mix.tracks.size, mix.tracks.size),
-                            playing = playingList == "mix:" + mix.id,
-                        ) { actions.open(MusicPage.Generated(mix)) }
+        if (recent.isNotEmpty()) {
+            item(key = "recents") {
+                TvShelf(stringResource(R.string.music_recent)) {
+                    items(recent, key = { it.url }) { track ->
+                        TvTrackCard(track, actions) { if (track.isLive) actions.play(listOf(track), 0) else actions.mix(track) }
                     }
                 }
             }
@@ -170,7 +213,7 @@ internal fun TvMusicLibrary(actions: TvActions) {
     LazyVerticalGrid(
         GridCells.Adaptive(TV_COVER),
         Modifier.fillMaxSize().focusRestorer(),
-        contentPadding = PaddingValues(start = 24.dp, end = Tv.SAFE_H, top = Tv.SAFE_V, bottom = Tv.SAFE_V),
+        contentPadding = PaddingValues(start = 24.dp, end = Tv.SAFE_H, top = 10.dp, bottom = Tv.SAFE_V),
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -231,7 +274,7 @@ internal fun TvMusicSearch(actions: TvActions) {
     val albums = rememberCollections(query, MusicKind.Albums)
     val playlists = rememberCollections(query, MusicKind.Playlists)
 
-    Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
+    Column(Modifier.fillMaxSize().padding(top = 6.dp)) {
         TvSearchBar(search, stringResource(R.string.music_search_hint), submit)
         val all = listOf(songs, artists, albums, playlists)
         when {

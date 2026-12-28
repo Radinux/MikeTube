@@ -322,7 +322,12 @@ internal fun PlayerWindowContent(
                 Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     app.mikeneko.ui.components.DevicesButton()
                     Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        if (now != null) SoundInfo(now?.url)
+                        // Le son est sur un autre appareil (4.13.0) : lequel, plutôt que son format
+                        val away = app.mikeneko.ui.components.soundElsewhere()
+                        if (now != null && away != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(app.mikeneko.ui.components.kindIcon(away), null, tint = Pelage.RouxClair, modifier = Modifier.size(16.dp))
+                            Text(away.name, Modifier.padding(start = 6.dp), color = Pelage.RouxClair, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else if (now != null) SoundInfo(now?.url)
                     }
                     sleepButton()
                 }

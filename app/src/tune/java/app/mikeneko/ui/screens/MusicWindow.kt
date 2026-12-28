@@ -62,8 +62,6 @@ import androidx.compose.ui.util.lerp
 import app.mikeneko.R
 import app.mikeneko.data.ChannelItem
 import app.mikeneko.data.MusicCollection
-import app.mikeneko.data.NearbyPlay
-import app.mikeneko.ui.components.CastPicker
 import app.mikeneko.ui.components.DOCK_RAIL_SPACE
 import app.mikeneko.ui.components.PlayerSettingsSheet
 import app.mikeneko.ui.components.rememberCoverColor
@@ -160,14 +158,8 @@ fun MusicDockWindow(
         var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
         // La pilule prend la teinte de la pochette en cours
         val playingNow = musicNow()
-        // 4.12.1 : la musique joue sur un autre de tes appareils : la pilule la montre, et s'ouvre sur « Écouter sur »
-        val elsewhere by NearbyPlay.elsewhere.collectAsState()
-        var devicesOpen by remember { mutableStateOf(false) }
-        val lastElsewhere = remember { arrayOfNulls<NearbyPlay.Device>(1) }
-        elsewhere?.let { lastElsewhere[0] = it }
         val localArt = rememberArtwork(playingNow)
-        // (fenêtre ouverte : c'est la musique d'ici)
-        val pillColor by rememberCoverColor(elsewhere?.takeIf { !state.open }?.let { it.image } ?: localArt, fallback = Color(0xFF100D0B))
+        val pillColor by rememberCoverColor(localArt, fallback = Color(0xFF100D0B))
         // Le premier dessin de la fenêtre, fait en avance (2.11.11) : sans ça, la première ouverture
         // après le lancement accrochait un peu (toute la fenêtre dessinée pour la première fois, ses
         // images envoyées au GPU, le shader de la vague compilé, au milieu de l'animation). Un peu
@@ -210,7 +202,7 @@ fun MusicDockWindow(
                     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(r.left.roundToInt(), r.top.roundToInt()) }
                 }
                 .onPlaced { coordinates = it }
-                .pointerInput(geometry) { stretchGesture(state, geometry, { coordinates }, locked = { elsewhere != null && !state.open }) { pressing = it } }
+                .pointerInput(geometry) { stretchGesture(state, geometry, { coordinates }, locked = { false }) { pressing = it } }
                 // Au-delà de l'ouverture (on tire encore, ou le rebond) : la vitre et son contenu
                 // s'étirent un peu ensemble depuis le bas, au lieu de laisser du verre vide en haut
                 .graphicsLayer {
@@ -226,7 +218,7 @@ fun MusicDockWindow(
             frost = frost,
             // 4.11.0, à la demande : la fenêtre ouverte est de nouveau en verre liquide, comme la pilule (de 4.4.0 à
             // 4.10, la réfraction s'effaçait à l'ouverture et il ne restait que le dépoli)
-            onClick = if (state.open) null else ({ if (elsewhere != null) devicesOpen = true else state.expand() }),
+            onClick = if (state.open) null else ({ state.expand() }),
         ) {
             // La pilule : visible au début du geste, elle s'efface vite
             Box(
@@ -238,12 +230,8 @@ fun MusicDockWindow(
                     .graphicsLayer { alpha = (1f - state.expand.value * 2.8f).coerceIn(0f, 1f) },
             ) {
                 // 3.10.1 : la durée du morceau, en bande le long du contour de la pilule
-                DockProgressBand(playingNow?.url, visible = { state.expand.value < 0.35f }, Modifier.matchParentSize(), elsewhere)
-                Crossfade(elsewhere?.id, animationSpec = tween(260), label = "ailleurs") { id ->
-                    val device = elsewhere?.takeIf { it.id == id } ?: lastElsewhere[0]
-                    if (id != null && device != null) ElsewhereDockRow(device, spinning = { state.expand.value < 0.35f }) { devicesOpen = true }
-                    else MusicDockRow(spinning = { state.expand.value < 0.35f })
-                }
+                DockProgressBand(playingNow?.url, visible = { state.expand.value < 0.35f }, Modifier.matchParentSize())
+                MusicDockRow(spinning = { state.expand.value < 0.35f })
             }
             // La fenêtre : à sa taille finale dès le départ (pas de remise en page pendant le geste),
             // collée en bas, découpée par la vitre ; elle apparaît quand la vitre a assez grandi
@@ -276,7 +264,6 @@ fun MusicDockWindow(
                 Box(Modifier.matchParentSize().convexEdge(34.dp, 20.dp, app.mikeneko.ui.components.vivid(pillColor)))
             }
         }
-        if (devicesOpen) CastPicker(outputs = true) { devicesOpen = false }
     }
 }
 

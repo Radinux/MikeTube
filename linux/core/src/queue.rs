@@ -88,6 +88,21 @@ pub fn remove(queue: &mut Vec<Track>, index: &mut usize, at: usize) -> bool {
     true
 }
 
+/// Moves the song at `from` to the place `to`; the playing one stays the playing one.
+pub fn shift(queue: &mut Vec<Track>, index: &mut usize, from: usize, to: usize) {
+    if from >= queue.len() || to >= queue.len() {
+        return;
+    }
+    let track = queue.remove(from);
+    queue.insert(to, track);
+    *index = match *index {
+        i if i == from => to,
+        i if from < i && i <= to => i - 1,
+        i if to <= i && i < from => i + 1,
+        i => i,
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,6 +123,18 @@ mod tests {
         assert_eq!(order.after(&q, 2, false, true, |_| 0), Some(0));
         assert_eq!(order.before(&q, 0, false), None);
         assert_eq!(order.before(&q, 2, false), Some(1));
+    }
+
+    #[test]
+    fn moving_keeps_the_playing_song() {
+        for (from, to) in (0..5).flat_map(|from| (0..5).map(move |to| (from, to))) {
+            for playing in 0..5 {
+                let (mut q, mut index) = (queue("abcde"), playing);
+                shift(&mut q, &mut index, from, to);
+                assert_eq!(q[index].id, queue("abcde")[playing].id);
+                assert_eq!(q[to].id, queue("abcde")[from].id);
+            }
+        }
     }
 
     #[test]
