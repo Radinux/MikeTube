@@ -1,5 +1,10 @@
 package app.mikeneko.ui.components
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlin.math.tanh
+import androidx.compose.ui.unit.Density
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -158,7 +163,8 @@ fun GlassDock(
  * verre. Le doigt posé, elle gonfle en bulle (plus haute que le dock, elle déborde), grossit ce qu'il y a dessous
  * comme une loupe, et suit le doigt d'un onglet à l'autre ; lâchée, elle se pose sur l'onglet le plus proche,
  * le choisit et redevient une capsule. Un simple tap : elle gonfle, va à l'onglet et se pose. L'onglet sous la
- * bulle prend la couleur du thème. (Avant : une goutte crème qui glissait en s'étirant ; elle reste sur le
+ * bulle prend la couleur du thème. Liquide (4.11.1) : toujours en pilule, elle laisse une traîne derrière le doigt,
+ * s'amincit en s'étirant et se rattrape en gelée ; tirée vers le haut ou le bas, elle suit un peu. (Avant : une goutte crème qui glissait en s'étirant ; elle reste sur le
  * dock en colonne, en paysage.)
  */
 @Composable
@@ -169,11 +175,21 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
     val index = selected.coerceAtLeast(0)
     /** Où est la bulle, en onglets (0, 1, 2…). */
     val position = remember { Animatable(index.toFloat()) }
+    /** La traîne : elle rattrape [position] avec du retard ; entre les deux, la bulle s'étire. */
+    val tail = remember { Animatable(index.toFloat()) }
+    /** Tirée vers le haut ou le bas (px). */
+    val pull = remember { Animatable(0f) }
+    /** Le retour en capsule en cours : un nouveau doigt posé l'arrête. */
+    var settling by remember { mutableStateOf<Job?>(null) }
     /** 0 : capsule posée dans le dock ; 1 : bulle gonflée sous le doigt. */
     val lift = remember { Animatable(0f) }
     var touching by remember { mutableStateOf(false) }
     // L'onglet change d'ailleurs (retour, lien…) : la bulle y va
-    LaunchedEffect(index) { if (!touching) position.animateTo(index.toFloat(), spring(dampingRatio = 0.7f, stiffness = 260f)) }
+    LaunchedEffect(index) {
+        if (touching) return@LaunchedEffect
+        launch { tail.animateTo(index.toFloat(), TAIL) }
+        position.animateTo(index.toFloat(), spring(dampingRatio = 0.7f, stiffness = 260f))
+    }
     /** L'onglet sous la bulle : lui prend la couleur du thème (pendant un glissé, celui qu'on survole). */
     val hovered by remember { derivedStateOf { position.value.roundToInt().coerceIn(0, count - 1) } }
     val shown = if (selected < 0 && !touching) -1 else hovered
@@ -191,27 +207,43 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
                 fun positionAt(x: Float) = ((x - padPx - itemPx / 2f) / step).coerceIn(0f, (count - 1).toFloat())
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    settling?.cancel()
                     touching = true
+                    val since = SystemClock.uptimeMillis()
                     val start = tabAt(down.position.x)
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     scope.launch { lift.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 420f)) }
-                    scope.launch { position.animateTo(start.toFloat(), spring(dampingRatio = 0.75f, stiffness = 320f)) }
+                    // Un peu plus posé qu'avant (320 → 190) : sur un tap rapide, on ne voyait pas le trajet
+                    scope.launch { position.animateTo(start.toFloat(), spring(dampingRatio = 0.75f, stiffness = 190f)) }
+                    scope.launch { tail.animateTo(start.toFloat(), TAIL) }
                     var dragging = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
-                        if (!dragging && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) dragging = true
+                        if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
                         if (dragging) {
                             change.consume()
                             val x = change.position.x
-                            scope.launch { position.snapTo(positionAt(x)) }
+                            val to = positionAt(x)
+                            val away = change.position.y - down.position.y
+                            scope.launch { position.snapTo(to) }
+                            scope.launch { tail.animateTo(to, TAIL) } // (garde son élan d'un mouvement à l'autre)
+                            // De moins en moins loin à mesure qu'on tire
+                            val most = PULL_MAX.toPx()
+                            scope.launch { pull.snapTo(most * tanh(away / (most * 4f))) }
                         }
                     }
                     val target = if (dragging) position.value.roundToInt().coerceIn(0, count - 1) else start
-                    scope.launch { position.animateTo(target.toFloat(), spring(dampingRatio = 0.62f, stiffness = 280f)) }
-                    scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 300f)) }
-                    touching = false
+                    settling = scope.launch {
+                        launch { position.animateTo(target.toFloat(), spring(dampingRatio = 0.62f, stiffness = if (dragging) 280f else 190f)) }
+                        launch { tail.animateTo(target.toFloat(), TAIL) }
+                        launch { pull.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 300f)) }
+                        // Gonflée au moins ce temps, même pour un tap très court : elle arrive avant de se poser
+                        delay(LIFT_MIN_MS - (SystemClock.uptimeMillis() - since))
+                        touching = false
+                        lift.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 260f))
+                    }
                     onSelect(target)
                 }
             },
@@ -219,6 +251,20 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
         val itemWidth = (maxWidth - pad * 2 - gap * (count - 1)) / count
         val itemHeight = maxHeight - pad * 2
         val rowWidth = maxWidth - pad * 2
+        // La forme de la bulle (lue à la mise en page) : une pilule entre le doigt et sa traîne
+        fun Density.blob(full: Float): Blob {
+            val up = lift.value.coerceAtLeast(0f)
+            val item = itemWidth.toPx()
+            val lag = ((position.value - tail.value) * (itemWidth + gap).toPx()).coerceIn(-item, item)
+            val stretch = abs(lag) / item
+            val w = item * (1f + 0.36f * up) + abs(lag) * 0.75f
+            // Étirée, elle s'amincit (la même quantité de liquide)
+            val h = itemHeight.toPx() * (1f + 0.24f * up) * (1f - 0.24f * stretch)
+            val center = pad.toPx() + position.value * (itemWidth + gap).toPx() + item / 2f - lag * 0.375f
+            // Au premier et au dernier onglet : elle ne sort presque pas du dock
+            val out = 6.dp.toPx() * up - pad.toPx() * (1f - up.coerceAtMost(1f))
+            return Blob(w, h, center.coerceIn(w / 2f - out, maxOf(w / 2f - out, full - w / 2f + out)))
+        }
         // Les onglets (dans le dock et, grossis, dans la bulle) : les mêmes, l'onglet sous la bulle en couleur
         val row: @Composable (Modifier) -> Unit = { m ->
             Row(m, horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -245,18 +291,15 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
             LiquidGlass(
                 backdrop,
                 Modifier.layout { measurable, constraints ->
-                    val up = lift.value.coerceAtLeast(0f)
-                    val w = (itemWidth.toPx() * (1f + 0.14f * up)).roundToInt()
-                    val h = (itemHeight.toPx() * (1f + 0.36f * up)).roundToInt()
-                    val placeable = measurable.measure(Constraints.fixed(w, h))
+                    val b = blob(constraints.maxWidth.toFloat())
+                    val placeable = measurable.measure(Constraints.fixed(b.width.roundToInt(), b.height.roundToInt()))
                     layout(constraints.maxWidth, constraints.maxHeight) {
-                        val centerX = pad.toPx() + position.value * (itemWidth + gap).toPx() + itemWidth.toPx() / 2f
-                        placeable.place((centerX - w / 2f).roundToInt(), ((constraints.maxHeight - h) / 2f).roundToInt())
+                        placeable.place((b.center - b.width / 2f).roundToInt(), ((constraints.maxHeight - b.height) / 2f + pull.value).roundToInt())
                     }
                 },
-                cornerRadius = 30.dp,
-                bezel = 14.dp,
-                refraction = 16.dp,
+                cornerRadius = 60.dp, // toujours une pilule (4.11.1 ; 30 dp : gonflée, elle devenait carrée)
+                bezel = 16.dp,
+                refraction = 18.dp,
                 tint = Color.White.copy(alpha = 0.1f),
                 shadowElevation = 6.dp,
                 magnification = 1.18f,
@@ -267,12 +310,12 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(Constraints.fixed(rowWidth.roundToPx(), itemHeight.roundToPx()))
                             layout(constraints.maxWidth, constraints.maxHeight) {
-                                val center = position.value * (itemWidth + gap).toPx() + itemWidth.toPx() / 2f
-                                placeable.place((constraints.maxWidth / 2f - center).roundToInt(), ((constraints.maxHeight - placeable.height) / 2f).roundToInt())
+                                val center = blob(rowWidth.toPx() + 2 * pad.toPx()).center - pad.toPx()
+                                placeable.place((constraints.maxWidth / 2f - center).roundToInt(), ((constraints.maxHeight - placeable.height) / 2f - pull.value * 0.5f).roundToInt())
                             }
                         }
                         .graphicsLayer {
-                            val center = position.value * (itemWidth + gap).toPx() + itemWidth.toPx() / 2f
+                            val center = blob(rowWidth.toPx() + 2 * pad.toPx()).center - pad.toPx()
                             transformOrigin = TransformOrigin(center / rowWidth.toPx(), 0.5f)
                             val zoom = 1f + 0.2f * lift.value.coerceAtLeast(0f)
                             scaleX = zoom
@@ -283,6 +326,15 @@ private fun BubbleDock(backdrop: Backdrop, tabs: List<DockTab>, selected: Int, o
         }
     }
 }
+
+/** La bulle du dock : sa taille et son milieu (px, depuis le bord gauche du dock). */
+private class Blob(val width: Float, val height: Float, val center: Float)
+
+/** La traîne : molle, elle dépasse un peu en se rattrapant. */
+private val TAIL = spring<Float>(dampingRatio = 0.5f, stiffness = 110f)
+private val PULL_MAX = 16.dp
+/** Le temps minimum où la bulle reste gonflée après l'appui. */
+private const val LIFT_MIN_MS = 280L
 
 /** La hauteur du dock en rangée. */
 private val DOCK_HEIGHT = 68.dp

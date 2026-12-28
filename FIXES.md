@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] Both apps, 4.11.1 / 4.7.1: the tab dock's capsule **stays a pill when held** (it grew taller with fixed corners: almost a square) and
+  is **liquid**: it stretches between the finger and a tail that lags behind, thins out, then catches up with a wobble; pulled up or
+  down, it follows a little. On quick taps it stays swollen at least 280 ms, so the trip shows. To check on the phone.
 - [x] MikeTune 4.11.1 (phone): the lyrics take **the whole area above the title**, edge to edge (4.11.0 kept them in the cover's square: with
   the romanized line and the translation, only one sentence fit on a shorter screen, partly faded). The home's covers no longer
   show as colored patches through the wave.
