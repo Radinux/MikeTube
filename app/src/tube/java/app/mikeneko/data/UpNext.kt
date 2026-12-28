@@ -13,7 +13,7 @@ object UpNext {
     /** Ce qui s'ajoute aux suggestions de la vidéo : les mêmes d'une vidéo à l'autre. */
     class Extras(val forYou: List<VideoItem> = emptyList(), val subscriptions: List<VideoItem> = emptyList(), val watched: Set<String> = emptySet())
 
-    private const val MAX = 40
+    private const val MAX = 30
     private const val PER_CHANNEL = 2
 
     /** Le dernier « Pour toi » calculé suffit (il change à chaque vidéo regardée) ; les abonnements, s'ils sont déjà chargés. */
@@ -66,10 +66,6 @@ object UpNext {
         // Tout a déjà été vu : les suggestions quand même, plutôt que rien
         return (out + spare).take(MAX).ifEmpty { related.filter { !isShort(it) && id(it.url) != id(current) }.distinctBy { it.url } }
     }
-
-    /** Les shorts proposés avec une vidéo : ceux que YouTube suggère à côté d'elle, puis ceux du fil. */
-    fun shorts(related: List<VideoItem>, feed: List<VideoItem>): List<VideoItem> =
-        (related.filter(::isShort).map { it.copy(isShort = true) } + feed).distinctBy { videoIdOf(it.url) ?: it.url }.take(MAX)
 
     private fun isShort(video: VideoItem) = video.isShort || "/shorts/" in video.url
 }

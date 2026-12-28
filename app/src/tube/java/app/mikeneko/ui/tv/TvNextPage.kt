@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,15 +52,15 @@ import app.mikeneko.ui.theme.Pelage
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
-/** Ce que montre la page de fin : la suivante, d'autres vidéos, des shorts ; [auto] : la suivante démarre toute seule. */
-class TvNext(val video: VideoItem, val others: List<VideoItem>, val shorts: List<VideoItem>, val auto: Boolean)
+/** Ce que montre la page de fin : la suivante, d'autres vidéos en plusieurs lignes ; [auto] : la suivante démarre toute seule. */
+class TvNext(val video: VideoItem, val others: List<VideoItem>, val rows: List<TvShelf>, val auto: Boolean)
 
 /**
  * La fin d'une vidéo sur TV (4.6.0) : la suivante, choisie, démarre au bout de 5 s. Aller sur une autre vidéo (ou
  * quitter l'appli) arrête le compte, pour de bon : ensuite, c'est OK qui lance.
  */
 @Composable
-fun TvNextPage(next: TvNext, onOpen: (VideoItem) -> Unit, onOpenShort: (VideoItem, List<VideoItem>) -> Unit) {
+fun TvNextPage(next: TvNext, onOpen: (VideoItem) -> Unit) {
     var counting by remember { mutableStateOf(next.auto) }
     val elapsed = remember { Animatable(0f) }
     val first = remember { FocusRequester() }
@@ -90,8 +91,8 @@ fun TvNextPage(next: TvNext, onOpen: (VideoItem) -> Unit, onOpenShort: (VideoIte
         if (next.others.isNotEmpty()) item(key = "autres") {
             TvVideoRow(stringResource(R.string.tv_more_videos), next.others, onFocus = {}, onOpen = { video, _ -> onOpen(video) }, preview = false)
         }
-        if (next.shorts.isNotEmpty()) item(key = "shorts") {
-            TvVideoRow(stringResource(R.string.tab_shorts), next.shorts, onFocus = {}, onOpen = onOpenShort, shorts = true, preview = false)
+        items(next.rows, key = { "ligne:" + it.title }) { row ->
+            TvVideoRow(row.title, row.videos, onFocus = {}, onOpen = { video, _ -> onOpen(video) }, preview = false)
         }
     }
 }

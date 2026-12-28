@@ -79,7 +79,7 @@ fun TvShelves(
 /** Ce que la TV ne montre pas dans ses rangées : les shorts (verticaux) et ce qu'on a écarté. */
 private fun List<VideoItem>.forTv(feedback: Feedback): List<VideoItem> = filter { !it.isShort && feedback.allows(it) }
 
-/** L'accueil : la recherche et le micro en haut à gauche, puis « Pour toi » et les Shorts (4.5.0 : les rubriques ont leur onglet). */
+/** L'accueil : la recherche et le micro en haut à gauche, puis « Pour toi », les Shorts et des lignes variées (4.5.0 : les rubriques ont leur onglet). */
 @Composable
 fun TvHome(
     onOpen: (VideoItem, List<VideoItem>) -> Unit,
@@ -102,12 +102,16 @@ fun TvHome(
     LaunchedEffect(hideShorts) {
         if (!hideShorts && shorts == null) shorts = TvShorts.load(context)
     }
+    // Après « Pour toi » : ses abonnements y sont alors déjà chargés
+    val rows by TvRows.shelves.collectAsState()
+    LaunchedEffect(pending) { if (!pending) TvRows.load(context) }
     val shortsTitle = stringResource(R.string.tab_shorts)
-    val shelves = remember(videos, shorts, hidden, blocked, hideShorts) {
+    val shelves = remember(videos, shorts, rows, hidden, blocked, hideShorts) {
+        val forYouRow = videos.orEmpty().forTv(feedback).take(MAX_ROW)
         listOf(
-            TvShelf(AppLocale.string(forYou.label), videos.orEmpty().forTv(feedback).take(MAX_ROW)),
+            TvShelf(AppLocale.string(forYou.label), forYouRow),
             TvShelf(shortsTitle, if (hideShorts) emptyList() else shorts.orEmpty().filter(feedback::allows).take(MAX_ROW), shorts = true),
-        ).filter { it.videos.isNotEmpty() }
+        ).plus(TvRows.without(rows.map { it.copy(videos = it.videos.filter(feedback::allows)) }, forYouRow)).filter { it.videos.isNotEmpty() }
     }
     Column(Modifier.fillMaxSize().padding(top = Tv.SAFE_V)) {
         TvSearchEntry(onSearch)
@@ -150,7 +154,7 @@ fun TvCategories(onOpen: (VideoItem, List<VideoItem>) -> Unit) {
 }
 
 /** Les shorts de l'accueil, gardés un moment : revenir sur l'accueil ne les mélange pas et ne redemande rien. */
-internal object TvShorts {
+private object TvShorts {
     private const val KEEP_MS = 30 * 60_000L
     private var list: List<VideoItem>? = null
     private var at = 0L

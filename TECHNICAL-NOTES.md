@@ -2368,6 +2368,12 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Range size (128, 256 or 512 KB) makes no real difference to the start: 512 KB kept.
 - Real checks: `cargo test -p miketune-core direct::tests::real -- --ignored --nocapture`, and `songs_start` (muted player).
 
+## Rows of videos on TV (MikeTube 4.6.1)
+
+`TvRows` builds them once for Home and the player (kept 30 min, published row by row): related items already stored in the watch history,
+the subscriptions feed, then at most four searches. A video is in one row only; `without` takes out those already shown above. In the
+player they are one `LazyColumn` under the controls, pushed down until it gets the focus; the controls don't hide while it has it.
+
 ## Up next on TV (MikeTube 4.6.0)
 
 `UpNext.mix` takes turns between the video's related items (two), the last For you feed and the cached subscriptions, without shorts, live

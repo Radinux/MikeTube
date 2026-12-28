@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube on TV: **several rows of videos, one below the other**, in the player, on the page at the end of a video and on Home: because
+  you watched…, subscriptions, topics, tastes, a surprise. They replace the row of shorts that 4.6.0 put in the player. To check on the TV.
 - [x] MikeTube on TV: when a video ends, an **Up next page** shows the next one, which starts after 5 seconds; moving to another video stops
   the countdown. The player's suggestions are **more varied** (YouTube's, For you and the subscriptions, two videos per channel at first),
   with a row of **shorts** below. To check on the TV.

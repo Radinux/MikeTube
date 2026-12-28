@@ -1,7 +1,6 @@
 package app.mikeneko.data
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpNextTest {
@@ -32,12 +31,5 @@ class UpNextTest {
         assertEquals(listOf("c"), titles(UpNext.mix(url("now"), related, UpNext.Extras(watched = watched))))
         // Tout vu : les suggestions quand même
         assertEquals(listOf("a"), titles(UpNext.mix(url("now"), related.take(2), UpNext.Extras(watched = watched))))
-    }
-
-    @Test
-    fun shortsComeFromTheVideoThenTheFeed() {
-        val list = UpNext.shorts(listOf(video("a"), video("b", short = true)), listOf(video("b", short = true), video("c", short = true)))
-        assertEquals(listOf("b", "c"), titles(list))
-        assertTrue(list.all { it.isShort })
     }
 }

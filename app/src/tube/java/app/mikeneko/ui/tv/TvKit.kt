@@ -89,10 +89,9 @@ fun TvVideoCard(
 
 /** Un short dans sa rangée : la carte est en hauteur, comme lui (l'image, recadrée au centre, perd ses bords flous). */
 @Composable
-internal fun TvShortCard(
+private fun TvShortCard(
     video: VideoItem,
     onFocus: (VideoItem) -> Unit,
-    width: androidx.compose.ui.unit.Dp = TV_SHORT_WIDTH,
     preview: Boolean = true,
     onClick: () -> Unit,
 ) {
@@ -100,7 +99,7 @@ internal fun TvShortCard(
     val shape = RoundedCornerShape(14.dp)
     Column(
         Modifier
-            .width(width)
+            .width(TV_SHORT_WIDTH)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocus(video)
@@ -144,7 +143,9 @@ fun TvVideoRow(
             color = Pelage.Texte,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 24.dp, bottom = 10.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
         )
         LazyRow(
             Modifier.fillMaxWidth().focusRestorer(),
