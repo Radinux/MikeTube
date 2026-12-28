@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Le démarrage de MikeTube : le bouton lecture de l'icône devient un carré (4.8.0), puis s'ouvre en deux barres de pause, et
-     revient ; à chaque fois, il tourne d'un quart de tour et dépasse un peu (4.9.0). Un AnimatedVectorDrawable, animé par Android sur
+     revient ; à chaque fois, il fait un petit saut en tournant d'un quart de tour, et dépasse un peu (4.9.0). Un AnimatedVectorDrawable, animé par Android sur
      le fil du rendu ; BootPlay le relance à la fin. Quatre cycles, trois tours : le pelage tourne avec la forme, et n'est revenu à sa
      place qu'au bout. Les formes sont écrites dans le repère qui tourne : chacune arrive droite à l'écran.
      Le fond (#141210, celui de l'écran) recouvre le pelage, percé de la forme (un clip-path n'est pas lissé). Même cadre que
@@ -84,31 +84,31 @@
                         android:valueFrom="M256.00,409.00 L256.00,407.00 C256.00,407.00 256.00,391.78 256.00,373.00 L256.00,141.00 C256.00,122.22 256.00,107.00 256.00,107.00 L256.00,105.00 L256.00,105.00 L256.00,107.00 C256.00,107.00 256.00,122.22 256.00,141.00 L256.00,373.00 C256.00,391.78 256.00,407.00 256.00,407.00 L256.00,409.00 Z"
                         android:valueTo="M324.00,409.00 L324.00,407.00 C305.22,407.00 290.00,391.78 290.00,373.00 L290.00,141.00 C290.00,122.22 305.22,107.00 324.00,107.00 L324.00,105.00 L188.00,105.00 L188.00,107.00 C206.78,107.00 222.00,122.22 222.00,141.00 L222.00,373.00 C222.00,391.78 206.78,407.00 188.00,407.00 L188.00,409.00 Z"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="340" android:duration="240"
+                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="225" android:duration="240"
                         android:valueFrom="M324.00,409.00 L324.00,407.00 C305.22,407.00 290.00,391.78 290.00,373.00 L290.00,141.00 C290.00,122.22 305.22,107.00 324.00,107.00 L324.00,105.00 L188.00,105.00 L188.00,107.00 C206.78,107.00 222.00,122.22 222.00,141.00 L222.00,373.00 C222.00,391.78 206.78,407.00 188.00,407.00 L188.00,409.00 Z"
                         android:valueTo="M256.00,409.00 L256.00,407.00 C256.00,407.00 256.00,391.78 256.00,373.00 L256.00,141.00 C256.00,122.22 256.00,107.00 256.00,107.00 L256.00,105.00 L256.00,105.00 L256.00,107.00 C256.00,107.00 256.00,122.22 256.00,141.00 L256.00,373.00 C256.00,391.78 256.00,407.00 256.00,407.00 L256.00,409.00 Z"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="1530" android:duration="420"
+                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="1645" android:duration="420"
                         android:valueFrom="M103.00,256.00 L105.00,256.00 C105.00,256.00 120.22,256.00 139.00,256.00 L371.00,256.00 C389.78,256.00 405.00,256.00 405.00,256.00 L407.00,256.00 L407.00,256.00 L405.00,256.00 C405.00,256.00 389.78,256.00 371.00,256.00 L139.00,256.00 C120.22,256.00 105.00,256.00 105.00,256.00 L103.00,256.00 Z"
                         android:valueTo="M103.00,324.00 L105.00,324.00 C105.00,305.22 120.22,290.00 139.00,290.00 L371.00,290.00 C389.78,290.00 405.00,305.22 405.00,324.00 L407.00,324.00 L407.00,188.00 L405.00,188.00 C405.00,206.78 389.78,222.00 371.00,222.00 L139.00,222.00 C120.22,222.00 105.00,206.78 105.00,188.00 L103.00,188.00 Z"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="340" android:duration="240"
+                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="225" android:duration="240"
                         android:valueFrom="M103.00,324.00 L105.00,324.00 C105.00,305.22 120.22,290.00 139.00,290.00 L371.00,290.00 C389.78,290.00 405.00,305.22 405.00,324.00 L407.00,324.00 L407.00,188.00 L405.00,188.00 C405.00,206.78 389.78,222.00 371.00,222.00 L139.00,222.00 C120.22,222.00 105.00,206.78 105.00,188.00 L103.00,188.00 Z"
                         android:valueTo="M103.00,256.00 L105.00,256.00 C105.00,256.00 120.22,256.00 139.00,256.00 L371.00,256.00 C389.78,256.00 405.00,256.00 405.00,256.00 L407.00,256.00 L407.00,256.00 L405.00,256.00 C405.00,256.00 389.78,256.00 371.00,256.00 L139.00,256.00 C120.22,256.00 105.00,256.00 105.00,256.00 L103.00,256.00 Z"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="1530" android:duration="420"
+                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="1645" android:duration="420"
                         android:valueFrom="M256.00,103.00 L256.00,105.00 C256.00,105.00 256.00,120.22 256.00,139.00 L256.00,371.00 C256.00,389.78 256.00,405.00 256.00,405.00 L256.00,407.00 L256.00,407.00 L256.00,405.00 C256.00,405.00 256.00,389.78 256.00,371.00 L256.00,139.00 C256.00,120.22 256.00,105.00 256.00,105.00 L256.00,103.00 Z"
                         android:valueTo="M188.00,103.00 L188.00,105.00 C206.78,105.00 222.00,120.22 222.00,139.00 L222.00,371.00 C222.00,389.78 206.78,405.00 188.00,405.00 L188.00,407.00 L324.00,407.00 L324.00,405.00 C305.22,405.00 290.00,389.78 290.00,371.00 L290.00,139.00 C290.00,120.22 305.22,105.00 324.00,105.00 L324.00,103.00 Z"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="340" android:duration="240"
+                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="225" android:duration="240"
                         android:valueFrom="M188.00,103.00 L188.00,105.00 C206.78,105.00 222.00,120.22 222.00,139.00 L222.00,371.00 C222.00,389.78 206.78,405.00 188.00,405.00 L188.00,407.00 L324.00,407.00 L324.00,405.00 C305.22,405.00 290.00,389.78 290.00,371.00 L290.00,139.00 C290.00,120.22 305.22,105.00 324.00,105.00 L324.00,103.00 Z"
                         android:valueTo="M256.00,103.00 L256.00,105.00 C256.00,105.00 256.00,120.22 256.00,139.00 L256.00,371.00 C256.00,389.78 256.00,405.00 256.00,405.00 L256.00,407.00 L256.00,407.00 L256.00,405.00 C256.00,405.00 256.00,389.78 256.00,371.00 L256.00,139.00 C256.00,120.22 256.00,105.00 256.00,105.00 L256.00,103.00 Z"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="1530" android:duration="420"
+                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="1645" android:duration="420"
                         android:valueFrom="M409.00,256.00 L407.00,256.00 C407.00,256.00 391.78,256.00 373.00,256.00 L141.00,256.00 C122.22,256.00 107.00,256.00 107.00,256.00 L105.00,256.00 L105.00,256.00 L107.00,256.00 C107.00,256.00 122.22,256.00 141.00,256.00 L373.00,256.00 C391.78,256.00 407.00,256.00 407.00,256.00 L409.00,256.00 Z"
                         android:valueTo="M409.00,188.00 L407.00,188.00 C407.00,206.78 391.78,222.00 373.00,222.00 L141.00,222.00 C122.22,222.00 107.00,206.78 107.00,188.00 L105.00,188.00 L105.00,324.00 L107.00,324.00 C107.00,305.22 122.22,290.00 141.00,290.00 L373.00,290.00 C391.78,290.00 407.00,305.22 407.00,324.00 L409.00,324.00 Z"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="340" android:duration="240"
+                    <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:startOffset="225" android:duration="240"
                         android:valueFrom="M409.00,188.00 L407.00,188.00 C407.00,206.78 391.78,222.00 373.00,222.00 L141.00,222.00 C122.22,222.00 107.00,206.78 107.00,188.00 L105.00,188.00 L105.00,324.00 L107.00,324.00 C107.00,305.22 122.22,290.00 141.00,290.00 L373.00,290.00 C391.78,290.00 407.00,305.22 407.00,324.00 L409.00,324.00 Z"
                         android:valueTo="M409.00,256.00 L407.00,256.00 C407.00,256.00 391.78,256.00 373.00,256.00 L141.00,256.00 C122.22,256.00 107.00,256.00 107.00,256.00 L105.00,256.00 L105.00,256.00 L107.00,256.00 C107.00,256.00 122.22,256.00 141.00,256.00 L373.00,256.00 C391.78,256.00 407.00,256.00 407.00,256.00 L409.00,256.00 Z"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
@@ -118,31 +118,31 @@
                         android:valueFrom="0"
                         android:valueTo="1"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="999" android:duration="1"
+                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="884" android:duration="1"
                         android:valueFrom="1"
                         android:valueTo="0"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="1529" android:duration="1"
+                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="1644" android:duration="1"
                         android:valueFrom="0"
                         android:valueTo="1"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="999" android:duration="1"
+                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="884" android:duration="1"
                         android:valueFrom="1"
                         android:valueTo="0"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="1529" android:duration="1"
+                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="1644" android:duration="1"
                         android:valueFrom="0"
                         android:valueTo="1"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="999" android:duration="1"
+                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="884" android:duration="1"
                         android:valueFrom="1"
                         android:valueTo="0"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="1529" android:duration="1"
+                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="1644" android:duration="1"
                         android:valueFrom="0"
                         android:valueTo="1"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
-                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="999" android:duration="1"
+                    <objectAnimator android:propertyName="fillAlpha" android:startOffset="884" android:duration="1"
                         android:valueFrom="1"
                         android:valueTo="0"
                         android:interpolator="@android:interpolator/fast_out_slow_in" />
@@ -398,6 +398,200 @@
                         android:valueFrom="0.9"
                         android:valueTo="1"
                         android:interpolator="@anim/boot_turn" />
+                </set>
+                <set android:ordering="sequentially">
+                    <objectAnimator android:propertyName="translateY" android:startOffset="330" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="190" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="330" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="330" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="190" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="330" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="330" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="190" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="330" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="330" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="190" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="330" android:duration="220"
+                        android:valueFrom="-8"
+                        android:valueTo="-42"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="200"
+                        android:valueFrom="-42"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-8"
+                        android:valueTo="-14"
+                        android:interpolator="@android:interpolator/decelerate_quad" />
+                    <objectAnimator android:propertyName="translateY" android:startOffset="0" android:duration="70"
+                        android:valueFrom="-14"
+                        android:valueTo="-8"
+                        android:interpolator="@android:interpolator/accelerate_quad" />
                 </set>
             </set>
         </aapt:attr>
