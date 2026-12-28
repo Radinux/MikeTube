@@ -135,11 +135,11 @@ fn shots() {
     shot(&app, &mut renderer, "devices", away);
     app.sheet = None;
 
-    crate::liquid::pretend();
+    crate::lights::pretend();
     app.player_open = true;
     app.motion.player = iced::animation::Animation::new(true);
     app.panel = Panel::Queue;
     shot(&app, &mut renderer, "player", Point::new(1000.0, 110.0));
-    crate::liquid::set_on(false);
+    crate::lights::set_on(false);
     shot(&app, &mut renderer, "player-plain", away);
 }

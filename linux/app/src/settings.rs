@@ -77,7 +77,7 @@ impl App {
             Change::DownloadQuality(quality) => self.settings.download_quality = quality,
             Change::Effects(on) => {
                 self.settings.effects = on;
-                crate::liquid::set_on(on);
+                crate::lights::set_on(on);
             }
             Change::Listens(on) => self.settings.listens = on,
             Change::ClearDownloads => {
@@ -101,10 +101,10 @@ impl App {
         let t = i18n::texts();
         let chip = |tab: Tab, label: &'static str| {
             let on = self.settings_tab == tab;
-            button(text(label).size(14).font(if on { style::EXTRABOLD } else { style::BOLD }))
+            button(text(label).size(14).font(style::BOLD))
                 .on_press(Message::Setting(Change::Tab(tab)))
-                .padding([9, 16])
-                .style(style::capsule(on))
+                .padding([8, 16])
+                .style(style::chip(on))
         };
         let tabs = row![chip(Tab::General, t.settings_general), chip(Tab::Music, t.settings_music), chip(Tab::Stats, t.settings_stats), chip(Tab::About, t.settings_about)].spacing(8);
         let sections: Vec<Element<'_, Message>> = match self.settings_tab {
@@ -113,11 +113,11 @@ impl App {
             Tab::Stats => self.stats_sections(),
             Tab::About => vec![self.about_section()],
         };
-        let mut content = column![text(t.settings).size(30).font(style::EXTRABOLD).color(TEXTE), tabs].spacing(20).padding([28, 34]).width(Length::Fill);
+        let mut content = column![text(t.settings).size(32).font(style::BOLD).color(TEXTE), tabs].spacing(20).padding([28, 34]).width(Length::Fill);
         for section in sections {
             content = content.push(section);
         }
-        crate::liquid::panel(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
+        style::panel(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
     }
 
     fn language_section(&self) -> Element<'_, Message> {
@@ -146,7 +146,7 @@ impl App {
     fn effects_section(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let on = self.settings.effects;
-        card(t.visual_effects, vec![line(t.liquid_glass, Some(t.liquid_glass_text), switch(on, Message::Setting(Change::Effects(!on))))])
+        card(t.visual_effects, vec![line(t.lights, Some(t.lights_text), switch(on, Message::Setting(Change::Effects(!on))))])
     }
 
     fn quality_section(&self) -> Element<'_, Message> {
@@ -311,23 +311,23 @@ pub(crate) fn switch<'a>(on: bool, message: Message) -> Element<'a, Message> {
                 iced::widget::toggler::Status::Disabled { is_toggled } => (is_toggled, false),
             };
             iced::widget::toggler::Style {
-                background: iced::Background::Color(if on { style::ROUX } else { style::white(if hover { 0.2 } else { 0.14 }) }),
-                background_border_width: 0.0,
-                background_border_color: iced::Color::TRANSPARENT,
-                foreground: iced::Background::Color(if on { style::CREME } else { style::white(0.85) }),
+                background: iced::Background::Color(if on { style::ROUX_CLAIR } else { style::white(if hover { 0.14 } else { 0.06 }) }),
+                background_border_width: if on { 0.0 } else { 2.0 },
+                background_border_color: style::OUTLINE,
+                foreground: iced::Background::Color(if on { style::ON_ROUX } else { GRIS }),
                 foreground_border_width: 0.0,
                 foreground_border_color: iced::Color::TRANSPARENT,
                 text_color: None,
                 border_radius: None,
-                padding_ratio: 0.12,
+                padding_ratio: if on { 0.16 } else { 0.25 },
             }
         })
         .into()
 }
 
-/// A choice among a few: a capsule, orange when chosen.
+/// A choice among a few: a chip, filled when chosen.
 fn choice<'a>(label: &'a str, on: bool, message: Message) -> Element<'a, Message> {
-    button(text(label).size(13).font(if on { style::EXTRABOLD } else { style::BOLD })).on_press(message).padding([7, 14]).style(style::capsule(on)).into()
+    button(text(label).size(13).font(style::BOLD)).on_press(message).padding([7, 14]).style(style::chip(on)).into()
 }
 
 /// A setting on one line: its name (and what it does) on the left, its control on the right.
@@ -348,11 +348,11 @@ fn below<'a>(title: &'a str, about: Option<&'a str>, control: Element<'a, Messag
     column![words, control].spacing(10).into()
 }
 
-/// A section: its title, then its settings, on a light card.
+/// A section: its title, then its settings, on a card.
 fn card<'a>(title: &'a str, lines: Vec<Element<'a, Message>>) -> Element<'a, Message> {
-    let mut section: Column<'a, Message> = column![text(title).size(18).font(style::EXTRABOLD).color(TEXTE)].spacing(18).max_width(760);
+    let mut section: Column<'a, Message> = column![text(title).size(18).font(style::BOLD).color(TEXTE)].spacing(18).max_width(760);
     for line in lines {
         section = section.push(line);
     }
-    container(section).padding(22).width(Length::Fill).max_width(804).style(style::filled(style::white(0.04), 22.0)).into()
+    container(section).padding(22).width(Length::Fill).max_width(804).style(style::filled(style::SURFACE, 16.0)).into()
 }

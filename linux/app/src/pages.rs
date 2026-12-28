@@ -12,12 +12,12 @@ use crate::{App, Kind, List, Message, Place, clock, i18n, icons};
 const SIDEBAR_WIDTH: f32 = 236.0;
 
 impl App {
-    /// The glass sidebar: the app's name, the dock's tabs, then your favorites and playlists.
+    /// The sidebar: the app's name, the dock's tabs, then your favorites and playlists.
     pub fn sidebar(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let header = row![
             crate::crisp::crisp(icons::mascot(), 34.0, 34.0),
-            text("MikeTune").size(20).font(style::EXTRABOLD).color(TEXTE)
+            text("MikeTune").size(20).font(style::BOLD).color(TEXTE)
         ]
         .spacing(10)
         .align_y(Alignment::Center)
@@ -25,7 +25,7 @@ impl App {
 
         let tab = |place: Place, handle, label: &'static str| {
             let on = self.place == place;
-            let glyph = container(icon(handle, 22.0, if on { style::ROUX_CLAIR } else { TEXTE })).center(36);
+            let glyph = container(icon(handle, 22.0, if on { style::ON_CHOSEN } else { style::BRUME })).center(36);
             self.side_item(glyph.into(), label, on, Message::Go(place))
         };
         let tabs = column![
@@ -52,27 +52,21 @@ impl App {
         }
         let list = scrollable(items).style(style::scrollbar).height(Length::Fill);
 
-        let tint = iced::Color::from_rgba8(0x10, 0x0D, 0x0B, 0.4);
-        let content = container(column![header, tabs, divider, playlists, list]).width(Length::Fill).height(Length::Fill).padding([14, 10]);
-        container(crate::liquid::glass(content, 30.0, tint))
-            .width(SIDEBAR_WIDTH)
-            .height(Length::Fill)
-            .style(style::tinted(30.0, tint))
-            .into()
+        container(column![header, tabs, divider, playlists, list]).width(SIDEBAR_WIDTH).height(Length::Fill).padding([14, 4]).into()
     }
 
     /// A line of the sidebar: its picture and its name, lit when it's the open place.
     fn side_item<'a>(&self, leading: Element<'a, Message>, label: &'a str, selected: bool, on_press: Message) -> Element<'a, Message> {
         let label = text(label)
             .size(15)
-            .font(if selected { style::EXTRABOLD } else { style::BOLD })
-            .color(if selected { style::ROUX_CLAIR } else { TEXTE })
+            .font(style::BOLD)
+            .color(if selected { style::ON_CHOSEN } else { TEXTE })
             .wrapping(text::Wrapping::None);
         button(row![leading, container(label).width(Length::Fill).clip(true)].spacing(12).align_y(Alignment::Center))
             .on_press(on_press)
-            .padding([5, 8])
+            .padding([5, 10])
             .width(Length::Fill)
-            .style(style::item(selected, 16.0))
+            .style(style::item(selected, 23.0))
             .into()
     }
 
@@ -109,17 +103,12 @@ impl App {
             .padding(4)
             .style(style::search);
         let content = container(row![icon(icons::search(), 21.0, GRIS), field].spacing(12).align_y(Alignment::Center)).padding([0, 18]).center_y(Length::Fill).width(Length::Fill);
-        // (on the Home it lies on the page's panel: glass on glass, a little lighter)
-        container(crate::liquid::glass(content, 24.0, style::white(0.09)))
-            .height(48)
-            .width(Length::Fill)
-            .style(style::glass(24.0))
-            .into()
+        container(content).height(48).width(Length::Fill).style(style::filled(style::SURFACE_HIGH, 24.0)).into()
     }
 
     /// The search field and, beside it, the button that recognizes the song playing around.
     pub fn search_row(&self) -> Element<'_, Message> {
-        let listen = crate::widgets::disc(icons::listen(), 48.0, 22.0, style::white(0.1), TEXTE, Some(Message::Recognize));
+        let listen = crate::widgets::disc(icons::listen(), 48.0, 22.0, style::SURFACE_HIGH, TEXTE, Some(Message::Recognize));
         row![self.search_field(), listen].spacing(10).align_y(Alignment::Center).into()
     }
 
@@ -135,7 +124,7 @@ impl App {
                 .align_y(Alignment::Center);
             list = list.push(button(container(line).clip(true)).on_press(Message::Suggestion(term.clone())).padding([10, 14]).width(Length::Fill).style(style::item(false, 14.0)));
         }
-        Some(container(list).padding(8).width(Length::Fill).style(style::glass(24.0)).into())
+        Some(container(list).padding(8).width(Length::Fill).style(style::filled(style::SURFACE, 16.0)).into())
     }
 
     /// Songs | Albums | Artists.
@@ -143,7 +132,7 @@ impl App {
         let t = i18n::texts();
         let chip = |kind: Kind, label: &'static str| {
             let on = self.kind == kind;
-            button(text(label).size(14).font(if on { style::EXTRABOLD } else { style::BOLD })).on_press(Message::Kind(kind)).padding([8, 18]).style(style::capsule(on))
+            button(text(label).size(14).font(style::BOLD)).on_press(Message::Kind(kind)).padding([8, 16]).style(style::chip(on))
         };
         row![chip(Kind::Songs, t.songs), chip(Kind::Albums, t.albums), chip(Kind::Artists, t.artists)].spacing(8).into()
     }
@@ -173,7 +162,7 @@ impl App {
             let rows = self.results.iter().enumerate().map(|(i, track)| self.track_row(track, playing_id == Some(track.id.as_str()), Message::Play(List::Results, i), Some(Message::TrackMenu(List::Results, i))));
             scrollable(column(rows).spacing(2).padding([10, 14])).style(style::scrollbar).height(Length::Fill).into()
         };
-        crate::liquid::panel(inner)
+        style::panel(inner)
     }
 
     /// A song in a list: cover, title, artist · album, duration.

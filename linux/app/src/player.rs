@@ -37,11 +37,11 @@ impl App {
         .spacing(36)
         .padding(Padding { top: 38.0, right: 28.0, bottom: 18.0, left: 28.0 });
         let mut layers = stack![background];
-        if crate::liquid::on() {
+        if crate::lights::on() {
             let live = self.current().is_some_and(|t| t.live);
             let here = self.player.as_ref().filter(|_| !live);
             let grid = self.art.as_ref().filter(|_| !live).map(|a| a.grid.clone());
-            layers = layers.push(crate::liquid::player(rounded.radius.bottom_left, color, grid, here.map(|p| p.spectrum()), here.is_some() && self.playing()));
+            layers = layers.push(crate::lights::player(rounded.radius.bottom_left, color, grid, here.map(|p| p.spectrum()), here.is_some() && self.playing()));
         }
         layers.push(content).push(container(self.notch(color)).center_x(Length::Fill)).into()
     }
@@ -73,16 +73,16 @@ impl App {
         let cover = responsive(move |size| {
             let side = size.width.min(size.height).max(0.0);
             let picture: Element<'_, Message> = match &self.art {
-                Some(art) => image(art.cover.clone()).width(side - 6.0).height(side - 6.0).content_fit(iced::ContentFit::Cover).border_radius(23.0).into(),
-                None => container(icon(icons::music(), 72.0, style::alpha(TEXTE, 0.6))).center(side - 6.0).into(),
+                Some(art) => image(art.cover.clone()).width(side).height(side).content_fit(iced::ContentFit::Cover).border_radius(28.0).into(),
+                None => container(icon(icons::music(), 72.0, style::alpha(TEXTE, 0.6))).center(side).into(),
             };
-            let framed = container(picture).padding(3).style(|_| container::Style {
-                background: Some(Background::Color(style::ROUX_NUIT)),
-                border: Border { color: style::CREME, width: 3.0, radius: 26.0.into() },
+            let framed = container(picture).style(|_| container::Style {
+                background: Some(Background::Color(style::SURFACE_HIGH)),
+                border: Border { radius: 28.0.into(), ..Border::default() },
                 shadow: Shadow { color: style::alpha(Color::BLACK, 0.45), offset: Vector::new(0.0, 12.0), blur_radius: 30.0 },
                 ..container::Style::default()
             });
-            container(crate::liquid::pulse(framed)).center(Length::Fill).into()
+            container(crate::lights::pulse(framed)).center(Length::Fill).into()
         });
 
         let title = column![
@@ -125,7 +125,7 @@ impl App {
             space::horizontal(),
             symbol(icons::previous(), 62.0, 42.0, Color::WHITE, (can_skip || some).then_some(Message::Previous)),
             space::horizontal(),
-            symbol(if self.playing() { icons::pause() } else { icons::play() }, 80.0, 62.0, Color::WHITE, some.then_some(Message::Toggle)),
+            disc(if self.playing() { icons::pause() } else { icons::play() }, 72.0, 42.0, style::CREME, style::ENCRE, some.then_some(Message::Toggle)),
             space::horizontal(),
             symbol(icons::next(), 62.0, 42.0, Color::WHITE, can_skip.then_some(Message::Next)),
             space::horizontal(),
@@ -204,10 +204,10 @@ impl App {
             ""
         };
         let on = self.translate_on;
-        let toggle = button(row![icon(icons::translate(), 18.0, if on { style::ENCRE } else { TEXTE }), text(t.translate).size(14).font(style::BOLD)].spacing(8).align_y(Alignment::Center))
+        let toggle = button(row![icon(icons::translate(), 18.0, if on { style::ON_ROUX } else { TEXTE }), text(t.translate).size(14).font(style::BOLD)].spacing(8).align_y(Alignment::Center))
             .on_press(Message::Translate)
             .padding([8, 16])
-            .style(style::capsule(on));
+            .style(style::tab(on));
         let bar = row![toggle, text(status).size(13).color(GRIS)].spacing(12).align_y(Alignment::Center).padding([10, 22]);
 
         let body: Element<'_, Message> = if lyrics.synced.is_empty() {
@@ -279,10 +279,10 @@ impl App {
         let t = i18n::texts();
         let tab = |panel: Panel, handle, label: &'static str| {
             let on = self.panel == panel;
-            button(row![icon(handle, 18.0, if on { style::ENCRE } else { TEXTE }), text(label).size(14).font(if on { style::EXTRABOLD } else { style::BOLD })].spacing(8).align_y(Alignment::Center))
+            button(row![icon(handle, 18.0, if on { style::ON_ROUX } else { TEXTE }), text(label).size(14).font(style::BOLD)].spacing(8).align_y(Alignment::Center))
                 .on_press(Message::Panel(panel))
                 .padding([10, 20])
-                .style(style::capsule(on))
+                .style(style::tab(on))
         };
         let tabs = row![
             tab(Panel::Lyrics, icons::lyrics(), t.lyrics),
@@ -324,14 +324,7 @@ impl App {
         };
         // A new panel rises into place
         let inner = crate::motion::rise(inner, crate::motion::at(&self.motion.panel, self.motion.now), 14.0);
-        let shade = style::alpha(Color::BLACK, 0.24);
-        let grid = self.art.as_ref().filter(|_| !self.current().is_some_and(|t| t.live)).map(|a| a.grid.clone());
-        let inner = container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(28.0));
-        let panel = container(crate::liquid::glass_on_player(inner, 28.0, shade, self.cover_color(), grid)).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
-            background: Some(Background::Color(shade)),
-            border: Border { color: style::white(0.08), width: 1.0, radius: 28.0.into() },
-            ..container::Style::default()
-        });
+        let panel = container(inner).width(Length::Fill).height(Length::Fill).padding(style::inset(28.0)).style(style::filled(style::mix(NUIT, self.cover_color(), 0.28), 28.0));
         column![tabs, panel].height(Length::Fill)
     }
 }

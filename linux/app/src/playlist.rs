@@ -372,9 +372,9 @@ impl App {
             bar = bar.push(symbol(icons::close(), 30.0, 18.0, GRIS, Some(Message::Playlist(Event::ClearQuery))));
         }
         let bar = container(bar).padding([0, 18]).center_y(Length::Fill).width(Length::Fill);
-        let bar = container(crate::liquid::glass(bar, 24.0, style::white(0.09))).height(48).width(Length::Fill).style(style::glass(24.0));
+        let bar = bar.height(48).style(style::filled(style::SURFACE_HIGH, 24.0));
         let back = symbol(icons::chevron_left(), 40.0, 24.0, TEXTE, Some(Message::Go(Place::Playlist(id.to_string()))));
-        let title = row![back, text(t.add_songs_title.replace("%s", &playlist.name)).size(26).font(style::EXTRABOLD).color(TEXTE).wrapping(text::Wrapping::None)]
+        let title = row![back, text(t.add_songs_title.replace("%s", &playlist.name)).size(26).font(style::BOLD).color(TEXTE).wrapping(text::Wrapping::None)]
             .spacing(8)
             .align_y(Alignment::Center);
         let mut head = column![title, bar].spacing(14).padding(Padding { top: 24.0, left: 24.0, right: 24.0, bottom: 8.0 });
@@ -405,14 +405,14 @@ impl App {
                 }
             }
         };
-        crate::liquid::panel(scrollable(column![head, body]).style(style::scrollbar).height(Length::Fill))
+        style::panel(scrollable(column![head, body]).style(style::scrollbar).height(Length::Fill))
     }
 
     /// The sort window: the playlist's own order, or by title, artist, album.
     pub fn sort_sheet(&self, id: &str) -> Element<'_, Message> {
         let t = i18n::texts();
         let current = self.library.playlist(id).and_then(|p| p.sort.clone());
-        let mut list = column![row![icon(icons::sort(), 22.0, style::ROUX_CLAIR), text(t.sort_menu).size(20).font(style::EXTRABOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center)].spacing(4);
+        let mut list = column![row![icon(icons::sort(), 22.0, style::ROUX_CLAIR), text(t.sort_menu).size(20).font(style::BOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center)].spacing(4);
         for sort in [None, Some("titre"), Some("artiste"), Some("album")] {
             let on = current.as_deref() == sort;
             let mut line = row![text(sort_label(sort)).size(15).font(if on { style::EXTRABOLD } else { style::BOLD }).color(if on { style::ROUX_CLAIR } else { TEXTE }).width(Length::Fill)]

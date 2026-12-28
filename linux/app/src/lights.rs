@@ -1,8 +1,8 @@
-//! The visual effects drawn by the graphics card (`liquid.wgsl`): the backdrops, the liquid glass of the panels, and
-//! in the open player the light behind the cover and the wave of the sound, both following what is heard.
+//! The visual effects of the open player, drawn by the graphics card (`lights.wgsl`): the light behind the cover and
+//! the wave of the sound, both following what is heard.
 //!
-//! The backdrops redraw by themselves (60 times a second) only while the player is open and a song plays. Without a
-//! graphics card (iced's software renderer), these widgets draw nothing: the plain styles under them show.
+//! It redraws by itself (60 times a second) only while the player is open and a song plays. Without a graphics card
+//! (iced's software renderer), it draws nothing: the plain background under it shows.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -11,11 +11,11 @@ use std::time::{Duration, Instant};
 use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Layout, Widget, layout, mouse, renderer};
 use iced::widget::shader::{self, Viewport};
-use iced::widget::{Action, container, shader as shader_widget, stack};
+use iced::widget::{Action, container, shader as shader_widget};
 use iced::{Color, Element, Event, Length, Rectangle, Size, Theme, Transformation, wgpu};
 use miketune_core::spectrum::{BANDS, Tap};
 
-use crate::{Message, style};
+use crate::Message;
 
 /// The cover in 8 × 8 colors: enough for a very blurred copy.
 pub type Grid = [[f32; 4]; 64];
@@ -93,116 +93,49 @@ fn swell() -> f32 {
     1.0 + 0.035 * kick * kick
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Kind {
-    Backdrop,
-    Glass,
-    Player,
-    GlassOnPlayer,
-}
-
-/// One of the shapes drawn by the shader.
+/// The open player's backdrop, drawn by the shader.
 #[derive(Clone)]
 struct Pane {
-    kind: Kind,
+    /// The window's bottom corners.
     radius: f32,
-    bezel: f32,
-    refraction: f32,
-    tint: Color,
     cover: Color,
     grid: Option<Arc<Grid>>,
-    /// The sound to follow (the open player's backdrop), and whether it plays.
+    /// The sound to follow, and whether it plays.
     tap: Option<Arc<Tap>>,
     playing: bool,
 }
 
-impl Pane {
-    fn new(kind: Kind, radius: f32) -> Pane {
-        Pane { kind, radius, bezel: 20.0, refraction: 18.0, tint: Color::TRANSPARENT, cover: style::ROUX_NUIT, grid: None, tap: None, playing: false }
-    }
-
-    fn fill<'a>(self) -> Element<'a, Message> {
-        shader_widget(self).width(Length::Fill).height(Length::Fill).into()
-    }
-}
-
-/// The pages' backdrop (`radius`: the window's bottom corners).
-pub fn backdrop<'a>(radius: f32) -> Element<'a, Message> {
-    Pane::new(Kind::Backdrop, radius).fill()
-}
-
-/// The open player's backdrop.
 pub fn player<'a>(radius: f32, cover: Color, grid: Option<Arc<Grid>>, tap: Option<Arc<Tap>>, playing: bool) -> Element<'a, Message> {
-    Pane { cover, grid, tap, playing, ..Pane::new(Kind::Player, radius) }.fill()
+    shader_widget(Pane { radius, cover, grid, tap, playing }).width(Length::Fill).height(Length::Fill).into()
 }
-
-/// `content` on a pane of liquid glass over the pages' backdrop (alone when the effects are off: the plain style of
-/// its container shows).
-pub fn glass<'a>(content: impl Into<Element<'a, Message>>, radius: f32, tint: Color) -> Element<'a, Message> {
-    if !on() {
-        return content.into();
-    }
-    stack![Pane { tint, ..Pane::new(Kind::Glass, radius) }.fill(), content.into()].width(Length::Fill).height(Length::Fill).into()
-}
-
-/// A page's panel: `content` kept inside its round corners, on glass.
-pub fn panel<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    let content = container(content).width(Length::Fill).height(Length::Fill).padding(style::inset(24.0));
-    container(glass(content, 24.0, style::white(0.05))).width(Length::Fill).height(Length::Fill).style(style::glass(24.0)).into()
-}
-
-/// The same over the open player's backdrop.
-pub fn glass_on_player<'a>(content: impl Into<Element<'a, Message>>, radius: f32, tint: Color, cover: Color, grid: Option<Arc<Grid>>) -> Element<'a, Message> {
-    if !on() {
-        return content.into();
-    }
-    let pane = Pane { tint, cover, grid, ..Pane::new(Kind::GlassOnPlayer, radius) };
-    stack![pane.fill(), content.into()].width(Length::Fill).height(Length::Fill).into()
-}
-
-/// What a pane remembers: whether the pointer was over it.
-#[derive(Default)]
-struct Over(bool);
 
 impl shader::Program<Message> for Pane {
-    type State = Over;
+    type State = ();
     type Primitive = Shape;
 
-    fn update(&self, over: &mut Over, event: &Event, bounds: Rectangle, cursor: mouse::Cursor) -> Option<Action<Message>> {
-        match (self.kind, event) {
-            (Kind::Player, Event::Window(iced::window::Event::RedrawRequested(now))) => {
-                let mut scene = SCENE.lock().unwrap();
-                let lights = &mut scene.lights;
-                // (several redraws can come for one frame)
-                if lights.last.is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_millis(5)) {
-                    let mut bands = [0.0; BANDS];
-                    let beat = self.tap.as_ref().filter(|_| self.playing).and_then(|tap| tap.heard(&mut bands));
-                    lights.step(*now, beat.map(|beat| (&bands, beat)));
-                }
-                if self.playing || !lights.calm() {
-                    return Some(Action::request_redraw_at(*now + FRAME));
-                }
-                lights.last = None;
-                None
-            }
-            (Kind::Glass | Kind::GlassOnPlayer, Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft)) => {
-                let here = cursor.land().is_over(bounds);
-                let was = std::mem::replace(&mut over.0, here);
-                (here || was).then(Action::request_redraw)
-            }
-            _ => None,
+    fn update(&self, _state: &mut (), event: &Event, _bounds: Rectangle, _cursor: mouse::Cursor) -> Option<Action<Message>> {
+        let Event::Window(iced::window::Event::RedrawRequested(now)) = event else { return None };
+        let mut scene = SCENE.lock().unwrap();
+        let lights = &mut scene.lights;
+        // (several redraws can come for one frame)
+        if lights.last.is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_millis(5)) {
+            let mut bands = [0.0; BANDS];
+            let beat = self.tap.as_ref().filter(|_| self.playing).and_then(|tap| tap.heard(&mut bands));
+            lights.step(*now, beat.map(|beat| (&bands, beat)));
         }
+        if self.playing || !lights.calm() {
+            return Some(Action::request_redraw_at(*now + FRAME));
+        }
+        lights.last = None;
+        None
     }
 
-    fn draw(&self, _over: &Over, cursor: mouse::Cursor, bounds: Rectangle) -> Shape {
-        if matches!(self.kind, Kind::Backdrop | Kind::Player) {
-            SCENE.lock().unwrap().body = bounds;
-        }
-        Shape { pane: self.clone(), place: bounds, // (over a button of the pane, iced lifts the pointer above what's under it)
-            pointer: cursor.land().position_over(bounds), slot: AtomicUsize::new(0) }
+    fn draw(&self, _state: &(), _cursor: mouse::Cursor, bounds: Rectangle) -> Shape {
+        SCENE.lock().unwrap().body = bounds;
+        Shape { pane: self.clone(), place: bounds, slot: AtomicUsize::new(0) }
     }
 
-    fn mouse_interaction(&self, _over: &Over, _bounds: Rectangle, _cursor: mouse::Cursor) -> mouse::Interaction {
+    fn mouse_interaction(&self, _state: &(), _bounds: Rectangle, _cursor: mouse::Cursor) -> mouse::Interaction {
         mouse::Interaction::None
     }
 }
@@ -212,19 +145,18 @@ struct Shape {
     pane: Pane,
     /// Its place before any animation moves it.
     place: Rectangle,
-    pointer: Option<iced::Point>,
     /// Its uniforms, among the ones of this frame.
     slot: AtomicUsize,
 }
 
 impl std::fmt::Debug for Shape {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?} at {:?}", self.pane.kind, self.place)
+        write!(f, "the lights at {:?}", self.place)
     }
 }
 
 /// The number of `f32` of the shader's `Pane`.
-const FLOATS: usize = (11 + 10 + 64) * 4;
+const FLOATS: usize = (8 + 10 + 64) * 4;
 
 /// The cover's color made bright, for the wave.
 fn bright(color: Color) -> Color {
@@ -241,29 +173,18 @@ fn bright(color: Color) -> Color {
 impl Shape {
     fn uniforms(&self, bounds: &Rectangle, scale: f32, srgb: bool, scene: &Scene) -> [f32; FLOATS] {
         let pane = &self.pane;
-        let kind = match pane.kind {
-            Kind::Backdrop => 0.0,
-            Kind::Glass => 1.0,
-            Kind::Player => 2.0,
-            Kind::GlassOnPlayer => 3.0,
-        };
-        let bottom_only = matches!(pane.kind, Kind::Backdrop | Kind::Player);
         let rectangle = |r: &Rectangle| [r.x, r.y, r.width, r.height];
         let color = |c: Color| [c.r, c.g, c.b, c.a];
         let lights = &scene.lights;
         let head = [
-            [scale, srgb as u8 as f32, kind, if pane.grid.is_some() { 1.0 } else { 0.0 }],
+            [scale, srgb as u8 as f32, pane.radius, if pane.grid.is_some() { 1.0 } else { 0.0 }],
             rectangle(bounds),
             rectangle(&scene.body),
-            [bounds.x - self.place.x, bounds.y - self.place.y, pane.radius, bottom_only as u8 as f32],
-            [pane.bezel, pane.refraction, 0.0, 0.0],
-            color(pane.tint),
+            [bounds.x - self.place.x, bounds.y - self.place.y, 0.0, 0.0],
             color(pane.cover),
             color(bright(pane.cover)),
             rectangle(&scene.art),
             [lights.bass, lights.kick, 0.0, 0.0],
-            // (moved with the pane: a scrolled list gives the pointer in its own places)
-            self.pointer.map_or([0.0; 4], |p| [p.x + bounds.x - self.place.x, p.y + bounds.y - self.place.y, 1.0, 0.0]),
         ];
         let mut all = [0f32; FLOATS];
         let grid = pane.grid.as_deref().map(|g| g.as_flattened()).unwrap_or(&[]);
@@ -285,9 +206,9 @@ struct Pipeline {
 
 impl shader::Pipeline for Pipeline {
     fn new(device: &wgpu::Device, _queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Pipeline {
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("liquid"), source: wgpu::ShaderSource::Wgsl(include_str!("liquid.wgsl").into()) });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("lights"), source: wgpu::ShaderSource::Wgsl(include_str!("lights.wgsl").into()) });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("liquid"),
+            label: Some("lights"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -295,9 +216,9 @@ impl shader::Pipeline for Pipeline {
                 count: None,
             }],
         });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("liquid"), bind_group_layouts: &[&layout], push_constant_ranges: &[] });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("lights"), bind_group_layouts: &[&layout], push_constant_ranges: &[] });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("liquid"),
+            label: Some("lights"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState { module: &module, entry_point: Some("vertex"), compilation_options: Default::default(), buffers: &[] },
             fragment: Some(wgpu::FragmentState {
@@ -330,8 +251,8 @@ impl shader::Primitive for Shape {
             *to = from.to_ne_bytes();
         }
         if pipeline.used == pipeline.slots.len() {
-            let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some("liquid"), size: bytes.len() as u64, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("liquid"), layout: &pipeline.layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.as_entire_binding() }] });
+            let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some("lights"), size: bytes.len() as u64, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+            let group = device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("lights"), layout: &pipeline.layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.as_entire_binding() }] });
             pipeline.slots.push((buffer, group));
         }
         queue.write_buffer(&pipeline.slots[pipeline.used].0, 0, &bytes);
@@ -431,8 +352,8 @@ mod tests {
 
     const SIZE: (u32, u32) = (1280, 800);
 
-    /// Draws shapes as iced does, and reads the picture back.
-    fn drawn(shapes: &[(Pane, Rectangle, Option<iced::Point>)]) -> Option<image::RgbaImage> {
+    /// Draws the lights as iced does, and reads the picture back.
+    fn drawn(pane: Pane, place: Rectangle) -> Option<image::RgbaImage> {
         let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let instance = wgpu::Instance::default();
         let adapter = runtime.block_on(instance.request_adapter(&Default::default())).ok()?;
@@ -452,10 +373,8 @@ mod tests {
         let view = texture.create_view(&Default::default());
         let mut pipeline = Pipeline::new(&device, &queue, format);
         let viewport = Viewport::with_physical_size(Size::new(SIZE.0, SIZE.1), 1.0);
-        let shapes: Vec<Shape> = shapes.iter().map(|(pane, place, pointer)| Shape { pane: pane.clone(), place: *place, pointer: *pointer, slot: AtomicUsize::new(0) }).collect();
-        for shape in &shapes {
-            shape.prepare(&mut pipeline, &device, &queue, &shape.place, &viewport);
-        }
+        let shape = Shape { pane, place, slot: AtomicUsize::new(0) };
+        shape.prepare(&mut pipeline, &device, &queue, &place, &viewport);
         let row = (SIZE.0 * 4).next_multiple_of(256);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: (row * SIZE.1) as u64, usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
         let mut encoder = device.create_command_encoder(&Default::default());
@@ -467,11 +386,8 @@ mod tests {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            for shape in &shapes {
-                let r = shape.place;
-                pass.set_viewport(r.x, r.y, r.width, r.height, 0.0, 1.0);
-                assert!(shape.draw(&pipeline, &mut pass));
-            }
+            pass.set_viewport(place.x, place.y, place.width, place.height, 0.0, 1.0);
+            assert!(shape.draw(&pipeline, &mut pass));
         }
         encoder.copy_texture_to_buffer(
             texture.as_image_copy(),
@@ -489,7 +405,7 @@ mod tests {
         Rectangle { x, y, width, height }
     }
 
-    /// Both screens' effects, without a window. `MIKETUNE_SHOTS=<folder>`: the pictures are kept there.
+    /// The effects, without a window. `MIKETUNE_SHOTS=<folder>`: the pictures are kept there.
     /// (Needs a graphics card or a software Vulkan: skipped without one.)
     #[test]
     fn the_effects_draw() {
@@ -504,30 +420,16 @@ mod tests {
         assert!(lights.kick > 0.8 && lights.crest[0] > 0.5);
         *SCENE.lock().unwrap() = Scene { body, art, lights };
 
-        let glass = |radius, tint| Pane { tint, ..Pane::new(Kind::Glass, radius) };
-        let pages = [
-            (Pane::new(Kind::Backdrop, 15.0), body, None),
-            (glass(30.0, Color::from_rgba8(0x10, 0x0D, 0x0B, 0.4)), rectangle(12.0, 48.0, 236.0, 648.0), None),
-            (glass(24.0, style::white(0.05)), rectangle(256.0, 48.0, 1012.0, 648.0), Some(iced::Point::new(900.0, 100.0))),
-            (glass(28.0, Color::from_rgba8(0x2E, 0x52, 0x78, 0.5)), rectangle(12.0, 708.0, 1256.0, 80.0), None),
-        ];
-        let Some(pages) = drawn(&pages) else { return };
-
         let cover = Color::from_rgb8(0x2E, 0x52, 0x78);
         let colors = image::RgbImage::from_fn(64, 64, |x, y| image::Rgb([(x * 4) as u8, 90, (255 - y * 3) as u8]));
         let colors = Some(Arc::new(grid(&colors.into())));
-        let open = [
-            (Pane { cover, grid: colors.clone(), ..Pane::new(Kind::Player, 15.0) }, body, None),
-            (Pane { cover, grid: colors, tint: Color { a: 0.24, ..Color::BLACK }, ..Pane::new(Kind::GlassOnPlayer, 28.0) }, rectangle(610.0, 130.0, 640.0, 640.0), None),
-        ];
-        let open = drawn(&open).unwrap();
+        let Some(open) = drawn(Pane { radius: 15.0, cover, grid: colors, tap: None, playing: false }, body) else { return };
         if let Some(folder) = std::env::var_os("MIKETUNE_SHOTS") {
-            pages.save(std::path::Path::new(&folder).join("pages.png")).unwrap();
-            open.save(std::path::Path::new(&folder).join("player.png")).unwrap();
+            open.save(std::path::Path::new(&folder).join("lights.png")).unwrap();
         }
         // Outside the window's round corners: nothing; inside: opaque
-        assert_eq!(pages.get_pixel(0, 799).0[3], 0);
-        assert_eq!(pages.get_pixel(640, 400).0[3], 255);
+        assert_eq!(open.get_pixel(0, 799).0[3], 0);
+        assert_eq!(open.get_pixel(640, 400).0[3], 255);
         // The light around the cover is brighter than the backdrop far from it
         let bright = |x, y| open.get_pixel(x, y).0[..3].iter().map(|c| *c as u32).sum::<u32>();
         assert!(bright(70, 300) > bright(1265, 300) + 60, "{} {}", bright(70, 300), bright(1265, 300));

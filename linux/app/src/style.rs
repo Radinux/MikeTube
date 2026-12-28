@@ -1,9 +1,11 @@
-//! The calico palette, the rounded font and the frosted glass look (translucent panels over the blurred backdrop),
-//! with the Android app's values.
+//! The calico palette, the rounded font and the Material Design 3 look: plain surfaces that get lighter as they come
+//! forward (no outline, no shadow, no transparency), state layers under the pointer, chips and filled buttons.
 
 use iced::font::{Family, Weight};
 use iced::widget::{button, container, scrollable, slider, text_input};
-use iced::{Background, Border, Color, Font, Shadow, Theme, Vector};
+use iced::{Background, Border, Color, Element, Font, Length, Theme};
+
+use crate::Message;
 
 pub const NUIT: Color = rgb(0x14, 0x12, 0x10);
 pub const TEXTE: Color = rgb(0xF5, 0xF0, 0xEB);
@@ -16,6 +18,17 @@ pub const ROUX_NUIT: Color = rgb(0x3A, 0x24, 0x18);
 pub const ROSE: Color = rgb(0xF4, 0xA7, 0xB0);
 pub const CREME: Color = rgb(0xFC, 0xFA, 0xF7);
 pub const ENCRE: Color = rgb(0x1C, 0x19, 0x17);
+
+/// Material's dark surfaces, in the calico's warm tones: a page's panel, a card or a field on it, what's above.
+pub const SURFACE_LOW: Color = rgb(0x21, 0x1A, 0x16);
+pub const SURFACE: Color = rgb(0x2D, 0x24, 0x1E);
+pub const SURFACE_HIGH: Color = rgb(0x3A, 0x2F, 0x28);
+pub const OUTLINE: Color = rgb(0x5A, 0x4E, 0x45);
+/// What's chosen (the open page, a chip, the playing song), and the text on it.
+pub const CHOSEN: Color = rgb(0x5B, 0x3A, 0x20);
+pub const ON_CHOSEN: Color = rgb(0xFF, 0xDC, 0xC0);
+/// The text on the theme's orange.
+pub const ON_ROUX: Color = rgb(0x45, 0x22, 0x05);
 
 /// M PLUS Rounded 1c, the app's font (each weight is its own family in these files).
 pub const REGULAR: Font = Font::with_name("Rounded Mplus 1c");
@@ -57,23 +70,7 @@ pub fn mix(a: Color, b: Color, t: f32) -> Color {
     Color::from_rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
 }
 
-/// A frosted glass panel: a light veil, a thin bright edge, a soft shadow below.
-pub fn glass(radius: f32) -> impl Fn(&Theme) -> container::Style {
-    tinted(radius, white(0.075))
-}
-
-/// A glass panel with a tint (the sidebar's dark one, the player bar's cover color).
-pub fn tinted(radius: f32, tint: Color) -> impl Fn(&Theme) -> container::Style {
-    move |_| container::Style {
-        background: Some(Background::Color(tint)),
-        border: Border { color: white(0.14), width: 1.0, radius: radius.into() },
-        shadow: Shadow { color: Color { a: 0.35, ..Color::BLACK }, offset: Vector::new(0.0, 10.0), blur_radius: 30.0 },
-        text_color: Some(TEXTE),
-        snap: true,
-    }
-}
-
-/// A plain filled shape (a dot, a divider, a cover's place).
+/// A plain filled shape (a panel, a card, a dot, a cover's place).
 pub fn filled(color: Color, radius: f32) -> impl Fn(&Theme) -> container::Style {
     move |_| container::Style {
         background: Some(Background::Color(color)),
@@ -82,101 +79,83 @@ pub fn filled(color: Color, radius: f32) -> impl Fn(&Theme) -> container::Style 
     }
 }
 
-/// The darkening veil over the blurred backdrop (keeps text readable on bright covers).
-pub fn veil(_: &Theme) -> container::Style {
-    container::Style { background: Some(Background::Color(Color { a: 0.55, ..NUIT })), ..container::Style::default() }
+/// `color` with the pointer over it: Material's state layer.
+fn lit(color: Color, status: button::Status) -> Color {
+    let layer = match status {
+        button::Status::Hovered => 0.08,
+        button::Status::Pressed => 0.14,
+        _ => return color,
+    };
+    if color.a == 0.0 { white(layer) } else { mix(color, alpha(Color::WHITE, color.a), layer) }
 }
 
-fn hovered(status: button::Status) -> bool {
-    matches!(status, button::Status::Hovered | button::Status::Pressed)
+/// A page's panel: `content` kept inside its round corners.
+pub fn panel<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    container(content).width(Length::Fill).height(Length::Fill).padding(inset(24.0)).style(filled(SURFACE_LOW, 24.0)).into()
 }
 
-/// A list row: invisible at rest, a light veil under the pointer, orange tint when it's the playing song.
-pub fn row(playing: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
-    item(playing, 14.0)
-}
-
-/// A line of the sidebar (and the song in the player bar): lit when it's the open place.
-pub fn item(selected: bool, radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |_, status| {
-        let background = match (selected, hovered(status)) {
-            (true, _) => alpha(ROUX, 0.22),
-            (false, true) => white(0.08),
-            (false, false) => Color::TRANSPARENT,
-        };
-        button::Style {
-            background: Some(Background::Color(background)),
-            text_color: TEXTE,
-            border: Border { radius: radius.into(), ..Border::default() },
-            ..button::Style::default()
-        }
+/// A plain button on `fill` (transparent: only its state layer shows).
+fn plain(fill: Color, text_color: Color, radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| button::Style {
+        background: Some(Background::Color(lit(fill, status))),
+        text_color,
+        border: Border { radius: radius.into(), ..Border::default() },
+        ..button::Style::default()
     }
+}
+
+/// A list row: nothing at rest, lit when it's the playing song.
+pub fn row(playing: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    item(playing, 12.0)
+}
+
+/// A line of the sidebar, of a menu: lit when it's the open place.
+pub fn item(selected: bool, radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
+    plain(if selected { CHOSEN } else { Color::TRANSPARENT }, if selected { ON_CHOSEN } else { TEXTE }, radius)
 }
 
 /// A bare round symbol (player bar, transport): nothing at rest, a faint disc under the pointer.
-pub fn bare(_: &Theme, status: button::Status) -> button::Style {
-    button::Style {
-        background: hovered(status).then_some(Background::Color(white(0.1))),
-        border: Border { radius: 100.0.into(), ..Border::default() },
-        ..button::Style::default()
-    }
+pub fn bare(theme: &Theme, status: button::Status) -> button::Style {
+    plain(Color::TRANSPARENT, TEXTE, 100.0)(theme, status)
 }
 
-/// A filled round button: `fill` at rest, a bit lighter under the pointer.
+/// A filled round button.
 pub fn disc(fill: Color) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |_, status| button::Style {
-        background: Some(Background::Color(if hovered(status) { mix(fill, Color::WHITE, 0.12) } else { fill })),
-        border: Border { radius: 100.0.into(), width: 1.0, color: white(0.1) },
-        shadow: Shadow { color: alpha(Color::BLACK, 0.3), offset: Vector::new(0.0, 4.0), blur_radius: 12.0 },
-        ..button::Style::default()
-    }
+    plain(fill, TEXTE, 100.0)
 }
 
 /// A card of the Home's shelves: nothing at rest, a faint veil under the pointer.
-pub fn card(_: &Theme, status: button::Status) -> button::Style {
-    button::Style {
-        background: hovered(status).then_some(Background::Color(white(0.06))),
-        text_color: TEXTE,
-        border: Border { radius: 16.0.into(), ..Border::default() },
-        ..button::Style::default()
-    }
+pub fn card(theme: &Theme, status: button::Status) -> button::Style {
+    plain(Color::TRANSPARENT, TEXTE, 16.0)(theme, status)
 }
 
-/// A quick access tile of the Home (Android's `Coussin` surface, see-through over the glass).
-pub fn tile(_: &Theme, status: button::Status) -> button::Style {
-    let coussin = Color::from_rgba8(0x1F, 0x1B, 0x18, 0.72);
-    button::Style {
-        background: Some(Background::Color(if hovered(status) { mix(coussin, Color::WHITE, 0.08) } else { coussin })),
-        text_color: TEXTE,
-        border: Border { radius: 10.0.into(), ..Border::default() },
-        ..button::Style::default()
-    }
+/// A quick access tile of the Home.
+pub fn tile(theme: &Theme, status: button::Status) -> button::Style {
+    plain(SURFACE, TEXTE, 12.0)(theme, status)
 }
 
-/// The light filled button ("Play all", "Create").
-pub fn pill(_: &Theme, status: button::Status) -> button::Style {
-    button::Style {
-        background: Some(Background::Color(if hovered(status) { mix(CREME, ROUX_CLAIR, 0.25) } else { CREME })),
-        text_color: ENCRE,
-        border: Border { radius: 100.0.into(), ..Border::default() },
-        ..button::Style::default()
-    }
+/// The main button of a page or a window ("Play all", "Create"): filled with the theme's orange.
+pub fn pill(theme: &Theme, status: button::Status) -> button::Style {
+    let off = matches!(status, button::Status::Disabled);
+    plain(if off { white(0.1) } else { ROUX_CLAIR }, if off { white(0.4) } else { ON_ROUX }, 100.0)(theme, status)
 }
 
-/// The tabs of the open player's right side: filled orange when chosen, tonal otherwise.
+/// The other buttons ("Download", "Cancel"): tonal, lit when what they turn on is on.
 pub fn capsule(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |_, status| {
-        let background = match (selected, hovered(status)) {
-            (true, _) => ROUX,
-            (false, true) => white(0.16),
-            (false, false) => white(0.1),
-        };
-        button::Style {
-            background: Some(Background::Color(background)),
-            text_color: if selected { ENCRE } else { TEXTE },
-            border: Border { radius: 100.0.into(), ..Border::default() },
-            ..button::Style::default()
-        }
+    plain(if selected { CHOSEN } else { white(0.1) }, if selected { ON_CHOSEN } else { TEXTE }, 100.0)
+}
+
+/// The tabs of the open player's right side: orange when chosen, bare otherwise.
+pub fn tab(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    plain(if selected { ROUX_CLAIR } else { Color::TRANSPARENT }, if selected { ON_ROUX } else { TEXTE }, 100.0)
+}
+
+/// A choice among a few (a filter, a setting): outlined, filled when chosen.
+pub fn chip(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |theme, status| {
+        let mut style = plain(if selected { CHOSEN } else { Color::TRANSPARENT }, if selected { ON_CHOSEN } else { BRUME }, 8.0)(theme, status);
+        (style.border.width, style.border.color) = (1.0, if selected { CHOSEN } else { OUTLINE });
+        style
     }
 }
 
@@ -192,35 +171,37 @@ pub fn search(_: &Theme, status: text_input::Status) -> text_input::Style {
     }
 }
 
-/// The progress and volume bars: `color` for the played part, faint rest, a small cream knob.
+/// The progress and volume bars: `color` for the played part, faint rest, an upright cream handle.
 pub fn bar(color: Color) -> impl Fn(&Theme, slider::Status) -> slider::Style {
-    move |_, status| {
-        let active = matches!(status, slider::Status::Hovered | slider::Status::Dragged);
-        slider::Style {
-            rail: slider::Rail {
-                backgrounds: (Background::Color(color), Background::Color(white(0.18))),
-                width: if active { 6.0 } else { 4.0 },
-                border: Border { radius: 3.0.into(), ..Border::default() },
-            },
-            handle: slider::Handle {
-                shape: slider::HandleShape::Circle { radius: if active { 7.0 } else { 5.0 } },
-                background: Background::Color(CREME),
-                border_width: 0.0,
-                border_color: Color::TRANSPARENT,
-            },
-        }
+    move |_, _| slider::Style {
+        rail: slider::Rail {
+            backgrounds: (Background::Color(color), Background::Color(white(0.2))),
+            width: 6.0,
+            border: Border { radius: 3.0.into(), ..Border::default() },
+        },
+        handle: slider::Handle {
+            shape: slider::HandleShape::Rectangle { width: 4, border_radius: 2.0.into() },
+            background: Background::Color(CREME),
+            border_width: 0.0,
+            border_color: Color::TRANSPARENT,
+        },
     }
 }
 
-/// Thin, discreet scrollbars that show up on the glass.
+/// Thin scrollbars, brighter under the pointer. (The clear border makes them thinner than the place that takes the click.)
 pub fn scrollbar(theme: &Theme, status: scrollable::Status) -> scrollable::Style {
     let mut style = scrollable::default(theme, status);
+    let held = match status {
+        scrollable::Status::Hovered { is_vertical_scrollbar_hovered, .. } => is_vertical_scrollbar_hovered,
+        scrollable::Status::Dragged { .. } => true,
+        _ => false,
+    };
     let rail = scrollable::Rail {
         background: None,
         border: Border::default(),
         scroller: scrollable::Scroller {
-            background: Background::Color(white(0.22)),
-            border: Border { radius: 4.0.into(), ..Border::default() },
+            background: Background::Color(white(if held { 0.4 } else { 0.16 })),
+            border: Border { width: 3.0, color: Color::TRANSPARENT, radius: 5.0.into() },
         },
     };
     style.vertical_rail = rail;
@@ -228,12 +209,12 @@ pub fn scrollbar(theme: &Theme, status: scrollable::Status) -> scrollable::Style
     style
 }
 
-/// A text field on its own (the playlist name): a tonal capsule, its edge orange while typing.
+/// A text field on its own (the playlist name): outlined, its edge orange while typing.
 pub fn field(_: &Theme, status: text_input::Status) -> text_input::Style {
     let focused = matches!(status, text_input::Status::Focused { .. });
     text_input::Style {
-        background: Background::Color(white(0.08)),
-        border: Border { width: 1.5, radius: 16.0.into(), color: if focused { ROUX_CLAIR } else { white(0.12) } },
+        background: Background::Color(Color::TRANSPARENT),
+        border: Border { width: if focused { 2.0 } else { 1.0 }, radius: 8.0.into(), color: if focused { ROUX_CLAIR } else { OUTLINE } },
         icon: GRIS,
         placeholder: GRIS,
         value: TEXTE,

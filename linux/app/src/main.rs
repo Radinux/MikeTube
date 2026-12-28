@@ -1,6 +1,6 @@
 //! MikeTune for Linux: iced (wgpu → Vulkan, native Wayland) over the Rust engine (`miketune-core`).
 //! The Android app's wide layout (tablets, computer): the sidebar, the player bar, and the open player in full
-//! window; in frosted glass over the blurred cover of the playing song.
+//! window; in Material Design, with the calico colors.
 
 mod account;
 mod backdrop;
@@ -13,7 +13,7 @@ mod frame;
 mod home;
 mod i18n;
 mod icons;
-mod liquid;
+mod lights;
 mod mpris;
 mod pages;
 mod player;
@@ -555,7 +555,7 @@ impl App {
             effect_for: None,
             sound: None,
         };
-        liquid::set_on(app.settings.effects);
+        lights::set_on(app.settings.effects);
         app.mood = app.library.mood();
         if !miketune_core::music::MOODS.iter().any(|(id, _)| *id == app.mood) {
             app.mood = miketune_core::music::MOODS[0].0.to_string();
@@ -617,7 +617,7 @@ impl App {
         self.start_motions(open, place, panel, sheet);
         // The sound is only looked at while its wave shows
         if let Some(player) = &self.player {
-            player.spectrum().listen(liquid::on() && self.player_open && player.is_playing());
+            player.spectrum().listen(lights::on() && self.player_open && player.is_playing());
         }
         Task::batch([task, follow])
     }
@@ -1916,26 +1916,15 @@ impl App {
         let body: Element<'_, Message> = if self.player_open && up >= 1.0 {
             self.full_player(rounded)
         } else {
-            // The backdrop: the theme's warm gradient (the cover's colors stay in the player bar and the open player)
-            let backdrop: Element<'_, Message> = container(space()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
-                background: Some(iced::Background::Gradient(
-                    iced::gradient::Linear::new(iced::Radians(2.4))
-                        .add_stop(0.0, style::ROUX_NUIT)
-                        .add_stop(0.55, style::NUIT)
-                        .add_stop(1.0, iced::Color::from_rgb8(0x26, 0x24, 0x23))
-                        .into(),
-                )),
+            // A plain dark background (the cover's colors stay in the player bar and the open player)
+            let background = container(space()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style {
+                background: Some(iced::Background::Color(style::NUIT)),
                 border: rounded,
                 ..container::Style::default()
-            }).into();
-            let veil = container(space()).width(Length::Fill).height(Length::Fill).style(move |theme| container::Style { border: rounded, ..style::veil(theme) });
+            });
             let page = motion::rise(self.page(), motion::at(&self.motion.page, self.motion.now), 18.0);
             let layout = column![row![self.sidebar(), page].spacing(8).height(Length::Fill), self.player_bar()].spacing(12).padding(12);
-            let mut main = stack![backdrop, veil];
-            if liquid::on() {
-                main = main.push(liquid::backdrop(radius));
-            }
-            let main = main.push(layout);
+            let main = stack![background, layout];
             if up > 0.0 { main.push(motion::slide_up(self.full_player(rounded), up)).into() } else { main.into() }
         };
         let window = column![self.frame.header("MikeTune", self.focused, self.maximized, Message::Frame), body];

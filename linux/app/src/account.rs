@@ -634,7 +634,7 @@ impl App {
             }
             let mut line = self.identity_line(identity, words);
             if current {
-                line = line.push(text("✓").size(18).font(style::EXTRABOLD).color(style::ROUX_CLAIR));
+                line = line.push(text("✓").size(18).font(style::BOLD).color(style::ROUX_CLAIR));
             } else if asking {
                 line = line.push(text(t.confirm_again).size(13).font(style::EXTRABOLD).color(style::ROUX_CLAIR));
             }
@@ -664,13 +664,13 @@ impl App {
             row![words, action].spacing(16).align_y(Alignment::Center)
         };
         let section = column![
-            text(t.data).size(18).font(style::EXTRABOLD).color(TEXTE),
+            text(t.data).size(18).font(style::BOLD).color(TEXTE),
             line(Clear::History, t.clear_history, t.clear_history_text, t.history_cleared),
             line(Clear::All, t.clear_all, t.clear_all_text, t.all_cleared),
         ]
         .spacing(16)
         .max_width(620);
-        let card = container(section).padding(22).style(style::filled(style::white(0.04), 22.0));
+        let card = container(section).padding(22).style(style::filled(style::SURFACE, 16.0));
         container(card).center_x(Length::Fill).padding(iced::Padding { top: 12.0, ..iced::Padding::ZERO }).into()
     }
 
@@ -680,7 +680,7 @@ impl App {
         let pill = |label: &'static str, on: Option<Message>| {
             button(container(text(label).size(14).font(style::EXTRABOLD)).center_x(Length::Fill)).on_press_maybe(on).padding([11, 26]).style(style::pill)
         };
-        let title = text(t.account).size(30).font(style::EXTRABOLD).color(TEXTE);
+        let title = text(t.account).size(32).font(style::BOLD).color(TEXTE);
         let body: Element<'_, Message> = match &self.account.profile {
             Some(profile) => {
                 let status = match &self.account.status {
@@ -705,7 +705,7 @@ impl App {
                         .content_fit(iced::ContentFit::Cover)
                         .border_radius(style::image_corners(iced::border::top(22)))
                 });
-                let card = container(column![].push(banner).push(line)).width(Length::Fill).style(style::filled(style::white(0.06), 22.0));
+                let card = container(column![].push(banner).push(line)).width(Length::Fill).style(style::filled(style::SURFACE, 16.0));
                 let busy = self.account.running || self.account.signing;
                 let buttons = row![
                     pill(if busy { t.yt_syncing } else { t.yt_sync_now }, (!busy).then_some(Message::Account(Event::SyncNow))),
@@ -719,7 +719,7 @@ impl App {
                 }
                 let on = self.settings.listens;
                 let listens = crate::settings::line(t.yt_listens, Some(t.yt_listens_text), crate::settings::switch(on, Message::Setting(crate::settings::Change::Listens(!on))));
-                page = page.push(container(listens).padding([16, 22]).width(Length::Fill).style(style::filled(style::white(0.04), 22.0)));
+                page = page.push(container(listens).padding([16, 22]).width(Length::Fill).style(style::filled(style::SURFACE, 16.0)));
                 let page = page.push(text(t.yt_account_note).size(13).color(GRIS));
                 container(page).center_x(Length::Fill).into()
             }
@@ -748,7 +748,7 @@ impl App {
         };
         // The title on the left, as on the other pages; the rest in the middle of the panel
         let content = column![title, body, self.data_section()].spacing(24).padding([28, 34]).width(Length::Fill);
-        crate::liquid::panel(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
+        style::panel(scrollable(content).style(style::scrollbar).height(Length::Fill).width(Length::Fill))
     }
 }
 

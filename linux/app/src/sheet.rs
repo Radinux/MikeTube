@@ -125,7 +125,7 @@ impl App {
                     .style(style::pill);
                 let cancel = button(text(t.cancel).size(14).font(style::BOLD)).on_press(Message::CloseSheet).padding([10, 18]).style(style::capsule(false));
                 column![
-                    row![icon(icons::pencil(), 22.0, style::ROUX_CLAIR), text(t.playlist_rename).size(20).font(style::EXTRABOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center),
+                    row![icon(icons::pencil(), 22.0, style::ROUX_CLAIR), text(t.playlist_rename).size(20).font(style::BOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center),
                     field,
                     row![space::horizontal(), cancel, ok].spacing(10)
                 ]
@@ -134,8 +134,8 @@ impl App {
             }
         };
         let card = container(content).width(420).max_height(560).padding(22).style(|_| container::Style {
-            background: Some(Background::Color(Color::from_rgba8(0x1F, 0x1B, 0x18, 0.97))),
-            border: Border { color: style::white(0.1), width: 1.0, radius: 28.0.into() },
+            background: Some(Background::Color(style::SURFACE)),
+            border: Border { radius: 28.0.into(), ..Border::default() },
             shadow: Shadow { color: style::alpha(Color::BLACK, 0.5), offset: Vector::new(0.0, 16.0), blur_radius: 40.0 },
             ..container::Style::default()
         });
@@ -263,7 +263,7 @@ impl App {
         }
         list = list.push(line(t.sleep_end_of_song.to_string(), self.sleep == Some(Sleep::EndOfSong), Some(Sleep::EndOfSong)));
         list = list.push(line(t.sleep_off.to_string(), self.sleep.is_none(), None));
-        let mut page = column![row![icon(icons::moon(), 22.0, style::ROUX_CLAIR), text(t.sleep_timer).size(20).font(style::EXTRABOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center)].spacing(14);
+        let mut page = column![row![icon(icons::moon(), 22.0, style::ROUX_CLAIR), text(t.sleep_timer).size(20).font(style::BOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center)].spacing(14);
         if let Some(Sleep::At(at)) = self.sleep {
             let left = i18n::duration(at.saturating_duration_since(now).as_secs().div_ceil(60));
             page = page.push(text(t.sleep_stops_in.replace("%s", &left)).size(14).font(style::BOLD).color(style::ROUX_CLAIR));
@@ -328,7 +328,7 @@ impl App {
             list = list.push(container(text(t.cast_searching).size(13).color(GRIS)).padding([8, 14]));
         }
         let mut page = column![
-            row![icon(icons::devices(), 22.0, style::ROUX_CLAIR), text(t.devices_title).size(20).font(style::EXTRABOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center),
+            row![icon(icons::devices(), 22.0, style::ROUX_CLAIR), text(t.devices_title).size(20).font(style::BOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center),
             scrollable(list).style(style::scrollbar).height(Length::Shrink)
         ]
         .spacing(14);
@@ -350,9 +350,9 @@ fn menu_row(handle: iced::widget::svg::Handle, label: &str, on_press: Message) -
 }
 
 fn heading(label: &str) -> Element<'_, Message> {
-    text(label).size(20).font(style::EXTRABOLD).color(TEXTE).center().into()
+    text(label).size(20).font(style::BOLD).color(TEXTE).center().into()
 }
 
 fn title(label: &str) -> Element<'_, Message> {
-    row![icon(icons::playlist_add(), 22.0, style::ROUX_CLAIR), text(label).size(20).font(style::EXTRABOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center).into()
+    row![icon(icons::playlist_add(), 22.0, style::ROUX_CLAIR), text(label).size(20).font(style::BOLD).color(TEXTE)].spacing(10).align_y(Alignment::Center).into()
 }

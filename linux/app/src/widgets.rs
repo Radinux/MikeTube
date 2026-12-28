@@ -50,7 +50,7 @@ pub fn empty_cat<'a>(title: &'a str, line: &'a str) -> Element<'a, Message> {
     container(
         column![
             crisp(crate::icons::mascot(), 72.0, 72.0),
-            text(title).size(18).font(style::EXTRABOLD).color(TEXTE),
+            text(title).size(18).font(style::BOLD).color(TEXTE),
             text(line).size(14).color(GRIS).align_x(Alignment::Center),
         ]
         .spacing(10)
@@ -72,8 +72,8 @@ pub fn toast(message: &str) -> Element<'_, Message> {
     .spacing(12)
     .align_y(Alignment::Center);
     let card = container(line).padding([10, 16]).style(|_| container::Style {
-        background: Some(iced::Background::Color(Color::from_rgba8(0x1F, 0x1B, 0x18, 0.97))),
-        border: iced::Border { color: style::white(0.12), width: 1.0, radius: 22.0.into() },
+        background: Some(iced::Background::Color(style::SURFACE_HIGH)),
+        border: iced::Border { radius: 12.0.into(), ..iced::Border::default() },
         shadow: iced::Shadow { color: style::alpha(Color::BLACK, 0.45), offset: iced::Vector::new(0.0, 8.0), blur_radius: 24.0 },
         ..container::Style::default()
     });
@@ -81,7 +81,7 @@ pub fn toast(message: &str) -> Element<'_, Message> {
 }
 
 impl App {
-    /// A rounded cover, or a music note on glass while it loads.
+    /// A rounded cover, or a music note while it loads.
     pub fn cover(&self, url: Option<&str>, size: f32, radius: f32) -> Element<'_, Message> {
         match url.and_then(|u| self.thumbnails.get(u)) {
             Some(handle) => image(handle.clone()).width(size).height(size).content_fit(iced::ContentFit::Cover).border_radius(radius).into(),
@@ -186,6 +186,25 @@ pub fn one_line<'a>(content: &'a str, size: f32, font: iced::Font, color: Color)
     let height = (size * 1.3).ceil();
     let fitted = iced::widget::responsive(move |place| container(line(shortened(content, place.width, |s| width_of(s, size, font)))).clip(true).into());
     container(fitted).width(Length::Fill).height(height).into()
+}
+
+/// `content` cut with "…" to fit in `room`. Kept from one drawing to the next: measuring a text is slow, and the
+/// Home shows hundreds of titles.
+pub fn fitted(content: &str, room: f32, size: f32, font: iced::Font) -> String {
+    thread_local!(static KNOWN: std::cell::RefCell<std::collections::HashMap<(String, u32), String>> = Default::default());
+    // (a size has always the same font and room here)
+    let key = (content.to_string(), size.to_bits());
+    if let Some(known) = KNOWN.with_borrow(|k| k.get(&key).cloned()) {
+        return known;
+    }
+    let cut = shortened(content, room, |s| width_of(s, size, font));
+    KNOWN.with_borrow_mut(|k| {
+        if k.len() > 5000 {
+            k.clear();
+        }
+        k.insert(key, cut.clone());
+    });
+    cut
 }
 
 /// `content`, or its longest start that fits in `room` with "…".

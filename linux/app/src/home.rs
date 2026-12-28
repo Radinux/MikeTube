@@ -10,7 +10,8 @@ use miketune_core::foryou::{Mix, MixKind};
 use miketune_core::{Track, music::sized};
 
 use crate::style::{self, GRIS, TEXTE};
-use crate::widgets::{empty_cat, icon, symbol};
+use crate::style::panel;
+use crate::widgets::{empty_cat, fitted, icon, symbol};
 use crate::{App, List, Message, Place, Shown, i18n, icons};
 
 /// The cards of the shelves.
@@ -75,7 +76,7 @@ impl App {
             None => container(icon(glyph, size * 0.42, style::alpha(TEXTE, 0.7 * opacity)))
                 .center(size)
                 .style(move |_| container::Style {
-                    background: Some(Background::Color(Color::from_rgba8(0x2B, 0x1A, 0x12, opacity))),
+                    background: Some(Background::Color(style::alpha(style::SURFACE_HIGH, opacity))),
                     border: Border { radius, ..Border::default() },
                     ..container::Style::default()
                 })
@@ -133,7 +134,7 @@ impl App {
     fn fade_sized(&self, shelf: &'static str, count: usize, i: usize, card: f32) -> f32 {
         let stride = card + 12.0 + SHELF_SPACING;
         let offset = self.shelves.get(shelf).copied().unwrap_or(0.0);
-        // The shelf's width: the page inside the glass panel's inset
+        // The shelf's width: the page inside the panel's inset
         let width = self.page_width() - 2.0 * style::inset(24.0);
         let content = 2.0 * SHELF_PADDING + count as f32 * stride - SHELF_SPACING;
         let center = SHELF_PADDING + i as f32 * stride + (card + 12.0) / 2.0 - offset;
@@ -150,7 +151,7 @@ impl App {
         let library = &self.library;
         let mut page = Column::new().spacing(22).padding(Padding { top: 24.0, bottom: 28.0, ..Padding::ZERO });
         // Hello on the left, the search on the right (the phone has its search circles there)
-        let greeting = text(t.greeting(i18n::hour())).size(30).font(style::EXTRABOLD).color(TEXTE).width(Length::Fill).wrapping(text::Wrapping::None);
+        let greeting = text(t.greeting(i18n::hour())).size(32).font(style::BOLD).color(TEXTE).width(Length::Fill).wrapping(text::Wrapping::None);
         let search = container(self.search_row()).width(438);
         page = page.push(row![greeting, search].spacing(20).align_y(Alignment::Center).padding([0, 20]));
         page = page.push(self.quick_tiles());
@@ -195,7 +196,7 @@ impl App {
         }
         page = page.push(self.moods());
         page = page.push(self.lives_shelf());
-        panel(scrollable(page).style(style::scrollbar).height(Length::Fill).into())
+        panel(scrollable(page).style(style::scrollbar).height(Length::Fill))
     }
 
     /// Your library, then your playlists, then your last songs: 6 tiles at most, 2 to 4 a row.
@@ -240,7 +241,7 @@ impl App {
     fn tile<'a>(&'a self, art: Element<'a, Message>, title: &'a str, lit: bool, on_press: Message) -> Element<'a, Message> {
         let label = text(title)
             .size(13)
-            .font(style::EXTRABOLD)
+            .font(style::BOLD)
             .color(if lit { style::ROUX_CLAIR } else { TEXTE })
             .line_height(1.15)
             .wrapping(text::Wrapping::WordOrGlyph);
@@ -259,10 +260,10 @@ impl App {
 
     /// A square card: its picture, title and subtitle (round for an artist).
     #[allow(clippy::too_many_arguments)]
-    fn card<'a>(&'a self, art: Element<'a, Message>, title: impl text::IntoFragment<'a>, subtitle: String, lit: bool, round: bool, opacity: f32, on_press: Message) -> Element<'a, Message> {
-        let title = text(title)
+    fn card<'a>(&'a self, art: Element<'a, Message>, title: impl AsRef<str>, subtitle: String, lit: bool, round: bool, opacity: f32, on_press: Message) -> Element<'a, Message> {
+        let title = text(fitted(title.as_ref(), CARD, 14.0, style::BOLD))
             .size(14)
-            .font(if lit { style::EXTRABOLD } else { style::BOLD })
+            .font(style::BOLD)
             .color(style::alpha(if lit { style::ROUX_CLAIR } else { TEXTE }, opacity))
             .wrapping(text::Wrapping::None);
         let art: Element<'a, Message> = if lit {
@@ -273,7 +274,7 @@ impl App {
         };
         let mut content = column![art, container(title).padding(Padding { top: 4.0, ..Padding::ZERO }).width(CARD).clip(true)].spacing(4);
         if !subtitle.is_empty() {
-            content = content.push(container(text(subtitle).size(12).color(style::alpha(GRIS, opacity)).wrapping(text::Wrapping::None)).width(CARD).clip(true));
+            content = content.push(container(text(fitted(&subtitle, CARD, 12.0, style::REGULAR)).size(12).color(style::alpha(GRIS, opacity)).wrapping(text::Wrapping::None)).width(CARD).clip(true));
         }
         if round {
             content = content.align_x(Alignment::Center);
@@ -360,14 +361,14 @@ impl App {
     pub fn library_page(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let grid = self.grid(self.library_cards(|_| 1.0, self.shown));
-        let title = container(text(t.your_library).size(30).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]);
+        let title = container(text(t.your_library).size(32).font(style::BOLD).color(TEXTE)).padding([0, 20]);
         let chip = |shown: Shown, label: &'static str| {
             let on = self.shown == shown;
-            button(text(label).size(14).font(if on { style::EXTRABOLD } else { style::BOLD })).on_press(Message::Show(shown)).padding([8, 18]).style(style::capsule(on))
+            button(text(label).size(14).font(style::BOLD)).on_press(Message::Show(shown)).padding([8, 16]).style(style::chip(on))
         };
         let chips = row![chip(Shown::All, t.all), chip(Shown::Playlists, t.playlists), chip(Shown::Albums, t.albums), chip(Shown::Artists, t.artists)].spacing(8).padding([0, 20]);
         let title = column![title, chips].spacing(14);
-        panel(scrollable(column![title, grid].spacing(18).padding(Padding { top: 24.0, bottom: 28.0, ..Padding::ZERO })).style(style::scrollbar).height(Length::Fill).into())
+        panel(scrollable(column![title, grid].spacing(18).padding(Padding { top: 24.0, bottom: 28.0, ..Padding::ZERO })).style(style::scrollbar).height(Length::Fill))
     }
 
     /// A list of songs with its header: favorites, a playlist, a mix, an album, an artist.
@@ -391,7 +392,7 @@ impl App {
             Place::Album(id) | Place::Artist(id) => {
                 let artist = matches!(place, Place::Artist(_));
                 match self.collections.get(id) {
-                    None => return panel(container(text(t.loading).size(15).color(GRIS)).center(Length::Fill).into()),
+                    None => return panel(container(text(t.loading).size(15).color(GRIS)).center(Length::Fill)),
                     Some(Err(e)) => return panel(empty_cat(t.no_results, e)),
                     Some(Ok(c)) => {
                         let url = c.cover.as_deref().map(header_size);
@@ -405,7 +406,7 @@ impl App {
             _ => return panel(empty_cat(t.pick, "")),
         };
         let tracks = self.tracks_of(&list).unwrap_or_default();
-        let play_all = button(row![icon(icons::play(), 18.0, style::ENCRE), text(t.play_all).size(14).font(style::EXTRABOLD)].spacing(8).align_y(Alignment::Center))
+        let play_all = button(row![icon(icons::play(), 18.0, style::ON_ROUX), text(t.play_all).size(14).font(style::EXTRABOLD)].spacing(8).align_y(Alignment::Center))
             .on_press_maybe((!tracks.is_empty()).then(|| Message::Play(list.clone(), 0)))
             .padding([10, 20])
             .style(style::pill);
@@ -479,7 +480,7 @@ impl App {
         }
         let mut about = column![
             text(kind).size(13).font(style::EXTRABOLD).color(GRIS),
-            text(title).size(30).font(style::EXTRABOLD).color(if self.playing_from(&list) { style::ROUX_CLAIR } else { TEXTE }),
+            text(title).size(32).font(style::BOLD).color(if self.playing_from(&list) { style::ROUX_CLAIR } else { TEXTE }),
             text(subtitle).size(14).color(GRIS),
             Space::new().height(8),
             actions,
@@ -525,10 +526,10 @@ impl App {
             && let Some(Ok(c)) = self.collections.get(id)
             && !c.albums.is_empty()
         {
-            let title = container(text(t.albums).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([4, 24]);
+            let title = container(text(t.albums).size(20).font(style::BOLD).color(TEXTE)).padding([4, 24]);
             page = page.push(column![title, self.grid(c.albums.iter().map(|a| self.album_card(a, 1.0)).collect())].spacing(10).padding(Padding { bottom: 24.0, ..Padding::ZERO }));
         }
-        panel(scrollable(page).style(style::scrollbar).height(Length::Fill).into())
+        panel(scrollable(page).style(style::scrollbar).height(Length::Fill))
     }
 }
 
@@ -537,21 +538,16 @@ fn left() -> Radius {
     corners(10.0, 0.0, 0.0, 10.0)
 }
 
-/// A page on glass.
-fn panel(content: Element<'_, Message>) -> Element<'_, Message> {
-    crate::liquid::panel(content)
-}
-
 /// A shelf: its title (a "›" when it opens a page), then cards scrolled sideways (no scrollbar: the cards at the
 /// edges fade, see [`App::fade`]; the shelf remembers how far it's scrolled under `key`).
 fn shelf<'a>(key: &'static str, title: &'a str, more: Option<Message>, cards: impl IntoIterator<Item = Element<'a, Message>>) -> Element<'a, Message> {
     let heading: Element<'a, Message> = match more {
-        Some(on_press) => button(row![text(title).size(20).font(style::EXTRABOLD).color(TEXTE), icon(icons::chevron_right(), 20.0, GRIS)].spacing(4).align_y(Alignment::Center))
+        Some(on_press) => button(row![text(title).size(20).font(style::BOLD).color(TEXTE), icon(icons::chevron_right(), 20.0, GRIS)].spacing(4).align_y(Alignment::Center))
             .on_press(on_press)
             .padding([2, 8])
             .style(style::card)
             .into(),
-        None => container(text(title).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([0, 8]).into(),
+        None => container(text(title).size(20).font(style::BOLD).color(TEXTE)).padding([0, 8]).into(),
     };
     let cards = scrollable(row(cards).spacing(SHELF_SPACING).padding(Padding { left: SHELF_PADDING, right: SHELF_PADDING, bottom: 4.0, top: 0.0 }))
         .direction(Direction::Horizontal(Scrollbar::hidden()))
@@ -560,22 +556,22 @@ fn shelf<'a>(key: &'static str, title: &'a str, more: Option<Message>, cards: im
 }
 
 impl App {
-    /// The moods: a row of capsules, the chosen one lit.
+    /// The moods: a row of chips, the chosen one lit.
     fn moods(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let chips = miketune_core::music::MOODS.iter().map(|(id, _)| {
             let on = self.mood == *id;
-            button(text(i18n::mood(id)).size(14).font(if on { style::EXTRABOLD } else { style::BOLD })).on_press(Message::Mood(id.to_string())).padding([8, 18]).style(style::capsule(on)).into()
+            button(text(i18n::mood(id)).size(14).font(style::BOLD)).on_press(Message::Mood(id.to_string())).padding([8, 16]).style(style::chip(on)).into()
         });
         let chips = scrollable(row(chips).spacing(8).padding(Padding { left: SHELF_PADDING + 6.0, right: SHELF_PADDING, bottom: 4.0, top: 0.0 })).direction(Direction::Horizontal(Scrollbar::hidden()));
-        column![container(text(t.moods).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]), chips].spacing(10).into()
+        column![container(text(t.moods).size(20).font(style::BOLD).color(TEXTE)).padding([0, 20]), chips].spacing(10).into()
     }
 
     /// "Live · <mood>": the mood's live radios, 16:9 cards with their LIVE tag (and the heart if in the favorites).
     fn lives_shelf(&self) -> Element<'_, Message> {
         let t = i18n::texts();
         let title = t.live_in.replace("%s", i18n::mood(&self.mood));
-        let heading = container(text(title).size(20).font(style::EXTRABOLD).color(TEXTE)).padding([0, 20]);
+        let heading = container(text(title).size(20).font(style::BOLD).color(TEXTE)).padding([0, 20]);
         let note = |s: &'static str| container(text(s).size(14).color(GRIS)).height(LIVE_HEIGHT).center_y(LIVE_HEIGHT).padding([0, 20]).into();
         let body: Element<'_, Message> = match self.lives.get(&self.mood) {
             None | Some(None) => note(t.loading),
@@ -604,7 +600,7 @@ impl App {
                 .center_x(LIVE_WIDTH)
                 .center_y(LIVE_HEIGHT)
                 .style(move |_| container::Style {
-                    background: Some(Background::Color(Color::from_rgba8(0x2B, 0x1A, 0x12, opacity))),
+                    background: Some(Background::Color(style::alpha(style::SURFACE_HIGH, opacity))),
                     border: Border { radius, ..Border::default() },
                     ..container::Style::default()
                 })

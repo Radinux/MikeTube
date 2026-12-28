@@ -1,20 +1,15 @@
-// The app's visual effects, all in one shader (the Android app's LiquidGlass, LiquidWave and CoverLights).
-// iced can't give a shader what's drawn behind it. But behind the glass there are only the backdrops drawn here: the
-// glass works out the backdrop again, at the place its edge bends the light to.
+// The open player's effects (the Android app's LiquidWave and CoverLights).
 //
 // Colors are mixed as sRGB values (like Android), places are in logical pixels.
 
 struct Pane {
-    // The window's scale, 1 when the screen wants linear colors, what to draw, how much light
+    // The window's scale, 1 when the screen wants linear colors, the radius of the bottom corners, how much light
     screen: vec4<f32>,
-    // Where this pane is (x, y, width, height), and the part of the window the backdrops fill
+    // Where this pane is (x, y, width, height), and the part of the window it fills once in place
     bounds: vec4<f32>,
     body: vec4<f32>,
-    // How far an animation moves the pane from its place; its corners' radius; 1: round only at the bottom
+    // How far an animation moves the pane from its place
     shift: vec4<f32>,
-    // The glass: the width of its bent edge, how much it bends, -, -
-    glass: vec4<f32>,
-    tint: vec4<f32>,
     // The cover's color, and the same one bright (the wave)
     cover: vec4<f32>,
     bright: vec4<f32>,
@@ -22,8 +17,6 @@ struct Pane {
     art: vec4<f32>,
     // Bass, the last hit, -, -
     beat: vec4<f32>,
-    // The pointer, and 1 when it's over the pane
-    pointer: vec4<f32>,
     // The wave's heights (40, from 0 to 1), and the cover in 8 x 8 colors
     crest: array<vec4<f32>, 10>,
     grid: array<vec4<f32>, 64>,
@@ -32,58 +25,12 @@ struct Pane {
 @group(0) @binding(0) var<uniform> pane: Pane;
 
 const NIGHT = vec3<f32>(0.0784, 0.0706, 0.0627);
-const EMBER = vec3<f32>(0.2275, 0.1412, 0.0941);
-const ASH = vec3<f32>(0.149, 0.1412, 0.1373);
-const GINGER = vec3<f32>(0.878, 0.478, 0.18);
-const APRICOT = vec3<f32>(0.961, 0.647, 0.392);
 
 @vertex
 fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     let corner = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
     return vec4<f32>(corner * 2.0 - 1.0, 0.0, 1.0);
 }
-
-// How far inside a rounded rectangle `p` (from its middle) is, and the way out from there.
-fn inside(p: vec2<f32>, half_size: vec2<f32>, radius: f32) -> vec3<f32> {
-    let q = abs(p) - half_size + vec2<f32>(radius);
-    let depth = radius - length(max(q, vec2<f32>(0.0))) - min(max(q.x, q.y), 0.0);
-    var n = vec2<f32>(0.0, 1.0);
-    if (q.x > 0.0 && q.y > 0.0) {
-        n = normalize(q);
-    } else if (q.x > q.y) {
-        n = vec2<f32>(1.0, 0.0);
-    }
-    let way = select(vec2<f32>(-1.0), vec2<f32>(1.0), p >= vec2<f32>(0.0));
-    return vec3<f32>(depth, n * way);
-}
-
-// ---------------------------------------------------------------- the pages' backdrop
-
-// A patch of light, soft at its edge.
-fn patch_at(p: vec2<f32>, center: vec2<f32>, size: vec2<f32>) -> f32 {
-    return 1.0 - smoothstep(0.3, 1.0, length((p - center) / size));
-}
-
-// The warm night, with patches of light like a calico's fur.
-fn backdrop(p: vec2<f32>) -> vec3<f32> {
-    let size = pane.body.zw;
-    let c = p - pane.body.xy;
-    let way = vec2<f32>(0.6755, 0.7374);
-    let t = clamp(dot(c - size * 0.5, way) / dot(size, way) + 0.5, 0.0, 1.0);
-    var color = mix(EMBER, NIGHT, smoothstep(0.0, 0.55, t));
-    color = mix(color, ASH, smoothstep(0.55, 1.0, t));
-    color = mix(color, NIGHT, 0.35);
-    let u = c / size;
-    let round = vec2<f32>(size.y / size.x, 1.0);
-    color = mix(color, GINGER, 0.26 * patch_at(u, vec2<f32>(0.10, 0.04), round * 0.42));
-    color = mix(color, APRICOT, 0.12 * patch_at(u, vec2<f32>(0.72, -0.06), round * 0.50));
-    color = mix(color, GINGER, 0.17 * patch_at(u, vec2<f32>(0.97, 0.72), round * 0.46));
-    color = mix(color, APRICOT, 0.13 * patch_at(u, vec2<f32>(0.16, 1.02), round * 0.38));
-    color = mix(color, GINGER, 0.10 * patch_at(u, vec2<f32>(0.55, 1.06), round * 0.30));
-    return color;
-}
-
-// ---------------------------------------------------------------- the open player's backdrop
 
 fn cell(x: i32, y: i32) -> vec3<f32> {
     return pane.grid[clamp(y, 0, 7) * 8 + clamp(x, 0, 7)].rgb;
@@ -174,39 +121,6 @@ fn player_and_wave(p: vec2<f32>) -> vec3<f32> {
     return mix(under, color, clamp(d + 1.0, 0.0, 1.0) * (1.0 - smoothstep(0.1, 1.0, depth)) * 0.9);
 }
 
-// ---------------------------------------------------------------- the glass
-
-fn behind(p: vec2<f32>, open_player: bool) -> vec3<f32> {
-    if (open_player) {
-        return player_and_wave(p);
-    }
-    return backdrop(p);
-}
-
-// The backdrop seen through the pane: bent near its edge, tinted, with light caught by the edge.
-fn liquid(at: vec2<f32>, p: vec2<f32>, shape: vec3<f32>, open_player: bool) -> vec3<f32> {
-    let depth = shape.x;
-    let n = shape.yz;
-    let s = 1.0 - clamp(depth / pane.glass.x, 0.0, 1.0);
-    let bend = s * s;
-    var color = behind(p - n * bend * pane.glass.y * 1.5, open_player);
-    color = mix(color, pane.tint.rgb, pane.tint.a);
-    // The curved edge catches the light from above, and a little on the other side
-    let facing = dot(n, normalize(vec2<f32>(-0.45, -0.9)));
-    let caught = max(facing, 0.0) + 0.35 * max(-facing, 0.0);
-    color += vec3<f32>(1.0) * bend * s * caught * 0.13;
-    let line = 1.0 - smoothstep(0.6, 1.6, depth);
-    var edge = 0.10 + 0.42 * caught;
-    // The pointer is a lamp: a faint light under it, a bright one on the edge near it
-    if (pane.pointer.z > 0.0) {
-        let away = at - pane.pointer.xy;
-        let near = exp(-dot(away, away) / 22500.0);
-        color += APRICOT * near * 0.055;
-        edge += near * 0.5;
-    }
-    return mix(color, vec3<f32>(1.0, 0.98, 0.95), clamp(line * edge, 0.0, 1.0));
-}
-
 fn linear(c: vec3<f32>) -> vec3<f32> {
     let v = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
     return select(pow((v + 0.055) / 1.055, vec3<f32>(2.4)), v / 12.92, v <= vec3<f32>(0.04045));
@@ -216,29 +130,17 @@ fn linear(c: vec3<f32>) -> vec3<f32> {
 fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let scale = pane.screen.x;
     let at = position.xy / scale;
-    let kind = i32(pane.screen.z);
     let half_size = pane.bounds.zw * 0.5;
-    var p = at - pane.bounds.xy - half_size;
-    if (pane.shift.w > 0.5 && p.y < 0.0) {
-        // Square at the top
-        p = vec2<f32>(p.x, 0.0);
-    }
-    let shape = inside(p, half_size, min(pane.shift.z, min(half_size.x, half_size.y)));
-    var alpha = clamp(shape.x * scale + 0.5, 0.0, 1.0);
-    if (pane.shift.z <= 0.0) {
-        alpha = 1.0;
-    }
+    // Round at the bottom only
+    let p = at - pane.bounds.xy - half_size;
+    let radius = pane.screen.z;
+    let q = vec2<f32>(abs(p.x), max(p.y, 0.0)) - half_size + vec2<f32>(radius);
+    let depth = radius - length(max(q, vec2<f32>(0.0))) - min(max(q.x, q.y), 0.0);
+    let alpha = select(1.0, clamp(depth * scale + 0.5, 0.0, 1.0), radius > 0.0);
     if (alpha <= 0.0) {
         discard;
     }
-    let still = at - pane.shift.xy;
-    var color: vec3<f32>;
-    switch kind {
-        case 0: { color = backdrop(at); }
-        case 1: { color = liquid(at, at, shape, false); }
-        case 2: { color = player_and_wave(still); }
-        default: { color = liquid(at, still, shape, true); }
-    }
+    var color = player_and_wave(at - pane.shift.xy);
     // Half a step of noise: the soft gradients don't show bands
     let noise = fract(52.9829189 * fract(dot(position.xy, vec2<f32>(0.06711056, 0.00583715)))) - 0.5;
     color += noise / 255.0;

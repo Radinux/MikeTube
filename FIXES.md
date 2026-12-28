@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune for Linux: **Material Design instead of the liquid glass**. Same layout, plain warm surfaces, pill-shaped menu, chips for
+  the filters, an orange main button, upright slider handles, thin scrollbars; titles too long end with "…". The wave of the sound and
+  the light around the cover stay in the open player (Settings › General turns them off).
 - [x] MikeTune, Android and Linux: **Recently played syncs with the YouTube account**, both ways: a song heard for 10 s goes to the YouTube
   Music history, and songs from other devices take their place in the row. A switch in the account card turns it off.
 - [x] Account sync **closer to live** while the app is on screen: the history and the open playlist are read every 30 s, everything every

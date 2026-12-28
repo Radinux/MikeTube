@@ -8,13 +8,13 @@ pub struct Art {
     pub cover: Handle,
     pub color: Color,
     /// Its light, in the open player.
-    pub grid: std::sync::Arc<crate::liquid::Grid>,
+    pub grid: std::sync::Arc<crate::lights::Grid>,
 }
 
 pub fn art(bytes: &[u8]) -> Option<Art> {
     let picture = image::load_from_memory(bytes).ok()?;
     let color = dominant(&picture.resize_to_fill(48, 48, image::imageops::FilterType::Triangle).to_rgb8());
-    Some(Art { cover: Handle::from_bytes(bytes.to_vec()), color, grid: std::sync::Arc::new(crate::liquid::grid(&picture)) })
+    Some(Art { cover: Handle::from_bytes(bytes.to_vec()), color, grid: std::sync::Arc::new(crate::lights::grid(&picture)) })
 }
 
 /// The hue that dominates among the clear colors (black, white and greys count little), then darkened:
