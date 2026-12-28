@@ -87,9 +87,6 @@ import java.time.LocalTime
 @Composable
 internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int) -> Unit) {
     val context = LocalContext.current
-    // L'accueil de la Musique est prêt tout de suite (playlists, favoris, suggestions gardées) : l'écran de
-    // démarrage peut partir (4.2.1 ; avant, MikeTune ne le prévenait jamais et il restait ses 4 s maximum)
-    LaunchedEffect(Unit) { app.mikeneko.ui.BootScreen.ready() }
     val favorites by remember { Favorites.get(context) }.items.collectAsState()
     val playlists by remember { Playlists.get(context) }.items.collectAsState()
     val recent by remember { MusicHistory.get(context) }.items.collectAsState()
@@ -106,8 +103,9 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
     // à YouTube tant que tes artistes préférés restent les mêmes (6 h au plus)
     val ready = remember { MusicForYou.cached(context) }
     val suggestions by produceState(initialValue = ready, recent.firstOrNull()?.url) {
-        if (recent.isEmpty()) return@produceState
-        runCatching { MusicForYou.load(context) }.onSuccess { value = it }
+        if (recent.isNotEmpty()) runCatching { MusicForYou.load(context) }.onSuccess { value = it }
+        // 4.11.0 : l'écran de démarrage attend les suggestions (avant, il partait tout de suite), puis les pochettes
+        app.mikeneko.ui.BootScreen.ready()
     }
     // La liste d'où vient la musique (4.2.7) : ses petites barres (favoris, tes playlists, tes mix)
     val playingFrom = rememberPlayingFrom()

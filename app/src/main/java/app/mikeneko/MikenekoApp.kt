@@ -50,6 +50,7 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
+            .eventListener(app.mikeneko.ui.BootCovers)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { NewPipeDownloader.client }))
                 // Les mosaïques des playlists perso (4 pochettes en une)

@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune (phone and TV): the boot screen's record **spins until the covers are loaded** (`ui/BootCovers.kt` counts the images
+  loading): at least 2 s, then at most 3 s more for the covers; 7 s in all at worst, without network.
 - [x] MikeTune: the open music window and its wave are **liquid glass again** (as before 4.4.0): the edges bend the page behind, and the
   wave bends it too, softened and darkened so no sharp bits of the page show. Both have more convex edges, with light and shade on the window's rim. The beat's flash is lighter and stronger.
 - [x] MikeTune: a **flash of light around the cover on every beat**, in the cover's bright color, on top of the ambient light. To check on

@@ -207,7 +207,7 @@ fun MusicDockWindow(
                 },
             cornerRadius = 34.dp,
             bezel = 32.dp, // 4.11.0 : plus bombé (avant : 22 et 22)
-            refraction = 42.dp,
+            refraction = 28.dp, // (42 : le bord lisait trop loin, la page n'y montait plus)
             tint = pillColor.copy(alpha = 0.5f),
             // 4.11.0, à la demande : la fenêtre ouverte est de nouveau en verre liquide, comme la pilule (de 4.4.0 à
             // 4.10, la réfraction s'effaçait à l'ouverture et il ne restait que le dépoli)

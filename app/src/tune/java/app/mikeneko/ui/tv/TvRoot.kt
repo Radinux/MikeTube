@@ -120,7 +120,7 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
     val link by links.collectAsState()
     val now = musicNow()
 
-    LaunchedEffect(Unit) { app.mikeneko.ui.BootScreen.ready() }
+    LaunchedEffect(Unit) { if (tab != TvTab.Home) app.mikeneko.ui.BootScreen.ready() } // (l'accueil prévient lui-même, 4.11.0)
 
     val actions = remember {
         TvActions(

@@ -76,7 +76,13 @@ object BootScreen {
                 }
             }
             // Jamais plus de MAX_WAIT_MS : sans réseau, l'accueil montre ensuite son propre chargement
+            val start = SystemClock.uptimeMillis()
             withTimeoutOrNull(MAX_WAIT_MS) { ready.first { it } }
+            // MikeTune (4.11.0) : le disque tourne jusqu'à ce que les pochettes de l'accueil soient là
+            if (app.mikeneko.BuildConfig.MUSIC) {
+                delay(MIN_SPIN_MS - (SystemClock.uptimeMillis() - start))
+                withTimeoutOrNull(COVERS_WAIT_MS) { BootCovers.settled() }
+            }
             waiting.cancel()
             progress.animateTo(1f, tween(FILL_MS, easing = FastOutSlowInEasing))
             delay(THUMBNAILS_MS) // les premières miniatures ont le temps d'arriver
@@ -135,6 +141,9 @@ object BootScreen {
     private val RING_STROKE = 4.dp
     private val SPLASH_BACKGROUND = Color(0xFF141210)
     private const val MAX_WAIT_MS = 4_000L
+    /** MikeTune : le disque tourne au moins ce temps, puis attend les pochettes, au plus [COVERS_WAIT_MS]. */
+    private const val MIN_SPIN_MS = 2_000L
+    private const val COVERS_WAIT_MS = 3_000L
     private const val THUMBNAILS_MS = 250L
 
     /** Durée de Compose : à ANIMATION_SPEED = 2, l'effacement dure en vrai la moitié. */

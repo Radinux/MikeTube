@@ -76,6 +76,7 @@ internal fun startApp() {
 internal fun ImageLoaderSetup() {
     setSingletonImageLoaderFactory { context ->
         ImageLoader.Builder(context)
+            .eventListener(app.mikeneko.ui.BootCovers)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { NewPipeDownloader.client }))
                 add(app.mikeneko.ui.components.PlaylistArtFetcher.Factory())

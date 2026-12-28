@@ -70,8 +70,8 @@ internal fun TvMusicHome(actions: TvActions) {
     }
     val ready = remember { MusicForYou.cached(context) }
     val forYou by produceState(initialValue = ready, recent.firstOrNull()?.url) {
-        if (recent.isEmpty()) return@produceState
-        runCatching { MusicForYou.load(context) }.onSuccess { value = it }
+        if (recent.isNotEmpty()) runCatching { MusicForYou.load(context) }.onSuccess { value = it }
+        app.mikeneko.ui.BootScreen.ready() // les suggestions sont là : il ne manque que les pochettes
     }
     val playingFrom = rememberPlayingFrom()
     val playingList = remember(playingFrom, favorites, playlists, forYou) {

@@ -55,7 +55,7 @@ fun LiquidWave(
     modifier: Modifier = Modifier,
     floor: Dp = 3.dp,
     bezel: Dp = 34.dp,
-    refraction: Dp = 44.dp,
+    refraction: Dp = 30.dp,
     /** Le flou de ce qui est derrière, et le voile posé dessus (4.11.0). */
     soften: Dp = 0.dp,
     veil: Color = Color.Transparent,
