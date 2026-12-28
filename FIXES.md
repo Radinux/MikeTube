@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune: a **flash of light around the cover on every beat**, in the cover's bright color, on top of the ambient light. To check on
+  the phone and the TV.
 - [x] MikeTune: **swipe the big cover** of the open player to change songs (left: next, right: previous), the neighbor's cover following
   the finger. On TV, the cover takes the focus (up from the buttons): ← and → change songs, OK pauses. To check on the phone and the TV.
 - [x] MikeTune, Android and Linux: the **previous button** always goes back to the start of the song first; pressed again within 4 s, it

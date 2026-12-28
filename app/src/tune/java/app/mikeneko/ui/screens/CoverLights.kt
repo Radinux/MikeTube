@@ -4,7 +4,9 @@ import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -44,6 +46,9 @@ object BeatLights {
     /** La force du dernier temps fort, qui s'éteint (la pochette qui « tape », la lumière qui pulse). */
     var kick by mutableFloatStateOf(0f)
         private set
+    /** L'éclat du dernier temps fort (4.11.0) : comme [kick], mais il s'éteint plus doucement (~0,4 s). */
+    var flash by mutableFloatStateOf(0f)
+        private set
     /** Où est l'énergie du son : 0 = tout en bas (graves), 1 = tout en haut (aigus). */
     var dominant by mutableFloatStateOf(0.1f)
         private set
@@ -72,6 +77,7 @@ object BeatLights {
     /** La vague ne tourne plus (fenêtre fermée, ou cachée par le téléphone) : la pochette ne « tape » plus. */
     fun calm() {
         kick = 0f
+        flash = 0f
         lastFrame = 0L
         frame++
     }
@@ -138,6 +144,8 @@ object BeatLights {
             kick *= 0.8f.pow(steps)
             power *= 0.9f.pow(steps)
         }
+        flash = maxOf(flash * 0.86f.pow(steps), if (playing) beat.coerceIn(0f, 1f) else 0f)
+        if (flash < 0.01f) flash = 0f
         frame++
     }
 
@@ -154,7 +162,8 @@ private const val SPREAD = 1.6f
 /**
  * Autour de la pochette : un éclairage d'ambiance (4.4.2, à la demande, comme l'éclairage derrière une télé).
  * Derrière la pochette, la même image agrandie et très floue, un peu plus saturée : chaque côté rayonne de la
- * couleur de son propre bord, sans le blanc du halo d'avant (3.9.0 à 4.4.1 : un liquide en AGSL, ajouté en
+ * couleur de son propre bord. Sur chaque battement (4.11.0), un éclat de la couleur vive de la pochette s'allume à son
+ * bord et s'éteint. Sans le blanc du halo d'avant (3.9.0 à 4.4.1 : un liquide en AGSL, ajouté en
  * mode « plus », qui délavait tout). Elle respire avec la basse et pulse sur les temps forts. Avant Android 12
  * (pas de flou) : une lueur de la couleur de la pochette.
  */
@@ -163,6 +172,8 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
     val bright = remember(cover) {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(cover.toArgb(), hsv)
+        // (une pochette grise n'a pas de couleur à raviver : l'orange du thème)
+        if (hsv[1] < 0.12f) return@remember app.mikeneko.ui.theme.Pelage.RouxClair
         hsv[1] = (hsv[1] * 1.15f).coerceIn(0.4f, 0.95f)
         hsv[2] = 1f
         Color(android.graphics.Color.HSVToColor(hsv))
@@ -199,12 +210,26 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
                 modifier = Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(AMBIENT_SIZE / SPREAD),
             )
         }
+        // L'éclat du battement : son flou aussi est calculé une fois ; éteint, il n'est pas dessiné
+        Box(
+            modifier.then(spread).graphicsLayer {
+                BeatLights.frame
+                val flash = BeatLights.flash
+                val grow = 0.96f + 0.09f * flash
+                scaleX = grow
+                scaleY = grow
+                alpha = 0.9f * flash
+            }
+                .graphicsLayer { renderEffect = BlurEffect(FLASH_BLUR.toPx(), FLASH_BLUR.toPx(), TileMode.Decal) },
+        ) {
+            Box(Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(FLASH_SIZE / SPREAD).background(color, RoundedCornerShape(34.dp)))
+        }
     } else {
         // Avant Android 12 : une lueur de la couleur de la pochette, qui suit la basse
         Canvas(modifier.then(spread)) {
             BeatLights.frame
             val half = size.minDimension / SPREAD / 2f
-            val p = (0.35f + 0.5f * BeatLights.bass + 0.3f * BeatLights.kick).coerceAtMost(1f)
+            val p = (0.35f + 0.5f * BeatLights.bass + 0.6f * BeatLights.flash).coerceAtMost(1f)
             drawCircle(
                 Brush.radialGradient(0f to color.copy(alpha = 0.55f * p), 0.7f to color.copy(alpha = 0.25f * p), 1f to Color.Transparent, center = center, radius = half * 1.35f),
                 radius = half * 1.35f,
@@ -216,6 +241,9 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
 /** La copie floue de la pochette, par rapport à la pochette : elle dépasse de 11 % de chaque côté. */
 private const val AMBIENT_SIZE = 1.22f
 private val AMBIENT_BLUR = 30.dp
+/** L'éclat du battement, plus près de la pochette que la lumière d'ambiance. */
+private const val FLASH_SIZE = 1.14f
+private val FLASH_BLUR = 16.dp
 /** Un peu plus saturée que la pochette : la lumière garde ses couleurs une fois floutée. */
 private val AMBIENT_COLORS = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.35f) })
 
