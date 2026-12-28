@@ -1,36 +1,34 @@
 package app.mikeneko.ui.screens
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -39,16 +37,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mikeneko.R
@@ -61,8 +65,6 @@ import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.Capsule
 import app.mikeneko.ui.components.EmptyCat
 import app.mikeneko.ui.components.Loading
-import app.mikeneko.ui.components.MorphSheet
-import app.mikeneko.ui.glass.Backdrop
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
 import kotlinx.coroutines.delay
@@ -75,30 +77,39 @@ private sealed interface LyricsState {
 }
 
 /**
- * Les paroles du morceau en cours, en verre. Synchronisées : la ligne chantée s'allume et reste au
- * milieu, un tap sur une ligne y saute. Sinon, le texte brut.
- *
- * 2.15.2 : le panneau sort de la barre de boutons du lecteur ([anchor], la capsule File · Paroles ·
- * Ajouter…) en s'étirant, et s'y referme sur lui-même. Avant, il glissait d'un bloc vers le bas.
+ * Les paroles à la place de la pochette (4.11.0, à la demande ; avant, une fenêtre par-dessus le lecteur) : une carte de
+ * la même forme, dans la couleur du morceau. Les commandes du lecteur restent en dessous.
  */
 @Composable
-fun LyricsSheet(backdrop: Backdrop, visible: Boolean, anchor: Rect?, onClose: () -> Unit) {
-    BackHandler(enabled = visible, onBack = onClose)
-    // Le panneau sort de la capsule des boutons et s'y referme ; on le tire vers le bas pour le fermer
-    // (2.4.0, 2.15.2, 2.15.3 : tout ça vit maintenant dans MorphSheet, partagé avec la file et les menus)
-    LyricsPanel(visible, onClose) { content ->
-        MorphSheet(backdrop, visible, anchor, onClose, closeLabel = stringResource(R.string.lyrics_close), material = app.mikeneko.ui.components.musicSheetColor(), content = content)
+internal fun LyricsCard(cover: Color, modifier: Modifier) {
+    val shape = RoundedCornerShape(26.dp)
+    // Au bout des paroles, le défilement s'arrête là : sans ça, tirer vers le bas rabattait tout le lecteur
+    val stay = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = available
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity) = available
+        }
+    }
+    Box(
+        modifier
+            .shadow(22.dp, shape)
+            .border(3.dp, Pelage.Creme, shape)
+            .clip(shape)
+            .background(lerp(cover, Pelage.Nuit, 0.72f))
+            .nestedScroll(stay),
+    ) {
+        LyricsPanel(visible = true, compact = true) { content -> Column(Modifier.fillMaxSize()) { content(Modifier) } }
     }
 }
 
 /**
- * Les paroles et leurs boutons, posés dans [frame] : le panneau du lecteur (téléphone), ou directement dans le
- * lecteur du grand écran ([onClose] null : ni titre ni croix, les onglets du lecteur les remplacent).
+ * Les paroles et leurs boutons, posés dans [frame] : la carte du téléphone ([LyricsCard]), ou le lecteur du grand écran.
+ * [compact] : les boutons et la source sur une seule ligne, pour laisser la place aux paroles.
  */
 @Composable
 internal fun LyricsPanel(
     visible: Boolean,
-    onClose: (() -> Unit)?,
+    compact: Boolean = false,
     /** Garder l'écran allumé (sur TV : seulement pendant que ça joue). */
     keepScreenOn: Boolean = visible,
     frame: @Composable (content: @Composable ColumnScope.(handle: Modifier) -> Unit) -> Unit,
@@ -188,18 +199,6 @@ internal fun LyricsPanel(
     }
 
     frame { handle ->
-                    if (onClose != null) Row(
-                        Modifier.fillMaxWidth().then(handle).padding(start = 22.dp, end = 8.dp, top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.lyrics), Modifier.semantics { heading() }, color = Pelage.Texte, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                            Text(track?.title.orEmpty(), color = Pelage.Gris, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-                            Icon(MkIcons.Close, stringResource(R.string.lyrics_close), tint = Color.White, modifier = Modifier.size(22.dp))
-                        }
-                    }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (val s = state) {
                             LyricsState.Loading -> Loading(Modifier.align(Alignment.Center))
@@ -227,14 +226,7 @@ internal fun LyricsPanel(
                     AnimatedVisibility(synced && adjusting) {
                         SyncBar(offset, ::shift)
                     }
-                    // Les boutons à droite, la source en dessous sur une ligne (4.0.0 : à côté de deux boutons,
-                    // elle n'avait plus de largeur et s'écrivait une lettre par ligne, très haut, sur les paroles)
-                    // (et passent à la ligne s'ils ne tiennent pas côte à côte, avec un grand texte)
-                    androidx.compose.foundation.layout.FlowRow(
-                        Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                    val translateButton: @Composable () -> Unit = {
                         androidx.compose.material3.FilledIconToggleButton(
                             checked = translateOn,
                             onCheckedChange = {
@@ -244,6 +236,8 @@ internal fun LyricsPanel(
                         ) {
                             Icon(MkIcons.Translate, stringResource(R.string.lyrics_translate), modifier = Modifier.size(22.dp))
                         }
+                    }
+                    val syncButton: @Composable () -> Unit = {
                         if (synced) {
                             Capsule(
                                 when {
@@ -259,14 +253,37 @@ internal fun LyricsPanel(
                     // La traduction vient (en partie) de Genius (4.2.3) : on le dit
                     val source = stringResource(R.string.lyrics_source) +
                         if (translated != null && translation?.genius == true) " · " + stringResource(R.string.lyrics_translation_genius) else ""
-                    Text(
-                        source,
-                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 8.dp),
-                        color = Pelage.Gris.copy(alpha = 0.7f),
-                        fontSize = 11.sp,
-                        maxLines = 2, // la mention de Genius en plus
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (compact) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            translateButton()
+                            Text(source, Modifier.weight(1f), color = Pelage.Gris.copy(alpha = 0.7f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            syncButton()
+                        }
+                    } else {
+                        // Les boutons à droite, la source en dessous sur une ligne (4.0.0 : à côté de deux boutons,
+                        // elle n'avait plus de largeur et s'écrivait une lettre par ligne, très haut, sur les paroles)
+                        // (et passent à la ligne s'ils ne tiennent pas côte à côte, avec un grand texte)
+                        androidx.compose.foundation.layout.FlowRow(
+                            Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            translateButton()
+                            syncButton()
+                        }
+                        Text(
+                            source,
+                            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 8.dp),
+                            color = Pelage.Gris.copy(alpha = 0.7f),
+                            fontSize = 11.sp,
+                            maxLines = 2, // la mention de Genius en plus
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
     }
 }
 

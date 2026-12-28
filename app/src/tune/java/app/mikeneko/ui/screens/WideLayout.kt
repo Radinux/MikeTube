@@ -641,7 +641,7 @@ private fun WidePlayerContent(
                             now == null -> EmptyCat(stringResource(R.string.radio_pick), stringResource(R.string.queue_empty), Modifier.align(Alignment.Center))
                             live && state.widePanel == WidePanel.Lyrics ->
                                 EmptyCat(stringResource(R.string.lyrics_none), stringResource(R.string.lyrics_none_text), Modifier.align(Alignment.Center))
-                            state.widePanel == WidePanel.Lyrics -> LyricsPanel(visible = state.open, onClose = null) { content ->
+                            state.widePanel == WidePanel.Lyrics -> LyricsPanel(visible = state.open) { content ->
                                 Column(Modifier.fillMaxSize().padding(top = 6.dp)) { content(Modifier) }
                             }
                             state.widePanel == WidePanel.Queue -> QueuePanel(visible = state.open, onClose = null) { _, content ->

@@ -243,7 +243,7 @@ internal fun TvMusicPlayer(focus: FocusRequester, actions: TvActions, covered: B
                     }
                     live -> EmptyCat(stringResource(R.string.lyrics_none), stringResource(R.string.lyrics_none_text), Modifier.align(Alignment.Center))
                     // L'écran reste allumé pour lire les paroles, seulement pendant que ça joue
-                    else -> LyricsPanel(visible = true, onClose = null, keepScreenOn = playing) { content ->
+                    else -> LyricsPanel(visible = true, keepScreenOn = playing) { content ->
                         Column(Modifier.fillMaxSize().padding(top = 6.dp)) { content(Modifier) }
                     }
                 }

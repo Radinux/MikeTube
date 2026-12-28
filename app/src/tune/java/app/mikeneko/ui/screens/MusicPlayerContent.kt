@@ -214,7 +214,26 @@ internal fun PlayerWindowContent(
                 Box(contentAlignment = Alignment.Center) {
                 if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize())
                 // 4.4.0 : plus grande (avant, 90 % de la largeur). 4.11.0 : un glissé change de morceau
-                SwipeCover(now, art, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true))
+                // 4.11.0 : le bouton des paroles les fait apparaître à la place de la pochette, et la ramène
+                val lyrics = state.lyricsOpen && now != null && !live
+                androidx.activity.compose.BackHandler(enabled = lyrics) { state.lyricsOpen = false }
+                val turned by animateFloatAsState(if (lyrics) 1f else 0f, tween(450), label = "paroles")
+                Box(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                    if (turned < 1f) {
+                        SwipeCover(now, art, Modifier.fillMaxSize().graphicsLayer {
+                            alpha = (1f - turned * 1.6f).coerceIn(0f, 1f)
+                            scaleX = 1f - 0.08f * turned
+                            scaleY = scaleX
+                        })
+                    }
+                    if (lyrics || turned > 0f) {
+                        LyricsCard(coverColor, Modifier.fillMaxSize().graphicsLayer {
+                            alpha = (turned * 1.6f - 0.6f).coerceIn(0f, 1f)
+                            scaleX = 0.92f + 0.08f * turned
+                            scaleY = scaleX
+                        })
+                    }
+                }
                 }
             
             }
@@ -305,7 +324,7 @@ internal fun PlayerWindowContent(
                         ActionSlot(MkIcons.Queue, stringResource(R.string.queue)) {
                             if (PlayerHolder.queue.value.isEmpty()) toast(context.getString(R.string.queue_empty)) else state.queueOpen = true
                         }
-                        ActionSlot(MkIcons.Lyrics, stringResource(R.string.lyrics), enabled = !live && now != null) { state.lyricsOpen = true }
+                        ActionSlot(MkIcons.Lyrics, stringResource(if (state.lyricsOpen) R.string.lyrics_close else R.string.lyrics), enabled = !live && now != null, active = state.lyricsOpen) { state.lyricsOpen = !state.lyricsOpen }
                         // Les effets audio (3.3.0)
                         ActionSlot(MkIcons.Equalizer, stringResource(R.string.audio_effects), enabled = !live && now != null) { state.effectsOpen = true }
                         ActionSlot(MkIcons.PlaylistAdd, stringResource(R.string.playlist_add), enabled = now != null) {
@@ -640,13 +659,13 @@ internal fun ModeToggle(icon: ImageVector, label: String, active: Boolean, onCli
 }
 
 @Composable
-internal fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boolean = true, active: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
         androidx.compose.material3.IconButton(
             onClick = onClick,
             enabled = enabled,
             modifier = Modifier.size(48.dp),
-            colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.35f)),
+            colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(contentColor = if (active) Pelage.RouxClair else Color.White, disabledContentColor = Color.White.copy(alpha = 0.35f)),
         ) { Icon(icon, label, modifier = Modifier.size(23.dp)) }
     }
 }

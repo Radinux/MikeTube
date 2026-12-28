@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune (phone): **lyrics in the cover's place** instead of a window over the player: the lyrics button swaps the cover for a
+  card of the same shape (`LyricsCard`) and back; the controls stay under it. The tray's button lights up while they show.
 - [x] MikeTune (phone and TV): the boot screen's record **spins until the covers are loaded** (`ui/BootCovers.kt` counts the images
   loading): at least 2 s, then at most 3 s more for the covers; 7 s in all at worst, without network.
 - [x] MikeTune: the open music window and its wave are **liquid glass again** (as before 4.4.0): the edges bend the page behind, and the
