@@ -523,6 +523,17 @@ object PlayerHolder {
         prefetchMix()
     }
 
+    /** Reprend une file venue d'un autre appareil ([app.mikeneko.data.NearbyPlay]) : dans son ordre à lui, à l'endroit où il en était. */
+    suspend fun resumeQueue(context: Context, items: List<VideoItem>, start: Int, atMs: Long, mix: Boolean) {
+        val chosen = items.getOrNull(start) ?: return
+        setQueue(items, start, mix)
+        // (déjà mélangée là-bas, si elle l'était)
+        queue.value = items.distinctBy { it.url }
+        queueIndex.value = queue.value.indexOfFirst { it.url == chosen.url }
+        withSwitchFade { play(context, chosen.url, audioOnly = true, startAtMs = atMs) }
+        prefetchMix()
+    }
+
     /** Lance un morceau suivi de son mix : une file sans fin de titres proches. */
     suspend fun startMix(context: Context, item: VideoItem) {
         setQueue(listOf(item), 0, mix = true)

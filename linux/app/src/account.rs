@@ -57,6 +57,8 @@ pub enum Event {
     Tick,
     /// Another device on the network changed the account: its history (`true`), or its lists.
     Nearby(bool),
+    /// Another device on the network, about the music it plays.
+    Music(miketune_core::remote::Heard),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -74,16 +76,17 @@ pub fn nearby() -> impl iced::futures::Stream<Item = Event> {
     use miketune_core::nearby;
     iced::stream::channel(8, async |mut output| {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        let listener = move || nearby::listen(|topic| match topic {
-            nearby::LISTS => tx.send(false).is_ok(),
-            nearby::HISTORY => tx.send(true).is_ok(),
+        let listener = move || nearby::listen(|said| match said {
+            nearby::Said::Changed(nearby::LISTS) => tx.send(Event::Nearby(false)).is_ok(),
+            nearby::Said::Changed(nearby::HISTORY) => tx.send(Event::Nearby(true)).is_ok(),
+            nearby::Said::Music(heard) => tx.send(Event::Music(heard)).is_ok(),
             _ => !tx.is_closed(),
         });
         if std::thread::Builder::new().name("nearby".into()).spawn(listener).is_err() {
             return;
         }
-        while let Some(history) = rx.recv().await {
-            if output.send(Event::Nearby(history)).await.is_err() {
+        while let Some(event) = rx.recv().await {
+            if output.send(event).await.is_err() {
                 break;
             }
         }
@@ -397,6 +400,7 @@ impl App {
                 }
             }
             Event::Tick => return self.account_tick(),
+            Event::Music(heard) => return self.remote_heard(heard),
             Event::Nearby(history) => {
                 if !self.signed_in() || self.account.signing {
                     return Task::none();

@@ -154,6 +154,9 @@ impl App {
         let greeting = text(t.greeting(i18n::hour())).size(32).font(style::BOLD).color(TEXTE).width(Length::Fill).wrapping(text::Wrapping::None);
         let search = container(self.search_row()).width(438);
         page = page.push(row![greeting, search].spacing(20).align_y(Alignment::Center).padding([0, 20]));
+        if let Some(card) = self.remote_card() {
+            page = page.push(card);
+        }
         page = page.push(self.quick_tiles());
 
         let suggested = &self.suggestions.tracks;

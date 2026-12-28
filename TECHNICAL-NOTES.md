@@ -2378,6 +2378,18 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
+**Music between devices** (4.12.0; Android `data/NearbyPlay.kt` + `NearbyMessage.kt`, `linux/core/src/remote.rs`; MikeTune only). JSON
+messages through the same multicast as *Devices nearby* (so no firewall port to open), in a TXT record named `mikeneko-play.local`,
+encrypted with AES-256-GCM. The key is SHA-256 of `mikeneko play 1 <datasyncId>`: it is as secret as that id, which only devices signed
+in to the account get from YouTube. Older versions ignore these packets.
+- Common keys: `k` kind, `i` sender, `s` seconds (±120 s accepted), `a` addressee; the GCM nonce doubles as the message's number (each
+  packet is sent twice). `qui` asks everybody's state; `etat` is sent on each change and every 5 s (gone after 16 s of silence).
+- `ordre` (`o`: `pause`, `lire`, `suivant`, `donne`) is only obeyed when addressed. `donne` asks for the queue: at most 30 songs before
+  and 150 after, zlib then base64, in parts of 720 bytes (`file`: number `n`, part `p` of `de`). Missing parts are asked again
+  (`manque`), the end is confirmed (`recu`), and only then does the giver pause. No answer after 5 tries of 1.2 s: a message says so.
+- Android listens while the app is in front, while music plays, and 10 minutes after it pauses. In the background only music messages are
+  heeded. `PlayerHolder.resumeQueue` keeps the received order even with shuffle on.
+
 **Devices nearby** (`linux/core/src/nearby.rs`, Android `data/NearbySync.kt`). After a change went through on the account, the app sends a
 small signed multicast message saying which kind of thing changed (`music`, `music-history`, `video`, `video-history`); the devices of the
 same account read that part again. No content travels: YouTube stays the only source, so a lost or forged message can't damage anything.

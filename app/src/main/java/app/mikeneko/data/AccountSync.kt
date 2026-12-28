@@ -147,7 +147,7 @@ private const val MAX_ERASED = 500
         val app = context.applicationContext
         visibleJob?.cancel()
         visibleJob = null
-        NearbySync.listen(app, visible && YouTubeAccount.signedIn)
+        NearbySync.listen(app, visible)
         if (!YouTubeAccount.signedIn) return
         if (!visible) {
             if (AccountHistory.waiting(app) || AccountListens.waiting(app)) setPending(app, true)

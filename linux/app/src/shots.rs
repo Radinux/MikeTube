@@ -93,6 +93,9 @@ fn shots() {
     let _ = app.update(Message::Show(Default::default()));
     let away = Point::new(700.0, 420.0);
     shot(&app, &mut renderer, "home", away);
+    app.remote.pretend("My phone", "phone", Some(&songs[1]), true);
+    app.remote.pretend("Living room", "tv", None, false);
+    shot(&app, &mut renderer, "home-elsewhere", away);
 
     app.new_queue(songs.clone(), Some(List::Page(Place::Playlist(playlist.clone()))));
     app.index = Some(2);

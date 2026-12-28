@@ -37,6 +37,7 @@ import app.mikeneko.data.Favorites
 import app.mikeneko.data.Music
 import app.mikeneko.data.MusicCollection
 import app.mikeneko.data.MusicForYou
+import app.mikeneko.data.NearbyPlay
 import app.mikeneko.data.MusicHistory
 import app.mikeneko.data.MusicKind
 import app.mikeneko.data.MusicLibrary
@@ -73,6 +74,8 @@ internal fun TvMusicHome(actions: TvActions) {
         if (recent.isNotEmpty()) runCatching { MusicForYou.load(context) }.onSuccess { value = it }
         app.mikeneko.ui.BootScreen.ready() // les suggestions sont là : il ne manque que les pochettes
     }
+    val nearby by NearbyPlay.devices.collectAsState()
+    val others = nearby.filter { it.track != null }
     val playingFrom = rememberPlayingFrom()
     val playingList = remember(playingFrom, favorites, playlists, forYou) {
         playingFrom.pick(
@@ -89,6 +92,19 @@ internal fun TvMusicHome(actions: TvActions) {
     ) {
         item(key = "bonjour") {
             Text(stringResource(greeting()), Modifier.padding(start = 24.dp), color = Pelage.Creme, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        // Tes autres appareils (4.12.0) : OK reprend ici, OK maintenu met en pause ou relance là-bas
+        if (others.isNotEmpty()) {
+            item(key = "ailleurs") {
+                TvShelf(stringResource(R.string.nearby_title)) {
+                    items(others, key = { it.id }) { device ->
+                        TvCoverCard(
+                            device.image, device.title, stringResource(R.string.nearby_playing_on, device.name), icon = MkIcons.Phone, playing = device.playing,
+                            onMenu = { if (device.playing) NearbyPlay.pause(device) else NearbyPlay.play(device) },
+                        ) { NearbyPlay.take(device) }
+                    }
+                }
+            }
         }
         if (recent.isNotEmpty()) {
             item(key = "recents") {

@@ -18,6 +18,7 @@ mod mpris;
 mod pages;
 mod player;
 mod queue;
+mod remote;
 mod settings;
 mod sheet;
 #[cfg(test)]
@@ -227,6 +228,8 @@ struct App {
     /// The start already tried again after an error (its `request`), and where the song goes on.
     retried: Option<u64>,
     resume_from: Option<f64>,
+    /// The account's other devices on this network.
+    remote: miketune_core::remote::Remote,
     position: f64,
     duration: f64,
     /// While the progress bar is dragged: where it is (the seek happens on release).
@@ -439,6 +442,7 @@ enum Message {
     SeekBy(f64),
     Mute,
     Tick,
+    Remote(remote::Event),
     /// A frame of the screen while something moves.
     Animate(std::time::Instant),
     Key(iced::keyboard::Event),
@@ -498,6 +502,7 @@ impl App {
             request: 0,
             retried: None,
             resume_from: None,
+            remote: Default::default(),
             position: 0.0,
             duration: 0.0,
             dragging: None,
@@ -799,6 +804,7 @@ impl App {
             }
             Message::FoundAlbums(..) | Message::FoundArtists(..) => {}
             Message::Account(event) => return self.account_event(event),
+            Message::Remote(event) => return self.remote_event(event),
             Message::Thumbnail(url, Ok(bytes)) => {
                 self.thumbnails.insert(url, image::Handle::from_bytes(bytes));
                 return self.compose_mosaics();
@@ -1319,6 +1325,7 @@ impl App {
                 self.keep(false);
                 self.sleep_tick();
                 self.toast_tick();
+                self.remote_tick();
                 if self.frame.stale() {
                     self.frame = frame::Look::load();
                 }

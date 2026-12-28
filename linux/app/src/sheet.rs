@@ -306,6 +306,13 @@ impl App {
         }
         list = list.push(container(text(t.devices_bluetooth_hint).size(12).color(GRIS)).padding([4, 14]));
 
+        let others = self.remote_rows();
+        if !others.is_empty() {
+            list = list.push(section(t.nearby_title));
+        }
+        for other in others {
+            list = list.push(other);
+        }
         list = list.push(section(t.devices_wifi));
         let mut devices = self.cast_devices.clone();
         if let Some((device, _)) = &casting

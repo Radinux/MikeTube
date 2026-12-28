@@ -924,6 +924,13 @@
     <string name="devices_bluetooth_pick">Bluetooth デバイスを選ぶ</string>
     <string name="devices_headphones">ヘッドホン</string>
     <string name="devices_wifi">Wi‑Fi 上</string>
+    <string name="nearby_title">あなたのデバイス</string>
+    <string name="nearby_idle">再生していません</string>
+    <string name="nearby_playing_on">%1$s で再生中</string>
+    <string name="nearby_take">ここで聴く</string>
+    <string name="nearby_send">音楽を送る</string>
+    <string name="nearby_no_answer">%1$s が応答しません</string>
+    <string name="nearby_file_only">この曲はこのデバイス内のファイルのため送れません</string>
     <string name="tv_connect">テレビを接続</string>
     <string name="tv_connect_text">テレビの MikeTube に表示されたコードをスキャンして、ここでログインします。テレビには専用のセッションが渡されます</string>
     <string name="tv_qr_invalid">MikeTube のテレビ用コードではありません</string>

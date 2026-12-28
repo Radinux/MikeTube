@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -158,7 +160,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (outputs) R.string.devices_title else R.string.cast_title), fontWeight = FontWeight.ExtraBold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val current = session
                 if (outputs) {
                     val output by app.mikeneko.player.AudioOutputs.current.collectAsState()
@@ -185,6 +187,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                         if (casting) Cast.disconnect()
                         app.mikeneko.player.AudioOutputs.openSwitcher(context)
                     }
+                    NearbyDevices()
                     Text(stringResource(R.string.devices_wifi), Modifier.padding(top = 10.dp, start = 6.dp), color = Pelage.Gris, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 pairing?.let { tv -> TvCode(tv, onPaired = { pairing = null }) }

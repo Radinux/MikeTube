@@ -944,6 +944,13 @@
     <string name="devices_bluetooth_pick">Choose a Bluetooth device</string>
     <string name="devices_headphones">Headphones</string>
     <string name="devices_wifi">On the Wi‑Fi</string>
+    <string name="nearby_title">Your devices</string>
+    <string name="nearby_idle">Nothing playing</string>
+    <string name="nearby_playing_on">Playing on %1$s</string>
+    <string name="nearby_take">Listen here</string>
+    <string name="nearby_send">Send my music</string>
+    <string name="nearby_no_answer">%1$s isn’t answering</string>
+    <string name="nearby_file_only">This song is a file on this device: it can’t be sent</string>
     <string name="tv_connect">Connect a TV</string>
     <string name="tv_connect_text">Scan the code MikeTube shows on your TV, then sign in here: the TV gets its own session</string>
     <string name="tv_qr_invalid">This isn\'t a MikeTube TV code</string>

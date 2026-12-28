@@ -37,6 +37,7 @@ static LAST: Mutex<Option<HashMap<&'static str, u64>>> = Mutex::new(None);
 
 /// The account signed in (`datasyncId`), or none.
 pub fn set_account(id: Option<&str>) {
+    crate::remote::set_account(id);
     if let Ok(mut key) = KEY.lock() {
         *key = id.filter(|id| !id.is_empty()).map(key_of);
     }
@@ -113,12 +114,26 @@ fn send(topic: &str) {
     }
     let nonce: String = random.iter().map(|b| format!("{b:02x}")).collect();
     remember(&nonce);
-    let packet = packet(&message(&key, seconds(), &nonce, topic));
+    multicast(&[packet(&message(&key, seconds(), &nonce, topic))]);
+}
+
+/// [`crate::remote`]'s packets, sent from a thread of their own.
+pub(crate) fn post(packets: Vec<Vec<u8>>) {
+    let _ = std::thread::Builder::new().name("nearby".into()).spawn(move || multicast(&packets));
+}
+
+fn multicast(packets: &[Vec<u8>]) {
     let sockets: Vec<UdpSocket> = addresses().into_iter().filter_map(|ip| UdpSocket::bind(SocketAddrV4::new(ip, 0)).ok()).collect();
     // (twice: Wi-Fi loses some; the second one is ignored when the first came)
     for _ in 0..2 {
-        for socket in &sockets {
-            let _ = socket.send_to(&packet, SocketAddrV4::new(GROUP, PORT));
+        for (i, packet) in packets.iter().enumerate() {
+            // (not all at once: Wi-Fi would lose them)
+            if i > 0 {
+                std::thread::sleep(Duration::from_millis(12));
+            }
+            for socket in &sockets {
+                let _ = socket.send_to(packet, SocketAddrV4::new(GROUP, PORT));
+            }
         }
         std::thread::sleep(Duration::from_millis(150));
     }
@@ -146,8 +161,16 @@ pub fn changed(topic: &'static str) {
     });
 }
 
+/// What another device of the account says.
+pub enum Said<'a> {
+    /// It changed this ([`LISTS`], [`HISTORY`]).
+    Changed(&'a str),
+    /// About the music it plays.
+    Music(crate::remote::Heard),
+}
+
 /// Listens until `heard` returns false, joining again the networks that come and go.
-pub fn listen(mut heard: impl FnMut(&str) -> bool) {
+pub fn listen(mut heard: impl FnMut(Said) -> bool) {
     let mut lately: VecDeque<Instant> = VecDeque::new();
     loop {
         let Ok(socket) = open() else {
@@ -173,6 +196,12 @@ pub fn listen(mut heard: impl FnMut(&str) -> bool) {
                 Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => continue,
                 Err(_) => break,
             };
+            if let Some(music) = crate::remote::read(&buffer[..size]) {
+                if !heard(Said::Music(music)) {
+                    return;
+                }
+                continue;
+            }
             let (Some(text), Some(key)) = (text_of(&buffer[..size]), key()) else { continue };
             let Some((nonce, topic)) = read(&key, text, seconds()) else { continue };
             if !remember(nonce) {
@@ -183,7 +212,7 @@ pub fn listen(mut heard: impl FnMut(&str) -> bool) {
                 continue;
             }
             lately.push_back(Instant::now());
-            if !heard(topic) {
+            if !heard(Said::Changed(topic)) {
                 return;
             }
         }
@@ -235,7 +264,7 @@ mod tests {
     fn a_message_goes_around() {
         set_account(Some("test, nobody||"));
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || listen(|topic| tx.send(topic.to_string()).is_ok()));
+        std::thread::spawn(move || listen(|said| match said { Said::Changed(topic) => tx.send(topic.to_string()).is_ok(), Said::Music(_) => true }));
         std::thread::sleep(Duration::from_secs(1));
         let at = Instant::now();
         send(LISTS);

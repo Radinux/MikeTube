@@ -146,6 +146,9 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
         )
     }
 
+    // La musique d'un autre appareil arrive (4.12.0) : son lecteur s'ouvre
+    LaunchedEffect(Unit) { app.mikeneko.data.NearbyPlay.arrived.collect { playerOpen = true } }
+
     LaunchedEffect(link) {
         link?.let {
             PlayerHolder.launchPlayback(onError = { e ->

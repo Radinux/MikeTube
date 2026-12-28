@@ -26,5 +26,6 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 ring = "0.17"
 socket2 = "0.6"
 if-addrs = "0.15"
+flate2 = "1"
 lofty = "0.26"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

@@ -3,6 +3,7 @@ package app.mikeneko.data
 import android.content.Context
 import android.net.wifi.WifiManager
 import app.mikeneko.BuildConfig
+import app.mikeneko.player.PlayerHolder
 import java.net.DatagramPacket
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -44,6 +46,8 @@ object NearbySync {
     private const val LATER_MS = 6_000L
     /** Pas plus de messages suivis en 5 min (deux appareils qui se répondraient sans fin). */
     private const val HEEDED = 20
+    /** La musique en pause, l'appli derrière : on peut encore la reprendre d'ailleurs pendant ce temps. */
+    private const val MUSIC_KEPT_MS = 10 * 60_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val random = SecureRandom()
@@ -55,6 +59,8 @@ object NearbySync {
     /** Le compte connecté (`datasyncId`), ou aucun. */
     fun setAccount(id: String?) {
         key = id?.takeIf { it.isNotEmpty() }?.let(NearbyMessage::key)
+        NearbyPlay.setAccount(id)
+        update()
     }
 
     private fun remember(nonce: String): Boolean = synchronized(known) {
@@ -91,6 +97,15 @@ object NearbySync {
         val nonce = ByteArray(8).also(random::nextBytes).joinToString("") { "%02x".format(it) }
         remember(nonce)
         val bytes = NearbyMessage.packet(NearbyMessage.write(key, System.currentTimeMillis() / 1000, nonce, topic))
+        multicast(bytes)
+    }
+
+    /** Un paquet de [NearbyPlay], à la cantonade. */
+    internal fun cast(bytes: ByteArray) {
+        scope.launch { runCatching { multicast(bytes) } }
+    }
+
+    private suspend fun multicast(bytes: ByteArray) {
         val packet = DatagramPacket(bytes, bytes.size, InetAddress.getByName(GROUP), PORT)
         MulticastSocket().use { socket ->
             // (deux fois : le Wi-Fi en perd ; le second est ignoré si le premier est arrivé)
@@ -106,12 +121,37 @@ object NearbySync {
         }
     }
 
-    /** Écoute tant que l'appli est devant ([on]) : l'écran éteint, rien ne réveille le téléphone. */
+    private var app: Context? = null
+    /** L'appli est devant. */
+    @Volatile private var front = false
+    /** De la musique joue, ou vient de s'arrêter : les autres appareils peuvent la commander (4.12.0). */
+    private var music = false
+    private var watching: Job? = null
+
+    /** L'appli passe devant ([on]) ou derrière. Derrière et sans musique, rien n'écoute : rien ne réveille le téléphone. */
     fun listen(context: Context, on: Boolean) {
+        synchronized(this) {
+            app = context.applicationContext
+            front = on
+            if (watching == null && BuildConfig.MUSIC) watching = scope.launch {
+                PlayerHolder.playRequested.collectLatest { playing ->
+                    if (!playing) delay(MUSIC_KEPT_MS)
+                    music = playing
+                    update()
+                }
+            }
+        }
+        update()
+    }
+
+    private fun update() = synchronized(this) {
+        val app = app ?: return
+        val on = key != null && (front || music)
+        if (on == (listening != null)) return
         listening?.cancel()
         listening = null
+        NearbyPlay.run(app, on)
         if (!on) return
-        val app = context.applicationContext
         listening = scope.launch {
             // Sans ce verrou, le Wi-Fi d'Android jette les messages à la cantonade
             val lock = runCatching {
@@ -152,6 +192,7 @@ object NearbySync {
                 } catch (_: SocketTimeoutException) {
                     continue
                 }
+                if (NearbyPlay.heard(packet.data.copyOf(packet.length)) || !front) continue
                 val key = key ?: continue
                 val text = NearbyMessage.text(packet.data.copyOf(packet.length)) ?: continue
                 val (nonce, topic) = NearbyMessage.read(key, text, now / 1000) ?: continue
