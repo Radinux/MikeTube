@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.15.0: a TV where MikeTune is closed only got the generic Cast player. Tapping it in the phone's *Devices* list now opens
+  MikeTune there first, then moves the music to it. The TV shows a code to type the first time. "Cast without the app" keeps the old way,
+  also used for a TV that has no network remote or no MikeTune.
 - [x] MikeTune 4.14.1: the lyrics ran ahead on the devices that copy the playback. The one with the sound said "playing" while its sound was
   still loading, so the others already counted the time, until its next message 5 s later; the clock only shows whole seconds, the lyrics
   gave it away. It now says so when the sound really starts, and once more a second later. The manual shift of a song's lyrics is also

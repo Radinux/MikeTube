@@ -29,6 +29,13 @@
                 <data android:scheme="https" />
                 <data android:host="music.youtube.com" />
             </intent-filter>
+            <!-- 4.15.0 : le téléphone ouvre MikeTune sur la TV (cast/TvOpener) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="miketune" android:host="open" />
+            </intent-filter>
             <!-- 4.4.9 : « mets … sur MikeTune », à la voix -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />

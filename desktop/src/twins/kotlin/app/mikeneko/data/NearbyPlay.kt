@@ -20,6 +20,8 @@ object NearbyPlay {
     fun setVolume(level: Float) = Unit
     fun adjustVolume(by: Float) = false
     fun leave() = Unit
+    val ready: Boolean get() = false
+    fun Device.isAt(host: String, name: String) = false
     fun shiftLyrics(ms: Long) = Unit
     val volumeTouched = MutableSharedFlow<Unit>()
     fun slide(item: VideoItem) = Unit

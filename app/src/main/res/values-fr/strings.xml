@@ -950,6 +950,9 @@
     <string name="nearby_current">Lecture sur</string>
     <string name="nearby_title">Tes appareils</string>
     <string name="nearby_no_answer">%1$s ne répond pas</string>
+    <string name="tv_opening">Ouverture de MikeTune sur %1$s…</string>
+    <string name="tv_open_once">Une seule fois : ensuite, MikeTune s\'y ouvre tout seul.</string>
+    <string name="tv_open_cast">Caster sans l\'appli</string>
     <string name="nearby_file_only">Ce morceau est un fichier de cet appareil : il ne peut pas être envoyé</string>
     <string name="tv_connect">Connecter une TV</string>
     <string name="tv_connect_text">Scanne le code affiché par MikeTube sur ta TV, puis connecte-toi ici : la TV reçoit sa propre session</string>

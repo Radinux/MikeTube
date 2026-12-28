@@ -149,6 +149,7 @@ account sign-in, song recognition) are not there yet.
 - **One playback on all your devices** (MikeTune 4.13.0, and MikeTune for Linux): with the same YouTube account on the same Wi-Fi, your phone,
   TV and computer show the same song, the same queue, at the same place, and only one has the sound. Open the player on any of them to command
   it (next, pause, queue, shuffle, volume); in the *Devices* list, tap a device to move the sound there. Files of a device only play on it.
+  A TV where MikeTune is closed is in the list too: the app opens there by itself (4.15.0; the TV shows a code the first time).
 - **Direct cast to MikeTube on TV** (4.3.1): with MikeTube open on the TV, tap the cast button on the phone and pick
   the TV; the first time, type the code it shows. It plays the video itself, at its own quality; the phone becomes the remote (play/pause, seek, next,
   speed, volume keys) and follows what you pick with the TV's remote. Both need MikeTube 4.3.1.

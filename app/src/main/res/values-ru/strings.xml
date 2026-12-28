@@ -973,6 +973,9 @@
     <string name="nearby_current">Играет на</string>
     <string name="nearby_title">Ваши устройства</string>
     <string name="nearby_no_answer">%1$s не отвечает</string>
+    <string name="tv_opening">Открываем MikeTune на %1$s…</string>
+    <string name="tv_open_once">Только один раз: потом MikeTune откроется там сам.</string>
+    <string name="tv_open_cast">Транслировать без приложения</string>
     <string name="nearby_file_only">Этот трек — файл на этом устройстве, его нельзя передать</string>
     <string name="tv_connect">Подключить телевизор</string>
     <string name="tv_connect_text">Отсканируйте код, который MikeTube показывает на телевизоре, и войдите здесь: у телевизора будет свой сеанс</string>

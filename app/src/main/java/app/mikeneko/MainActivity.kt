@@ -431,7 +431,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun linkFrom(intent: Intent?): String? = when (intent?.action) {
-        Intent.ACTION_VIEW -> intent.dataString
+        Intent.ACTION_VIEW -> intent.dataString?.takeUnless { intent.scheme == "miketune" } // (seulement s'ouvrir)
         Intent.ACTION_SEND -> youtubeLinkIn(intent.getStringExtra(Intent.EXTRA_TEXT))
         else -> null
     }

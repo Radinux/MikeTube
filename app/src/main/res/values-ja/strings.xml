@@ -927,6 +927,9 @@
     <string name="nearby_current">再生中の端末</string>
     <string name="nearby_title">あなたのデバイス</string>
     <string name="nearby_no_answer">%1$s が応答しません</string>
+    <string name="tv_opening">%1$s で MikeTune を開いています…</string>
+    <string name="tv_open_once">最初の一回だけです。次からは MikeTune が自動で開きます。</string>
+    <string name="tv_open_cast">アプリなしでキャスト</string>
     <string name="nearby_file_only">この曲はこのデバイス内のファイルのため送れません</string>
     <string name="tv_connect">テレビを接続</string>
     <string name="tv_connect_text">テレビの MikeTube に表示されたコードをスキャンして、ここでログインします。テレビには専用のセッションが渡されます</string>

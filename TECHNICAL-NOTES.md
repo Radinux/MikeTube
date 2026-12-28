@@ -2386,6 +2386,16 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
+**Opening MikeTune on a TV** (4.15.0, `cast/TvOpener.kt`, `TvOpening` in `CastUi.kt`; Android only): the network remote of Android TV / Google
+TV ("Android TV Remote" v2), protobuf messages with a varint length, over TLS with a certificate on each side. No library: the few fields are
+written by hand (`Proto`), and so is the self-signed certificate (Android only makes them inside its keystore).
+- Port 6467 pairs: the TV shows 6 hexadecimal characters; SHA-256 of both public keys and the last 4 must start with the first 2, so a wrong
+  code is seen here, before sending. The TV's certificate is kept and is the only one accepted afterwards (the same on both ports).
+- Port 6466 commands: after `remote_start` (a wake-up key first if the TV sleeps), the link `miketune://open`, which only opens the app. A
+  refused certificate means the TV forgot the phone: a code again.
+- Then the phone waits up to 20 s for that TV in `NearbyPlay.devices` and gives it the sound (`playOn`). Without the same YouTube account, for
+  a video, a file of the phone or a speaker: the Cast player directly.
+
 **One playback for all the devices** (4.13.0; Android `data/NearbyPlay.kt` + `NearbyMessage.kt`, `linux/core/src/remote.rs` +
 `linux/app/src/remote.rs`; MikeTune only). JSON messages through the same multicast as *Devices nearby* (so no firewall port to open), in a
 TXT record named `mikeneko-play.local`, AES-256-GCM with a key made from the account's id (SHA-256 of `mikeneko play 1 <id>`); each packet is

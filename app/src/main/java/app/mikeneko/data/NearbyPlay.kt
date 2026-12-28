@@ -178,6 +178,12 @@ object NearbyPlay {
     private var window: Window? = null
     private var windowSentAt = 0L
 
+    /** Un compte est là : les autres MikeTune du compte peuvent être trouvés. */
+    val ready: Boolean get() = key != null
+
+    /** Cet appareil de la liste est-il celui que le cast a trouvé à [host] sous ce [name] ? */
+    fun Device.isAt(host: String, name: String): Boolean = this.name == name || address?.address?.hostAddress == host
+
     fun setAccount(id: String?) {
         key = id?.takeIf { it.isNotEmpty() && BuildConfig.MUSIC }?.let(PlayPacket::key)
         if (key == null) scope.launch {

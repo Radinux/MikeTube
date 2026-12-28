@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mikeneko.R
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import app.mikeneko.cast.Cast
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.glass.Backdrop
@@ -148,6 +150,8 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
         .filter { cast -> !outputs || nearby.none { it.name == cast.name } }
     /** La TV choisie qui ne connaît pas encore ce téléphone : elle affiche un code, à taper ici. */
     var pairing by remember { mutableStateOf<app.mikeneko.cast.CastDevice?>(null) }
+    /** La TV où on ouvre MikeTune (4.15.0) : fermé là-bas, il n'y avait que le lecteur Cast générique. */
+    var opening by remember { mutableStateOf<app.mikeneko.cast.CastDevice?>(null) }
     val volumeFixed by Cast.volumeFixed.collectAsState()
     val session by Cast.session.collectAsState()
     val volume by Cast.volume.collectAsState()
@@ -203,8 +207,9 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                     Text(stringResource(R.string.devices_wifi), Modifier.padding(top = 10.dp, start = 6.dp), color = Pelage.Gris, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 pairing?.let { tv -> TvCode(tv, onPaired = { pairing = null }) }
+                opening?.let { tv -> TvOpening(tv, onPlayed = onDismiss, onCast = { opening = null; Cast.connect(context, tv) }) }
                 when {
-                    pairing != null -> Unit
+                    pairing != null || opening != null -> Unit
                     current != null && current.phase == Cast.Phase.Connected -> {
                         Text(stringResource(R.string.cast_playing_on, current.device.name), color = Pelage.RouxClair, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         if (volumeFixed) Text(stringResource(R.string.cast_volume_keys), color = Pelage.Gris, fontSize = 13.sp)
@@ -231,7 +236,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                             Text(stringResource(R.string.cast_searching), Modifier.padding(start = 10.dp), color = Pelage.Gris, fontSize = 14.sp)
                         }
                 }
-                if (current?.phase != Cast.Phase.Connected && pairing == null) {
+                if (current?.phase != Cast.Phase.Connected && pairing == null && opening == null) {
                     devices.forEach { device ->
                         val video = now?.audioOnly == false
                         Row(
@@ -240,7 +245,14 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                                 .heightIn(min = 52.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable(role = Role.Button) {
-                                    if (device.linked) Cast.connect(context, device) else pairing = device
+                                    val song = now
+                                    val openable = outputs && !device.audioOnly && app.mikeneko.data.NearbyPlay.ready &&
+                                        song?.audioOnly == true && !app.mikeneko.data.LocalMusic.isLocal(song.url)
+                                    when {
+                                        openable -> opening = device
+                                        device.linked -> Cast.connect(context, device)
+                                        else -> pairing = device
+                                    }
                                 }
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -272,6 +284,81 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
             }
         },
     )
+}
+
+/**
+ * MikeTune s'ouvre sur la TV, puis la musique y passe (4.15.0). La première fois, la TV affiche un code à taper ici. Une TV
+ * sans télécommande réseau, ou sans MikeTune : le lecteur Cast, comme avant ([onCast]).
+ */
+@Composable
+private fun TvOpening(tv: app.mikeneko.cast.CastDevice, onPlayed: () -> Unit, onCast: () -> Unit) {
+    val context = LocalContext.current
+    val opener = app.mikeneko.cast.TvOpener
+    val nearby = app.mikeneko.data.NearbyPlay
+    var attempt by remember { mutableStateOf(0) }
+    var link by remember { mutableStateOf<app.mikeneko.cast.TvRemoteLink.Pairing?>(null) }
+    var code by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    DisposableEffect(link) { val shown = link; onDispose { shown?.close() } }
+    androidx.compose.runtime.LaunchedEffect(attempt) {
+        when (opener.open(context, tv)) {
+            app.mikeneko.cast.TvOpener.Result.Unreachable -> onCast()
+            app.mikeneko.cast.TvOpener.Result.NeedsCode -> if (attempt > 0) onCast() else {
+                val asked = opener.askCode(context, tv)
+                if (asked == null) onCast() else link = asked
+            }
+            app.mikeneko.cast.TvOpener.Result.Opened -> {
+                // Il démarre, retrouve le compte, puis se montre aux autres
+                val there = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+                    nearby.devices.mapNotNull { all -> all.firstOrNull { with(nearby) { it.isAt(tv.host, tv.name) } } }.first()
+                }
+                if (there == null) onCast() else if (nearby.playOn(there)) onPlayed()
+            }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(100)
+        runCatching { focus.requestFocus() }
+    }
+    androidx.compose.runtime.LaunchedEffect(code) {
+        val asked = link
+        if (code.length < 6 || asked == null) return@LaunchedEffect
+        val good = runCatching { opener.pair(context, tv, asked, code) }.getOrElse { if (it is java.io.IOException) null else throw it }
+        when (good) {
+            true -> { link = null; attempt++ }
+            false -> { wrong = true; code = "" }
+            null -> onCast() // (la TV a fermé son code)
+        }
+    }
+    if (link == null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Pelage.Roux)
+            Text(stringResource(R.string.tv_opening, tv.name), Modifier.padding(start = 10.dp), color = Pelage.Texte, fontSize = 14.sp)
+        }
+    } else {
+        Text(stringResource(R.string.cast_tv_code, tv.name), color = Pelage.Texte, fontSize = 14.sp)
+        Text(stringResource(if (wrong) R.string.cast_tv_wrong_code else R.string.tv_open_once), color = if (wrong) Color(0xFFFF8A80) else Pelage.Gris, fontSize = 13.sp)
+        androidx.compose.material3.OutlinedTextField(
+            value = code,
+            onValueChange = { typed ->
+                if (code.length < 6) {
+                    code = typed.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(6)
+                    if (code.isNotEmpty()) wrong = false
+                }
+            },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Pelage.Texte, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 6.sp),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, // (des lettres et des chiffres, sans suggestions)
+            ),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).focusRequester(focus),
+        )
+    }
+    TextButton(onClick = onCast) { Text(stringResource(R.string.tv_open_cast), color = Pelage.Gris) }
 }
 
 /** Première fois avec cette TV (4.3.1) : elle affiche un code à 6 chiffres, à taper ici ; le 6e lance le cast. */

@@ -947,6 +947,9 @@
     <string name="nearby_current">Sonando en</string>
     <string name="nearby_title">Tus dispositivos</string>
     <string name="nearby_no_answer">%1$s no responde</string>
+    <string name="tv_opening">Abriendo MikeTune en %1$s…</string>
+    <string name="tv_open_once">Solo una vez: después MikeTune se abre allí solo.</string>
+    <string name="tv_open_cast">Transmitir sin la app</string>
     <string name="nearby_file_only">Esta canción es un archivo de este dispositivo: no se puede enviar</string>
     <string name="tv_connect">Conectar una TV</string>
     <string name="tv_connect_text">Escanea el código que muestra MikeTube en tu TV y luego inicia sesión aquí: la TV recibe su propia sesión</string>
