@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.11.1 (phone): the lyrics take **the whole area above the title**, edge to edge (4.11.0 kept them in the cover's square: with
+  the romanized line and the translation, only one sentence fit on a shorter screen, partly faded). The home's covers no longer
+  show as colored patches through the wave.
 - [x] Both apps, Android 12+: **the phone's Material colors** (from the wallpaper) as a choice in Settings › Appearance: accent,
   backgrounds and tonal buttons use the system's own tones (`ui/theme/SystemColors.kt`), read again each time the app comes back.
 - [x] MikeTune (phone): **lyrics in the cover's place** instead of a window over the player: the lyrics button swaps the cover for

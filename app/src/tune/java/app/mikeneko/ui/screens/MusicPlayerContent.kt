@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -210,36 +211,43 @@ internal fun PlayerWindowContent(
             // 4.4.0 : plus de ligne du haut (réduire, « Musique ») : la pochette prend la place. 4.4.1 : juste une
             // petite flèche au centre en haut (portrait)
             val coverArt: @Composable () -> Unit = {
-                // Derrière la pochette (3.9.0) : des lumières qui tapent avec la basse et les temps forts
-                val turned by animateFloatAsState(if (state.lyricsOpen && now != null && !live) 1f else 0f, tween(450), label = "paroles")
-                Box(contentAlignment = Alignment.Center) {
-                // (sous les paroles, la lumière baisse : le texte reste lisible)
-                if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize().graphicsLayer {
-                    alpha = 1f - 0.75f * turned
-                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // (sinon la lumière est coupée au carré de la pochette)
-                })
-                // 4.4.0 : plus grande (avant, 90 % de la largeur). 4.11.0 : un glissé change de morceau
                 // 4.11.0 : le bouton des paroles les fait apparaître à la place de la pochette, et la ramène
                 val lyrics = state.lyricsOpen && now != null && !live
                 androidx.activity.compose.BackHandler(enabled = lyrics) { state.lyricsOpen = false }
-                Box(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
-                    if (turned < 1f) {
-                        SwipeCover(now, art, Modifier.fillMaxSize().graphicsLayer {
-                            alpha = (1f - turned * 1.6f).coerceIn(0f, 1f)
-                            scaleX = 1f - 0.08f * turned
-                            scaleY = scaleX
+                val turned by animateFloatAsState(if (lyrics) 1f else 0f, tween(450), label = "paroles")
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(contentAlignment = Alignment.Center) {
+                        // Derrière la pochette (3.9.0) : des lumières qui tapent avec la basse et les temps forts
+                        // (sous les paroles, la lumière baisse : le texte reste lisible)
+                        if (now != null && !live) CoverLights(coverColor, art, Modifier.matchParentSize().graphicsLayer {
+                            alpha = 1f - 0.75f * turned
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // (sinon la lumière est coupée au carré de la pochette)
                         })
+                        // 4.4.0 : plus grande (avant, 90 % de la largeur). 4.11.0 : un glissé change de morceau
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                            if (turned < 1f) {
+                                SwipeCover(now, art, Modifier.fillMaxSize().graphicsLayer {
+                                    alpha = (1f - turned * 1.6f).coerceIn(0f, 1f)
+                                    scaleX = 1f - 0.08f * turned
+                                    scaleY = scaleX
+                                })
+                            }
+                        }
                     }
+                    // 4.11.1 : toute la place, bord à bord (dans le carré de la pochette, une seule phrase tenait)
                     if (lyrics || turned > 0f) {
-                        LyricsInPlace(Modifier.fillMaxSize().graphicsLayer {
+                        LyricsInPlace(Modifier.fillMaxSize().then(if (landscape) Modifier else Modifier.layout { measurable, constraints ->
+                            // En hauteur aussi : par-dessus la marge de la pochette, jusque sous la flèche
+                            val more = COVER_TOP.roundToPx()
+                            val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxHeight + more, maxHeight = constraints.maxHeight + more))
+                            layout(placeable.width, constraints.maxHeight) { placeable.place(0, -more) }
+                        }).graphicsLayer {
                             alpha = (turned * 1.6f - 0.6f).coerceIn(0f, 1f)
                             scaleX = 0.92f + 0.08f * turned
                             scaleY = scaleX
                         })
                     }
                 }
-                }
-            
             }
             val titleRow: @Composable () -> Unit = {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -411,7 +419,7 @@ internal fun PlayerWindowContent(
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
                         // 4.4.2 : de l'air entre la flèche et la pochette
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 26.dp, bottom = 6.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(top = COVER_TOP, bottom = 6.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
                         titleRow()
                         controls()
                     }
@@ -451,6 +459,9 @@ private val NotchShape = androidx.compose.foundation.shape.GenericShape { size, 
     quadraticTo(flare, 0f, 0f, 0f)
     close()
 }
+
+/** L'air entre la flèche et la pochette (4.4.2). */
+private val COVER_TOP = 26.dp
 
 /** Ce qui dépasse sous les commandes : le titre de la première section, pour montrer qu'on peut faire défiler. */
 private val DETAILS_PEEK = 36.dp // 4.4.2 : 44 → 36 dp, pour la pochette
@@ -759,7 +770,7 @@ internal fun SpectrumWave(
     }
     // Sur une TV (4.6.0), la vague dessinée en courbes : le shader du verre liquide tenait 18 images/s sur leur puce
     if (liquidWaveSupported && !LocalTv.current) {
-        LiquidWave(backdrop, levels, frame = { frame }, color = { color }, modifier = modifier, soften = if (throughWindow) 9.dp else 0.dp, veil = if (throughWindow) lerp(cover, Pelage.Nuit, 0.7f).copy(alpha = 0.5f) else Color.Transparent)
+        LiquidWave(backdrop, levels, frame = { frame }, color = { color }, modifier = modifier, soften = if (throughWindow) 26.dp else 0.dp, veil = if (throughWindow) lerp(cover, Pelage.Nuit, 0.6f).copy(alpha = 0.72f) else Color.Transparent)
         return
     }
     val line = remember { Path() }

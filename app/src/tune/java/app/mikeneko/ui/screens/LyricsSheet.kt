@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -107,7 +108,7 @@ private fun Modifier.fadedEnds(): Modifier = graphicsLayer { compositingStrategy
     .drawWithContent {
         drawContent()
         drawRect(
-            Brush.verticalGradient(0f to Color.Transparent, 0.22f to Color.Black, 0.78f to Color.Black, 1f to Color.Transparent),
+            Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent),
             blendMode = BlendMode.DstIn,
         )
     }
@@ -220,7 +221,7 @@ internal fun LyricsPanel(
                             is LyricsState.Found -> when {
                                 s.lyrics.synced.isNotEmpty() -> SyncedLyrics(shown.lyrics ?: s.lyrics, shown.roman, shown.translated, offset, adjusting, ::shift, center = bare)
                                 !s.lyrics.plain.isNullOrBlank() -> Column(
-                                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = if (bare) 70.dp else 16.dp),
+                                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (bare) 4.dp else 22.dp, vertical = if (bare) 70.dp else 16.dp),
                                     horizontalAlignment = if (bare) Alignment.CenterHorizontally else Alignment.Start,
                                 ) {
                                     shown.lines.forEachIndexed { i, line ->
@@ -262,7 +263,12 @@ internal fun LyricsPanel(
                         }
                     }
                     if (bare) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        // Dans les coins du bas, là où le texte s'efface (4.11.1) : les paroles gardent toute la hauteur
+                        Row(
+                            Modifier.fillMaxWidth().layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
+                            }, verticalAlignment = Alignment.CenterVertically) {
                             BareButton(MkIcons.Translate, stringResource(R.string.lyrics_translate), translateOn) {
                                 translateOn = !translateOn
                                 prefs.edit().putBoolean("traduire", translateOn).apply()
@@ -360,7 +366,7 @@ private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List
         LazyColumn(
             Modifier.fillMaxSize(),
             state = list,
-            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = if (center) maxHeight * 0.38f else 16.dp, bottom = maxHeight * 0.6f),
+            contentPadding = PaddingValues(start = if (center) 4.dp else 22.dp, end = if (center) 4.dp else 22.dp, top = if (center) maxHeight * 0.26f else 16.dp, bottom = maxHeight * 0.6f),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(lines) { index, line ->
