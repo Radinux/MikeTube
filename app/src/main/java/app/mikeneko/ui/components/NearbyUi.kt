@@ -91,7 +91,8 @@ fun NearbyVolumePill(modifier: Modifier = Modifier) {
             Icon(MkIcons.Speaker, null, tint = Pelage.RouxClair, modifier = Modifier.size(20.dp))
             Column(Modifier.padding(start = 12.dp)) {
                 Text(device?.name.orEmpty(), color = Pelage.Creme, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(5.dp).background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(3.dp))) {
+                // (la télé ne dit pas son niveau : elle le montre elle-même)
+                if (device?.notches != true) Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(5.dp).background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(3.dp))) {
                     Box(Modifier.fillMaxWidth((device?.volume ?: 0f).coerceIn(0f, 1f)).height(5.dp).background(Pelage.Roux, RoundedCornerShape(3.dp)))
                 }
             }

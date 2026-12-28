@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.15.0: with the music on the TV, the phone's volume buttons only turned the app down there. They now turn the TV itself up and
+  down, as they do with MikeTube. The slider in the *Devices* list still sets the music's own level in the app.
 - [x] MikeTune 4.15.0: a TV where MikeTune is closed only got the generic Cast player. Tapping it in the phone's *Devices* list now opens
   MikeTune there first, then moves the music to it. The TV shows a code to type the first time. "Cast without the app" keeps the old way,
   also used for a TV that has no network remote or no MikeTune.

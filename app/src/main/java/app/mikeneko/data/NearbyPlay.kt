@@ -78,6 +78,8 @@ object NearbyPlay {
         val mix: Boolean = false,
         /** 0..1 ; négatif : il ne se règle pas (une TV qui laisse le volume à l'ampli). */
         val volume: Float = -1f,
+        /** Une TV (4.15.0) : les touches de volume du téléphone règlent la télé elle-même, cran par cran, comme avec MikeTube. */
+        val notches: Boolean = false,
         /** L'effet audio du morceau, et celui gardé pour tous. */
         val effect: AudioPreset = AudioPreset.Normal,
         val keptEffect: AudioPreset = AudioPreset.Normal,
@@ -313,6 +315,7 @@ object NearbyPlay {
             // Demandé mais pas encore entendu (le son se charge) : sa place n'avance pas. Avant, les autres la comptaient déjà,
             // et leurs paroles étaient en avance (4.14.1)
             if (PlayerHolder.loading.value || (PlayerHolder.playRequested.value && !PlayerHolder.isPlaying.value)) message.put("o", true)
+            if (Tv.detect(context) && !Cast.active) message.put("cr", true)
             app?.let { message.put("y", LyricsOffsets.get(it, now?.url ?: url)) }
             if (live) message.put("dir", true)
         }
@@ -374,6 +377,7 @@ object NearbyPlay {
                     shuffle = message.optBoolean("h"), repeat = Repeat.entries.firstOrNull { it.name == message.optString("b") } ?: Repeat.Off,
                     mix = message.optBoolean("w"), volume = message.optInt("e", -1).let { if (it in 0..100) it / 100f else -1f },
                     effect = AudioPreset.of(message.optString("fx")), keptEffect = AudioPreset.of(message.optString("fk")),
+                    notches = message.optBoolean("cr"),
                     lyricsOffset = if (message.has("y")) message.optLong("y").coerceIn(-LyricsOffsets.LIMIT, LyricsOffsets.LIMIT) else null,
                     follows = message.optBoolean("suit"), wave = message.optBoolean("on"),
                     address = message.optInt("u").takeIf { it in 1..65535 }?.let { java.net.InetSocketAddress(address, it) },
@@ -743,7 +747,20 @@ object NearbyPlay {
     /** Les touches de volume viennent de régler l'autre appareil : son niveau se montre un instant. */
     val volumeTouched = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    private var notchAt = 0L
+
     fun adjustVolume(by: Float): Boolean {
+        val there = _elsewhere.value ?: return false
+        if (there.notches) {
+            volumeTouched.tryEmit(Unit)
+            // (touche tenue : la télé monterait encore après qu'on l'a lâchée)
+            val at = SystemClock.elapsedRealtime()
+            if (at - notchAt >= 100) {
+                notchAt = at
+                command("cran") { put("d", if (by > 0) 1 else -1) }
+            }
+            return true
+        }
         val now = _elsewhere.value?.volume?.takeIf { it >= 0f } ?: return false
         volumeTouched.tryEmit(Unit)
         setVolume(now + by)
@@ -768,6 +785,13 @@ object NearbyPlay {
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0) }
     }
 
+    /** Un cran sur la télé ou l'ampli : en HDMI, Android leur passe la touche ; un niveau précis, lui, n'y arrive pas. */
+    private fun notch(direction: Int) {
+        if (Cast.active) return Cast.adjustVolume(direction * 0.05f)
+        val step = if (direction > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        runCatching { audio()?.adjustStreamVolume(AudioManager.STREAM_MUSIC, step, AudioManager.FLAG_SHOW_UI) }
+    }
+
     /** L'ordre d'un autre appareil. */
     private fun obey(context: Context, from: String, message: JSONObject) {
         when (message.optString("k")) {
@@ -790,6 +814,7 @@ object NearbyPlay {
                     "melange" -> if (PlayerHolder.shuffle.value != message.optBoolean("j")) PlayerHolder.setShuffle(message.optBoolean("j"))
                     "repete" -> Repeat.entries.firstOrNull { it.name == message.optString("b") }?.let(PlayerHolder::setRepeat)
                     "mix" -> if (PlayerHolder.autoMix.value != message.optBoolean("j")) PlayerHolder.setAutoMix(message.optBoolean("j"))
+                    "cran" -> notch(message.optInt("d"))
                     "volume" -> message.optInt("e", -1).takeIf { it in 0..100 }?.let { setVolumeHere(it / 100f) }
                     "arret" -> PlayerHolder.stop()
                     "effet" -> AudioPreset.of(message.optString("v")).let { if (message.optBoolean("j")) PlayerHolder.keepAudioPreset(it) else PlayerHolder.setAudioPreset(it) }

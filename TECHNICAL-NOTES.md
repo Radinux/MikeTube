@@ -2386,6 +2386,10 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
+**The TV's volume from the phone** (4.15.0): over HDMI, `setStreamVolume` does nothing, but `adjustStreamVolume` is passed on to the TV or the
+amplifier (HDMI-CEC). A TV says `cr` in its state; the phone's volume buttons then send the order `cran` (`d`: 1 or -1), at most one per
+100 ms. Nobody knows the TV's level: no bar is shown. The slider keeps `PlayerHolder.gain`.
+
 **Opening MikeTune on a TV** (4.15.0, `cast/TvOpener.kt`, `TvOpening` in `CastUi.kt`; Android only): the network remote of Android TV / Google
 TV ("Android TV Remote" v2), protobuf messages with a varint length, over TLS with a certificate on each side. No library: the few fields are
 written by hand (`Proto`), and so is the self-signed certificate (Android only makes them inside its keystore).
