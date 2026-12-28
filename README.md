@@ -147,7 +147,7 @@ account sign-in, song recognition) are not there yet.
 - **Audio language** (4.3.1): on a dubbed video, pick the language in the player's settings; the next video starts in its
   original language again.
 - **Music from one device to another** (MikeTune 4.12.0, and MikeTune for Linux): with the same YouTube account on the same Wi-Fi, see
-  what your other devices play, pause them, tap *Listen here* to go on at the same place with the queue, or *Send my music* to one of
+  what your other devices play right in the music capsule, with its live progress (4.12.1), pause them, tap *Listen here* to go on at the same place with the queue, or *Send my music* to one of
   them. It must be open or playing there.
 - **Direct cast to MikeTube on TV** (4.3.1): with MikeTube open on the TV, tap the cast button on the phone and pick
   the TV; the first time, type the code it shows. It plays the video itself, at its own quality; the phone becomes the remote (play/pause, seek, next,

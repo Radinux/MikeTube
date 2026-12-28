@@ -230,6 +230,10 @@ struct App {
     resume_from: Option<f64>,
     /// The account's other devices on this network.
     remote: miketune_core::remote::Remote,
+    /// The color of the cover playing on another device (its address first).
+    remote_color: Option<(String, iced::Color)>,
+    /// Its progress bar is being dragged (seconds).
+    remote_drag: Option<f64>,
     position: f64,
     duration: f64,
     /// While the progress bar is dragged: where it is (the seek happens on release).
@@ -503,6 +507,8 @@ impl App {
             retried: None,
             resume_from: None,
             remote: Default::default(),
+            remote_color: None,
+            remote_drag: None,
             position: 0.0,
             duration: 0.0,
             dragging: None,

@@ -118,10 +118,6 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
     }
     val top = WindowInsets.statusBarSpace.asPaddingValues().calculateTopPadding() + 30.dp
     val quickColumns = columnsFor(170.dp).coerceIn(2, 4)
-    // Un autre de tes appareils joue, et rien ici (4.12.0)
-    val others by app.mikeneko.data.NearbyPlay.devices.collectAsState()
-    val playingHere by app.mikeneko.player.PlayerHolder.isPlaying.collectAsState()
-    val elsewhere = !playingHere && others.any { it.playing }
 
     /** Un morceau récent : son mix (un direct, lui, se relance tel quel). */
     fun replay(item: VideoItem) = if (item.isLive) playTracks(context, listOf(item), 0) else playMix(context, item)
@@ -151,7 +147,6 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
                 autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 30.sp, stepSize = 1.sp),
             )
         }
-        if (elsewhere) item(key = "ailleurs") { app.mikeneko.ui.components.NearbyCard(Modifier.padding(horizontal = 20.dp).animateItem()) }
         item(key = "rapide") {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 quick.chunked(quickColumns).forEach { row ->

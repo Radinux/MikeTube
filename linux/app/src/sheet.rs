@@ -294,15 +294,20 @@ impl App {
         };
         let section = |label: &'static str| container(text(label).size(13).font(style::BOLD).color(GRIS)).padding([6, 14]);
 
+        // While the player bar shows another device's music, this computer's output goes back to its own
+        let elsewhere = self.remote.elsewhere().is_some();
+        let back = || Message::Remote(crate::remote::Event::Hide);
         let mut list = column![section(t.devices_here)].spacing(2);
         if self.outputs.is_empty() {
-            list = list.push(line(icons::speaker(), t.devices_default.to_string(), String::new(), casting.is_none(), None));
+            list = list.push(line(icons::speaker(), t.devices_default.to_string(), String::new(), casting.is_none() && !elsewhere, elsewhere.then_some(back())));
         }
         for output in &self.outputs {
             let handle = if output.bluetooth { icons::bluetooth() } else if output.headphones { icons::headphones() } else { icons::speaker() };
-            let on = casting.is_none() && current.as_deref() == Some(output.id.as_str());
+            let mine = casting.is_none() && current.as_deref() == Some(output.id.as_str());
+            let on = mine && !elsewhere;
+            let pick = if mine && elsewhere { back() } else { Message::PickOutput(output.id.clone()) };
             let detail = if output.bluetooth { "Bluetooth".to_string() } else { String::new() };
-            list = list.push(line(handle, output.name.clone(), detail, on, Some(Message::PickOutput(output.id.clone()))));
+            list = list.push(line(handle, output.name.clone(), detail, on, Some(pick)));
         }
         list = list.push(container(text(t.devices_bluetooth_hint).size(12).color(GRIS)).padding([4, 14]));
 

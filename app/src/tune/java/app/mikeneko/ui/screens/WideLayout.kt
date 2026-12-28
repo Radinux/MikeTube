@@ -74,6 +74,11 @@ import app.mikeneko.data.ChannelItem
 import app.mikeneko.data.Favorites
 import app.mikeneko.data.LocalMusic
 import app.mikeneko.data.MusicCollection
+import app.mikeneko.data.NearbyPlay
+import app.mikeneko.ui.components.CastPicker
+import app.mikeneko.ui.components.NearbyTake
+import app.mikeneko.ui.components.kindIcon
+import app.mikeneko.ui.components.rememberNearbyFraction
 import app.mikeneko.data.Playlists
 import app.mikeneko.data.VideoItem
 import app.mikeneko.data.formatClock
@@ -236,7 +241,13 @@ fun WidePlayerBar(state: MusicPlayerState, backdrop: Backdrop, modifier: Modifie
     val shuffle by PlayerHolder.shuffle.collectAsState()
     val repeat by PlayerHolder.repeat.collectAsState()
     val live = now?.live == true
-    val art = rememberArtwork(now)
+    // 4.12.1 : la musique joue sur un autre de tes appareils : la barre la montre, et ses commandes vont là-bas
+    val elsewhere by NearbyPlay.elsewhere.collectAsState()
+    val away = elsewhere
+    var devicesOpen by remember { mutableStateOf(false) }
+    val localArt = rememberArtwork(now)
+    val art: Any? = if (away != null) away.image else localArt
+    val shownPlaying = away?.playing ?: playing
     val coverColor by rememberCoverColor(art, fallback = Color(0xFF100D0B))
 
     fun skip(block: suspend () -> Unit) {
@@ -264,7 +275,7 @@ fun WidePlayerBar(state: MusicPlayerState, backdrop: Backdrop, modifier: Modifie
                     .fillMaxHeight()
                     .padding(vertical = 8.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .clickable(enabled = now != null, role = Role.Button, onClickLabel = stringResource(R.string.player_open)) { open(null) }
+                    .clickable(enabled = now != null || away != null, role = Role.Button, onClickLabel = stringResource(if (away != null) R.string.devices else R.string.player_open)) { if (away != null) devicesOpen = true else open(null) }
                     .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -272,12 +283,21 @@ fun WidePlayerBar(state: MusicPlayerState, backdrop: Backdrop, modifier: Modifie
                 Cover(art, 52.dp, 12.dp)
                 Column(Modifier.weight(1f)) {
                     Text(
-                        now?.title ?: stringResource(R.string.radio_pick),
+                        away?.title ?: now?.title ?: stringResource(R.string.radio_pick),
                         style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
+                    if (away != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(kindIcon(away), null, tint = Pelage.RouxClair, modifier = Modifier.size(15.dp))
+                        Text(
+                            away.name,
+                            Modifier.padding(start = 5.dp),
+                            style = TextStyle(fontFamily = Rounded, color = Pelage.RouxClair, fontSize = 13.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else Text(
                         now?.channel.orEmpty(),
                         style = TextStyle(fontFamily = Rounded, color = Color(0xFFE3DAD2), fontSize = 13.sp, shadow = GlassTextShadow),
                         maxLines = 1,
@@ -288,21 +308,27 @@ fun WidePlayerBar(state: MusicPlayerState, backdrop: Backdrop, modifier: Modifie
             // Les commandes, et la progression dessous
             Column(Modifier.weight(1.25f).padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BarButton(MkIcons.Shuffle, stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on), active = shuffle) {
+                    BarButton(MkIcons.Shuffle, stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on), active = shuffle && away == null, enabled = away == null) {
                         PlayerHolder.setShuffle(!shuffle)
                     }
-                    BarButton(MkIcons.Previous, stringResource(R.string.radio_previous), size = 26.dp, enabled = canSkip || (now != null && !live)) { skip { PlayerHolder.previous(context) } }
+                    BarButton(MkIcons.Previous, stringResource(R.string.radio_previous), size = 26.dp, enabled = away != null || canSkip || (now != null && !live)) { if (away != null) NearbyPlay.previous(away) else skip { PlayerHolder.previous(context) } }
                     Box(
                         Modifier
                             .size(42.dp)
                             .clip(CircleShape)
                             .background(Pelage.Creme)
-                            .clickable(role = Role.Button, onClickLabel = stringResource(if (playing) R.string.pause else R.string.play)) { if (now != null) PlayerHolder.togglePlay() },
+                            .clickable(role = Role.Button, onClickLabel = stringResource(if (shownPlaying) R.string.pause else R.string.play)) {
+                                when {
+                                    away?.playing == true -> NearbyPlay.pause(away)
+                                    away != null -> NearbyPlay.play(away)
+                                    now != null -> PlayerHolder.togglePlay()
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(if (playing) MkIcons.Pause else MkIcons.Play, stringResource(if (playing) R.string.pause else R.string.play), tint = Pelage.Encre, modifier = Modifier.size(24.dp))
+                        Icon(if (shownPlaying) MkIcons.Pause else MkIcons.Play, stringResource(if (shownPlaying) R.string.pause else R.string.play), tint = Pelage.Encre, modifier = Modifier.size(24.dp))
                     }
-                    BarButton(MkIcons.Next, stringResource(R.string.radio_next), size = 26.dp, enabled = canSkip) { skip { PlayerHolder.next(context) } }
+                    BarButton(MkIcons.Next, stringResource(R.string.radio_next), size = 26.dp, enabled = away != null || canSkip) { if (away != null) NearbyPlay.next(away) else skip { PlayerHolder.next(context) } }
                     BarButton(
                         if (repeat == Repeat.One) MkIcons.RepeatOne else MkIcons.Repeat,
                         stringResource(
@@ -312,10 +338,13 @@ fun WidePlayerBar(state: MusicPlayerState, backdrop: Backdrop, modifier: Modifie
                                 Repeat.One -> R.string.repeat_one
                             },
                         ),
-                        active = repeat != Repeat.Off,
+                        active = repeat != Repeat.Off && away == null,
+                        enabled = away == null,
                     ) { PlayerHolder.cycleRepeat() }
                 }
-                if (live) {
+                if (away != null) {
+                    ElsewhereProgress(away)
+                } else if (live) {
                     Tag(stringResource(R.string.live_badge), background = Pelage.Roux, modifier = Modifier.padding(top = 4.dp))
                 } else {
                     BarProgress(now?.url, active = now != null && !state.open)
@@ -323,12 +352,39 @@ fun WidePlayerBar(state: MusicPlayerState, backdrop: Backdrop, modifier: Modifie
             }
             // Paroles, file, volume, ouvrir
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (away != null) {
+                    NearbyTake(away)
+                    BarButton(MkIcons.Devices, stringResource(R.string.devices)) { devicesOpen = true }
+                    return@Row
+                }
                 BarButton(MkIcons.Lyrics, stringResource(R.string.lyrics), enabled = now != null && !live) { open(WidePanel.Lyrics) }
                 BarButton(MkIcons.Queue, stringResource(R.string.queue), enabled = now != null) { open(WidePanel.Queue) }
                 VolumeControl(Modifier.padding(start = 4.dp))
                 BarButton(MkIcons.Expand, stringResource(R.string.player_open), size = 20.dp, enabled = now != null) { open(null) }
             }
         }
+    }
+    if (devicesOpen) CastPicker(outputs = true) { devicesOpen = false }
+}
+
+/** La progression du morceau qui joue sur un autre appareil, en direct ; cliquer dessus l'avance là-bas. */
+@Composable
+private fun ElsewhereProgress(device: NearbyPlay.Device) {
+    val fraction = rememberNearbyFraction(device)
+    var scrub by remember { mutableStateOf<Float?>(null) }
+    val seconds by remember(device.id, device.durationMs) { derivedStateOf { ((scrub ?: fraction.floatValue) * device.durationMs / 1000).toLong() } }
+    val clock = TextStyle(fontFamily = Rounded, color = Color(0xFFE3DAD2), fontSize = 12.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow)
+    Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (device.durationMs <= 0) return@Row
+        Text(formatClock(seconds * 1000), Modifier.width(48.dp), style = clock.copy(textAlign = TextAlign.End), maxLines = 1)
+        ProgressWithSegments(
+            progress = { fraction.floatValue },
+            segments = emptyList(),
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            onSeek = { f -> NearbyPlay.seek(device, (f * device.durationMs).toLong()) },
+            onScrub = { scrub = it },
+        )
+        Text(formatClock(device.durationMs), Modifier.width(48.dp), style = clock, maxLines = 1)
     }
 }
 

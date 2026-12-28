@@ -2389,6 +2389,11 @@ in to the account get from YouTube. Older versions ignore these packets.
   (`manque`), the end is confirmed (`recu`), and only then does the giver pause. No answer after 5 tries of 1.2 s: a message says so.
 - Android listens while the app is in front, while music plays, and 10 minutes after it pauses. In the background only music messages are
   heeded. `PlayerHolder.resumeQueue` keeps the received order even with shuffle on.
+- 4.12.1: `etat` also has `l` (length, ms) and `r` (speed), so the others move the progress by themselves between two states
+  (`positionNow`); without `l` (4.12.0, a live radio) there is no progress. Two more orders: `precedent`, `va` (`p`: ms).
+  `deviceToShow` (Android) / `Remote::choose` (Linux) pick the device the capsule shows: none while music is requested here; else the
+  one already shown while it plays, or another that plays; paused, it stays. `hide` puts it away until its music stops.
+- 4.12.1: `nom` is the system's device name (`Settings.Global.DEVICE_NAME`), no longer the profile's username.
 
 **Devices nearby** (`linux/core/src/nearby.rs`, Android `data/NearbySync.kt`). After a change went through on the account, the app sends a
 small signed multicast message saying which kind of thing changed (`music`, `music-history`, `video`, `video-history`); the devices of the

@@ -138,7 +138,25 @@ pub struct Device {
     pub track: Option<String>,
     pub playing: bool,
     pub position: u64,
+    /// In milliseconds; 0: unknown (a live radio, or an older version).
+    pub duration: u64,
+    pub speed: f64,
     heard: Instant,
+}
+
+impl Device {
+    /// Where its song is now: what it said, plus the time since then.
+    pub fn position_now(&self) -> u64 {
+        let since = if self.playing { self.heard.elapsed().as_millis() as f64 * self.speed } else { 0.0 };
+        let at = self.position + since as u64;
+        if self.duration > 0 { at.min(self.duration) } else { at }
+    }
+
+    fn at(&mut self, position: u64, playing: bool) {
+        self.position = position;
+        self.playing = playing;
+        self.heard = Instant::now();
+    }
 }
 
 /// What plays here, told to the others.
@@ -147,6 +165,9 @@ pub struct Here {
     pub track: Option<Track>,
     /// In milliseconds.
     pub position: u64,
+    /// In milliseconds; 0: unknown.
+    pub duration: u64,
+    pub speed: f64,
     pub playing: bool,
 }
 
@@ -165,6 +186,11 @@ pub enum Order {
     Pause,
     Play,
     Next,
+    Previous,
+    /// To this place of the song (milliseconds).
+    Seek(u64),
+    /// The other device has the music of this computer: it stops here.
+    Given,
     /// It wants this computer's music: [`Remote::give`].
     Give(String),
     Start(Queue),
@@ -199,6 +225,10 @@ pub struct Remote {
     me: String,
     name: String,
     devices: Vec<Device>,
+    /// The device whose music the player bar shows.
+    shown: Option<String>,
+    /// The one it doesn't show any more, as long as its music goes on.
+    hidden: Option<String>,
     known: HashMap<String, u64>,
     said: Option<(Instant, String, bool)>,
     asked: bool,
@@ -217,6 +247,8 @@ impl Default for Remote {
             me: hex(&random::<8>().unwrap_or_default()),
             name: if name.is_empty() { "Linux".into() } else { name },
             devices: Vec::new(),
+            shown: None,
+            hidden: None,
             known: HashMap::new(),
             said: None,
             asked: false,
@@ -287,9 +319,31 @@ impl Remote {
             image: None,
             track: song.map(|t| t.id.clone()),
             playing,
-            position: 0,
+            position: 83_000,
+            duration: song.and_then(|t| t.duration).unwrap_or(0) as u64 * 1000,
+            speed: 1.0,
             heard: Instant::now(),
         });
+        self.choose(false);
+    }
+
+    /// The device whose music the player bar shows; none: this computer's.
+    pub fn elsewhere(&self) -> Option<&Device> {
+        self.devices.iter().find(|d| Some(&d.id) == self.shown.as_ref())
+    }
+
+    /// Back to this computer's music in the player bar.
+    pub fn hide(&mut self) {
+        self.hidden = self.shown.take();
+    }
+
+    /// None while music plays here; else the one already shown as long as it plays, or another that plays. Paused, it
+    /// stays: it can be played again from here.
+    fn choose(&mut self, here: bool) {
+        let devices = || self.devices.iter().filter(|d| !d.title.is_empty() && Some(&d.id) != self.hidden.as_ref());
+        let last = devices().find(|d| Some(&d.id) == self.shown.as_ref());
+        let device = last.filter(|d| d.playing).or_else(|| devices().find(|d| d.playing)).or(last);
+        self.shown = device.filter(|_| !here).map(|d| d.id.clone());
     }
 
     /// The device the music is passing from or to.
@@ -323,6 +377,7 @@ impl Remote {
     pub fn tick(&mut self, here: impl FnOnce() -> Here) -> Option<String> {
         if key().is_none() {
             self.devices.clear();
+            self.shown = None;
             self.waiting = None;
             self.asked = false;
             return None;
@@ -333,6 +388,7 @@ impl Remote {
             self.send(json!({ "k": "qui" }), None);
         }
         let here = here();
+        self.choose(here.playing);
         let id = here.track.as_ref().map(|t| t.id.clone()).unwrap_or_default();
         if self.said.as_ref().is_none_or(|(at, track, playing)| at.elapsed() >= EVERY || *track != id || *playing != here.playing) {
             self.said = Some((Instant::now(), id.clone(), here.playing));
@@ -345,6 +401,8 @@ impl Remote {
                 state["v"] = json!(id);
                 state["p"] = json!(here.position);
                 state["j"] = json!(here.playing);
+                state["l"] = json!(here.duration);
+                state["r"] = json!(here.speed);
             }
             self.send(state, None);
         }
@@ -390,7 +448,23 @@ impl Remote {
     pub fn set_playing(&mut self, id: &str, playing: bool) {
         self.order(id, if playing { "lire" } else { "pause" });
         if let Some(device) = self.devices.iter_mut().find(|d| d.id == id) {
-            device.playing = playing;
+            device.at(device.position_now(), playing);
+        }
+    }
+
+    pub fn next(&self, id: &str) {
+        self.order(id, "suivant");
+    }
+
+    pub fn previous(&self, id: &str) {
+        self.order(id, "precedent");
+    }
+
+    /// Moves its song to `position` (milliseconds; shown at once).
+    pub fn seek(&mut self, id: &str, position: u64) {
+        self.send(json!({ "k": "ordre", "o": "va", "p": position }), Some(id));
+        if let Some(device) = self.devices.iter_mut().find(|d| d.id == id) {
+            device.at(position, device.playing);
         }
     }
 
@@ -440,6 +514,10 @@ impl Remote {
             "qui" => self.said = None,
             "etat" => {
                 let name = Some(text("nom")).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "MikeTune".into());
+                let playing = message["j"].as_bool() == Some(true);
+                if !playing && self.hidden.as_ref() == Some(&from) {
+                    self.hidden = None;
+                }
                 self.devices.retain(|d| d.id != from);
                 self.devices.push(Device {
                     id: from,
@@ -449,8 +527,10 @@ impl Remote {
                     artist: text("c"),
                     image: https(&text("m")),
                     track: Some(text("v")).filter(|id| is_id(id)),
-                    playing: message["j"].as_bool() == Some(true),
+                    playing,
                     position: message["p"].as_u64().unwrap_or(0),
+                    duration: message["l"].as_u64().unwrap_or(0),
+                    speed: message["r"].as_f64().filter(|r| (0.1..8.0).contains(r)).unwrap_or(1.0),
                     heard: Instant::now(),
                 });
                 self.devices.sort_by_cached_key(|d| (d.name.to_lowercase(), d.id.clone()));
@@ -458,10 +538,17 @@ impl Remote {
             // (all the rest is for one device: no order is for everybody)
             _ if to.is_empty() => {}
             "ordre" => {
-                return match text("o").as_str() {
+                let order = text("o");
+                if matches!(order.as_str(), "precedent" | "va") {
+                    // (the same song at another place: told at the next tick)
+                    self.said = None;
+                }
+                return match order.as_str() {
                     "pause" => Some(Order::Pause),
                     "lire" => Some(Order::Play),
                     "suivant" => Some(Order::Next),
+                    "precedent" => Some(Order::Previous),
+                    "va" => message["p"].as_u64().map(Order::Seek),
                     "donne" => Some(Order::Give(from)),
                     _ => None,
                 };
@@ -476,7 +563,8 @@ impl Remote {
                 if self.waiting.as_ref().is_some_and(|w| !w.take && w.id == from) {
                     self.waiting = None;
                 }
-                return Some(Order::Pause);
+                self.hidden = None;
+                return Some(Order::Given);
             }
             "file" => return self.part(from, &message).map(Order::Start),
             _ => {}
@@ -566,15 +654,31 @@ mod tests {
         let track = |i: usize| Track { id: format!("{i:011}"), title: format!("Song {i} é"), artists: hex(digest::digest(&digest::SHA256, &[i as u8]).as_ref()), duration: Some(180), ..Track::default() };
         let queue = Queue { index: 30, position: 61_500, tracks: (0..180).map(track).collect() };
 
-        let playing = Here { track: Some(track(30)), position: 61_000, playing: true };
+        let playing = Here { track: Some(track(30)), position: 61_000, duration: 180_000, speed: 1.0, playing: true };
         pc.tick(Here::default);
         phone.tick(|| playing.clone());
         deliver(&mut pc, &mut phone, |_| false);
         let seen = &pc.devices()[0];
         assert_eq!((seen.name.as_str(), seen.title.as_str(), seen.playing, seen.track.as_deref()), ("phone", "Song 30 é", true, Some("00000000030")));
 
-        // Taken from the phone, with two packets lost on the way
+        // The player bar follows it, and its buttons go there
         let id = seen.id.clone();
+        assert!((61_000..63_000).contains(&seen.position_now()));
+        pc.tick(Here::default);
+        assert_eq!(pc.elsewhere().map(|d| d.name.as_str()), Some("phone"));
+        pc.seek(&id, 90_000);
+        pc.previous(&id);
+        pc.next(&id);
+        pc.set_playing(&id, false);
+        assert_eq!(deliver(&mut pc, &mut phone, |_| false).1, vec![Order::Seek(90_000), Order::Previous, Order::Next, Order::Pause]);
+        let device = pc.elsewhere().unwrap();
+        assert!(!device.playing && (90_000..91_000).contains(&device.position_now()));
+        pc.hide();
+        pc.tick(Here::default);
+        assert_eq!(pc.elsewhere(), None);
+        deliver(&mut pc, &mut phone, |_| false);
+
+        // Taken from the phone, with two packets lost on the way
         pc.take(&id);
         assert_eq!(pc.passing(), Some(id.as_str()));
         let (_, asked) = deliver(&mut pc, &mut phone, |_| false);
@@ -587,7 +691,7 @@ mod tests {
         pc.tick(Here::default);
         let (started, paused) = deliver(&mut pc, &mut phone, |_| false);
         assert_eq!(started, vec![Order::Start(queue.clone())]);
-        assert_eq!(paused, vec![Order::Pause]);
+        assert_eq!(paused, vec![Order::Given]);
         assert_eq!(pc.passing(), None);
 
         // Sent back; the phone doesn't hear any of it: the computer isn't paused, and says so

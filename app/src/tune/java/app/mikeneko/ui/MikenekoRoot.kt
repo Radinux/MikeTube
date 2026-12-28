@@ -96,6 +96,8 @@ fun MikenekoRoot(
     var downloadLink by remember { mutableStateOf("") }
     /** Le dock musique et sa fenêtre en verre (ouverte en tirant le dock vers le haut). */
     val music = rememberMusicPlayerState()
+    // La musique est partie sur un autre appareil (4.12.1) : la fenêtre se rabat, la capsule montre où elle joue
+    LaunchedEffect(Unit) { app.mikeneko.data.NearbyPlay.given.collect { music.collapse() } }
     val musicPages = remember { MusicState(context) }
     val backdrop = rememberBackdrop()
     val link by links.collectAsState()

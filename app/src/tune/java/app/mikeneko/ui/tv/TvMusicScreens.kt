@@ -98,8 +98,10 @@ internal fun TvMusicHome(actions: TvActions) {
             item(key = "ailleurs") {
                 TvShelf(stringResource(R.string.nearby_title)) {
                     items(others, key = { it.id }) { device ->
+                        val fraction = app.mikeneko.ui.components.rememberNearbyFraction(device, everyMs = 500)
                         TvCoverCard(
                             device.image, device.title, stringResource(R.string.nearby_playing_on, device.name), icon = MkIcons.Phone, playing = device.playing,
+                            progress = if (device.durationMs > 0) ({ fraction.floatValue }) else null,
                             onMenu = { if (device.playing) NearbyPlay.pause(device) else NearbyPlay.play(device) },
                         ) { NearbyPlay.take(device) }
                     }

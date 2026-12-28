@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.12.1 (phone, tablet, TV) and MikeTune for Linux: what plays on another device shows **in the music capsule itself** (the
+  player bar on wide screens) instead of a card on Home: its song, the device's name, and its **progress, live**. The buttons go to that
+  device: pause, next, *Listen here*; on wide screens also previous and the progress bar. A tap opens the Devices window, where *This
+  phone* brings this device's own music back. After *Send my music*, the player folds and the capsule shows where it plays. On TV, the
+  cards of "Your devices" have the live progress. Tested: the orders and the choice of what to show; the Linux bar seen in a picture.
+  **To check on real devices**: the capsule on the phone, the tablet bar, the TV cards. Every device needs 4.12.1 for the progress.
 - [x] MikeTune 4.12.1 (phone): the other devices show **the phone's own name** (the one in its system settings) instead of the profile's
   username, which is the same everywhere. Names in the sync settings don't change. To check on the phone.
 - [x] MikeTune 4.12.0 (phone, TV) and MikeTune for Linux: **the music goes from one device to another**. With the same YouTube account on

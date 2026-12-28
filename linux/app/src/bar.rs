@@ -4,8 +4,11 @@
 use iced::widget::{button, column, container, row, slider, text};
 use iced::{Alignment, Element, Length};
 
+use miketune_core::remote::Device;
+
+use crate::remote::Event;
 use crate::style::{self, BRUME, TEXTE};
-use crate::widgets::{disc, one_line, symbol, toggle};
+use crate::widgets::{disc, icon, one_line, symbol, toggle};
 use crate::{App, Message, Panel, Repeat, clock, i18n, icons};
 
 /// Height of the player bar.
@@ -29,7 +32,66 @@ impl App {
             .into()
     }
 
+    /// The bar while the music plays on another device: its song, where it plays, and its controls.
+    fn elsewhere_bar<'a>(&'a self, device: &'a Device) -> Element<'a, Message> {
+        let t = i18n::texts();
+        let id = || device.id.clone();
+        let on = |event: Event| Some(Message::Remote(event));
+        let place = row![icon(crate::remote::glyph(device), 15.0, style::ROUX_CLAIR), one_line(&device.name, 13.0, style::BOLD, style::ROUX_CLAIR)];
+        let song = button(
+            row![
+                self.cover(device.image.as_deref(), 52.0, 12.0),
+                column![one_line(&device.title, 15.0, style::EXTRABOLD, TEXTE), place.spacing(6).align_y(Alignment::Center)].width(Length::Fill),
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+        )
+        .on_press(Message::Devices)
+        .padding([8, 6])
+        .width(Length::FillPortion(4))
+        .style(style::item(false, 20.0));
+
+        let controls = row![
+            symbol(icons::previous(), 40.0, 26.0, style::white(0.9), on(Event::Previous(id()))),
+            disc(if device.playing { icons::pause() } else { icons::play() }, 42.0, 24.0, style::CREME, style::ENCRE, on(Event::SetPlaying(id(), !device.playing))),
+            symbol(icons::next(), 40.0, 26.0, style::white(0.9), on(Event::Next(id()))),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center);
+        let clock_text = |s: String| text(s).size(12).font(style::BOLD).color(BRUME);
+        let progress: Element<'_, Message> = if device.duration > 0 {
+            let length = device.duration as f64 / 1000.0;
+            let at = self.remote_drag.unwrap_or(device.position_now() as f64 / 1000.0).min(length);
+            let bar = slider(0.0..=length, at, |at| Message::Remote(Event::Drag(at))).on_release(Message::Remote(Event::Release(id()))).step(0.5);
+            row![
+                container(clock_text(clock(at))).align_right(48),
+                container(bar.style(style::bar(style::ROUX))).padding([0, 10]),
+                container(clock_text(clock(length))).width(48),
+            ]
+            .height(24)
+            .align_y(Alignment::Center)
+            .into()
+        } else {
+            iced::widget::space().height(24).into()
+        };
+        let middle = column![controls, progress].align_x(Alignment::Center).padding([0, 12]).width(Length::FillPortion(5));
+
+        let free = self.remote.passing().is_none();
+        let take = button(text(t.nearby_take).size(13).font(style::EXTRABOLD).color(if free { style::ROUX_CLAIR } else { style::GRIS }).wrapping(text::Wrapping::None))
+            .on_press_maybe((free && device.track.is_some()).then(|| Message::Remote(Event::Take(id()))))
+            .padding([8, 12])
+            .style(style::item(false, 18.0));
+        let right = row![take, symbol(icons::devices(), 40.0, 21.0, style::ROUX_CLAIR, Some(Message::Devices))].align_y(Alignment::Center);
+
+        let color = self.remote_color.as_ref().filter(|(url, _)| Some(url) == device.image.as_ref()).map_or(style::ROUX_NUIT, |(_, color)| *color);
+        let content = container(row![song, middle, container(right).align_right(Length::FillPortion(4))].align_y(Alignment::Center).padding([0, 10])).width(Length::Fill).center_y(Length::Fill);
+        container(content).height(HEIGHT).width(Length::Fill).style(style::filled(style::mix(style::SURFACE, color, 0.55), 24.0)).into()
+    }
+
     pub fn player_bar(&self) -> Element<'_, Message> {
+        if let Some(device) = self.remote.elsewhere() {
+            return self.elsewhere_bar(device);
+        }
         let t = i18n::texts();
         let now = self.current();
         let some = now.is_some();

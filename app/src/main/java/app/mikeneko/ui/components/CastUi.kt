@@ -156,6 +156,12 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
             Cast.watchTvs(context, false)
         }
     }
+    // La musique est passée d'un appareil à l'autre (4.12.1) : plus rien à choisir
+    val close by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.flow.merge(app.mikeneko.data.NearbyPlay.given, app.mikeneko.data.NearbyPlay.arrived).collect { close() }
+    }
+    val elsewhere by app.mikeneko.data.NearbyPlay.elsewhere.collectAsState()
     AnimatedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (outputs) R.string.devices_title else R.string.cast_title), fontWeight = FontWeight.ExtraBold) },
@@ -178,10 +184,14 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                         },
                         phoneName,
                         if (output.kind == app.mikeneko.player.AudioOutputs.Kind.Speaker) null else stringResource(R.string.devices_this_phone),
-                        active = !casting,
+                        active = !casting && elsewhere == null,
                     ) {
-                        // Revenir sur le téléphone : on arrête le cast
+                        // Revenir sur le téléphone : on arrête le cast, et la capsule montre de nouveau sa musique
                         if (casting) Cast.disconnect()
+                        if (elsewhere != null) {
+                            app.mikeneko.data.NearbyPlay.hide()
+                            onDismiss()
+                        }
                     }
                     DeviceRow(MkIcons.Bluetooth, stringResource(R.string.devices_bluetooth), stringResource(R.string.devices_bluetooth_pick), active = false) {
                         if (casting) Cast.disconnect()

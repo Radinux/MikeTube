@@ -1,6 +1,5 @@
 package app.mikeneko.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,17 +7,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +33,8 @@ import app.mikeneko.data.NearbyPlay
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /** Tes autres appareils (4.12.0, [NearbyPlay]), dans « Écouter sur » : ce qu'ils jouent, reprendre ici, ou y envoyer la musique. */
 @Composable
@@ -58,29 +64,29 @@ fun NearbyDevices() {
     }
 }
 
-/** En haut de l'accueil (4.12.0) : un autre appareil joue, et rien ne joue ici. */
+/**
+ * Où en est le morceau de l'autre appareil (0..1), en direct (4.12.1). [everyMs] à 0 : à chaque image. À lire au dessin.
+ */
 @Composable
-fun NearbyCard(modifier: Modifier = Modifier) {
-    val devices by NearbyPlay.devices.collectAsState()
-    val playing by PlayerHolder.isPlaying.collectAsState()
-    val device = devices.firstOrNull { it.playing } ?: return
-    if (playing) return
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Pelage.Coussin).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(kindIcon(device), null, tint = Pelage.RouxClair, modifier = Modifier.size(24.dp))
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(stringResource(R.string.nearby_playing_on, device.name), color = Pelage.RouxClair, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(device.title, color = Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (device.artist.isNotBlank()) Text(device.artist, color = Pelage.Gris, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        NearbyToggle(device)
-        NearbyTake(device)
+fun rememberNearbyFraction(device: NearbyPlay.Device, everyMs: Long = 0L, visible: () -> Boolean = { true }): FloatState {
+    val fraction = remember(device.id) { mutableFloatStateOf(0f) }
+    val latest by rememberUpdatedState(device)
+    fun read() {
+        fraction.floatValue = if (latest.durationMs > 0) (latest.positionNow().toFloat() / latest.durationMs).coerceIn(0f, 1f) else 0f
     }
+    LaunchedEffect(device.id, device.playing, device.track, if (device.playing) 0L else device.positionMs) {
+        snapshotFlow { visible() }.collectLatest { shown ->
+            read()
+            while (shown && device.playing) {
+                if (everyMs > 0) delay(everyMs) else withFrameNanos { }
+                read()
+            }
+        }
+    }
+    return fraction
 }
 
-private fun kindIcon(device: NearbyPlay.Device) = when (device.kind) {
+fun kindIcon(device: NearbyPlay.Device) = when (device.kind) {
     "phone" -> MkIcons.Phone
     "tv" -> MkIcons.Cast
     else -> MkIcons.Devices
@@ -94,7 +100,7 @@ private fun NearbyToggle(device: NearbyPlay.Device) = NeuButton(
 ) { if (device.playing) NearbyPlay.pause(device) else NearbyPlay.play(device) }
 
 @Composable
-private fun NearbyTake(device: NearbyPlay.Device) {
+fun NearbyTake(device: NearbyPlay.Device) {
     if (device.track != null) NearbyAction(device, stringResource(R.string.nearby_take)) { NearbyPlay.take(device) }
 }
 

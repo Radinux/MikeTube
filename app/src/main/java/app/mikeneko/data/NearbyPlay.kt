@@ -18,10 +18,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -50,8 +52,17 @@ object NearbyPlay {
         val playing: Boolean,
         val positionMs: Long,
         internal val heardAt: Long,
+        /** 0 : inconnue (un direct, ou une version d'avant la 4.12.1). */
+        val durationMs: Long = 0L,
+        val speed: Float = 1f,
     ) {
         val hasSong: Boolean get() = title.isNotEmpty()
+
+        /** Où il en est maintenant : ce qu'il a dit, plus le temps passé depuis. */
+        fun positionNow(): Long {
+            val at = if (playing) positionMs + ((SystemClock.elapsedRealtime() - heardAt) * speed).toLong() else positionMs
+            return if (durationMs > 0) at.coerceIn(0L, durationMs) else at
+        }
     }
 
     private const val EVERY_MS = 5_000L
@@ -68,6 +79,22 @@ object NearbyPlay {
     val passing = MutableStateFlow<String?>(null)
     /** De la musique vient d'arriver d'un autre appareil. */
     val arrived = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** La musique d'ici est partie sur un autre appareil. */
+    val given = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** L'appareil que la capsule ne montre plus ([hide]), tant que sa musique continue. */
+    private val hidden = MutableStateFlow<String?>(null)
+    private var shown: String? = null
+
+    /** L'appareil dont la capsule montre la musique (4.12.1) ; null : la capsule montre celle d'ici. */
+    val elsewhere: StateFlow<Device?> = combine(_devices, PlayerHolder.playRequested, hidden) { list, here, hid ->
+        deviceToShow(list, here, shown, hid).also { shown = it?.id }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Revient à la musique d'ici dans la capsule. */
+    fun hide() {
+        hidden.value = shown
+    }
 
     @Volatile private var key: ByteArray? = null
     private var app: Context? = null
@@ -146,6 +173,7 @@ object NearbyPlay {
                 .put("m", (item?.thumbnail ?: now.thumbnail)?.takeIf { it.startsWith("https://") && it.length < 400 } ?: "")
                 .put("v", if (LocalMusic.isLocal(now.url)) "" else videoIdOf(now.url) ?: "")
                 .put("p", PlayerHolder.progress().first).put("j", PlayerHolder.playRequested.value)
+                .put("l", if (now.live) 0L else PlayerHolder.progress().second).put("r", PlayerHolder.speed.value.toDouble())
         }
         send(message)
     }
@@ -179,7 +207,9 @@ object NearbyPlay {
                     from, message.optString("nom").ifBlank { "MikeTune" }, message.optString("g"),
                     message.optString("t"), message.optString("c"), message.optString("m").takeIf { it.startsWith("https://") },
                     message.optString("v").takeIf(ID::matches), message.optBoolean("j"), message.optLong("p").coerceAtLeast(0L), SystemClock.elapsedRealtime(),
+                    message.optLong("l").coerceAtLeast(0L), message.optDouble("r", 1.0).toFloat().takeIf { it in 0.1f..8f } ?: 1f,
                 )
+                if (!device.playing && hidden.value == from) hidden.value = null
                 _devices.value = (_devices.value.filter { it.id != from } + device).sortedBy { it.name.lowercase() }
             }
             // (tout le reste est adressé : jamais d'ordre à la cantonade)
@@ -193,6 +223,14 @@ object NearbyPlay {
                 "pause" -> PlayerHolder.pause()
                 "lire" -> if (!PlayerHolder.playRequested.value) PlayerHolder.togglePlay()
                 "suivant" -> PlayerHolder.launchPlayback { PlayerHolder.next(context) }
+                "precedent" -> {
+                    PlayerHolder.launchPlayback { PlayerHolder.previous(context) }
+                    sayMoved()
+                }
+                "va" -> {
+                    PlayerHolder.seekTo(message.optLong("p").coerceAtLeast(0L))
+                    sayMoved()
+                }
                 "donne" -> give(from)
             }
             "manque" -> sending?.takeIf { it.number == message.optString("n") && it.to == from }?.let { transfer ->
@@ -202,6 +240,8 @@ object NearbyPlay {
             "recu" -> sending?.takeIf { it.number == message.optString("n") && it.to == from && !it.received }?.let {
                 it.received = true
                 PlayerHolder.pause()
+                hidden.value = null
+                given.tryEmit(Unit)
             }
             "file" -> part(context, from, message)
         }
@@ -209,11 +249,24 @@ object NearbyPlay {
 
     // ---- commander un autre appareil
 
-    fun pause(device: Device) = order(device, "pause").also { expect(device.copy(playing = false)) }
-    fun play(device: Device) = order(device, "lire").also { expect(device.copy(playing = true)) }
+    fun pause(device: Device) = order(device, "pause").also { expect(device.at(device.positionNow(), playing = false)) }
+    fun play(device: Device) = order(device, "lire").also { expect(device.at(device.positionNow(), playing = true)) }
     fun next(device: Device) = order(device, "suivant")
+    fun previous(device: Device) = order(device, "precedent")
+    fun seek(device: Device, positionMs: Long) = order(device, "va", positionMs).also { expect(device.at(positionMs, device.playing)) }
 
-    private fun order(device: Device, name: String) = send(JSONObject().put("k", "ordre").put("o", name), device.id)
+    private fun Device.at(position: Long, playing: Boolean) = copy(positionMs = position, playing = playing, heardAt = SystemClock.elapsedRealtime())
+
+    private fun order(device: Device, name: String, position: Long? = null) =
+        send(JSONObject().put("k", "ordre").put("o", name).apply { if (position != null) put("p", position) }, device.id)
+
+    /** Le même morceau, à un autre endroit : dit tout de suite (sinon, dans 5 s au plus). */
+    private fun sayMoved() {
+        scope.launch {
+            delay(300)
+            sayState()
+        }
+    }
 
     /** L'écran répond tout de suite ; l'appareil confirme (ou corrige) avec son état. */
     private fun expect(device: Device) {
@@ -362,4 +415,15 @@ internal object NearbyQueue {
             album = text(5), albumId = text(6), artistId = text(7), musicType = text(8),
         )
     }
+}
+
+/**
+ * L'appareil que montre la capsule : rien si la musique joue ici ([here]) ; sinon celui qu'elle montre déjà ([shown]) tant qu'il
+ * joue, ou un autre qui joue. En pause, il reste : on peut le relancer d'ici.
+ */
+internal fun deviceToShow(devices: List<NearbyPlay.Device>, here: Boolean, shown: String?, hidden: String?): NearbyPlay.Device? {
+    if (here) return null
+    val others = devices.filter { it.hasSong && it.id != hidden }
+    val last = others.firstOrNull { it.id == shown }
+    return last?.takeIf { it.playing } ?: others.firstOrNull { it.playing } ?: last
 }
