@@ -64,8 +64,6 @@ internal fun TvCoverCard(
     live: Boolean = false,
     /** La musique vient de là : les petites barres sur la pochette. */
     playing: Boolean = false,
-    /** Où en est le morceau (0..1), en barre au bas de la pochette. */
-    progress: (() -> Float)? = null,
     onMenu: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -86,12 +84,6 @@ internal fun TvCoverCard(
                     Modifier.align(Alignment.BottomStart).padding(8.dp).size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.Center,
                 ) { PlayingBars() }
-            }
-            if (progress != null) {
-                androidx.compose.foundation.Canvas(Modifier.align(Alignment.BottomCenter).width(size).height(4.dp)) {
-                    drawRect(Color.Black.copy(alpha = 0.5f))
-                    drawRect(Pelage.RouxClair, size = this.size.copy(width = this.size.width * progress()))
-                }
             }
         }
         Text(

@@ -217,6 +217,7 @@ internal fun TvMusicPlayer(focus: FocusRequester, actions: TvActions, covered: B
                     TvRoundButton(MkIcons.Queue, stringResource(R.string.queue), size = 42.dp, tint = lit(panel == TvPanel.Queue)) { show(TvPanel.Queue) }
                     if (!live) TvRoundButton(MkIcons.Equalizer, stringResource(R.string.audio_effects), size = 42.dp, tint = lit(preset != AudioPreset.Normal)) { show(TvPanel.Effects) }
                     TvRoundButton(MkIcons.Moon, stringResource(R.string.sleep_timer), size = 42.dp, tint = lit(timer != SleepTimer.Off)) { show(TvPanel.Timer) }
+                    TvRoundButton(MkIcons.Devices, stringResource(R.string.devices), size = 42.dp) { actions.devices() }
                     TvRoundButton(MkIcons.More, stringResource(R.string.more_options), size = 42.dp) { current()?.let { actions.menu(TvTrackMenuOf(it)) } }
                 }
             }

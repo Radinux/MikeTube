@@ -4,6 +4,13 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.12.2 (phone, tablet, TV) and MikeTune for Linux: **pick a device, the music plays there**. In the Devices list, a tap on
+  another device moves the music to it, a tap on *This phone* brings it here, at the same place with the queue; it also works between two
+  other devices, without coming through this one. No more *Listen here* / *Send my music* under each device. A device with MikeTune
+  open is no longer listed a second time as a cast target. On the phone, the capsule has a Devices button instead of the headphones, and
+  the time. **On TV**: the "Your devices" shelf is gone; the capsule of the side bar shows the song, the device that plays, the progress
+  and the time; OK on it opens the same list when the music is elsewhere, and the player has a Devices button. The remote's playback
+  keys then command the other device. Tested: the orders (Linux side), the Linux list seen in a picture. **To check on real devices**.
 - [x] MikeTune 4.12.1 (phone, tablet, TV) and MikeTune for Linux: what plays on another device shows **in the music capsule itself** (the
   player bar on wide screens) instead of a card on Home: its song, the device's name, and its **progress, live**. The buttons go to that
   device: pause, next, *Listen here*; on wide screens also previous and the progress bar. A tap opens the Devices window, where *This

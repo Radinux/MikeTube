@@ -2392,7 +2392,9 @@ in to the account get from YouTube. Older versions ignore these packets.
 - 4.12.1: `etat` also has `l` (length, ms) and `r` (speed), so the others move the progress by themselves between two states
   (`positionNow`); without `l` (4.12.0, a live radio) there is no progress. Two more orders: `precedent`, `va` (`p`: ms).
   `deviceToShow` (Android) / `Remote::choose` (Linux) pick the device the capsule shows: none while music is requested here; else the
-  one already shown while it plays, or another that plays; paused, it stays. `hide` puts it away until its music stops.
+  one already shown while it plays, or another that plays; paused, it stays.
+- 4.12.2: `donne` can carry `vers` (the device to give to, instead of the one that asks) and `n`: the same request repeated after it is
+  done isn't obeyed twice. The one that asked waits until the target plays and the source doesn't. Needs 4.12.2 on the source only.
 - 4.12.1: `nom` is the system's device name (`Settings.Global.DEVICE_NAME`), no longer the profile's username.
 
 **Devices nearby** (`linux/core/src/nearby.rs`, Android `data/NearbySync.kt`). After a change went through on the account, the app sends a

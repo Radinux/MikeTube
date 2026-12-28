@@ -1,12 +1,12 @@
 //! The account's other devices on this network (`miketune_core::remote`): what they play, going on with it here, or
 //! sending them this computer's music. Shown in the player bar while one of them plays, and in the "Listen on" window.
 
-use iced::widget::{button, column, container, row, space, text};
+use iced::widget::{button, column, container, row, space};
 use iced::{Alignment, Element, Length, Task};
 use miketune_core::remote::{AFTER, BEFORE, Device, Heard, Here, Order, Queue};
 
 use crate::style::{self, GRIS, TEXTE};
-use crate::widgets::{icon, one_line, symbol};
+use crate::widgets::{icon, one_line};
 use crate::{App, Message, i18n, icons, random};
 
 #[derive(Debug, Clone)]
@@ -17,10 +17,11 @@ pub enum Event {
     /// The place on its progress bar, while dragged (seconds), then released.
     Drag(f64),
     Release(String),
-    /// The player bar shows this computer's music again.
-    Hide,
+    /// A device picked in the list: what plays goes on there.
+    PlayOn(String),
+    /// …or here, on this output.
+    PlayHere(Option<String>),
     Take(String),
-    Send(String),
 }
 
 impl App {
@@ -58,16 +59,28 @@ impl App {
                     self.remote.seek(&id, (at * 1000.0) as u64);
                 }
             }
-            Event::Hide => {
-                self.remote.hide();
-                self.close_sheet();
-            }
-            Event::Take(id) => self.remote.take(&id),
-            Event::Send(id) => {
-                if let Some(queue) = self.queue_to_give() {
-                    self.remote.send_to(&id, queue);
+            Event::PlayOn(id) => {
+                let from = self.remote.elsewhere().map(|d| (d.id.clone(), d.track.is_some()));
+                match from {
+                    _ if self.remote.passing().is_some() => {}
+                    Some((from, _)) if from == id => self.remote.set_playing(&id, true),
+                    Some((from, true)) => self.remote.pass(&from, &id),
+                    // (a file of that device: nothing to give)
+                    Some(_) => {}
+                    None => match self.queue_to_give() {
+                        Some(queue) => self.remote.send_to(&id, queue),
+                        None => self.remote.set_playing(&id, true),
+                    },
                 }
             }
+            Event::PlayHere(output) => {
+                let pick = output.map_or_else(Task::none, |output| self.update(Message::PickOutput(output)));
+                if let Some(id) = self.remote.elsewhere().filter(|d| d.track.is_some()).map(|d| d.id.clone()) {
+                    self.remote.take(&id);
+                }
+                return pick;
+            }
+            Event::Take(id) => self.remote.take(&id),
         }
         Task::none()
     }
@@ -104,6 +117,9 @@ impl App {
                 Task::none()
             }
             Some(Order::Start(queue)) => {
+                if matches!(self.sheet, Some(crate::Sheet::Devices)) {
+                    self.close_sheet();
+                }
                 self.new_queue(queue.tracks, None);
                 let start = self.start(queue.index);
                 // (its stream comes in a later message: this is the place it starts from)
@@ -136,42 +152,31 @@ impl App {
         Some(Queue { index: index - first, position, tracks })
     }
 
-    fn remote_buttons<'a>(&'a self, device: &'a Device, send: bool) -> iced::widget::Row<'a, Message> {
-        let t = i18n::texts();
-        let free = self.remote.passing().is_none();
-        let action = |label: &'static str, event: Event| {
-            button(text(label).size(13).font(style::EXTRABOLD).color(if free { style::ROUX_CLAIR } else { GRIS }).wrapping(text::Wrapping::None))
-                .on_press_maybe(free.then_some(Message::Remote(event)))
-                .padding([8, 12])
-                .style(style::item(false, 18.0))
-        };
-        let mut buttons = row![].spacing(2).align_y(Alignment::Center);
-        if !device.title.is_empty() {
-            let glyph = if device.playing { icons::pause() } else { icons::play() };
-            buttons = buttons.push(symbol(glyph, 40.0, 22.0, TEXTE, Some(Message::Remote(Event::SetPlaying(device.id.clone(), !device.playing)))));
-        }
-        if device.track.is_some() {
-            buttons = buttons.push(action(t.nearby_take, Event::Take(device.id.clone())));
-        }
-        if send && self.current().is_some() {
-            buttons = buttons.push(action(t.nearby_send, Event::Send(device.id.clone())));
-        }
-        buttons
-    }
-
-    /// The other devices in "Listen on".
+    /// The other devices in "Listen on": a click plays the music there.
     pub fn remote_rows(&self) -> Vec<Element<'_, Message>> {
         let t = i18n::texts();
+        let current = self.remote.elsewhere().map(|d| d.id.as_str());
         self.remote
             .devices()
             .iter()
             .map(|device| {
-                let color = if device.playing { style::ROUX_CLAIR } else { TEXTE };
-                let song = if device.title.is_empty() { t.nearby_idle } else { &device.title };
-                let lines = column![one_line(&device.name, 15.0, style::BOLD, color), one_line(song, 12.0, style::BOLD, GRIS)].spacing(2);
-                let line = row![icon(glyph(device), 22.0, color), container(lines).width(Length::Fill).clip(true)].spacing(16).align_y(Alignment::Center);
-                let actions = row![space().width(26), self.remote_buttons(device, true)];
-                container(column![line, actions].spacing(2)).padding([8, 14]).into()
+                let on = current == Some(device.id.as_str());
+                let color = if on { style::ROUX_CLAIR } else { TEXTE };
+                let detail = if self.remote.passing() == Some(device.id.as_str()) && !on {
+                    t.loading
+                } else if device.title.is_empty() {
+                    t.nearby_idle
+                } else {
+                    &device.title
+                };
+                let lines = column![one_line(&device.name, 15.0, if on { style::EXTRABOLD } else { style::BOLD }, color), one_line(detail, 12.0, style::BOLD, GRIS)].spacing(2);
+                let check: Element<'_, Message> = if on { icon(icons::check(), 20.0, style::ROUX_CLAIR).into() } else { space().width(20).into() };
+                button(row![icon(glyph(device), 22.0, color), container(lines).width(Length::Fill).clip(true), check].spacing(16).align_y(Alignment::Center))
+                    .on_press(Message::Remote(Event::PlayOn(device.id.clone())))
+                    .padding([10, 14])
+                    .width(Length::Fill)
+                    .style(style::item(false, 14.0))
+                    .into()
             })
             .collect()
     }

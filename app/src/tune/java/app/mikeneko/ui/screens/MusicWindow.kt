@@ -241,7 +241,7 @@ fun MusicDockWindow(
                 DockProgressBand(playingNow?.url, visible = { state.expand.value < 0.35f }, Modifier.matchParentSize(), elsewhere)
                 Crossfade(elsewhere?.id, animationSpec = tween(260), label = "ailleurs") { id ->
                     val device = elsewhere?.takeIf { it.id == id } ?: lastElsewhere[0]
-                    if (id != null && device != null) ElsewhereDockRow(device, spinning = { state.expand.value < 0.35f })
+                    if (id != null && device != null) ElsewhereDockRow(device, spinning = { state.expand.value < 0.35f }) { devicesOpen = true }
                     else MusicDockRow(spinning = { state.expand.value < 0.35f })
                 }
             }

@@ -294,18 +294,18 @@ impl App {
         };
         let section = |label: &'static str| container(text(label).size(13).font(style::BOLD).color(GRIS)).padding([6, 14]);
 
-        // While the player bar shows another device's music, this computer's output goes back to its own
+        // While the music plays on another device, picking an output of this computer brings it here
         let elsewhere = self.remote.elsewhere().is_some();
-        let back = || Message::Remote(crate::remote::Event::Hide);
+        let back = |output: Option<String>| Message::Remote(crate::remote::Event::PlayHere(output));
         let mut list = column![section(t.devices_here)].spacing(2);
         if self.outputs.is_empty() {
-            list = list.push(line(icons::speaker(), t.devices_default.to_string(), String::new(), casting.is_none() && !elsewhere, elsewhere.then_some(back())));
+            list = list.push(line(icons::speaker(), t.devices_default.to_string(), String::new(), casting.is_none() && !elsewhere, elsewhere.then(|| back(None))));
         }
         for output in &self.outputs {
             let handle = if output.bluetooth { icons::bluetooth() } else if output.headphones { icons::headphones() } else { icons::speaker() };
             let mine = casting.is_none() && current.as_deref() == Some(output.id.as_str());
             let on = mine && !elsewhere;
-            let pick = if mine && elsewhere { back() } else { Message::PickOutput(output.id.clone()) };
+            let pick = if elsewhere { back((!mine).then(|| output.id.clone())) } else { Message::PickOutput(output.id.clone()) };
             let detail = if output.bluetooth { "Bluetooth".to_string() } else { String::new() };
             list = list.push(line(handle, output.name.clone(), detail, on, Some(pick)));
         }
@@ -325,6 +325,8 @@ impl App {
         {
             devices.insert(0, (*device).clone());
         }
+        // (a device of yours with MikeTune open is already above: not a second time through Cast)
+        devices.retain(|d| casting.as_ref().is_some_and(|(on, _)| on.id == d.id) || !self.remote.devices().iter().any(|own| own.name == d.name));
         for device in &devices {
             let here = casting.as_ref().filter(|(d, _)| d.id == device.id);
             let detail = match here.map(|(_, phase)| phase.clone()) {

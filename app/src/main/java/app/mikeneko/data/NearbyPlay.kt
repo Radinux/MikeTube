@@ -82,19 +82,12 @@ object NearbyPlay {
     /** La musique d'ici est partie sur un autre appareil. */
     val given = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** L'appareil que la capsule ne montre plus ([hide]), tant que sa musique continue. */
-    private val hidden = MutableStateFlow<String?>(null)
     private var shown: String? = null
 
     /** L'appareil dont la capsule montre la musique (4.12.1) ; null : la capsule montre celle d'ici. */
-    val elsewhere: StateFlow<Device?> = combine(_devices, PlayerHolder.playRequested, hidden) { list, here, hid ->
-        deviceToShow(list, here, shown, hid).also { shown = it?.id }
+    val elsewhere: StateFlow<Device?> = combine(_devices, PlayerHolder.playRequested) { list, here ->
+        deviceToShow(list, here, shown).also { shown = it?.id }
     }.stateIn(scope, SharingStarted.Eagerly, null)
-
-    /** Revient à la musique d'ici dans la capsule. */
-    fun hide() {
-        hidden.value = shown
-    }
 
     @Volatile private var key: ByteArray? = null
     private var app: Context? = null
@@ -106,6 +99,8 @@ object NearbyPlay {
     private class Sending(val number: String, val to: String, val parts: List<String>, val at: Long) { var received = false }
     private var sending: Sending? = null
     private var sendJob: Job? = null
+    /** Le dernier « donne » vers un autre appareil : redemandé alors que c'est fait, il ne repart pas. */
+    private var passed = ""
 
     private class Receiving(val number: String, val from: String, count: Int) {
         val parts = arrayOfNulls<String>(count)
@@ -156,7 +151,7 @@ object NearbyPlay {
     }
 
     /** Le nom de l'appareil lui-même, celui de ses réglages (4.12.1) : le pseudo est le même partout, il ne dit pas où ça joue. */
-    private fun ownName(context: Context): String =
+    fun ownName(context: Context): String =
         runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()?.takeIf { it.isNotBlank() }
             ?: Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android"
 
@@ -209,7 +204,6 @@ object NearbyPlay {
                     message.optString("v").takeIf(ID::matches), message.optBoolean("j"), message.optLong("p").coerceAtLeast(0L), SystemClock.elapsedRealtime(),
                     message.optLong("l").coerceAtLeast(0L), message.optDouble("r", 1.0).toFloat().takeIf { it in 0.1f..8f } ?: 1f,
                 )
-                if (!device.playing && hidden.value == from) hidden.value = null
                 _devices.value = (_devices.value.filter { it.id != from } + device).sortedBy { it.name.lowercase() }
             }
             // (tout le reste est adressé : jamais d'ordre à la cantonade)
@@ -231,7 +225,14 @@ object NearbyPlay {
                     PlayerHolder.seekTo(message.optLong("p").coerceAtLeast(0L))
                     sayMoved()
                 }
-                "donne" -> give(from)
+                // À celui qui demande, ou (4.12.2) à un autre appareil choisi dans sa liste
+                "donne" -> {
+                    val to = message.optString("vers").ifEmpty { from }
+                    val number = message.optString("n")
+                    val again = number.isNotEmpty() && number == passed && sending?.received == true
+                    passed = number
+                    if (!again) give(to)
+                }
             }
             "manque" -> sending?.takeIf { it.number == message.optString("n") && it.to == from }?.let { transfer ->
                 val wanted = message.optJSONArray("l") ?: return
@@ -240,7 +241,6 @@ object NearbyPlay {
             "recu" -> sending?.takeIf { it.number == message.optString("n") && it.to == from && !it.received }?.let {
                 it.received = true
                 PlayerHolder.pause()
-                hidden.value = null
                 given.tryEmit(Unit)
             }
             "file" -> part(context, from, message)
@@ -256,6 +256,56 @@ object NearbyPlay {
     fun seek(device: Device, positionMs: Long) = order(device, "va", positionMs).also { expect(device.at(positionMs, device.playing)) }
 
     private fun Device.at(position: Long, playing: Boolean) = copy(positionMs = position, playing = playing, heardAt = SystemClock.elapsedRealtime())
+
+    /** La musique en cours (celle que montre la capsule, d'ici ou d'ailleurs) joue sur [device] (4.12.2). Vrai : c'est déjà fait. */
+    fun playOn(device: Device): Boolean {
+        val from = elsewhere.value
+        when {
+            from?.id == device.id -> { if (!device.playing) play(device); return true }
+            from != null -> pass(from, device)
+            PlayerHolder.nowPlaying.value?.audioOnly == true -> give(device)
+            device.hasSong -> { play(device); return true }
+            else -> return true
+        }
+        return false
+    }
+
+    /** La musique en cours joue ici (4.12.2). Vrai : elle y est déjà. */
+    fun playHere(): Boolean {
+        val from = elsewhere.value ?: return true
+        if (from.track == null) fileOnly() else take(from)
+        return false
+    }
+
+    /** De [from] à [to], sans passer par ici. */
+    private fun pass(from: Device, to: Device) {
+        if (from.track == null) return fileOnly()
+        val number = java.util.UUID.randomUUID().toString().take(8)
+        askJob?.cancel()
+        askJob = scope.launch {
+            passing.value = to.id
+            try {
+                repeat(5) {
+                    send(JSONObject().put("k", "ordre").put("o", "donne").put("vers", to.id).put("n", number), from.id)
+                    repeat(6) {
+                        delay(200)
+                        val now = _devices.value
+                        if (now.any { it.id == to.id && it.playing } && now.none { it.id == from.id && it.playing }) {
+                            given.tryEmit(Unit)
+                            return@launch
+                        }
+                    }
+                }
+                failed(to.name)
+            } finally {
+                passing.value = null
+            }
+        }
+    }
+
+    private fun fileOnly() {
+        app?.let { Toast.makeText(it, it.getString(R.string.nearby_file_only), Toast.LENGTH_SHORT).show() }
+    }
 
     private fun order(device: Device, name: String, position: Long? = null) =
         send(JSONObject().put("k", "ordre").put("o", name).apply { if (position != null) put("p", position) }, device.id)
@@ -298,7 +348,7 @@ object NearbyPlay {
     /** Envoie à [device] ce qu'on écoute ici, file comprise. */
     fun give(device: Device) {
         if (!give(device.id)) {
-            app?.let { Toast.makeText(it, it.getString(R.string.nearby_file_only), Toast.LENGTH_SHORT).show() }
+            fileOnly()
             return
         }
         val transfer = sending ?: return
@@ -421,9 +471,9 @@ internal object NearbyQueue {
  * L'appareil que montre la capsule : rien si la musique joue ici ([here]) ; sinon celui qu'elle montre déjà ([shown]) tant qu'il
  * joue, ou un autre qui joue. En pause, il reste : on peut le relancer d'ici.
  */
-internal fun deviceToShow(devices: List<NearbyPlay.Device>, here: Boolean, shown: String?, hidden: String?): NearbyPlay.Device? {
+internal fun deviceToShow(devices: List<NearbyPlay.Device>, here: Boolean, shown: String?): NearbyPlay.Device? {
     if (here) return null
-    val others = devices.filter { it.hasSong && it.id != hidden }
+    val others = devices.filter { it.hasSong }
     val last = others.firstOrNull { it.id == shown }
     return last?.takeIf { it.playing } ?: others.firstOrNull { it.playing } ?: last
 }

@@ -96,7 +96,13 @@ fn shots() {
     app.remote.pretend("My phone", "phone", Some(&songs[1]), true);
     app.remote.pretend("Living room", "tv", None, false);
     shot(&app, &mut renderer, "home-elsewhere", away);
-    app.remote.hide();
+
+    app.sheet = Some(Sheet::Devices);
+    app.motion.sheet = iced::animation::Animation::new(true);
+    shot(&app, &mut renderer, "devices-elsewhere", away);
+    app.sheet = None;
+    app.motion.sheet = iced::animation::Animation::new(false);
+    app.remote = Default::default();
 
     app.new_queue(songs.clone(), Some(List::Page(Place::Playlist(playlist.clone()))));
     app.index = Some(2);

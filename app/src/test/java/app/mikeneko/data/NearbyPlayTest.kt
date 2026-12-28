@@ -32,17 +32,16 @@ class NearbyPlayTest {
         assertNull(PlayPacket.join(parts.dropLast(1)))
     }
 
-    /** La capsule : la musique d'ici d'abord, puis l'appareil qui joue ; en pause il reste, caché il ne revient pas. */
+    /** La capsule : la musique d'ici d'abord, puis l'appareil qui joue ; en pause il reste. */
     @Test fun whatTheCapsuleShows() {
         fun device(id: String, playing: Boolean, title: String = "Song") = NearbyPlay.Device(id, id, "tv", title, "", null, null, playing, 0L, 0L)
         val tv = device("tv", true)
         val pc = device("pc", true)
-        assertNull(deviceToShow(listOf(tv), here = true, shown = "tv", hidden = null))
-        assertEquals("tv", deviceToShow(listOf(pc, tv), here = false, shown = "tv", hidden = null)?.id)
-        assertEquals("pc", deviceToShow(listOf(pc, tv), here = false, shown = "tv", hidden = "tv")?.id)
-        assertEquals("pc", deviceToShow(listOf(pc, device("tv", false)), here = false, shown = "tv", hidden = null)?.id)
-        assertEquals("tv", deviceToShow(listOf(device("tv", false)), here = false, shown = "tv", hidden = null)?.id)
-        assertNull(deviceToShow(listOf(device("tv", false)), here = false, shown = null, hidden = null))
-        assertNull(deviceToShow(listOf(device("tv", false, title = "")), here = false, shown = "tv", hidden = null))
+        assertNull(deviceToShow(listOf(tv), here = true, shown = "tv"))
+        assertEquals("tv", deviceToShow(listOf(pc, tv), here = false, shown = "tv")?.id)
+        assertEquals("pc", deviceToShow(listOf(pc, device("tv", false)), here = false, shown = "tv")?.id)
+        assertEquals("tv", deviceToShow(listOf(device("tv", false)), here = false, shown = "tv")?.id)
+        assertNull(deviceToShow(listOf(device("tv", false)), here = false, shown = null))
+        assertNull(deviceToShow(listOf(device("tv", false, title = "")), here = false, shown = "tv"))
     }
 }

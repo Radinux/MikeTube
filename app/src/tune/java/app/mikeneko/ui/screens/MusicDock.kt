@@ -63,6 +63,7 @@ import app.mikeneko.data.VideoItem
 import app.mikeneko.data.sameTrack
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.kindIcon
+import app.mikeneko.ui.components.nearbyClock
 import app.mikeneko.ui.components.rememberNearbyFraction
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.GlassTextShadow
@@ -276,12 +277,13 @@ internal fun MusicDockRow(
 }
 
 /**
- * La pilule quand la musique joue sur un autre de tes appareils (4.12.1) : son morceau, le nom de l'appareil, et de quoi la
- * reprendre ici, la mettre en pause ou passer au suivant, là-bas.
+ * La pilule quand la musique joue sur un autre de tes appareils (4.12.1) : son morceau, le nom de l'appareil, et de quoi
+ * la mettre en pause ou passer au suivant, là-bas. [onDevices] : choisir où elle joue.
  */
 @Composable
-internal fun ElsewhereDockRow(device: NearbyPlay.Device, spinning: () -> Boolean) {
+internal fun ElsewhereDockRow(device: NearbyPlay.Device, spinning: () -> Boolean, onDevices: () -> Unit) {
     val passing by NearbyPlay.passing.collectAsState()
+    val clock = nearbyClock(device)
     Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         DockVinyl(device.image, device.playing, spinning)
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -295,17 +297,24 @@ internal fun ElsewhereDockRow(device: NearbyPlay.Device, spinning: () -> Boolean
                 Icon(kindIcon(device), null, tint = Pelage.RouxClair, modifier = Modifier.size(14.dp))
                 Text(
                     device.name,
-                    Modifier.padding(start = 5.dp),
+                    Modifier.weight(1f, fill = false).padding(start = 5.dp),
                     style = TextStyle(fontFamily = Rounded, color = Pelage.RouxClair, fontSize = 12.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (clock.isNotEmpty()) Text(
+                    clock,
+                    Modifier.padding(start = 6.dp),
+                    style = TextStyle(fontFamily = Rounded, color = Color(0xFFEDE6DF), fontSize = 11.sp, shadow = GlassTextShadow),
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
-        if (passing == device.id) {
+        if (passing != null) {
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Pelage.RouxClair) }
-        } else if (device.track != null) {
-            IconTap(MkIcons.Headphones, stringResource(R.string.nearby_take)) { NearbyPlay.take(device) }
+        } else {
+            IconTap(MkIcons.Devices, stringResource(R.string.devices), onDevices)
         }
         IconTap(if (device.playing) MkIcons.Pause else MkIcons.Play, stringResource(if (device.playing) R.string.pause else R.string.play)) {
             if (device.playing) NearbyPlay.pause(device) else NearbyPlay.play(device)

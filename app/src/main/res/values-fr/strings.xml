@@ -949,9 +949,7 @@
     <string name="devices_wifi">Sur le Wi‑Fi</string>
     <string name="nearby_title">Tes appareils</string>
     <string name="nearby_idle">Rien en lecture</string>
-    <string name="nearby_playing_on">En lecture sur %1$s</string>
     <string name="nearby_take">Écouter ici</string>
-    <string name="nearby_send">Envoyer ma musique</string>
     <string name="nearby_no_answer">%1$s ne répond pas</string>
     <string name="nearby_file_only">Ce morceau est un fichier de cet appareil : il ne peut pas être envoyé</string>
     <string name="tv_connect">Connecter une TV</string>

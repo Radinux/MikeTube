@@ -110,7 +110,7 @@ fun DevicesButton(modifier: Modifier = Modifier, size: Dp = 48.dp) {
 
 /** Une ligne du choix d'appareil : icône, nom, détail, coche si c'est là que le son sort. */
 @Composable
-private fun DeviceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, detail: String?, active: Boolean, onClick: () -> Unit) {
+internal fun DeviceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, detail: String?, active: Boolean, busy: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -123,9 +123,10 @@ private fun DeviceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, nam
         Icon(icon, null, tint = if (active) Pelage.RouxClair else Pelage.Texte, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(name, color = if (active) Pelage.RouxClair else Pelage.Texte, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            if (!detail.isNullOrBlank()) Text(detail, color = Pelage.Gris, fontSize = 12.sp)
+            if (!detail.isNullOrBlank()) Text(detail, color = Pelage.Gris, fontSize = 12.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        if (active) Icon(MkIcons.Check, null, tint = Pelage.RouxClair, modifier = Modifier.size(20.dp))
+        if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Pelage.RouxClair)
+        else if (active) Icon(MkIcons.Check, null, tint = Pelage.RouxClair, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -141,7 +142,10 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
     val tvs by Cast.tvs.collectAsState()
     // MikeTube sur une TV d'abord (4.3.0) ; cette même TV par Google n'est pas proposée en plus (4.3.1) : elle
     // ouvrirait le lecteur de Google au lieu de MikeTube
-    val devices = tvs + found.filter { google -> tvs.none { it.host == google.host || it.name == google.name } }
+    // 4.12.2 : pareil pour un de tes appareils qui a MikeTune ouvert (deux « Salon » dans la liste, dont un par Google)
+    val nearby by app.mikeneko.data.NearbyPlay.devices.collectAsState()
+    val devices = (tvs + found.filter { google -> tvs.none { it.host == google.host || it.name == google.name } })
+        .filter { cast -> !outputs || nearby.none { it.name == cast.name } }
     /** La TV choisie qui ne connaît pas encore ce téléphone : elle affiche un code, à taper ici. */
     var pairing by remember { mutableStateOf<app.mikeneko.cast.CastDevice?>(null) }
     val volumeFixed by Cast.volumeFixed.collectAsState()
@@ -162,6 +166,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
         kotlinx.coroutines.flow.merge(app.mikeneko.data.NearbyPlay.given, app.mikeneko.data.NearbyPlay.arrived).collect { close() }
     }
     val elsewhere by app.mikeneko.data.NearbyPlay.elsewhere.collectAsState()
+    val passing by app.mikeneko.data.NearbyPlay.passing.collectAsState()
     AnimatedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (outputs) R.string.devices_title else R.string.cast_title), fontWeight = FontWeight.ExtraBold) },
@@ -185,19 +190,17 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
                         phoneName,
                         if (output.kind == app.mikeneko.player.AudioOutputs.Kind.Speaker) null else stringResource(R.string.devices_this_phone),
                         active = !casting && elsewhere == null,
+                        busy = elsewhere != null && passing == elsewhere?.id,
                     ) {
-                        // Revenir sur le téléphone : on arrête le cast, et la capsule montre de nouveau sa musique
+                        // La musique joue ici : on arrête le cast, et celle d'un autre appareil continue ici (4.12.2)
                         if (casting) Cast.disconnect()
-                        if (elsewhere != null) {
-                            app.mikeneko.data.NearbyPlay.hide()
-                            onDismiss()
-                        }
+                        app.mikeneko.data.NearbyPlay.playHere()
                     }
                     DeviceRow(MkIcons.Bluetooth, stringResource(R.string.devices_bluetooth), stringResource(R.string.devices_bluetooth_pick), active = false) {
                         if (casting) Cast.disconnect()
                         app.mikeneko.player.AudioOutputs.openSwitcher(context)
                     }
-                    NearbyDevices()
+                    NearbyDevices(onDismiss)
                     Text(stringResource(R.string.devices_wifi), Modifier.padding(top = 10.dp, start = 6.dp), color = Pelage.Gris, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 pairing?.let { tv -> TvCode(tv, onPaired = { pairing = null }) }

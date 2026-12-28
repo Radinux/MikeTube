@@ -332,7 +332,7 @@ internal fun TvTrackMenu(of: TvTrackMenuOf, actions: TvActions, onClose: () -> U
     }
 }
 
-private val ARROWS = setOf(
+internal val ARROWS = setOf(
     androidx.compose.ui.focus.FocusDirection.Up, androidx.compose.ui.focus.FocusDirection.Down,
     androidx.compose.ui.focus.FocusDirection.Left, androidx.compose.ui.focus.FocusDirection.Right,
 )

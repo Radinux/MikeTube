@@ -20,7 +20,9 @@ object NearbyPlay {
     val elsewhere: StateFlow<Device?> = MutableStateFlow(null)
     val arrived = MutableSharedFlow<Unit>()
     val given = MutableSharedFlow<Unit>()
-    fun hide() = Unit
+    fun playOn(device: Device) = true
+    fun playHere() = true
+    fun ownName(context: android.content.Context) = "Linux"
     fun previous(device: Device) = Unit
     fun seek(device: Device, positionMs: Long) = Unit
     fun pause(device: Device) = Unit

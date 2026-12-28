@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -55,9 +58,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mikeneko.R
+import app.mikeneko.data.NearbyPlay
 import app.mikeneko.data.VideoItem
+import app.mikeneko.data.formatClock
 import app.mikeneko.player.PlayerHolder
+import app.mikeneko.ui.components.kindIcon
+import app.mikeneko.ui.components.nearbyClock
 import app.mikeneko.ui.components.rememberArtwork
+import app.mikeneko.ui.components.rememberNearbyFraction
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.screens.Cover
 import app.mikeneko.ui.screens.LocalTv
@@ -90,6 +98,8 @@ internal class TvActions(
     val mix: (VideoItem) -> Unit,
     val shuffle: (List<VideoItem>) -> Unit,
     val menu: (TvTrackMenuOf) -> Unit,
+    /** Choisir l'appareil où joue la musique. */
+    val devices: () -> Unit,
 )
 
 /** Le morceau dont le menu est ouvert ; [playlistId] : il est dans cette playlist (pour l'en retirer). */
@@ -111,6 +121,7 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var railFocused by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<TvTrackMenuOf?>(null) }
+    var devicesOpen by remember { mutableStateOf(false) }
     val browse = remember { FocusRequester() }
     val content = remember { FocusRequester() }
     val player = remember { FocusRequester() }
@@ -143,11 +154,25 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
                 }
             },
             menu = { menu = it },
+            devices = { devicesOpen = true },
         )
     }
 
     // La musique d'un autre appareil arrive (4.12.0) : son lecteur s'ouvre
-    LaunchedEffect(Unit) { app.mikeneko.data.NearbyPlay.arrived.collect { playerOpen = true } }
+    LaunchedEffect(Unit) {
+        NearbyPlay.arrived.collect {
+            devicesOpen = false
+            playerOpen = true
+        }
+    }
+    // Elle est partie sur un autre (4.12.2) : la capsule de la barre latérale montre où elle joue
+    val elsewhere by NearbyPlay.elsewhere.collectAsState()
+    LaunchedEffect(Unit) {
+        NearbyPlay.given.collect {
+            devicesOpen = false
+            playerOpen = false
+        }
+    }
 
     LaunchedEffect(link) {
         link?.let {
@@ -180,7 +205,7 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
     var railWhenLeft by remember { mutableStateOf(false) }
     LaunchedEffect(windowFocused) {
         if (!windowFocused) railWhenLeft = railFocused
-        else if (started && !playerOpen && !railWhenLeft && menu == null) refocus(50)
+        else if (started && !playerOpen && !railWhenLeft && menu == null && !devicesOpen) refocus(50)
     }
 
     // Retour : la page d'en dessous ; sans page, la barre latérale ; depuis la barre, l'accueil ; puis on quitte
@@ -200,7 +225,7 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
             Modifier
                 .fillMaxSize()
                 .background(Pelage.Nuit)
-                .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && mediaKey(event.key) }
+                .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && mediaKey(event.key, elsewhere.takeIf { !playerOpen }) }
                 .onFocusChanged {
                     if (it.hasFocus) {
                         hadFocus = true
@@ -219,7 +244,7 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
                     .fillMaxSize()
                     .graphicsLayer { alpha = if (playerOpen) 0f else 1f }
                     .focusRequester(browse)
-                    .focusProperties { onEnter = { if (playerOpen || menu != null) cancelFocusChange() } }
+                    .focusProperties { onEnter = { if (playerOpen || menu != null || devicesOpen) cancelFocusChange() } }
                     .focusRestorer()
                     .focusGroup(),
             ) {
@@ -235,7 +260,11 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
                             if (it != tab) pages.clear()
                             tab = it
                         },
-                        top = { open -> if (now != null) RailNowPlaying(open) { playerOpen = true } },
+                        top = { open ->
+                            val device = elsewhere
+                            if (device != null) RailElsewhere(device, open) { devicesOpen = true }
+                            else if (now != null) RailNowPlaying(open) { playerOpen = true }
+                        },
                     )
                     Box(
                         Modifier
@@ -291,8 +320,12 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
                 }
             }
 
-            if (playerOpen) TvMusicPlayer(player, actions, covered = menu != null, onExit = { playerOpen = false })
+            if (playerOpen) TvMusicPlayer(player, actions, covered = menu != null || devicesOpen, onExit = { playerOpen = false })
 
+            if (devicesOpen) TvDevices(onClose = {
+                devicesOpen = false
+                refocus()
+            })
             menu?.let { of ->
                 TvTrackMenu(of, actions, onClose = {
                     menu = null
@@ -304,7 +337,19 @@ fun TvRoot(@Suppress("UNUSED_PARAMETER") inPip: Boolean, links: StateFlow<String
 }
 
 /** Les touches de lecture de la télécommande, partout dans l'appli. */
-private fun mediaKey(key: Key): Boolean {
+private fun mediaKey(key: Key, elsewhere: NearbyPlay.Device?): Boolean {
+    // La capsule montre la musique d'un autre appareil : c'est elle qu'on commande
+    if (elsewhere != null) {
+        when (key) {
+            Key.MediaPlayPause -> if (elsewhere.playing) NearbyPlay.pause(elsewhere) else NearbyPlay.play(elsewhere)
+            Key.MediaPlay -> NearbyPlay.play(elsewhere)
+            Key.MediaPause -> NearbyPlay.pause(elsewhere)
+            Key.MediaNext -> NearbyPlay.next(elsewhere)
+            Key.MediaPrevious -> NearbyPlay.previous(elsewhere)
+            else -> return false
+        }
+        return true
+    }
     if (PlayerHolder.nowPlaying.value == null) return false
     when (key) {
         Key.MediaPlayPause -> PlayerHolder.togglePlay()
@@ -319,16 +364,45 @@ private fun mediaKey(key: Key): Boolean {
     return true
 }
 
-/** Ce qui joue, en haut de la barre latérale : la pochette (et le titre, barre ouverte) ; OK ouvre le lecteur. */
+/** Ce qui joue ici, en haut de la barre latérale ; OK ouvre le lecteur. */
 @Composable
 private fun RailNowPlaying(open: Boolean, onClick: () -> Unit) {
     val now = musicNow() ?: return
+    val context = LocalContext.current
+    var progress by remember { mutableStateOf(0L to 0L) }
+    LaunchedEffect(now.url, open) {
+        while (open) {
+            progress = PlayerHolder.progress()
+            delay(500)
+        }
+    }
+    val (at, length) = progress
+    val timed = !now.live && length > 0
+    RailCapsule(
+        rememberArtwork(now), now.title, MkIcons.Cast, remember { NearbyPlay.ownName(context) },
+        clock = if (timed) formatClock(at) + " / " + formatClock(length) else "",
+        fraction = { if (timed) (at.toFloat() / length).coerceIn(0f, 1f) else 0f },
+        open, onClick,
+    )
+}
+
+/** Ce qui joue sur un autre appareil (4.12.2) ; OK : choisir où ça joue. */
+@Composable
+private fun RailElsewhere(device: NearbyPlay.Device, open: Boolean, onClick: () -> Unit) {
+    val fraction = rememberNearbyFraction(device, everyMs = 500, visible = { open })
+    RailCapsule(device.image, device.title, kindIcon(device), device.name, nearbyClock(device), { fraction.floatValue }, open, onClick)
+}
+
+/** La capsule de la musique : la pochette ; barre ouverte, le titre, l'appareil qui joue, la progression et le temps. */
+@Composable
+private fun RailCapsule(cover: Any?, title: String, icon: ImageVector, device: String, clock: String, fraction: () -> Float, open: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
+    val accent = if (focused) Pelage.Encre.copy(alpha = 0.75f) else Pelage.RouxClair
     Row(
         Modifier
             .padding(bottom = 10.dp)
-            .height(56.dp)
+            .height(76.dp)
             .onFocusChanged { focused = it.isFocused }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .background(if (focused) Pelage.Creme else Color.Transparent, shape)
@@ -336,24 +410,68 @@ private fun RailNowPlaying(open: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Cover(rememberArtwork(now), 44.dp, 12.dp, Modifier.border(2.dp, Pelage.Roux, RoundedCornerShape(12.dp)))
-        if (open) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    now.title,
-                    color = if (focused) Pelage.Encre else Pelage.Texte,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    stringResource(R.string.now_playing),
-                    color = if (focused) Pelage.Encre.copy(alpha = 0.7f) else Pelage.RouxClair,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                )
+        Cover(cover, 44.dp, 12.dp, Modifier.border(2.dp, Pelage.Roux, RoundedCornerShape(12.dp)))
+        if (open) Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = if (focused) Pelage.Encre else Pelage.Texte, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = accent, modifier = Modifier.size(13.dp))
+                Text(device, Modifier.padding(start = 5.dp), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (clock.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                val track = if (focused) Pelage.Encre.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.18f)
+                val done = if (focused) Pelage.Roux else Pelage.RouxClair
+                androidx.compose.foundation.Canvas(Modifier.weight(1f).height(4.dp)) {
+                    val round = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+                    drawRoundRect(track, cornerRadius = round)
+                    drawRoundRect(done, size = size.copy(width = size.width * fraction()), cornerRadius = round)
+                }
+                Text(clock, Modifier.padding(start = 8.dp), color = accent, fontSize = 11.sp, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+/** Où joue la musique (4.12.2) : cette TV ou un autre appareil du compte. OK sur l'un d'eux : elle y joue. */
+@Composable
+private fun TvDevices(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val devices by NearbyPlay.devices.collectAsState()
+    val current by NearbyPlay.elsewhere.collectAsState()
+    val passing by NearbyPlay.passing.collectAsState()
+    val first = remember { FocusRequester() }
+    BackHandler { onClose() }
+    LaunchedEffect(Unit) {
+        repeat(20) {
+            delay(16)
+            if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.CenterEnd) {
+        Column(
+            Modifier
+                .width(430.dp)
+                .fillMaxHeight()
+                .background(Pelage.Coussin, RoundedCornerShape(topStart = 30.dp, bottomStart = 30.dp))
+                .padding(start = 20.dp, end = Tv.SAFE_H - 12.dp, top = Tv.SAFE_V, bottom = Tv.SAFE_V)
+                // Le focus ne sort pas de la liste avec les flèches : Retour la ferme
+                .focusProperties { onExit = { if (requestedFocusDirection in ARROWS) cancelFocusChange() } }
+                .focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(stringResource(R.string.devices_title), Modifier.padding(start = 14.dp, bottom = 14.dp), color = Pelage.Creme, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            TvMenuLine(MkIcons.Cast, remember { NearbyPlay.ownName(context) }, Modifier.focusRequester(first), selected = current == null) {
+                if (passing == null && NearbyPlay.playHere()) onClose()
+            }
+            devices.forEach { device ->
+                key(device.id) {
+                    TvMenuLine(kindIcon(device), device.name, selected = current?.id == device.id) {
+                        if (passing == null && NearbyPlay.playOn(device)) onClose()
+                    }
+                }
+            }
+            if (passing != null) androidx.compose.material3.CircularProgressIndicator(
+                Modifier.padding(start = 14.dp, top = 14.dp).size(24.dp), strokeWidth = 3.dp, color = Pelage.RouxClair,
+            )
         }
     }
 }

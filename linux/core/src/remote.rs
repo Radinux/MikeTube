@@ -213,10 +213,20 @@ struct Receiving {
     asked: u32,
 }
 
-/// Waiting for a device: to give its music (`take`), or to say it has ours.
+#[derive(Clone)]
+enum Passing {
+    /// From that device to this computer.
+    Take,
+    /// From this computer to that device.
+    Send,
+    /// To that device from another one (its id, the request's number), without coming through here.
+    Between(String, String),
+}
+
+/// Waiting for a device: to give its music, or to have what is sent to it.
 struct Waiting {
     id: String,
-    take: bool,
+    how: Passing,
     at: Instant,
     tries: u32,
 }
@@ -227,8 +237,8 @@ pub struct Remote {
     devices: Vec<Device>,
     /// The device whose music the player bar shows.
     shown: Option<String>,
-    /// The one it doesn't show any more, as long as its music goes on.
-    hidden: Option<String>,
+    /// The last request to give the music to a third device: once done, asked again it isn't given twice.
+    passed: String,
     known: HashMap<String, u64>,
     said: Option<(Instant, String, bool)>,
     asked: bool,
@@ -248,7 +258,7 @@ impl Default for Remote {
             name: if name.is_empty() { "Linux".into() } else { name },
             devices: Vec::new(),
             shown: None,
-            hidden: None,
+            passed: String::new(),
             known: HashMap::new(),
             said: None,
             asked: false,
@@ -332,15 +342,10 @@ impl Remote {
         self.devices.iter().find(|d| Some(&d.id) == self.shown.as_ref())
     }
 
-    /// Back to this computer's music in the player bar.
-    pub fn hide(&mut self) {
-        self.hidden = self.shown.take();
-    }
-
     /// None while music plays here; else the one already shown as long as it plays, or another that plays. Paused, it
     /// stays: it can be played again from here.
     fn choose(&mut self, here: bool) {
-        let devices = || self.devices.iter().filter(|d| !d.title.is_empty() && Some(&d.id) != self.hidden.as_ref());
+        let devices = || self.devices.iter().filter(|d| !d.title.is_empty());
         let last = devices().find(|d| Some(&d.id) == self.shown.as_ref());
         let device = last.filter(|d| d.playing).or_else(|| devices().find(|d| d.playing)).or(last);
         self.shown = device.filter(|_| !here).map(|d| d.id.clone());
@@ -420,22 +425,31 @@ impl Remote {
                 self.send(json!({ "k": "manque", "n": number, "l": missing }), Some(&from));
             }
         }
+        // Between two others: done once one plays and the other doesn't
+        if let Some(Waiting { id, how: Passing::Between(from, _), .. }) = &self.waiting
+            && self.devices.iter().any(|d| d.id == *id && d.playing)
+            && !self.devices.iter().any(|d| d.id == *from && d.playing)
+        {
+            self.waiting = None;
+        }
         let w = self.waiting.as_mut()?;
         if w.at.elapsed() < AGAIN {
             return None;
         }
         w.at = Instant::now();
         w.tries += 1;
-        let (id, take, tries) = (w.id.clone(), w.take, w.tries);
+        let (id, tries) = (w.id.clone(), w.tries);
         if tries >= TRIES {
             self.waiting = None;
             return Some(self.devices.iter().find(|d| d.id == id).map_or_else(|| "MikeTune".into(), |d| d.name.clone()));
         }
-        if !take {
+        let how = w.how.clone();
+        match &how {
             // (the first part is enough: it asks for the others)
-            self.send_parts(std::iter::once(0));
-        } else if self.receiving.as_ref().is_none_or(|r| r.from != id) {
-            self.order(&id, "donne");
+            Passing::Send => self.send_parts(std::iter::once(0)),
+            Passing::Take if self.receiving.as_ref().is_none_or(|r| r.from != id) => self.order(&id, "donne"),
+            Passing::Take => {}
+            Passing::Between(from, number) => self.send(json!({ "k": "ordre", "o": "donne", "vers": id, "n": number }), Some(from)),
         }
         None
     }
@@ -471,13 +485,20 @@ impl Remote {
     /// Goes on here with what the device plays: [`Order::Start`] comes once its queue is there.
     pub fn take(&mut self, id: &str) {
         self.order(id, "donne");
-        self.waiting = Some(Waiting { id: id.to_string(), take: true, at: Instant::now(), tries: 0 });
+        self.waiting = Some(Waiting { id: id.to_string(), how: Passing::Take, at: Instant::now(), tries: 0 });
+    }
+
+    /// The music of `from` goes on on `to`, another device too.
+    pub fn pass(&mut self, from: &str, to: &str) {
+        let number = hex(&random::<4>().unwrap_or_default());
+        self.send(json!({ "k": "ordre", "o": "donne", "vers": to, "n": number }), Some(from));
+        self.waiting = Some(Waiting { id: to.to_string(), how: Passing::Between(from.to_string(), number), at: Instant::now(), tries: 0 });
     }
 
     /// Sends the music of this computer to a device that didn't ask for it.
     pub fn send_to(&mut self, id: &str, queue: Queue) {
         self.give(id, queue);
-        self.waiting = Some(Waiting { id: id.to_string(), take: false, at: Instant::now(), tries: 0 });
+        self.waiting = Some(Waiting { id: id.to_string(), how: Passing::Send, at: Instant::now(), tries: 0 });
     }
 
     /// Sends the queue to `to`; this computer pauses once it has it ([`Order::Pause`]).
@@ -515,9 +536,6 @@ impl Remote {
             "etat" => {
                 let name = Some(text("nom")).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "MikeTune".into());
                 let playing = message["j"].as_bool() == Some(true);
-                if !playing && self.hidden.as_ref() == Some(&from) {
-                    self.hidden = None;
-                }
                 self.devices.retain(|d| d.id != from);
                 self.devices.push(Device {
                     id: from,
@@ -549,7 +567,13 @@ impl Remote {
                     "suivant" => Some(Order::Next),
                     "precedent" => Some(Order::Previous),
                     "va" => message["p"].as_u64().map(Order::Seek),
-                    "donne" => Some(Order::Give(from)),
+                    // To the one that asks, or to a third device picked in its list
+                    "donne" => {
+                        let (to, number) = (text("vers"), text("n"));
+                        let again = !number.is_empty() && number == self.passed && self.sending.as_ref().is_some_and(|s| s.received);
+                        self.passed = number;
+                        (!again).then(|| Order::Give(if to.is_empty() { from } else { to }))
+                    }
                     _ => None,
                 };
             }
@@ -560,10 +584,9 @@ impl Remote {
             "recu" => {
                 let s = self.sending.as_mut().filter(|s| s.number == text("n") && s.to == from && !s.received)?;
                 s.received = true;
-                if self.waiting.as_ref().is_some_and(|w| !w.take && w.id == from) {
+                if self.waiting.as_ref().is_some_and(|w| matches!(w.how, Passing::Send) && w.id == from) {
                     self.waiting = None;
                 }
-                self.hidden = None;
                 return Some(Order::Given);
             }
             "file" => return self.part(from, &message).map(Order::Start),
@@ -601,7 +624,7 @@ impl Remote {
             self.done.pop_front();
         }
         self.send(json!({ "k": "recu", "n": number }), Some(&from));
-        if self.waiting.as_ref().is_some_and(|w| w.take && w.id == from) {
+        if self.waiting.as_ref().is_some_and(|w| matches!(w.how, Passing::Take) && w.id == from) {
             self.waiting = None;
         }
         Some(Queue { index, position: whole["p"].as_u64().unwrap_or(0), tracks })
@@ -673,10 +696,23 @@ mod tests {
         assert_eq!(deliver(&mut pc, &mut phone, |_| false).1, vec![Order::Seek(90_000), Order::Previous, Order::Next, Order::Pause]);
         let device = pc.elsewhere().unwrap();
         assert!(!device.playing && (90_000..91_000).contains(&device.position_now()));
-        pc.hide();
-        pc.tick(Here::default);
+        pc.tick(|| Here { playing: true, ..Here::default() });
         assert_eq!(pc.elsewhere(), None);
         deliver(&mut pc, &mut phone, |_| false);
+
+        // To a third device: asked twice, the phone gives it once
+        pc.pass(&id, "tv");
+        let again = WIRE.lock().unwrap()[0].clone();
+        let asked = deliver(&mut pc, &mut phone, |_| false).1;
+        assert_eq!(asked, vec![Order::Give("tv".into())]);
+        assert_eq!(pc.passing(), Some("tv"));
+        phone.give("tv", queue.clone());
+        phone.sending.as_mut().unwrap().received = true;
+        let mut again = read(&again).unwrap();
+        again.nonce = "another".into();
+        assert_eq!(phone.hear(again), None);
+        pc.waiting = None;
+        WIRE.lock().unwrap().clear();
 
         // Taken from the phone, with two packets lost on the way
         pc.take(&id);
