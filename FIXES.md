@@ -10,7 +10,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
   the same network, each device shows what the others play: a card on Home while another one plays and nothing plays here, a shelf on
   TV, and "Your devices" in the Devices window. They can be paused or played from there; *Listen here* goes on at the same place with
   the queue, *Send my music* does the reverse. The device that gives only pauses once the other has the queue. Tested: the packets are
-  the same on both sides, a whole transfer with lost packets (Linux side). **To check on real devices**: phone ↔ TV ↔ computer.
+  the same on both sides, a whole transfer with lost packets (Linux side). Confirmed on
+  real devices: the music resumed on the TV at the right place. **Still to check**: the other directions, with the computer too.
 
 - [x] Both apps, 4.11.1 / 4.7.1: the tab dock's capsule **stays a pill when held** (it grew taller with fixed corners: almost a square) and
   is **liquid**: it stretches between the finger and a tail that lags behind, thins out, then catches up with a wobble; pulled up or
