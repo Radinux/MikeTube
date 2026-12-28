@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTube 4.9.0: at startup, the button makes a quarter turn with a small bounce each time it changes shape (triangle, square, pause);
+  its coat turns with it. The landscape tabs have the liquid bubble too.
 - [x] MikeTune 4.14.0 (phone, tablet, TV) and MikeTune for Linux: **the shared playback, completed**.
   - The audio effects are shared: one picked on any device applies where the sound is, shows on all, and moves with the sound. A slowed or
     sped-up song also keeps its right place on the devices that copy it (Android told its speed without the effect's).
