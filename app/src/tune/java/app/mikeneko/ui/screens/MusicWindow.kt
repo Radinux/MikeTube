@@ -64,6 +64,7 @@ import app.mikeneko.ui.components.PlayerSettingsSheet
 import app.mikeneko.ui.components.rememberCoverColor
 import app.mikeneko.ui.glass.Backdrop
 import app.mikeneko.ui.glass.LiquidGlass
+import app.mikeneko.ui.glass.convexEdge
 import app.mikeneko.ui.theme.statusBarSpace
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -205,8 +206,8 @@ fun MusicDockWindow(
                     scaleX = 1f - 0.008f * over
                 },
             cornerRadius = 34.dp,
-            bezel = 22.dp,
-            refraction = 22.dp,
+            bezel = 32.dp, // 4.11.0 : plus bombé (avant : 22 et 22)
+            refraction = 42.dp,
             tint = pillColor.copy(alpha = 0.5f),
             // 4.11.0, à la demande : la fenêtre ouverte est de nouveau en verre liquide, comme la pilule (de 4.4.0 à
             // 4.10, la réfraction s'effaçait à l'ouverture et il ne restait que le dépoli)
@@ -252,6 +253,8 @@ fun MusicDockWindow(
                     .graphicsLayer { alpha = ((state.expand.value - 0.3f) / 0.4f).coerceIn(0.004f, 1f) },
             ) {
                 PlayerWindowContent(state, backdrop, onDownload, onOpenArtist, onOpenAlbum)
+                // Le relief du bord bombé, par-dessus le fond de la fenêtre (il cachait celui du verre)
+                Box(Modifier.matchParentSize().convexEdge(34.dp, 20.dp))
             }
         }
     }

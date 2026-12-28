@@ -27,15 +27,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -189,6 +193,35 @@ fun LiquidGlass(
         content()
     }
 }
+
+/**
+ * Le relief d'un bord de verre bombé (4.11.0) : la lumière vient d'en haut à gauche, elle s'accroche au bord de ce côté
+ * et l'ombre se pose en face ; le tout s'éteint sur [width] vers l'intérieur. Des traits emboîtés, dessinés une fois :
+ * rien n'est recalculé pendant que la musique joue.
+ */
+fun Modifier.convexEdge(cornerRadius: Dp, width: Dp): Modifier = drawWithCache {
+    val brush = Brush.linearGradient(
+        0f to Color.White, 0.3f to Color.White.copy(alpha = 0.35f), 0.5f to Color.Transparent,
+        0.7f to Color.Black.copy(alpha = 0.45f), 1f to Color.Black,
+    )
+    val step = width.toPx() / EDGE_STEPS
+    onDrawBehind {
+        for (i in 0 until EDGE_STEPS) {
+            val inset = step * (i + 0.5f)
+            val s = 1f - i / EDGE_STEPS.toFloat()
+            drawRoundRect(
+                brush,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - 2 * inset, size.height - 2 * inset),
+                cornerRadius = CornerRadius((cornerRadius.toPx() - inset).coerceAtLeast(0f)),
+                alpha = 0.42f * s * s * s,
+                style = Stroke(step),
+            )
+        }
+    }
+}
+
+private const val EDGE_STEPS = 20
 
 /** Le léger dépoli de tout verre (4.0.0) : un flou discret, la réfraction reste lisible. */
 private val LIGHT_FROST = 4.dp

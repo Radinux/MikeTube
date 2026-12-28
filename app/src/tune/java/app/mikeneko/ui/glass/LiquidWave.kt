@@ -54,8 +54,8 @@ fun LiquidWave(
     color: () -> Color,
     modifier: Modifier = Modifier,
     floor: Dp = 3.dp,
-    bezel: Dp = 26.dp,
-    refraction: Dp = 26.dp,
+    bezel: Dp = 34.dp,
+    refraction: Dp = 44.dp,
     /** Le flou de ce qui est derrière, et le voile posé dessus (4.11.0). */
     soften: Dp = 0.dp,
     veil: Color = Color.Transparent,
@@ -174,7 +174,7 @@ half4 main(float2 coord) {
     float rim = 1.0 - smoothstep(0.0, 3.0, d);
     col = mix(col, mix(float3(1.0), tint.rgb, 0.35), rim * 0.8);
     // La lumière prise dans l'épaisseur du verre, sous la crête
-    col += mix(float3(1.0), tint.rgb, 0.5) * (bend * 0.16);
+    col += mix(float3(1.0), tint.rgb, 0.5) * (bend * 0.28);
     col = min(col, float3(1.0));
     float alpha = edge * (1.0 - smoothstep(0.1, 1.0, depth)) * 0.9;
     return half4(half3(col * alpha), half(alpha));
