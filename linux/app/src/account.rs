@@ -21,6 +21,8 @@ const FULL_BEHIND: u64 = 15 * 60_000;
 const QUICK_EVERY: Duration = Duration::from_secs(30);
 /// Coming back to the window (or opening the app) syncs if the last full sync is older than this.
 const FULL_ON_RETURN: u64 = 30_000;
+/// Between two full syncs asked by other devices.
+const CALLED_GAP: u64 = 5_000;
 /// What changed here is sent this long after the last change.
 const PUSH_DELAY: Duration = Duration::from_secs(2);
 /// A list whose page is opened is read at once, at most this often.
@@ -53,6 +55,8 @@ pub enum Event {
     /// What the account's other devices played, with when.
     Listens(Result<Vec<(miketune_core::Track, i64)>, String>),
     Tick,
+    /// Another device on the network changed the account: its history (`true`), or its lists.
+    Nearby(bool),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -62,6 +66,28 @@ pub enum Status {
     Running,
     Done(u64),
     Failed(String),
+}
+
+/// What the other devices of the account say on this network ([`miketune_core::nearby`]).
+pub fn nearby() -> impl iced::futures::Stream<Item = Event> {
+    use iced::futures::SinkExt;
+    use miketune_core::nearby;
+    iced::stream::channel(8, async |mut output| {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let listener = move || nearby::listen(|topic| match topic {
+            nearby::LISTS => tx.send(false).is_ok(),
+            nearby::HISTORY => tx.send(true).is_ok(),
+            _ => !tx.is_closed(),
+        });
+        if std::thread::Builder::new().name("nearby".into()).spawn(listener).is_err() {
+            return;
+        }
+        while let Some(history) = rx.recv().await {
+            if output.send(Event::Nearby(history)).await.is_err() {
+                break;
+            }
+        }
+    })
 }
 
 #[derive(Default)]
@@ -99,6 +125,8 @@ pub struct Account {
     fresh: HashMap<String, Instant>,
     /// When "Recently played" was last read.
     listens_at: Option<Instant>,
+    /// Another device on the network has just changed something: a full sync is due.
+    called: bool,
     /// Signed out while a sync was running: what it brings is dropped.
     forgotten: bool,
     /// The app is closing: it waits for the running sync until then.
@@ -369,6 +397,16 @@ impl App {
                 }
             }
             Event::Tick => return self.account_tick(),
+            Event::Nearby(history) => {
+                if !self.signed_in() || self.account.signing {
+                    return Task::none();
+                }
+                if history {
+                    return self.sync_listens();
+                }
+                self.account.called = true;
+                return self.account_tick();
+            }
         }
         Task::none()
     }
@@ -401,7 +439,8 @@ impl App {
         }
         // Behind other windows, the account is read less often
         let due = self.account.next_full + if self.focused || self.account.failures > 0 || self.account.next_full == 0 { 0 } else { FULL_BEHIND - FULL_EVERY };
-        if now >= due {
+        // (called by another device: at once, but not in a row)
+        if now >= due || (self.account.called && now >= self.account.last_full + CALLED_GAP) {
             return self.start_sync(What::Full);
         }
         let revision = self.library.revision();
@@ -487,6 +526,7 @@ impl App {
         self.account.running = true;
         self.account.started = self.library.revision();
         if what == What::Full {
+            self.account.called = false;
             self.account.status = Status::Running;
             self.account.next_full = now_ms() + FULL_EVERY;
         }

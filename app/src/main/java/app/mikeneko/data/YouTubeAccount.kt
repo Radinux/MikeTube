@@ -73,6 +73,7 @@ object YouTubeAccount {
             return
         }
         cookies = jar
+        NearbySync.setAccount(p.getString("id", null))
         _state.value = State.In(Account(p.getString("nom", null).orEmpty(), p.getString("pseudo", null), p.getString("avatar", null)?.let(AccountParser::largePhoto), p.getString("banniere", null)))
     }
 
@@ -125,6 +126,7 @@ object YouTubeAccount {
 
     /** Déconnexion : les cookies, l'état de la synchro et ceux de la WebView sont effacés. */
     fun signOut(context: Context) {
+        NearbySync.setAccount(null)
         cookies = emptyMap()
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
         AccountSync.forget(context)
@@ -134,6 +136,7 @@ object YouTubeAccount {
 
     /** Le compte a été refusé par YouTube (déconnecté ailleurs, mot de passe changé…). */
     private fun expired() {
+        NearbySync.setAccount(null)
         cookies = emptyMap()
         prefs?.edit()?.clear()?.apply()
         _state.value = State.Out
@@ -152,7 +155,10 @@ object YouTubeAccount {
         var tries = 0
         while (true) {
             try {
-                return once(endpoint, body, music, query)
+                val answer = once(endpoint, body, music, query)
+                // Un changement est passé : les autres appareils du réseau sont prévenus
+                if (!read && endpoint !in QUIET) NearbySync.changed(NearbySync.LISTS)
+                return answer
             } catch (e: Refused) {
                 // Un seul refus ne déconnecte plus (4.7.0) : les cookies ont pu changer entre-temps
                 if (tries++ >= 1) {
@@ -165,6 +171,9 @@ object YouTubeAccount {
             delay(600L * tries)
         }
     }
+
+    /** Ce qui ne change rien sur le compte. */
+    private val QUIET = setOf("next", "search", "account/account_menu")
 
     /** 401 : YouTube ne reconnaît pas le compte. */
     private class Refused : IllegalStateException()
@@ -197,8 +206,17 @@ object YouTubeAccount {
             if (response.code == 401) throw Refused()
             if (response.code == 429 || response.code >= 500) throw IOException("YouTube : ${response.code}")
             check(response.isSuccessful) { "YouTube : ${response.code}" }
-            JSONObject(response.body!!.string())
+            JSONObject(response.body!!.string()).also(::identify)
         }
+    }
+
+    /** L'identifiant du compte, dit par YouTube dans ses réponses : le même sur tous les appareils ([NearbySync]). */
+    private fun identify(answer: JSONObject) {
+        val id = answer.optJSONObject("responseContext")?.optJSONObject("mainAppWebResponseContext")?.optString("datasyncId").orEmpty()
+        val p = prefs ?: return
+        if (id.isEmpty() || cookies.isEmpty() || p.getString("id", null) == id) return
+        p.edit().putString("id", id).apply()
+        NearbySync.setAccount(id)
     }
 
     /** Une adresse de suivi du lecteur (« cette vidéo est regardée »), appelée avec le compte. */
@@ -218,6 +236,7 @@ object YouTubeAccount {
         NewPipeDownloader.client.newCall(request).execute().use { response ->
             if (response.code == 429 || response.code >= 500) throw IOException("YouTube : ${response.code}")
             check(response.isSuccessful) { "YouTube : ${response.code}" }
+            NearbySync.changed(NearbySync.HISTORY)
         }
     }
 

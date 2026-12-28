@@ -2376,6 +2376,14 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
+**Devices nearby** (`linux/core/src/nearby.rs`, Android `data/NearbySync.kt`). After a change went through on the account, the app sends a
+small signed multicast message saying which kind of thing changed (`music`, `music-history`, `video`, `video-history`); the devices of the
+same account read that part again. No content travels: YouTube stays the only source, so a lost or forged message can't damage anything.
+The message is a valid mDNS answer (TXT, lifetime 0) to `224.0.0.251:5353`, which default firewalls accept. The HMAC key comes from the
+account's `datasyncId` (in `account/account_menu` answers only, not in YouTube Music pages). Sent twice (Wi-Fi drops multicast), the
+history's again 6 s later (it takes a few seconds to show). Android listens only with the app in front (multicast lock). At most 20
+messages are heeded in 5 minutes. Networks that isolate their devices (guest Wi-Fi) fall back on polling.
+
 ## Rows of videos on TV (MikeTube 4.6.1)
 
 `TvRows` builds them once for Home and the player (kept 30 min, published row by row): related items already stored in the watch history,

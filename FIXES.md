@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune, MikeTube and MikeTune for Linux: **devices with the same YouTube account on the same network tell each other** when they
+  change something on it, so the others read it at once (a few seconds instead of 30 s to 2 min), while the app is open. Tested between
+  two programs on one computer; to check between a phone, a TV and a computer.
 - [x] MikeTune for Linux: **Material Design instead of the liquid glass**. Same layout, plain warm surfaces, pill-shaped menu, chips for
   the filters, an orange main button, upright slider handles, thin scrollbars; titles too long end with "…". The wave of the sound and
   the light around the cover stay in the open player (Settings › General turns them off).

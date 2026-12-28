@@ -15,6 +15,7 @@ pub mod library;
 pub mod listens;
 pub mod lyrics;
 pub mod music;
+pub mod nearby;
 mod order;
 pub mod offline;
 pub mod player;

@@ -303,6 +303,8 @@ impl Music {
             .build()
             .map_err(|e| e.to_string())?;
         *self.signed_rp.write().map_err(|e| e.to_string())? = Some(rp);
+        let id = menu["responseContext"]["mainAppWebResponseContext"]["datasyncId"].as_str().or(chosen.map(|a| a.datasync.as_str()));
+        crate::nearby::set_account(id);
         let saved = Saved { source, profile, account: chosen.map(|a| a.datasync.clone()).unwrap_or_default(), accounts };
         saved.store();
         Ok(saved)
@@ -349,6 +351,7 @@ impl Music {
     }
 
     pub async fn sign_out(&self) {
+        crate::nearby::set_account(None);
         if let Ok(mut jar) = self.jar.write() {
             jar.clear();
         }
@@ -374,6 +377,11 @@ impl Music {
                 _ => false,
             };
             if !again {
+                // A change went through: the other devices nearby are told
+                let quiet = read || endpoint == "player" || endpoint.starts_with("account/");
+                if result.is_ok() && !quiet {
+                    crate::nearby::changed(crate::nearby::LISTS);
+                }
                 return result;
             }
             tries += 1;
@@ -1079,6 +1087,19 @@ mod on_account {
     use super::*;
 
     /// Changes nothing: every song of the playlists has its place's id, here and on YouTube's own page.
+    /// The id the devices nearby recognize each other by (`XDG_DATA_HOME`: a copy of `account.json`; nothing is changed, nothing printed).
+    #[tokio::test]
+    #[ignore = "network, a real account"]
+    async fn the_answers_say_which_account() {
+        let saved = Saved::load().expect("no account.json");
+        let music = Music::new().unwrap();
+        let signed = music.sign_in(saved.source, saved.account).await.unwrap().expect("signed out");
+        let answer = music.signed("account/account_menu", json!({}), false).await.unwrap();
+        let id = answer["responseContext"]["mainAppWebResponseContext"]["datasyncId"].as_str().unwrap_or_default();
+        println!("the picked account: {}", id == signed.account);
+        assert!(!id.is_empty() && id == signed.account);
+    }
+
     #[tokio::test]
     #[ignore]
     async fn places_are_read() {

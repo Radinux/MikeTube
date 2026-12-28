@@ -74,6 +74,7 @@ object AccountSync {
     private const val FULL_EVERY_MS = 2 * 60_000L
     private const val QUICK_MS = 30_000L
     private const val MIN_GAP_MS = 30_000L
+    private const val CALLED_GAP_MS = 5_000L
     /** Une playlist ouverte n'est pas relue plus souvent que ça. */
     private const val FRESH_MS = 20_000L
     private const val PUSH_DELAY_MS = 2_000L
@@ -146,6 +147,7 @@ private const val MAX_ERASED = 500
         val app = context.applicationContext
         visibleJob?.cancel()
         visibleJob = null
+        NearbySync.listen(app, visible && YouTubeAccount.signedIn)
         if (!YouTubeAccount.signedIn) return
         if (!visible) {
             if (AccountHistory.waiting(app) || AccountListens.waiting(app)) setPending(app, true)
@@ -164,6 +166,23 @@ private const val MAX_ERASED = 500
                 }
                 delay(QUICK_MS)
             }
+        }
+    }
+
+    private var calledJob: Job? = null
+
+    /** Un autre appareil du réseau vient de changer le compte ([NearbySync]) : relu tout de suite, mais pas coup sur coup. */
+    fun called(context: Context, history: Boolean) {
+        val app = context.applicationContext
+        if (history) {
+            scope.launch { quick(app) }
+            return
+        }
+        calledJob?.cancel()
+        calledJob = scope.launch {
+            delay((lastSync(app) + CALLED_GAP_MS - System.currentTimeMillis()).coerceIn(0L, CALLED_GAP_MS))
+            while (running.get()) delay(300)
+            syncNow(app)
         }
     }
 

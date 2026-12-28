@@ -148,7 +148,10 @@ impl Music {
         match status.as_u16() {
             429 | 500.. => Err(Fault::Offline(format!("YouTube: {status}"))),
             _ if !status.is_success() => Err(Fault::Refused(format!("YouTube: {status}"))),
-            _ => Ok(()),
+            _ => {
+                crate::nearby::changed(crate::nearby::HISTORY);
+                Ok(())
+            }
         }
     }
 }

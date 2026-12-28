@@ -1903,8 +1903,10 @@ impl App {
             // Every frame of the screen, only while something moves
             if self.motion.moving() { iced::window::frames().map(Message::Animate) } else { Subscription::none() },
             Subscription::run(mpris::events).map(Message::Mpris),
-            // The account: what changed here is sent a little after, and all of it is read again every 5 min
+            // The account: what changed here is sent a little after, and all of it is read again now and then
             iced::time::every(Duration::from_secs(2)).map(|_| Message::Account(account::Event::Tick)),
+            // …and at once when another device on the network says it changed something
+            Subscription::run(account::nearby).map(Message::Account),
         ])
     }
 
