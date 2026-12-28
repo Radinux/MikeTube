@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune, Android and Linux: **Recently played syncs with the YouTube account**, both ways: a song heard for 10 s goes to the YouTube
+  Music history, and songs from other devices take their place in the row. A switch in the account card turns it off.
+- [x] Account sync **closer to live** while the app is on screen: the history and the open playlist are read every 30 s, everything every
+  2 minutes (5 before). Changes made here still leave after 2 s.
 - [x] MikeTube on TV: **several rows of videos, one below the other**, in the player, on the page at the end of a video and on Home: because
   you watched…, subscriptions, topics, tastes, a surprise. They replace the row of shorts that 4.6.0 put in the player. To check on the TV.
 - [x] MikeTube on TV: when a video ends, an **Up next page** shows the next one, which starts after 5 seconds; moving to another video stops

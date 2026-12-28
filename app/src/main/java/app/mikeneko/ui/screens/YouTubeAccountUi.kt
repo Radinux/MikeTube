@@ -54,6 +54,7 @@ import app.mikeneko.R
 import app.mikeneko.data.AccountSync
 import app.mikeneko.data.LocalSync
 import app.mikeneko.data.YouTubeAccount
+import app.mikeneko.settings.AppSettings
 import app.mikeneko.ui.components.AnimatedDialog
 import app.mikeneko.ui.components.Capsule
 import app.mikeneko.ui.components.Loading
@@ -133,6 +134,10 @@ internal fun YouTubeAccountSection() {
                     Capsule(stringResource(if (confirm) R.string.sync_unlink_confirm else R.string.yt_sign_out), selected = confirm, icon = MkIcons.Close) {
                         if (confirm) YouTubeAccount.signOut(context) else confirm = true
                     }
+                }
+                if (BuildConfig.MUSIC) {
+                    val paused by AppSettings.historyPaused.collectAsState()
+                    SwitchRow(MkIcons.Clock, stringResource(R.string.yt_listens), stringResource(R.string.yt_listens_text), !paused) { AppSettings.setHistoryPaused(!it) }
                 }
                 Text(stringResource(R.string.yt_account_note), Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), color = Pelage.Gris, fontSize = 12.sp)
             }

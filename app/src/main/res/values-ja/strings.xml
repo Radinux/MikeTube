@@ -908,7 +908,9 @@
     <string name="yt_signed_in">ログイン中：%1$s</string>
     <string name="yt_sign_out">ログアウト</string>
     <string name="yt_sync_failed">同期できませんでした：%1$s</string>
-    <string name="yt_account_note">再生は匿名のままです。アカウントは同期とおすすめにのみ使われます。</string>
+    <string name="yt_account_note">アカウントは同期とおすすめにのみ使われます。音声はアカウントなしで読み込まれます。</string>
+    <string name="yt_listens">最近再生した曲を同期</string>
+    <string name="yt_listens_text">聴いた曲は YouTube Music の履歴に追加され、ほかの端末で再生した曲もここに表示されます。オフにすると何も送信されません。</string>
     <string name="not_for_me">好みじゃない</string>
     <string name="not_for_me_done">了解：1か月間はおすすめしません</string>
     <string name="playlist_suggestions">おすすめ</string>

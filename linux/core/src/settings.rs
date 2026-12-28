@@ -81,6 +81,8 @@ pub struct Settings {
     pub download_quality: Quality,
     /// The liquid glass, the wave and the lights of the open player.
     pub effects: bool,
+    /// "Recently played" goes to the account and comes from it.
+    pub listens: bool,
 }
 
 static LANGUAGE: RwLock<Option<String>> = RwLock::new(None);
@@ -98,6 +100,7 @@ impl Settings {
             quality: Quality::from_key(saved["qualite"].as_str()),
             download_quality: Quality::from_key(saved["qualite_telechargements"].as_str()),
             effects: saved["effets"].as_bool().unwrap_or(true),
+            listens: saved["ecoutes_compte"].as_bool().unwrap_or(true),
         };
         settings.apply();
         settings
@@ -112,6 +115,7 @@ impl Settings {
             "qualite": self.quality.key(),
             "qualite_telechargements": self.download_quality.key(),
             "effets": self.effects,
+            "ecoutes_compte": self.listens,
         });
         let _ = std::fs::create_dir_all(crate::data_dir());
         let _ = std::fs::write(crate::data_dir().join("reglages.json"), text.to_string());

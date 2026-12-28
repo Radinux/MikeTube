@@ -931,7 +931,9 @@
     <string name="yt_signed_in">Connecté : %1$s</string>
     <string name="yt_sign_out">Se déconnecter</string>
     <string name="yt_sync_failed">Synchro impossible : %1$s</string>
-    <string name="yt_account_note">La lecture reste anonyme : le compte ne sert qu\'à la synchro et aux recommandations.</string>
+    <string name="yt_account_note">Le compte ne sert qu\'à la synchro et aux recommandations. Le son, lui, se charge sans le compte.</string>
+    <string name="yt_listens">Synchroniser les dernières écoutes</string>
+    <string name="yt_listens_text">Les morceaux que tu écoutes vont dans ton historique YouTube Music, et ceux de tes autres appareils arrivent ici. Coupé : rien n\'est envoyé.</string>
     <string name="not_for_me">Pas pour moi</string>
     <string name="not_for_me_done">Compris : elle ne te sera plus proposée pendant un mois</string>
     <string name="playlist_suggestions">Suggestions</string>

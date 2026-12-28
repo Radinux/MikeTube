@@ -230,6 +230,8 @@ pub struct Texts {
     pub yt_never: &'static str,
     pub yt_sync_failed: &'static str,
     pub yt_account_note: &'static str,
+    pub yt_listens: &'static str,
+    pub yt_listens_text: &'static str,
 }
 
 const EN: Texts = Texts {
@@ -459,7 +461,9 @@ const EN: Texts = Texts {
     yt_synced: "Synced at %s",
     yt_never: "Not synced yet",
     yt_sync_failed: "Sync failed: %s",
-    yt_account_note: "Playback stays anonymous: the account is only used for sync.",
+    yt_account_note: "The account is only used for sync. The audio itself is loaded without it.",
+    yt_listens: "Sync recently played",
+    yt_listens_text: "Songs you listen to go to your YouTube Music history, and what you play on your other devices shows up here. Off: nothing is sent.",
 };
 
 const FR: Texts = Texts {
@@ -689,7 +693,9 @@ const FR: Texts = Texts {
     yt_synced: "Synchronisé à %s",
     yt_never: "Pas encore synchronisé",
     yt_sync_failed: "Synchro impossible : %s",
-    yt_account_note: "La lecture reste anonyme : le compte ne sert qu'à la synchro.",
+    yt_account_note: "Le compte ne sert qu'à la synchro. Le son, lui, se charge sans le compte.",
+    yt_listens: "Synchroniser les dernières écoutes",
+    yt_listens_text: "Les morceaux que tu écoutes vont dans ton historique YouTube Music, et ceux de tes autres appareils arrivent ici. Coupé : rien n'est envoyé.",
 };
 
 const JA: Texts = Texts {
@@ -919,7 +925,9 @@ const JA: Texts = Texts {
     yt_synced: "%s に同期しました",
     yt_never: "まだ同期していません",
     yt_sync_failed: "同期できませんでした：%s",
-    yt_account_note: "再生は匿名のままです：アカウントは同期にだけ使います。",
+    yt_account_note: "アカウントは同期にだけ使います。音声はアカウントなしで読み込まれます。",
+    yt_listens: "最近再生した曲を同期",
+    yt_listens_text: "聴いた曲は YouTube Music の履歴に追加され、ほかの端末で再生した曲もここに表示されます。オフにすると何も送信されません。",
 };
 
 const RU: Texts = Texts {
@@ -1149,7 +1157,9 @@ const RU: Texts = Texts {
     yt_synced: "Синхронизировано в %s",
     yt_never: "Ещё не синхронизировано",
     yt_sync_failed: "Ошибка синхронизации: %s",
-    yt_account_note: "Воспроизведение остаётся анонимным: аккаунт нужен только для синхронизации.",
+    yt_account_note: "Аккаунт нужен только для синхронизации. Сам звук загружается без него.",
+    yt_listens: "Синхронизировать недавние",
+    yt_listens_text: "Песни, которые вы слушаете, попадают в историю YouTube Music, а песни с других устройств появляются здесь. Выключено: ничего не отправляется.",
 };
 
 pub fn texts() -> &'static Texts {

@@ -29,7 +29,7 @@ import org.json.JSONObject
  * Le compte YouTube (4.3.0), facultatif : on se connecte dans une WebView (la vraie page de connexion de
  * Google), l'appli garde les cookies du compte et signe ses appels InnerTube avec (`SAPISIDHASH`, comme le
  * site). Ils servent à la synchro ([AccountSync]) et aux recommandations du compte ; la lecture des vidéos et
- * de la musique reste anonyme, comme sans compte ; seul l'historique des vidéos de MikeTube part ([AccountHistory]).
+ * de la musique se charge sans le compte ; l'historique part, vidéos ([AccountHistory]) et morceaux ([AccountListens]).
  *
  * Les cookies sont chiffrés par une clé du Keystore d'Android (qui ne quitte pas le téléphone) : ni la
  * sauvegarde, ni la synchro, ni le coffre GitHub ne les emportent. Ceux de la WebView sont effacés sitôt lus.
@@ -202,11 +202,11 @@ object YouTubeAccount {
     }
 
     /** Une adresse de suivi du lecteur (« cette vidéo est regardée »), appelée avec le compte. */
-    internal suspend fun ping(url: HttpUrl) = withContext(Dispatchers.IO) {
+    internal suspend fun ping(url: HttpUrl, music: Boolean = false) = withContext(Dispatchers.IO) {
         check(url.isHttps && url.host.endsWith(".youtube.com")) { "pas YouTube" }
         val jar = cookies
         val sapisid = sapisid(jar) ?: throw NotSignedIn()
-        val origin = "https://www.youtube.com"
+        val origin = if (music) "https://music.youtube.com" else "https://www.youtube.com"
         val request = Request.Builder().url(url)
             .header("Cookie", jar.entries.joinToString("; ") { "${it.key}=${it.value}" })
             .header("Authorization", authorization(sapisid, origin, System.currentTimeMillis() / 1000))

@@ -30,6 +30,8 @@ pub enum Change {
     Quality(Quality),
     DownloadQuality(Quality),
     Effects(bool),
+    /// "Recently played" synced with the account.
+    Listens(bool),
     /// Deletes every downloaded song: on the second click.
     ClearDownloads,
     Open(&'static str),
@@ -77,6 +79,7 @@ impl App {
                 self.settings.effects = on;
                 crate::liquid::set_on(on);
             }
+            Change::Listens(on) => self.settings.listens = on,
             Change::ClearDownloads => {
                 if self.downloads_confirm {
                     self.offline.clear();
@@ -297,7 +300,7 @@ fn quality_label(quality: Quality) -> &'static str {
 }
 
 /// On or off: orange when on.
-fn switch<'a>(on: bool, message: Message) -> Element<'a, Message> {
+pub(crate) fn switch<'a>(on: bool, message: Message) -> Element<'a, Message> {
     iced::widget::toggler(on)
         .on_toggle(move |_| message.clone())
         .size(24)
@@ -328,7 +331,7 @@ fn choice<'a>(label: &'a str, on: bool, message: Message) -> Element<'a, Message
 }
 
 /// A setting on one line: its name (and what it does) on the left, its control on the right.
-fn line<'a>(title: &'a str, about: Option<&'a str>, control: Element<'a, Message>) -> Element<'a, Message> {
+pub(crate) fn line<'a>(title: &'a str, about: Option<&'a str>, control: Element<'a, Message>) -> Element<'a, Message> {
     let mut words = column![text(title).size(15).font(style::BOLD).color(TEXTE)].spacing(3).width(Length::Fill);
     if let Some(about) = about {
         words = words.push(text(about).size(13).color(GRIS));

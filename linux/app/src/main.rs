@@ -1335,14 +1335,20 @@ impl App {
                 }
                 // The time really heard: the position going forward bit by bit (not paused, not a seek)
                 let playing = self.index.and_then(|i| self.queue.get(i)).map(|t| t.id.clone());
+                let mut listened = None;
                 if let Some((track, ms, last)) = &mut self.heard
                     && playing.as_deref() == Some(track.id.as_str())
                 {
                     let step = self.position - *last;
+                    let before = *ms;
                     if step > 0.0 && step < 2.0 {
                         *ms += step * 1000.0;
                     }
                     *last = self.position;
+                    // Listened to: it goes to the account's history
+                    if before < miketune_core::listens::HEARD_MS && *ms >= miketune_core::listens::HEARD_MS && !track.live {
+                        listened = Some(track.id.clone());
+                    }
                 }
                 if let Some(duration) = player.duration().filter(|_| !live && player.is_loaded()) {
                     self.duration = duration;
@@ -1404,7 +1410,10 @@ impl App {
                         }
                     }
                 }
-                return follow;
+                return match listened {
+                    Some(id) => Task::batch([follow, self.listened(id)]),
+                    None => follow,
+                };
             }
         }
         Task::none()

@@ -2,6 +2,7 @@
 //! app's and the old desktop version's (`prefs/<name>.json`, each value a JSON text: `{"liste":{"t":"s","v":"[…]"}}`),
 //! so the old desktop data comes over as it is.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
@@ -60,6 +61,8 @@ pub struct Library {
     pub favorites: Vec<Track>,
     pub playlists: Vec<Playlist>,
     pub recent: Vec<Track>,
+    /// When each song of `recent` was played (ms).
+    pub recent_at: HashMap<String, i64>,
     pub albums: Vec<Album>,
     pub artists: Vec<Artist>,
     /// Saves happen in order on a thread of their own (a 140-song playlist doesn't hold the screen).
@@ -102,6 +105,9 @@ impl Library {
             _ => Vec::new(),
         };
         let tracks = |file: &str| list(file, "liste").iter().filter_map(track_from_json).collect::<Vec<_>>();
+        // (saved before songs had a time: numbers that keep their order, older than any time)
+        let recent = list("musique_recente.json", "liste");
+        let times = recent.iter().enumerate().filter_map(|(i, o)| Some((track_from_json(o)?.id, o["at"].as_i64().unwrap_or((RECENT_MAX.saturating_sub(i)) as i64)))).collect();
         let playlists = list("playlists.json", "liste")
             .iter()
             .filter_map(|p| {
@@ -137,6 +143,7 @@ impl Library {
         Library {
             favorites: tracks("favoris.json"),
             recent: tracks("musique_recente.json"),
+            recent_at: times,
             playlists,
             albums,
             artists,
@@ -169,8 +176,38 @@ impl Library {
         }
         self.recent.retain(|t| t.id != track.id);
         self.recent.insert(0, track.clone());
+        let now = crate::account::now_ms() as i64;
+        self.recent_at.insert(track.id.clone(), now);
+        self.save_recent();
+    }
+
+    /// Songs played on the account's other devices take their place in "Recently played". True if something changed.
+    pub fn played_elsewhere(&mut self, songs: Vec<(Track, i64)>) -> bool {
+        let before: Vec<String> = self.recent.iter().map(|t| t.id.clone()).collect();
+        for (track, at) in songs {
+            let known = self.recent_at.entry(track.id.clone()).or_insert(at);
+            *known = at.max(*known);
+            if !self.recent.iter().any(|t| t.id == track.id) {
+                self.recent.push(track);
+            }
+        }
+        let at = &self.recent_at;
+        self.recent.sort_by_key(|t| std::cmp::Reverse(at.get(&t.id).copied().unwrap_or(0)));
+        self.save_recent();
+        before.iter().ne(self.recent.iter().map(|t| &t.id))
+    }
+
+    fn save_recent(&mut self) {
         self.recent.truncate(RECENT_MAX);
-        self.save_tracks("musique_recente.json", &self.recent);
+        let recent = &self.recent;
+        self.recent_at.retain(|id, _| recent.iter().any(|t| t.id == *id));
+        let list = self.recent.iter().map(|t| {
+            let mut o = track_to_json(t);
+            o["at"] = json!(self.recent_at.get(&t.id).copied().unwrap_or(0));
+            o
+        });
+        let value = Value::Array(list.collect()).to_string();
+        let _ = self.writer.send(Job::Pref(self.dir.join("musique_recente.json"), "liste", value));
     }
 
     pub fn playlist(&self, id: &str) -> Option<&Playlist> {
@@ -307,7 +344,7 @@ impl Library {
     /// "Recently played" emptied ("For you" starts over).
     pub fn clear_history(&mut self) {
         self.recent.clear();
-        self.save_tracks("musique_recente.json", &self.recent);
+        self.save_recent();
     }
 
     /// Everything of the library emptied on this computer: favorites, playlists, saved albums and artists,
@@ -601,6 +638,26 @@ mod tests {
         assert_eq!(again.playlists[0].name, "Road trip");
         assert_eq!(again.playlists[0].items[0].album_id.as_deref(), Some("MPREb_1"));
         assert_eq!(again.recent[0].thumbnail.as_deref(), Some("https://lh3.googleusercontent.com/x=w240-h240-l90-rj"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn songs_played_elsewhere_take_their_place() {
+        let dir = std::env::temp_dir().join(format!("miketune-recent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let song = |id: &str| Track { id: id.into(), title: id.into(), ..Track::default() };
+        let mut library = Library::open_in(&dir);
+        library.played(&song("one"));
+        library.played(&song("two"));
+        library.recent_at = HashMap::from([("one".to_string(), 5_000), ("two".to_string(), 9_000)]);
+        assert!(library.played_elsewhere(vec![(song("new"), 9_500), (song("mid"), 7_000), (song("one"), 5_000)]));
+        let order = |l: &Library| l.recent.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+        assert_eq!(order(&library), ["new", "two", "mid", "one"]);
+        assert!(!library.played_elsewhere(vec![(song("mid"), 7_000)]));
+        library.flush();
+        let again = Library::open_in(&dir);
+        assert_eq!(order(&again), order(&library));
+        assert_eq!(again.recent_at["mid"], 7_000);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

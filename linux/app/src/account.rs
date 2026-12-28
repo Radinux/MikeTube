@@ -14,8 +14,11 @@ use crate::style::{self, GRIS, TEXTE};
 use crate::{App, Message, i18n, icons};
 
 /// A full sync (reading the account) this often on its own: with the window in front, and behind others.
-const FULL_EVERY: u64 = 5 * 60_000;
+const FULL_EVERY: u64 = 2 * 60_000;
 const FULL_BEHIND: u64 = 15 * 60_000;
+/// In between, with the window in front: "Recently played" and the list on screen are read this often. (YouTube doesn't say when
+/// something changes: it has to be asked.)
+const QUICK_EVERY: Duration = Duration::from_secs(30);
 /// Coming back to the window (or opening the app) syncs if the last full sync is older than this.
 const FULL_ON_RETURN: u64 = 30_000;
 /// What changed here is sent this long after the last change.
@@ -47,6 +50,8 @@ pub enum Event {
     Switch(String),
     SyncNow,
     Synced { what: What, result: Box<Synced> },
+    /// What the account's other devices played, with when.
+    Listens(Result<Vec<(miketune_core::Track, i64)>, String>),
     Tick,
 }
 
@@ -92,6 +97,8 @@ pub struct Account {
     retry_at: u64,
     /// When each list was last read because its page was opened.
     fresh: HashMap<String, Instant>,
+    /// When "Recently played" was last read.
+    listens_at: Option<Instant>,
     /// Signed out while a sync was running: what it brings is dropped.
     forgotten: bool,
     /// The app is closing: it waits for the running sync until then.
@@ -300,6 +307,17 @@ impl App {
                     return self.start_sync(What::Full);
                 }
             }
+            Event::Listens(result) => {
+                // (no network: what waits goes with the next sync)
+                if let Ok(songs) = result
+                    && self.signed_in()
+                    && self.settings.listens
+                    && !songs.is_empty()
+                    && self.library.played_elsewhere(songs)
+                {
+                    return self.library_images();
+                }
+            }
             Event::Synced { what, result } => {
                 self.account.running = false;
                 if std::mem::take(&mut self.account.forgotten) {
@@ -394,7 +412,19 @@ impl App {
         if revision != self.account.sent && self.account.changed_at.is_none_or(|at| at.elapsed() >= PUSH_DELAY) {
             return self.start_sync(What::Push);
         }
-        Task::none()
+        if !self.focused {
+            return Task::none();
+        }
+        let listens = if self.account.listens_at.is_none_or(|at| at.elapsed() >= QUICK_EVERY) { self.sync_listens() } else { Task::none() };
+        let shown = match &self.place {
+            crate::Place::Favorites => Some((String::new(), What::Favorites)),
+            crate::Place::Playlist(id) => Some((id.clone(), What::Playlist(id.clone()))),
+            _ => None,
+        };
+        match shown {
+            Some((key, what)) if self.account.fresh.get(&key).is_none_or(|at| at.elapsed() >= QUICK_EVERY) => Task::batch([listens, self.freshen(what)]),
+            _ => listens,
+        }
     }
 
     /// Back to the window: what changed elsewhere meanwhile is brought at once.
@@ -472,7 +502,31 @@ impl App {
             };
             tokio::spawn(run).await.unwrap_or_else(|e| Synced { error: Some(format!("sync: {e}")), ..Synced::default() })
         };
-        Task::perform(sync, move |result| Message::Account(Event::Synced { what, result: Box::new(result) }))
+        let listens = if what == What::Full { self.sync_listens() } else { Task::none() };
+        Task::batch([Task::perform(sync, move |result| Message::Account(Event::Synced { what, result: Box::new(result) })), listens])
+    }
+
+    /// "Recently played", both ways.
+    fn sync_listens(&mut self) -> Task {
+        self.account.listens_at = Some(Instant::now());
+        let Some(music) = self.music.clone().filter(|_| self.settings.listens) else { return Task::none() };
+        let here = self.library.recent_at.clone();
+        Task::perform(async move { music.sync_listens(here).await }, |result| Message::Account(Event::Listens(result)))
+    }
+
+    /// The song was listened to: told to the account (at once, or later without network).
+    pub fn listened(&self, id: String) -> Task {
+        if !self.settings.listens || self.account.profile.is_none() {
+            return Task::none();
+        }
+        let music = self.music.clone().filter(|_| self.signed_in() && !self.account.signing);
+        let send = async move {
+            miketune_core::listens::heard(&id);
+            if let Some(music) = music {
+                let _ = music.send_listens().await;
+            }
+        };
+        Task::perform(send, |_| Message::Account(Event::Listens(Ok(Vec::new()))))
     }
 
     /// Erases the history, or all the data on this computer: on the second click.
@@ -663,6 +717,9 @@ impl App {
                 if self.account.accounts.len() > 1 {
                     page = page.push(self.switcher());
                 }
+                let on = self.settings.listens;
+                let listens = crate::settings::line(t.yt_listens, Some(t.yt_listens_text), crate::settings::switch(on, Message::Setting(crate::settings::Change::Listens(!on))));
+                page = page.push(container(listens).padding([16, 22]).width(Length::Fill).style(style::filled(style::white(0.04), 22.0)));
                 let page = page.push(text(t.yt_account_note).size(13).color(GRIS));
                 container(page).center_x(Length::Fill).into()
             }

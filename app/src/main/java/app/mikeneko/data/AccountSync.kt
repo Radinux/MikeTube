@@ -53,7 +53,7 @@ import org.json.JSONObject
  * - YouTube montre un envoi avec un peu de retard : [SyncRecent] évite de le prendre pour un changement.
  * - Garde-fous : beaucoup de retraits vus d'un coup sur le compte doivent l'être à deux synchros de suite ; un côté
  *   vide d'un coup ne retire rien de l'autre.
- * - L'historique des vidéos (4.6.0 de MikeTube) : [AccountHistory].
+ * - L'historique des vidéos (4.6.0 de MikeTube) : [AccountHistory] ; les morceaux écoutés (4.10.0 de MikeTune) : [AccountListens].
  */
 object AccountSync {
     sealed interface Status {
@@ -67,8 +67,12 @@ object AccountSync {
     val status: StateFlow<Status> = _status.asStateFlow()
 
     private const val PREFS = "compte_youtube_synchro"
-    /** Devant : une synchro complète toutes les 5 min ; au retour, si la dernière a plus de 30 s. */
-    private const val FULL_EVERY_MS = 5 * 60_000L
+    /**
+     * Devant : une synchro complète toutes les 2 min ; au retour, si la dernière a plus de 30 s. Entre deux, l'historique et la
+     * playlist ouverte sont relus toutes les 30 s (4.10.0) : YouTube ne prévient pas de ce qui change, il faut lui demander.
+     */
+    private const val FULL_EVERY_MS = 2 * 60_000L
+    private const val QUICK_MS = 30_000L
     private const val MIN_GAP_MS = 30_000L
     /** Une playlist ouverte n'est pas relue plus souvent que ça. */
     private const val FRESH_MS = 20_000L
@@ -144,15 +148,40 @@ private const val MAX_ERASED = 500
         visibleJob = null
         if (!YouTubeAccount.signedIn) return
         if (!visible) {
-            if (AccountHistory.waiting(app)) setPending(app, true)
+            if (AccountHistory.waiting(app) || AccountListens.waiting(app)) setPending(app, true)
             if (pending(app)) SyncWorker.enqueue(app)
             return
         }
         visibleJob = scope.launch {
+            var next = lastSync(app) + MIN_GAP_MS
             while (true) {
-                if (System.currentTimeMillis() - lastSync(app) > MIN_GAP_MS) syncNow(app) else flush(app)
-                delay(FULL_EVERY_MS)
+                if (System.currentTimeMillis() >= next) {
+                    syncNow(app)
+                    next = System.currentTimeMillis() + FULL_EVERY_MS
+                } else {
+                    flush(app)
+                    quick(app)
+                }
+                delay(QUICK_MS)
             }
+        }
+    }
+
+    /** L'historique seul (une demande ou deux), si aucune synchro n'est en route. */
+    private suspend fun quick(context: Context) {
+        if (!lock.tryLock()) return
+        try {
+            attempt { if (BuildConfig.MUSIC) AccountListens.sync(context, full = true) else AccountHistory.sync(context, full = true) }
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    /** La page d'une playlist (ou des favoris) est ouverte : relue tout de suite, puis toutes les 30 s, l'appli devant. */
+    suspend fun follow(context: Context, localId: String) {
+        while (true) {
+            if (visibleJob?.isActive == true) freshen(context, localId)
+            delay(QUICK_MS)
         }
     }
 
@@ -238,6 +267,7 @@ private const val MAX_ERASED = 500
             // de MikeTune devenaient des abonnements, qui arrivaient dans ceux de MikeTube (et les chaînes suivies
             // dans MikeTube pouvaient arriver comme artistes). Les artistes restent ceux de MikeTune.
             jobs += { playlists(context, full, Playlists.get(context), music = true) }
+            jobs += { AccountListens.sync(context, full) }
         } else {
             val library = VideoLibrary.get(context)
             jobs += { sync(context, full, Lists.subscriptions(SubscriptionStore.get(context))) }

@@ -954,7 +954,9 @@
     <string name="yt_signed_in">Вы вошли: %1$s</string>
     <string name="yt_sign_out">Выйти</string>
     <string name="yt_sync_failed">Ошибка синхронизации: %1$s</string>
-    <string name="yt_account_note">Воспроизведение остаётся анонимным: аккаунт нужен только для синхронизации и рекомендаций.</string>
+    <string name="yt_account_note">Аккаунт нужен только для синхронизации и рекомендаций. Сам звук загружается без него.</string>
+    <string name="yt_listens">Синхронизировать недавние</string>
+    <string name="yt_listens_text">Песни, которые вы слушаете, попадают в историю YouTube Music, а песни с других устройств появляются здесь. Выключено: ничего не отправляется.</string>
     <string name="not_for_me">Не для меня</string>
     <string name="not_for_me_done">Понятно: месяц не будем предлагать</string>
     <string name="playlist_suggestions">Предложения</string>

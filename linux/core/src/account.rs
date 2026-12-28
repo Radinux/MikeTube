@@ -24,7 +24,7 @@ use crate::library::Playlist;
 use crate::music::{Music, Track, large, sized};
 use crate::order;
 
-const MUSIC_ORIGIN: &str = "https://music.youtube.com";
+pub(crate) const MUSIC_ORIGIN: &str = "https://music.youtube.com";
 const WEB_ORIGIN: &str = "https://www.youtube.com";
 const WEB_VERSION: &str = "2.20251201.01.00";
 /// Any video, to ask for the "Save to…" window (the list of the account's playlists).
@@ -173,6 +173,7 @@ impl Saved {
 
     /// Signed out: the account and the sync's bases are forgotten (another account starts again from a merge).
     pub fn forget() {
+        crate::listens::forget();
         let _ = std::fs::remove_file(data_file("account.json"));
         let _ = std::fs::remove_file(data_file("account_sync.json"));
     }
@@ -181,6 +182,7 @@ impl Saved {
 /// The sync's memory forgotten (the library was emptied): the next sync is a first one, a merge that brings the
 /// account's lists back instead of reading the empty library as "everything was removed".
 pub fn forget_sync() {
+    crate::listens::forget();
     let _ = std::fs::remove_file(data_file("account_sync.json"));
 }
 
@@ -215,12 +217,12 @@ pub fn browser_cookies(preferred: &str) -> Result<Option<(String, Jar)>, String>
     Ok(Some((source, cookies)))
 }
 
-fn sapisid(jar: &BTreeMap<String, String>) -> Option<&String> {
+pub(crate) fn sapisid(jar: &BTreeMap<String, String>) -> Option<&String> {
     jar.get("SAPISID").or_else(|| jar.get("__Secure-3PAPISID"))
 }
 
 /// `SAPISIDHASH <time>_<sha1("time SAPISID origin")>`.
-fn authorization(sapisid: &str, origin: &str, seconds: u64) -> String {
+pub(crate) fn authorization(sapisid: &str, origin: &str, seconds: u64) -> String {
     format!("SAPISIDHASH {seconds}_{}", sha1_smol::Sha1::from(format!("{seconds} {sapisid} {origin}")).digest())
 }
 
@@ -832,7 +834,7 @@ fn album_grid(root: &Value) -> (Vec<Album>, Option<String>) {
 
 /// A song of a YouTube Music list (`musicResponsiveListItemRenderer`), as `YTMusicParser.song` reads it: the title
 /// (and the video id) in the first column, the artists, album and length in the others.
-fn song(item: &Value) -> Option<Track> {
+pub(crate) fn song(item: &Value) -> Option<Track> {
     let columns: Vec<Vec<&Value>> = item["flexColumns"]
         .as_array()?
         .iter()
@@ -1088,6 +1090,28 @@ mod on_account {
             let web = music.signed("browse", json!({ "browseId": format!("VL{id}") }), false).await.unwrap().to_string();
             println!("{} songs, {} places; web page: {} cards, {} places", entries.len(), entries.iter().filter(|e| e.1.is_some()).count(), web.matches("lockupViewModel\":").count() + web.matches("playlistVideoRenderer\":").count(), web.matches("\"setVideoId\"").count());
         }
+    }
+
+    /// Sends one listen (`MIKETUNE_LISTEN`: a song's id) to the real account, then looks for it on top of the history.
+    #[tokio::test]
+    #[ignore]
+    async fn a_listen_reaches_the_history() {
+        let saved = Saved::load().expect("no account.json");
+        let music = Music::new().unwrap();
+        music.sign_in(saved.source, saved.account).await.unwrap().expect("signed out");
+        println!("before: {} songs", music.sync_listens(HashMap::new()).await.unwrap().len());
+        let id = std::env::var("MIKETUNE_LISTEN").expect("which song?");
+        crate::listens::heard(&id);
+        music.send_listens().await.unwrap();
+        for _ in 0..8 {
+            tokio::time::sleep(Duration::from_secs(4)).await;
+            let new = music.sync_listens(HashMap::new()).await.unwrap();
+            println!("new: {}, it's there: {}", new.len(), new.iter().any(|(t, _)| t.id == id));
+            if new.iter().any(|(t, _)| t.id == id) {
+                return;
+            }
+        }
+        panic!("never seen");
     }
 
     /// On the network: a public channel's banner.

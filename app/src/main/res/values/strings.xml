@@ -928,7 +928,9 @@
     <string name="yt_signed_in">Signed in: %1$s</string>
     <string name="yt_sign_out">Sign out</string>
     <string name="yt_sync_failed">Sync failed: %1$s</string>
-    <string name="yt_account_note">Playback stays anonymous: the account is only used for sync and recommendations.</string>
+    <string name="yt_account_note">The account is only used for sync and recommendations. The audio itself is loaded without it.</string>
+    <string name="yt_listens">Sync recently played</string>
+    <string name="yt_listens_text">Songs you listen to go to your YouTube Music history, and what you play on your other devices shows up here. Off: nothing is sent.</string>
     <string name="not_for_me">Not for me</string>
     <string name="not_for_me_done">Got it: it won\'t be suggested for a month</string>
     <string name="playlist_suggestions">Suggestions</string>

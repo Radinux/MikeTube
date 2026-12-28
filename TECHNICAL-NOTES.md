@@ -2368,6 +2368,14 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
 - Range size (128, 256 or 512 KB) makes no real difference to the start: 512 KB kept.
 - Real checks: `cargo test -p miketune-core direct::tests::real -- --ignored --nocapture`, and `songs_start` (muted player).
 
+## Recently played and the account (MikeTune 4.10.1)
+
+`AccountListens` (Android), `listens.rs` (Linux). Sent: a signed `player` call as `WEB_REMIX` gives `videostatsPlaybackUrl`; without
+`signatureTimestamp` (days since 1970, minus one) it answers UNPLAYABLE. Read: `FEmusic_history`, grouped by period, no times. The
+songs above the known order are new (`fresh`), and get a time just after the song below them, so they sort among those played here.
+YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
+every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
+
 ## Rows of videos on TV (MikeTube 4.6.1)
 
 `TvRows` builds them once for Home and the player (kept 30 min, published row by row): related items already stored in the watch history,

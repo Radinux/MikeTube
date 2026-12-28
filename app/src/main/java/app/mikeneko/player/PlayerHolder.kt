@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -153,6 +154,8 @@ object PlayerHolder {
         positionOwner = now?.takeIf { !it.audioOnly && !it.live && !playingShort }?.videoId?.takeIf { it.isNotBlank() }
     }
     private var watcher: Job? = null
+
+    private const val HEARD_SECONDS = 10
 
     /** Numéro de la dernière demande de lecture : une demande plus ancienne qui finit après abandonne. */
     private var ticket = 0
@@ -296,6 +299,19 @@ object PlayerHolder {
                 val item = queue.value.firstOrNull { sameTrack(it.url, now.url) }
                     ?: VideoItem(now.url, now.title, cleanArtist(now.channel), now.thumbnail, isLive = now.live)
                 history.add(item)
+            }
+        }
+        // Écouté 10 s (pauses exclues) : il va dans l'historique du compte (4.10.0)
+        scope.launch {
+            nowPlaying.map { now -> now?.takeIf { it.audioOnly && !it.live }?.videoId }.distinctUntilChanged().collectLatest { id ->
+                if (id.isNullOrBlank()) return@collectLatest
+                var seconds = 0
+                while (seconds < HEARD_SECONDS) {
+                    isPlaying.first { it }
+                    delay(1_000)
+                    if (isPlaying.value) seconds++
+                }
+                app.mikeneko.data.AccountListens.heard(context, id)
             }
         }
         watchListening(context.applicationContext)
