@@ -25,7 +25,8 @@ import kotlin.math.tanh
 enum class AudioPreset(val id: String, val speed: Float) {
     Normal("normal", 1f),
     // 4.16.0 : mesurés sur l'originale et les deux versions officielles d'un même morceau : ×0,9000 et ×0,7000, vitesse et
-    // hauteur ensemble, et rien d'autre (0,05 dB d'écart au plus de 25 Hz à 8 kHz : ni égalisation, ni réverbération)
+    // hauteur ensemble, sans égalisation (0,05 dB d'écart au plus de 25 Hz à 8 kHz). Eux n'ont pas de réverbération : ici,
+    // une légère, au goût
     Slowed("slowed", 0.9f),
     UltraSlowed("ultra_slowed", 0.7f),
     SpedUp("sped_up", 1.18f),
@@ -43,9 +44,6 @@ enum class AudioPreset(val id: String, val speed: Float) {
     Muffled("muffled", 1f),
     OldRadio("old_radio", 1f),
     LoFi("lofi", 0.96f);
-
-    /** Rien à calculer ici : le son tel quel, à sa vitesse ([TapeSpeedProcessor]). */
-    val untouched: Boolean get() = this == Normal || this == Slowed || this == UltraSlowed
 
     companion object {
         fun of(id: String?): AudioPreset = if (id == "ultra_bass") DeepBass else entries.firstOrNull { it.id == id } ?: Normal
@@ -123,10 +121,10 @@ class PresetAudioProcessor(private val which: () -> AudioPreset = { AudioEffects
             leaving.clear()
         }
         shown = preset
-        if (!preset.untouched && (current == null || current.preset != preset || current.sampleRate != format.sampleRate)) {
+        if (preset != AudioPreset.Normal && (current == null || current.preset != preset || current.sampleRate != format.sampleRate)) {
             current = EffectChain(preset, format.sampleRate)
             chain = current
-        } else if (preset.untouched) {
+        } else if (preset == AudioPreset.Normal) {
             chain = null
             current = null
         }
@@ -588,7 +586,7 @@ class EffectChain(val preset: AudioPreset, val sampleRate: Int) {
     private var bassSlam: BassSlam? = null
     private var ducker: BassDucker? = null
     private var subOctave: SubOctave? = null
-    private val limiter = if (preset.untouched) null else Limiter(fs) // le son tel quel
+    private val limiter = if (preset == AudioPreset.Normal) null else Limiter(fs) // « Normal » : le son tel quel
     private var tubeDrive = 0f
     private var mono = false
     private var radio: Radio? = null
@@ -597,7 +595,13 @@ class EffectChain(val preset: AudioPreset, val sampleRate: Int) {
         fun eq(vararg filters: Biquad) = filters.forEach { eqL += it; eqR += it.copy() }
         fun db(v: Double) = 10.0.pow(v / 20).toFloat()
         when (preset) {
-            AudioPreset.Normal, AudioPreset.Slowed, AudioPreset.UltraSlowed -> Unit // (voir [AudioPreset.untouched])
+            AudioPreset.Normal -> Unit
+            // Le son tel quel et une légère réverbération : 14 dB sous le morceau (6 avant 4.16.0). Elle passe avant le
+            // ralenti : sa durée et sa coupure des basses sont données telles qu'on les entend
+            AudioPreset.Slowed, AudioPreset.UltraSlowed -> {
+                preGain = db(-1.5) // (la place de la réverbération : un morceau déjà à fond ne s'écrase pas)
+                reverb = Reverb(fs, 2.2 * preset.speed, 0.10f, 200.0 / preset.speed)
+            }
             AudioPreset.SpedUp, AudioPreset.Nightcore -> eq(Biquad.highShelf(fs, 10_000.0, 2.0))
             AudioPreset.Spatial -> {
                 monoBelow = Biquad.lowPass(fs, 150.0) to Biquad.lowPass(fs, 150.0)

@@ -151,7 +151,7 @@ account sign-in, song recognition) are not there yet.
   it (next, pause, queue, shuffle, volume); in the *Devices* list, tap a device to move the sound there. Files of a device only play on it.
   A TV where MikeTune is closed is in the list too: the app opens there by itself (4.15.0; the TV shows a code the first time).
 - **Slowed and Ultra Slowed** (MikeTune 4.16.0, and MikeTune for Linux): like the official slowed versions of a song: ×0.9 and ×0.7, lower
-  notes, and nothing added. The effects that change the speed keep all the treble.
+  notes, and only a light reverb added. The effects that change the speed keep all the treble.
 - **Direct cast to MikeTube on TV** (4.3.1): with MikeTube open on the TV, tap the cast button on the phone and pick
   the TV; the first time, type the code it shows. It plays the video itself, at its own quality; the phone becomes the remote (play/pause, seek, next,
   speed, volume keys) and follows what you pick with the TV's remote. Both need MikeTube 4.3.1.

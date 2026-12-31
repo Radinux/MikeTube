@@ -84,7 +84,7 @@ impl Preset {
     /// Speed and pitch together.
     pub fn speed(self) -> f64 {
         match self {
-            // Measured on a song and its two official versions: nothing but these speeds (see TECHNICAL-NOTES.md)
+            // Measured on a song and its two official versions: these speeds, and no EQ (see TECHNICAL-NOTES.md)
             Preset::Slowed => 0.9,
             Preset::UltraSlowed => 0.7,
             Preset::SpedUp => 1.18,
@@ -92,11 +92,6 @@ impl Preset {
             Preset::LoFi => 0.96,
             _ => 1.0,
         }
-    }
-
-    /// Nothing to compute here: the sound as it is, at its speed.
-    pub fn untouched(self) -> bool {
-        matches!(self, Preset::Normal | Preset::Slowed | Preset::UltraSlowed)
     }
 
     fn index(self) -> usize {
@@ -810,7 +805,7 @@ impl Chain {
             slam: None,
             ducker: None,
             sub_octave: None,
-            limiter: (!preset.untouched()).then(|| Limiter::new(fs)),
+            limiter: (preset != Preset::Normal).then(|| Limiter::new(fs)),
             tube_drive: 0.0,
             mono: false,
             radio: None,
@@ -818,7 +813,13 @@ impl Chain {
         let mut eq: Vec<Biquad> = Vec::new();
         let pair = |f: f64| Some((Biquad::lp(fs, f), Biquad::lp(fs, f)));
         match preset {
-            Preset::Normal | Preset::Slowed | Preset::UltraSlowed => {}
+            Preset::Normal => {}
+            // The sound as it is, and a light reverb (14 dB under the song). It comes before the slow-down: its length
+            // and its bass cut are given as they're heard
+            Preset::Slowed | Preset::UltraSlowed => {
+                c.pre_gain = db(-1.5);
+                c.reverb = Some(Reverb::new(fs, 2.2 * preset.speed(), 0.10, 200.0 / preset.speed()));
+            }
             Preset::SpedUp | Preset::Nightcore => eq.extend(vec![Biquad::high_shelf(fs, 10_000.0, 2.0)]),
             Preset::Spatial => {
                 c.mono_below = pair(150.0);
@@ -1042,7 +1043,7 @@ impl Processor {
             self.leaving.clear();
         }
         self.shown = Some(preset);
-        if preset.untouched() {
+        if preset == Preset::Normal {
             self.chain = None;
         } else if self.chain.as_ref().is_none_or(|c| c.preset != preset || c.rate != rate) {
             self.chain = Some(Chain::new(preset, rate));
@@ -1112,7 +1113,7 @@ mod tests {
     #[test]
     fn every_preset_stays_under_the_ceiling() {
         // A loud 60 Hz + 3 kHz mix, two seconds, through each chain: never above −0.3 dBFS, never NaN
-        for preset in Preset::ALL.into_iter().filter(|p| !p.untouched()) {
+        for preset in Preset::ALL.into_iter().filter(|p| *p != Preset::Normal) {
             let mut chain = Chain::new(preset, 48_000);
             for n in 0..96_000 {
                 let t = n as f32 / 48_000.0;

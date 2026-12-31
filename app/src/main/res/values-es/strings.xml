@@ -843,7 +843,7 @@
     <string name="fx_normal">Normal</string>
     <string name="fx_normal_text">La canción tal cual</string>
     <string name="fx_slowed">Slowed</string>
-    <string name="fx_slowed_text">Más lenta y grave, como un disco ralentizado</string>
+    <string name="fx_slowed_text">Más lenta y grave, como un disco ralentizado, con una reverberación ligera</string>
     <string name="fx_ultra_slowed">Ultra Slowed</string>
     <string name="fx_ultra_slowed_text">Mucho más lenta y muy grave, casi bajo el agua</string>
     <string name="fx_sped_up">Sped Up</string>

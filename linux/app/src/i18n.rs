@@ -1257,7 +1257,7 @@ pub fn preset(preset: miketune_core::effects::Preset) -> (&'static str, &'static
     use miketune_core::effects::Preset;
     let (en, fr, ja, ru) = match preset {
         Preset::Normal => (("Normal", "The song as it is"), ("Normal", "Le morceau tel quel"), ("標準", "曲そのまま"), ("Обычный", "Песня как есть")),
-        Preset::Slowed => (("Slowed", "Slower and lower, like a record played slower"), ("Slowed", "Plus lent et plus grave, comme un vinyle ralenti"), ("Slowed", "遅く低く、スローにしたレコードのよう"), ("Slowed", "Медленнее и ниже, как замедленная пластинка")),
+        Preset::Slowed => (("Slowed", "Slower and lower, like a slowed-down record, with a light reverb"), ("Slowed", "Plus lent et plus grave, comme un vinyle ralenti, avec une légère réverbération"), ("Slowed", "遅く低く、スローにしたレコードのよう、軽いリバーブ付き"), ("Slowed", "Медленнее и ниже, как замедленная пластинка, с лёгкой реверберацией")),
         Preset::UltraSlowed => (("Ultra Slowed", "Much slower and very low, almost under water"), ("Ultra Slowed", "Beaucoup plus lent et très grave, presque sous l'eau"), ("Ultra Slowed", "ずっと遅く、とても低く、まるで水の中"), ("Ultra Slowed", "Намного медленнее и очень низко, почти под водой")),
         Preset::SpedUp => (("Sped Up", "Faster and higher, punchy"), ("Sped Up", "Plus rapide et plus aigu, nerveux"), ("Sped Up", "速く高く、パンチのある音"), ("Sped Up", "Быстрее и выше, бодро")),
         Preset::Nightcore => (("Nightcore", "Even faster and higher"), ("Nightcore", "Encore plus rapide et plus aigu"), ("Nightcore", "さらに速く高く"), ("Nightcore", "Ещё быстрее и выше")),

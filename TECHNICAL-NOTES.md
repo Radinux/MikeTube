@@ -2389,7 +2389,8 @@ every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have
 **Slowed and Ultra Slowed** (4.16.0). Measured on a song and its official "slowed" and "ultra slowed" versions: the original resampled by 10/9 and
 10/7, aligned (a drift of 6 millionths), then compared band by band. The transfer is flat (within 0.05 dB from 25 Hz to 8 kHz, coherence 0.99 in
 the mid range) and the impulse response has nothing after 1 ms above the noise of the codec: no EQ, no reverb, no compression, only the speed
-(×0.9000, ×0.7000), with the notes going down as much. So these presets have no `EffectChain` (`untouched`).
+(×0.9000, ×0.7000), with the notes going down as much. So these presets have no EQ. By
+  choice, they add a light reverb: 2.2 s as heard, 14 dB under the song, which moves the tone by about 0.2 dB.
 - **Android**, `player/TapeSpeed.kt`: `TapeSpeedProcessor` replaces Sonic for speed and pitch together (Sonic draws straight lines between the
   samples). 64-tap windowed sinc (Kaiser, β = 9), 512 phases with linear interpolation of the weights; faster than 1, the cutoff goes down. During
   a preset's glide ExoPlayer drains and flushes its chain at each step: the processor keeps its samples and its place, so there is no gap.

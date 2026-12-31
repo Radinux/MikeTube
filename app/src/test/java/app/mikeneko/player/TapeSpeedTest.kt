@@ -102,15 +102,13 @@ class TapeSpeedTest {
         assertTrue("une marche de $jump (au plus $steepest)", jump < steepest * 1.05)
     }
 
-    @Test fun normalAndSlowedLeaveTheSoundAsItIs() {
+    @Test fun normalLeavesTheSoundAsItIs() {
         val sound = ShortArray(20_000) { (it * 7919 % 65_536 - 32_768).toShort() }
-        for (preset in listOf(AudioPreset.Normal, AudioPreset.Slowed, AudioPreset.UltraSlowed)) {
-            val processor = PresetAudioProcessor { preset }
-            processor.configure(AudioProcessor.AudioFormat(fs, 2, C.ENCODING_PCM_16BIT))
-            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
-            processor.queueInput(ByteBuffer.allocateDirect(sound.size * 2).order(ByteOrder.nativeOrder()).apply { sound.forEach(::putShort); flip() })
-            val out = processor.output
-            assertArrayEquals("$preset", sound, ShortArray(sound.size) { out.short })
-        }
+        val processor = PresetAudioProcessor { AudioPreset.Normal }
+        processor.configure(AudioProcessor.AudioFormat(fs, 2, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        processor.queueInput(ByteBuffer.allocateDirect(sound.size * 2).order(ByteOrder.nativeOrder()).apply { sound.forEach(::putShort); flip() })
+        val out = processor.output
+        assertArrayEquals(sound, ShortArray(sound.size) { out.short })
     }
 }

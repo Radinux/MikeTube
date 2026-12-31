@@ -867,7 +867,7 @@
     <string name="fx_normal">Обычный</string>
     <string name="fx_normal_text">Песня как есть</string>
     <string name="fx_slowed">Slowed</string>
-    <string name="fx_slowed_text">Медленнее и ниже, как замедленная пластинка</string>
+    <string name="fx_slowed_text">Медленнее и ниже, как замедленная пластинка, с лёгкой реверберацией</string>
     <string name="fx_ultra_slowed">Ultra Slowed</string>
     <string name="fx_ultra_slowed_text">Намного медленнее и очень низко, почти под водой</string>
     <string name="fx_sped_up">Sped Up</string>
