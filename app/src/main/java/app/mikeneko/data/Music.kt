@@ -176,6 +176,7 @@ object Music {
     suspend fun mix(videoId: String, next: Page? = null): TrackPage {
         // 4.3.2 : sans les morceaux écartés (« Pas pour moi »), pour les radios comme pour la lecture automatique
         val page = mixPage(videoId, next)
+        if (next == null) app.mikeneko.Flavor.radioReceived(videoId, page.tracks) // gardée pour « Pour toi » (4.16.0)
         return TrackPage(with(NotForMe) { page.tracks.withoutHidden { it.url } }, page.next)
     }
 

@@ -884,7 +884,7 @@ Without the release key, your build is signed with the debug key.
 | Comments (read-only, no account: replies, links and timestamps) | `data/Comments.kt`, `ui/components/CommentsUi.kt` |
 | In-app PiP mini player (video + cat ears) and real system PiP when leaving the app | `ui/components/Video.kt`, `MainActivity.kt` |
 | Music: the music dock stretches into a liquid glass window, screen-off playback; a video sets the music aside | `ui/screens/MusicWindow.kt` (+ `MusicDock`, `MusicPlayerContent`, `MusicQueue`, `MusicPlayerState`), `player/PlaybackService.kt` |
-| Music: YouTube Music search, auto Mix, moods, "For you" and "Your mixes" | `data/Music.kt`, `data/MusicForYou.kt`, `ui/screens/MusicPages.kt` (+ `MusicHome`, `MusicSearch`) |
+| Music: YouTube Music search, auto Mix, moods, "For you" and "Your mixes" | `data/Music.kt`, `data/MusicForYou.kt`, `data/TasteEngine.kt`, `ui/screens/MusicPages.kt` (+ `MusicHome`, `MusicSearch`) |
 | Spectrum wave in liquid glass behind the music controls | `ui/glass/LiquidWave.kt`, `player/AudioSpectrum.kt` |
 | Your own playlists, offline downloads, synced lyrics (LRCLIB) | `data/Playlists.kt`, `player/PlaylistDownloads.kt`, `data/Lyrics.kt` |
 | Music: recognize the song playing around you, into a "Found songs" playlist | `data/SongRecognizer.kt`, `data/FoundSongs.kt`, `ui/screens/SongFinder.kt` |
@@ -993,6 +993,7 @@ Code comments are in French. Ideas and bug reports are welcome in the issues.
 - [Kuromoji](https://github.com/atilika/kuromoji) (Apache-2.0) and its IPADIC dictionary (NAIST, IPADIC
   license): reading Japanese lyrics to write them in romaji (MikeTune).
 - [LRCLIB](https://lrclib.net): free synced lyrics, the fallback when YouTube Music has none.
+- [InterTune](https://github.com/ItzSkyeYT/InterTune) (GPL-3.0): the ideas behind the recommendation engine (`TasteEngine`, MikeTune).
 - [Genius](https://genius.com): its community translations of song lyrics, used to translate Japanese, Korean and
   Chinese lyrics (MikeTune).
 - [MusicBrainz](https://musicbrainz.org) (open music database, CC0 data): the music genre of artists (MikeTune).

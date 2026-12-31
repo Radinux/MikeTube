@@ -25,6 +25,16 @@ object Flavor {
         }.start()
     }
 
+    /** Une radio de YouTube Music vient d'arriver : « Pour toi » s'en servira, sans la redemander (4.16.0). */
+    fun radioReceived(videoId: String, tracks: List<app.mikeneko.data.VideoItem>) = app.mikeneko.data.TasteMemory.received(videoId, tracks)
+
+    /** Ce que le mix automatique ajoute à la file [queue], sans ce que tu zappes ou viens d'entendre (4.16.0). */
+    suspend fun tuneMix(context: android.content.Context, tracks: List<app.mikeneko.data.VideoItem>, queue: List<app.mikeneko.data.VideoItem>) =
+        app.mikeneko.data.MusicForYou.tuneMix(context, tracks, queue)
+
+    /** Parmi [tracks], les adresses de ceux que tu ne veux visiblement pas (4.16.0). */
+    suspend fun unwanted(context: android.content.Context, tracks: List<app.mikeneko.data.VideoItem>): Set<String> = app.mikeneko.data.MusicForYou.unwanted(context, tracks)
+
     /** Le shader de la musique (la vague) compilé en fond, au lancement (4.4.2 : le halo n'en a plus). */
     fun warmUp() {
         app.mikeneko.ui.glass.liquidWaveSupported

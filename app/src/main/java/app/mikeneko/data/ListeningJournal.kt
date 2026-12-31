@@ -41,8 +41,8 @@ class ListeningJournal private constructor(private val file: File) {
 
     enum class Outcome(val code: Char) { Complete('c'), Partial('p'), Skip('s'), Ignored('i') }
 
-    /** Une écoute du journal : quand, quel morceau ([trackKey]), combien de temps. */
-    class Event(val at: Long, val key: String, val playedMs: Long, val outcome: Outcome)
+    /** Une écoute du journal : quand, quel morceau ([trackKey]), combien de temps ; [auto] : amené par le mix automatique (4.16.0), pas choisi. */
+    class Event(val at: Long, val key: String, val playedMs: Long, val outcome: Outcome, val auto: Boolean = false)
 
     private val entries = LinkedHashMap<String, Entry>()
 
@@ -52,7 +52,7 @@ class ListeningJournal private constructor(private val file: File) {
 
     /** Note une écoute : [playedMs] vraiment joués (pauses exclues) d'un morceau de [durationMs] (≤ 0 : inconnue). */
     @Synchronized
-    fun record(item: VideoItem, playedMs: Long, durationMs: Long, at: Long = System.currentTimeMillis()): Outcome {
+    fun record(item: VideoItem, playedMs: Long, durationMs: Long, at: Long = System.currentTimeMillis(), auto: Boolean = false): Outcome {
         if (item.isLive) return Outcome.Ignored
         val outcome = outcome(playedMs, durationMs)
         if (outcome == Outcome.Ignored) return outcome
@@ -74,7 +74,7 @@ class ListeningJournal private constructor(private val file: File) {
         version++
         save()
         runCatching {
-            log.appendText("$at;$key;$playedMs;${outcome.code}\n")
+            log.appendText("$at;$key;$playedMs;${outcome.code}${if (auto) ";a" else ""}\n")
             // Au-delà de MAX_EVENTS écoutes, on garde les plus récentes
             if (log.length() > MAX_LOG_BYTES) {
                 val lines = log.readLines()
@@ -91,7 +91,7 @@ class ListeningJournal private constructor(private val file: File) {
             if (parts.size < 4) return@mapNotNull null
             val at = parts[0].toLongOrNull() ?: return@mapNotNull null
             if (at < since) return@mapNotNull null
-            Event(at, parts[1], parts[2].toLongOrNull() ?: 0, Outcome.entries.firstOrNull { it.code == parts[3].firstOrNull() } ?: Outcome.Partial)
+            Event(at, parts[1], parts[2].toLongOrNull() ?: 0, Outcome.entries.firstOrNull { it.code == parts[3].firstOrNull() } ?: Outcome.Partial, auto = parts.getOrNull(4) == "a")
         }
     }.getOrDefault(emptyList())
 

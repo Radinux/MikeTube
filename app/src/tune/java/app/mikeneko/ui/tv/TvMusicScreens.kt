@@ -136,7 +136,10 @@ internal fun TvMusicHome(actions: TvActions, hero: TvHeroState) {
         forYou?.tracks?.takeIf { it.isNotEmpty() }?.let { tracks ->
             item(key = "pour_toi") {
                 TvShelf(stringResource(R.string.music_for_you)) {
-                    itemsIndexed(tracks, key = { _, it -> it.url }) { index, track -> TvTrackCard(track, actions) { actions.play(tracks, index) } }
+                    itemsIndexed(tracks, key = { _, it -> it.url }) { index, track ->
+                        app.mikeneko.ui.screens.SeenSuggestion(track.url)
+                        TvTrackCard(track, actions) { actions.play(tracks, index) }
+                    }
                 }
             }
         }

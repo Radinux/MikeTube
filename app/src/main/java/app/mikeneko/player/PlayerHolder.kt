@@ -92,6 +92,7 @@ object PlayerHolder {
             var played = 0.0
             var since = 0L
             var durationMs = 0L
+            var auto = false
             fun stopClock() {
                 if (since > 0L) played += (android.os.SystemClock.elapsedRealtime() - since) * speed.value
                 since = 0L
@@ -106,13 +107,18 @@ object PlayerHolder {
                     if (done != null) {
                         val ms = played.toLong()
                         val total = durationMs
-                        launch(kotlinx.coroutines.Dispatchers.IO) { journal.record(done, ms, total) }
+                        val brought = auto
+                        launch(kotlinx.coroutines.Dispatchers.IO) {
+                            val outcome = journal.record(done, ms, total, auto = brought)
+                            if (outcome == app.mikeneko.data.ListeningJournal.Outcome.Skip) launch(kotlinx.coroutines.Dispatchers.Main) { retuneMix(context) }
+                        }
                     }
                     current = now
                     item = now?.let { n ->
                         queue.value.firstOrNull { sameTrack(it.url, n.url) }
                             ?: VideoItem(n.url, n.title, cleanArtist(n.channel), n.thumbnail)
                     }
+                    auto = now != null && now.url in mixAdded
                     played = 0.0
                     durationMs = (item?.durationSec ?: -1L).takeIf { it > 0 }?.times(1000) ?: 0L
                 }
@@ -345,6 +351,8 @@ object PlayerHolder {
     val autoMixOffered = MutableStateFlow(true)
     /** Le mix en cours de YouTube (morceau de départ + page suivante), pour continuer la même suite. */
     private var mixSeed: String? = null
+    /** Les morceaux de la file amenés par le mix automatique, pas choisis (4.16.0). */
+    private val mixAdded = HashSet<String>()
     private var mixNext: Page? = null
     private var mixJob: Job? = null
     private const val MAX_VIDEO_HISTORY = 50
@@ -648,6 +656,7 @@ object PlayerHolder {
         val items = list.distinctBy { it.url }
         val start = if (chosen == null) first else items.indexOfFirst { it.url == chosen.url }
         mixJob?.cancel()
+        mixAdded.clear()
         autoMix.value = mix
         autoMixOffered.value = mix || items.size <= 1
         mixSeed = null
@@ -1927,8 +1936,28 @@ object PlayerHolder {
             mixNext = null
             return
         }
-        queue.value = queue.value + fresh
-        unshuffled = unshuffled?.let { it + fresh }
+        // MikeTune : sans ce que tu zappes ou viens d'entendre (4.16.0)
+        val tuned = appContext?.let { app.mikeneko.Flavor.tuneMix(it, fresh, queue.value) } ?: fresh
+        mixAdded += tuned.map { it.url }
+        queue.value = queue.value + tuned
+        unshuffled = unshuffled?.let { it + tuned }
+    }
+
+    /**
+     * Un morceau vient d'être zappé (4.16.0) : ce que le mix automatique avait prévu et que tu ne veux visiblement pas
+     * (un artiste zappé deux fois de suite…) quitte la suite de la file. Ni le prochain morceau, déjà préparé, ni ceux
+     * que tu as ajoutés.
+     */
+    private suspend fun retuneMix(context: Context) {
+        if (following || !autoMix.value || mixAdded.isEmpty()) return
+        val waiting = queue.value.drop(queueIndex.value + 2).filter { it.url in mixAdded }
+        if (waiting.isEmpty()) return
+        val refused = app.mikeneko.Flavor.unwanted(context, waiting)
+        if (refused.isEmpty() || following || !autoMix.value) return
+        val from = queueIndex.value + 2
+        queue.value = queue.value.filterIndexed { i, item -> i < from || item.url !in refused }
+        unshuffled = unshuffled?.filter { item -> item.url !in refused || queue.value.any { it.url == item.url } }
+        prefetchMix()
     }
 
     /** Vidéo suivante : la première suggestion de YouTube (comme « À suivre »). */

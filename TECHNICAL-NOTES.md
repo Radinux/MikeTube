@@ -547,6 +547,24 @@ Format (`android.util.Xml`, serializer and pull parser):
   takes its place; length from the queue item, else the player. `ListeningJournal.outcome`: < 1 s ignored;
   ≥ 80 % (or ≤ 20 s from the end of a track of 1 min+) = complete; < 30 s and < half = skip; else partial
   (`ListeningJournalTest`). The first run seeds it from the 30 « recently played ».
+- **4.16.0: `TasteEngine` (src/tune, pure, `TasteEngineTest`) replaces `Recommender` for "For you", the mixes and the
+  automatic mix**; `Recommender.rank` stays for the suggestions under a playlist, and the seeds and cache key described below are gone. Ideas from
+  InterTune's engine (GPL-3.0), rewritten for our journal, without its online learning of the weights.
+  - `TasteProfile`: from `ListeningJournal.events` (now with a 5th field `a` = brought by the automatic mix, worth half). A listen's
+    value = share heard (0 under 30 s, 1 from 80 %) − half of an early exit; activation = Σ value × (hours + 1)^−0.5, 3 listens per
+    session at most (sessions are 30 min apart). Skip habit per artist and song over 90 days: log2(usual keep rate / its keep
+    rate), a burst of skips counts once; ≥ 0.9 = refused, never for a liked song. Also: 8 moments of the week, overplayed this week,
+    artists skipped twice in the session.
+  - Seeds: 12 drawn by lot from the session, earlier today, recent likes, most present (half at this time of the week), 2 per artist;
+    those of the last 3 h step back.
+  - `TasteMemory`: every radio received (`files/radios.json`, 120, also those of the automatic mix through `Flavor.radioReceived`) and the
+    cards seen 1 s on screen (`files/proposes.json`, 14 days). With 6 known seeds' radios the row is built at once and
+    3 more are asked in the background; else 6 are asked first.
+  - Row: lanes `Related` 12, `Artist` 7, `Again` 4, `Rediscover` 4, `Explore` 3; the lane furthest behind its share goes next, its
+    best half first, the rest drawn by score; 2 per artist and 4 places apart, 3 per seed, one version of a song.
+  - Signed in, `AccountHome.songs()` is one more radio (weight 0.8). Rebuilt after 2 h, or 3 listens and 30 min.
+  - Automatic mix: `Flavor.tuneMix` filters each page; after a skip `PlayerHolder.retuneMix` drops refused songs from the queue, only
+    those the mix added (`mixAdded`) and never the next one, already prepared. MikeTube keeps YouTube's mix as is.
 - `Recommender` (src/tune, pure, `RecommenderTest`): track score = (complete + 0.4 × partial − 0.7 × skip)
   halved every 45 days, + 1.5 when in a playlist; « disliked » = 2+ skips and more skips than listens (never
   suggested). Seeds = the 2 latest full listens + the best-scored tracks, 6 max, 2 per artist. `MusicForYou`

@@ -22,6 +22,13 @@ object Flavor {
     /** Rien de plus à lancer au démarrage que le commun. */
     fun start(@Suppress("UNUSED_PARAMETER") context: android.content.Context) = Unit
 
+    /** Les suggestions de musique, c'est MikeTune : ici, le mix de YouTube reste tel quel. */
+    fun radioReceived(@Suppress("UNUSED_PARAMETER") videoId: String, @Suppress("UNUSED_PARAMETER") tracks: List<app.mikeneko.data.VideoItem>) = Unit
+
+    fun tuneMix(@Suppress("UNUSED_PARAMETER") context: android.content.Context, tracks: List<app.mikeneko.data.VideoItem>, @Suppress("UNUSED_PARAMETER") queue: List<app.mikeneko.data.VideoItem>) = tracks
+
+    fun unwanted(@Suppress("UNUSED_PARAMETER") context: android.content.Context, @Suppress("UNUSED_PARAMETER") tracks: List<app.mikeneko.data.VideoItem>): Set<String> = emptySet()
+
     /** Rien de plus à préparer au lancement que le commun. */
     fun warmUp() = Unit
 

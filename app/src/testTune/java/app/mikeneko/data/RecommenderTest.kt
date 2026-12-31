@@ -27,18 +27,6 @@ class RecommenderTest {
         assertFalse(Recommender.disliked(entry(4, "D", plays = 2, skips = 2)))
     }
 
-    @Test fun seedsKeepTwoPerArtistAndTheLatest() {
-        val entries = listOf(
-            entry(1, "A", plays = 9), entry(2, "A", plays = 8), entry(3, "A", plays = 7),
-            entry(4, "B", plays = 5), entry(5, "C", plays = 1, daysAgo = 0), entry(6, "D", skips = 4),
-        )
-        val scores = entries.associate { it.key to Recommender.score(it, now, false) }
-        val seeds = Recommender.seeds(entries, scores, max = 4).map { it.key }
-        assertEquals(2, seeds.count { it in setOf(id(1), id(2), id(3)) })
-        assertTrue(id(5) in seeds) // écouté en dernier
-        assertFalse(id(6) in seeds) // zappé
-    }
-
     @Test fun rankingPrefersSharedTracksAndVariety() {
         val radio1 = (10..30).map { track(it, "Artist$it") }
         val radio2 = listOf(track(25, "Artist25")) + (40..60).map { track(it, "Artist$it") }

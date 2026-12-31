@@ -6,10 +6,10 @@ import kotlin.math.ln
 import kotlin.math.pow
 
 /**
- * Le tri des suggestions (4.2.0), sans réseau ni Android (testé dans `RecommenderTest`) :
+ * Le tri des suggestions (4.2.0), sans réseau ni Android (testé dans `RecommenderTest`) ; « Pour toi » et le mix
+ * automatique ont le leur depuis 4.16.0 ([TasteEngine]), celui-ci reste pour les suggestions en bas d'une playlist :
  * - chaque morceau du journal d'écoute a une note : écouté jusqu'au bout +1, à moitié +0,4, zappé −0,7,
  *   qui s'efface de moitié en [HALF_LIFE_DAYS] jours ; +1,5 s'il est dans une de tes playlists ;
- * - les graines : tes morceaux les mieux notés (2 par artiste au plus), plus les 2 derniers aimés ;
  * - les candidats (les radios YouTube Music des graines) sont notés : plus haut dans une radio, mieux ;
  *   proposé par plusieurs radios, beaucoup mieux ; artiste aimé, un peu mieux ; artiste souvent zappé,
  *   moins bien ; un morceau que tu zappes plus que tu ne l'écoutes n'est jamais proposé ;
@@ -38,30 +38,6 @@ internal object Recommender {
         entries.filter { it.artist.isNotBlank() }.groupBy { it.artist.lowercase() }.mapValues { (_, list) ->
             Taste(list.sumOf { (scores[it.key] ?: 0.0).coerceAtLeast(0.0) }, list.sumOf { it.plays + it.partials }, list.sumOf { it.skips })
         }
-
-    /**
-     * Les graines des radios : les [max] morceaux les mieux notés (YouTube seulement, [PER_ARTIST] par artiste
-     * au plus), en gardant toujours une place pour les 2 derniers morceaux écoutés en entier (l'humeur du moment).
-     */
-    fun seeds(entries: List<Entry>, scores: Map<String, Double>, max: Int = 6): List<Entry> {
-        val usable = entries.filter { videoIdOf(it.url) != null && !disliked(it) }
-        val recent = usable.filter { it.plays > 0 }.sortedByDescending { it.last }.take(2)
-        val best = usable.sortedByDescending { scores[it.key] ?: 0.0 }.filter { (scores[it.key] ?: 0.0) > 0.0 }
-        val picked = LinkedHashMap<String, Entry>()
-        val perArtist = HashMap<String, Int>()
-        fun take(e: Entry) {
-            val artist = e.artist.lowercase()
-            if (e.key in picked || (perArtist[artist] ?: 0) >= PER_ARTIST) return
-            picked[e.key] = e
-            perArtist[artist] = (perArtist[artist] ?: 0) + 1
-        }
-        recent.forEach(::take)
-        for (e in best) {
-            if (picked.size >= max) break
-            take(e)
-        }
-        return picked.values.toList()
-    }
 
     /**
      * Les suggestions : [radios] = (poids de la graine, ses morceaux dans l'ordre de la radio). [known] : les

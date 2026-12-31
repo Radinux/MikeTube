@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.16.0 (phone, tablet, TV; to check with real listening): **recommendations rebuilt**, on ideas from
+  [InterTune](https://github.com/ItzSkyeYT/InterTune). Signed in, "For you" was only a copy of the account's YouTube Music home: what was
+  played or skipped in the app changed nothing. It now blends new songs close to what you play, loved artists, recent favourites,
+  forgotten songs and a few new artists; it follows the current session, changes every couple of hours, and drops what is skipped or
+  shown several times without being played. The automatic mix, which took YouTube's radio as it came, leaves out the artists you keep
+  skipping, other versions of songs in the queue and what was just heard. MikeTune for Linux still has its simpler version.
 - [x] MikeTune 4.16.0 (to check on the phone): leaving the app with the music window open, then coming back, could show it closed: Android
   can destroy the screen in the background while the music goes on. The window, and the lyrics in it, now come back as they were left.
   A shared link that starts the app also keeps the window it opens.

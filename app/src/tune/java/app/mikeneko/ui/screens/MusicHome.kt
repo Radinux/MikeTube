@@ -163,6 +163,7 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
             item(key = "pour_toi") {
                 Shelf(stringResource(R.string.music_for_you)) {
                     itemsIndexed(forYou.tracks, key = { _, it -> "suggere:" + it.url }) { index, track ->
+                        SeenSuggestion(track.url)
                         SquareCard(rememberArtwork(track), track.title, track.channel) { playTracks(context, forYou.tracks, index) }
                     }
                 }
@@ -368,3 +369,11 @@ private fun FavoriteBadge(modifier: Modifier) {
     }
 }
 
+/** Un morceau de « Pour toi » resté une seconde à l'écran a été vu : laissé plusieurs fois, il cède sa place (4.16.0). */
+@Composable
+internal fun SeenSuggestion(url: String) {
+    LaunchedEffect(url) {
+        kotlinx.coroutines.delay(1_000)
+        app.mikeneko.data.TasteMemory.seen(url)
+    }
+}

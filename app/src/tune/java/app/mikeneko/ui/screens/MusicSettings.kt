@@ -48,6 +48,7 @@ internal val CREDITS = listOf(
     "LRCLIB" to "https://lrclib.net",
     "MusicBrainz" to "https://musicbrainz.org",
     "Kuromoji" to "https://github.com/atilika/kuromoji",
+    "InterTune" to "https://github.com/ItzSkyeYT/InterTune",
     "Media3" to "https://github.com/androidx/media",
     "M PLUS Rounded 1c" to "https://fonts.google.com/specimen/M+PLUS+Rounded+1c",
     "Lucide" to "https://lucide.dev",
