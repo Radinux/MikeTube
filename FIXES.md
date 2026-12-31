@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.16.0 (phone, tablet, TV) and MikeTune for Linux: the lyrics line being sung takes the cover's color, lightened until it
+  reads well. A grey cover gives white.
 - [x] MikeTune 4.16.0 and MikeTune for Linux: Slowed is tuned again, from a song and its two official versions: ×0.9 (it was ×0.85), and
   no more treble, voice or bass boost. New effect: Ultra Slowed, ×0.7. Less than 0.05 dB between the slowed sound and the official versions
   from 25 Hz to 8 kHz. Both keep a light reverb on top, 14 dB under the song (it was 6).

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,6 +60,22 @@ fun vivid(color: Color): Color {
     hsv[1] = hsv[1].coerceAtLeast(0.5f).coerceAtMost(0.85f)
     hsv[2] = 0.95f
     return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/**
+ * La couleur de la ligne de paroles en cours (4.16.0) : la teinte de la pochette, éclaircie jusqu'à se lire sur le
+ * fond du lecteur, lui-même de cette teinte (un bleu s'éclaircit donc bien plus qu'un jaune). Une pochette grise
+ * donne presque du blanc, pas une couleur inventée. La même règle que `readable` de l'app Linux (backdrop.rs).
+ */
+fun readable(cover: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(cover.toArgb(), hsv)
+    hsv[1] = (hsv[1] * 2f).coerceAtMost(0.8f)
+    hsv[2] = 1f
+    val pure = Color(android.graphics.Color.HSVToColor(hsv))
+    var light = 0f
+    while (light < 1f && lerp(pure, Color.White, light).luminance() < 0.5f) light += 0.04f
+    return lerp(pure, Color.White, light.coerceAtMost(1f))
 }
 
 /**

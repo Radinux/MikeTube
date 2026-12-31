@@ -2,6 +2,7 @@ package app.mikeneko.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -73,6 +75,9 @@ import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.Capsule
 import app.mikeneko.ui.components.EmptyCat
 import app.mikeneko.ui.components.Loading
+import app.mikeneko.ui.components.readable
+import app.mikeneko.ui.components.rememberArtwork
+import app.mikeneko.ui.components.rememberCoverColor
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.GlassTextShadow
 import app.mikeneko.ui.theme.Pelage
@@ -134,6 +139,10 @@ internal fun LyricsPanel(
         if (keepScreenOn) view.keepScreenOn = true
         onDispose { if (keepScreenOn) view.keepScreenOn = false }
     }
+
+    // La ligne en cours prend la couleur de la pochette (4.16.0)
+    val cover by rememberCoverColor(rememberArtwork(now))
+    val lit = remember(cover) { readable(cover) }
 
     // Une requête seulement quand le panneau est ouvert (et une fois par morceau)
     var state by remember { mutableStateOf<LyricsState>(LyricsState.Loading) }
@@ -223,7 +232,7 @@ internal fun LyricsPanel(
                                 Modifier.align(Alignment.Center),
                             )
                             is LyricsState.Found -> when {
-                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(shown.lyrics ?: s.lyrics, shown.roman, shown.translated, offset, adjusting, ::shift, center = bare)
+                                s.lyrics.synced.isNotEmpty() -> SyncedLyrics(shown.lyrics ?: s.lyrics, shown.roman, shown.translated, offset, adjusting, ::shift, lit, center = bare)
                                 !s.lyrics.plain.isNullOrBlank() -> Column(
                                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (bare) 4.dp else 22.dp, vertical = if (bare) 70.dp else 16.dp),
                                     horizontalAlignment = if (bare) Alignment.CenterHorizontally else Alignment.Start,
@@ -347,10 +356,10 @@ private const val REACTION_MS = 300L
 
 /**
  * [offset] s'ajoute au temps de chaque ligne (2.24.0). En mode [adjusting], un tap sur une ligne ne
- * saute plus : il dit « c'est elle qu'on entend », et le décalage se cale dessus.
+ * saute plus : il dit « c'est elle qu'on entend », et le décalage se cale dessus. [lit] : la couleur de la ligne en cours.
  */
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List<String?>?, offset: Long, adjusting: Boolean, shift: (Long) -> Unit, center: Boolean = false) {
+private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List<String?>?, offset: Long, adjusting: Boolean, shift: (Long) -> Unit, lit: Color, center: Boolean = false) {
     val lines = lyrics.synced
     val list = rememberLazyListState()
     var position by remember { mutableLongStateOf(PlayerHolder.progress().first) }
@@ -375,15 +384,10 @@ private fun SyncedLyrics(lyrics: Lyrics, roman: List<String?>?, translated: List
         ) {
             itemsIndexed(lines) { index, line ->
                 val active = index == current
-                val color by animateColorAsState(
-                    when {
-                        active -> if (center) Color.White else Pelage.RouxClair
-                        index < current -> Pelage.Texte.copy(alpha = 0.45f)
-                        else -> Pelage.Texte.copy(alpha = 0.8f)
-                    },
-                    tween(250),
-                    label = "ligne",
-                )
+                val rest by animateColorAsState(Pelage.Texte.copy(alpha = if (index < current) 0.45f else 0.8f), tween(250), label = "ligne")
+                // (à part : [lit] glisse déjà d'une pochette à l'autre)
+                val glow by animateFloatAsState(if (active) 1f else 0f, tween(250), label = "ligne en cours")
+                val color = lerp(rest, lit, glow)
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button, onClickLabel = stringResource(if (adjusting) R.string.lyrics_sync_line else R.string.lyrics_seek)) {

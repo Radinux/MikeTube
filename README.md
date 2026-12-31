@@ -117,7 +117,7 @@ account sign-in, song recognition) are not there yet.
 - **Devices that find each other**: with the same YouTube account on the same Wi-Fi, a change made on one shows up on the others within a
   few seconds, while the app is open there.
 - **Your phone's Material colors** (Android 12+), in Settings › Appearance.
-- **MikeTune's player**: lyrics in the cover's place, swipe the big cover to change songs (left and right on the cover with a TV remote),
+- **MikeTune's player**: lyrics in the cover's place (the line being sung in the cover's color), swipe the big cover to change songs (left and right on the cover with a TV remote),
   a flash of light on every beat, liquid glass again on the window and its wave; *previous* goes back to the start of the song first.
 - **At launch**, MikeTune's record spins until the covers are loaded.
 

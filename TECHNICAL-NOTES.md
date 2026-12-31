@@ -1849,6 +1849,9 @@ and MikeTune's « For you » songs are the song rows of the account's `FEmusic_h
   collapse it). Left: cover with its lights, title, progress, transport, devices / sound / timer, actions plateau
   (its bounds are `lyricsAnchor`, so the effects sheet grows out of it as on the phone). Right: tabs
   (`MusicPlayerState.widePanel`) over the lyrics, the queue or the artist / album cards, always visible.
+- The lyrics line being sung (4.16.0) has the cover's color through `readable` (`Neumorphic.kt`; same rule in Linux's
+  `backdrop.rs`, tested there for every hue): the cover's hue, lightened until its luminance reaches 0.5, because the player
+  behind it has that hue too. Not `vivid`, which forces a saturation and turns grey covers red.
 - Lyrics and queue bodies are `LyricsPanel` / `QueuePanel`, which take a `frame`: the phone wraps them in its
   `MorphSheet` (unchanged), the wide player puts them straight in a column, without title or close button.
 

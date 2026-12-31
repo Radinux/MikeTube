@@ -170,7 +170,7 @@ impl App {
         left.height(Length::Fill).align_x(Alignment::Center)
     }
 
-    /// The lyrics: synced (the playing line large and bright, the sung ones dimmer; a click goes there) or plain.
+    /// The lyrics: synced (the playing line large, in the cover's color, the sung ones dimmer; a click goes there) or plain.
     fn lyrics_view(&self, now: &Track) -> Element<'_, Message> {
         let t = i18n::texts();
         let lyrics = match self.lyrics.get(&now.id) {
@@ -227,11 +227,13 @@ impl App {
             scrollable(lines).style(style::scrollbar).height(Length::Fill).into()
         } else {
             let playing = lyrics.line_at((self.position * 1000.0) as u64);
+            // The playing line takes the cover's color
+            let lit = crate::backdrop::readable(self.cover_color());
             let mut lines = column![Space::new().height(LYRICS_MARGIN)].spacing(4).padding([0, 14]);
             for (i, line) in lyrics.synced.iter().enumerate() {
                 let active = Some(i) == playing;
                 let color = match playing {
-                    Some(p) if i == p => TEXTE,
+                    Some(p) if i == p => lit,
                     Some(p) if i < p => style::alpha(TEXTE, 0.45),
                     _ => style::alpha(TEXTE, 0.75),
                 };

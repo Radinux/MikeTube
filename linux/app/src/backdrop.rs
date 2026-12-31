@@ -52,6 +52,26 @@ fn dominant(picture: &image::RgbImage) -> Color {
     Color::from_rgb(r, g, b)
 }
 
+/// The playing lyrics line's color: the cover's hue, lightened until it reads on the player, which has that hue too
+/// (so a blue gets much lighter than a yellow). A grey cover gives almost white, not a made-up color. Same rule as the
+/// Android app's `readable`.
+pub fn readable(cover: Color) -> Color {
+    let (h, s, _) = hsv(cover.r, cover.g, cover.b);
+    let (r, g, b) = rgb(h, (s * 2.0).min(0.8), 1.0);
+    let pure = Color::from_rgb(r, g, b);
+    let mut light = 0.0;
+    while light < 1.0 && luminance(crate::style::mix(pure, Color::WHITE, light)) < 0.5 {
+        light += 0.04;
+    }
+    crate::style::mix(pure, Color::WHITE, light.min(1.0))
+}
+
+/// How bright the eye sees it (0 to 1).
+fn luminance(color: Color) -> f32 {
+    let [r, g, b, _] = color.into_linear();
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
 fn hsv(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
     let max = r.max(g).max(b);
     let delta = max - r.min(g).min(b);
@@ -88,5 +108,25 @@ mod tests {
         let (h, s, v) = super::hsv(0.8, 0.4, 0.2);
         let (r, g, b) = super::rgb(h, s, v);
         assert!((r - 0.8).abs() < 1e-4 && (g - 0.4).abs() < 1e-4 && (b - 0.2).abs() < 1e-4);
+    }
+
+    /// Whatever the cover, the playing line reads on the panel behind it and keeps the cover's hue.
+    #[test]
+    fn the_playing_line_reads() {
+        for hue in (0..360).step_by(5) {
+            for (s, v) in [(0.2, 0.28), (0.5, 0.4), (0.85, 0.52)] {
+                let (r, g, b) = super::rgb(hue as f32, s, v);
+                let cover = iced::Color::from_rgb(r, g, b);
+                let line = super::readable(cover);
+                let panel = crate::style::mix(crate::style::NUIT, cover, 0.6);
+                let contrast = (super::luminance(line) + 0.05) / (super::luminance(panel) + 0.05);
+                assert!(contrast >= 4.5, "hue {hue}, saturation {s}: {contrast}");
+                let (h, s, _) = super::hsv(line.r, line.g, line.b);
+                let apart = (h - hue as f32).rem_euclid(360.0);
+                assert!(apart.min(360.0 - apart) < 2.0 && s > 0.15, "hue {hue} became {h}, saturation {s}");
+            }
+        }
+        let grey = super::readable(iced::Color::from_rgb(0.4, 0.4, 0.4));
+        assert!(grey.r > 0.99 && grey.g > 0.99 && grey.b > 0.99);
     }
 }
