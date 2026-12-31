@@ -823,8 +823,10 @@
     <string name="audio_effects">オーディオエフェクト</string>
     <string name="fx_normal">標準</string>
     <string name="fx_normal_text">曲そのまま</string>
-    <string name="fx_slowed">Slowed + Reverb</string>
-    <string name="fx_slowed_text">遅く低く、夢見るように、スローにしたレコードのよう</string>
+    <string name="fx_slowed">Slowed</string>
+    <string name="fx_slowed_text">遅く低く、スローにしたレコードのよう</string>
+    <string name="fx_ultra_slowed">Ultra Slowed</string>
+    <string name="fx_ultra_slowed_text">ずっと遅く、とても低く、まるで水の中</string>
     <string name="fx_sped_up">Sped Up</string>
     <string name="fx_sped_up_text">速く高く、パンチのある音</string>
     <string name="fx_nightcore">Nightcore</string>

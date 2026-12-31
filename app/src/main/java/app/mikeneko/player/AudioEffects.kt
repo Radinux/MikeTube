@@ -11,6 +11,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tanh
@@ -23,7 +24,10 @@ import kotlin.math.tanh
  */
 enum class AudioPreset(val id: String, val speed: Float) {
     Normal("normal", 1f),
-    Slowed("slowed", 0.85f),
+    // 4.16.0 : mesurés sur l'originale et les deux versions officielles d'un même morceau : ×0,9000 et ×0,7000, vitesse et
+    // hauteur ensemble, et rien d'autre (0,05 dB d'écart au plus de 25 Hz à 8 kHz : ni égalisation, ni réverbération)
+    Slowed("slowed", 0.9f),
+    UltraSlowed("ultra_slowed", 0.7f),
     SpedUp("sped_up", 1.18f),
     Nightcore("nightcore", 1.24f),
     Spatial("spatial", 1f),
@@ -39,6 +43,9 @@ enum class AudioPreset(val id: String, val speed: Float) {
     Muffled("muffled", 1f),
     OldRadio("old_radio", 1f),
     LoFi("lofi", 0.96f);
+
+    /** Rien à calculer ici : le son tel quel, à sa vitesse ([TapeSpeedProcessor]). */
+    val untouched: Boolean get() = this == Normal || this == Slowed || this == UltraSlowed
 
     companion object {
         fun of(id: String?): AudioPreset = if (id == "ultra_bass") DeepBass else entries.firstOrNull { it.id == id } ?: Normal
@@ -116,10 +123,10 @@ class PresetAudioProcessor(private val which: () -> AudioPreset = { AudioEffects
             leaving.clear()
         }
         shown = preset
-        if (preset != AudioPreset.Normal && (current == null || current.preset != preset || current.sampleRate != format.sampleRate)) {
+        if (!preset.untouched && (current == null || current.preset != preset || current.sampleRate != format.sampleRate)) {
             current = EffectChain(preset, format.sampleRate)
             chain = current
-        } else if (preset == AudioPreset.Normal) {
+        } else if (preset.untouched) {
             chain = null
             current = null
         }
@@ -188,7 +195,7 @@ class PresetAudioProcessor(private val which: () -> AudioPreset = { AudioEffects
     /** L'inverse de [smooth] : la position sur la courbe qui donne cette part. */
     private fun unsmooth(y: Float): Float = (0.5 - sin(kotlin.math.asin(1.0 - 2.0 * y.coerceIn(0f, 1f)) / 3.0)).toFloat()
 
-    private fun toShort(x: Float): Short = (x.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+    private fun toShort(x: Float): Short = (x * 32768f).roundToInt().coerceIn(-32768, 32767).toShort() // (« Normal » : exactement l'original)
 
     private companion object {
         const val FADE_SECONDS = 2.0
@@ -581,7 +588,7 @@ class EffectChain(val preset: AudioPreset, val sampleRate: Int) {
     private var bassSlam: BassSlam? = null
     private var ducker: BassDucker? = null
     private var subOctave: SubOctave? = null
-    private val limiter = if (preset == AudioPreset.Normal) null else Limiter(fs) // « Normal » : le son tel quel
+    private val limiter = if (preset.untouched) null else Limiter(fs) // le son tel quel
     private var tubeDrive = 0f
     private var mono = false
     private var radio: Radio? = null
@@ -590,17 +597,7 @@ class EffectChain(val preset: AudioPreset, val sampleRate: Int) {
         fun eq(vararg filters: Biquad) = filters.forEach { eqL += it; eqR += it.copy() }
         fun db(v: Double) = 10.0.pow(v / 20).toFloat()
         when (preset) {
-            AudioPreset.Normal -> Unit
-            AudioPreset.Slowed -> {
-                // 4.2.7 : moins étouffé. Le ralenti (×0,85) descend déjà tout le spectre ; le passe-bas à 10 kHz
-                // (qui commençait à mordre vers 5 kHz) est retiré, les aigus remontés un peu (+3 dB au-dessus
-                // de 5 kHz) pour garder l'air et la voix claire, les basses moins poussées (+2 → +1 dB)
-                // 4.3.2 : les voix un peu plus en avant (+3 dB de présence autour de 2,5 kHz, en cloche large) ;
-                // un demi-dB de marge en plus contre la saturation
-                eq(Biquad.highShelf(fs, 5_000.0, 3.0), Biquad.lowShelf(fs, 120.0, 1.0), Biquad.peak(fs, 2_500.0, 3.0, 0.8))
-                preGain = db(-2.5)
-                reverb = Reverb(fs, 2.6, 0.20f, 180.0) // 3.4.0 : 0,25 → 0,20 (un peu moins de réverbération)
-            }
+            AudioPreset.Normal, AudioPreset.Slowed, AudioPreset.UltraSlowed -> Unit // (voir [AudioPreset.untouched])
             AudioPreset.SpedUp, AudioPreset.Nightcore -> eq(Biquad.highShelf(fs, 10_000.0, 2.0))
             AudioPreset.Spatial -> {
                 monoBelow = Biquad.lowPass(fs, 150.0) to Biquad.lowPass(fs, 150.0)

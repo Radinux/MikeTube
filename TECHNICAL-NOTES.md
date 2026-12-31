@@ -2386,6 +2386,18 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
+**Slowed and Ultra Slowed** (4.16.0). Measured on a song and its official "slowed" and "ultra slowed" versions: the original resampled by 10/9 and
+10/7, aligned (a drift of 6 millionths), then compared band by band. The transfer is flat (within 0.05 dB from 25 Hz to 8 kHz, coherence 0.99 in
+the mid range) and the impulse response has nothing after 1 ms above the noise of the codec: no EQ, no reverb, no compression, only the speed
+(×0.9000, ×0.7000), with the notes going down as much. So these presets have no `EffectChain` (`untouched`).
+- **Android**, `player/TapeSpeed.kt`: `TapeSpeedProcessor` replaces Sonic for speed and pitch together (Sonic draws straight lines between the
+  samples). 64-tap windowed sinc (Kaiser, β = 9), 512 phases with linear interpolation of the weights; faster than 1, the cutoff goes down. During
+  a preset's glide ExoPlayer drains and flushes its chain at each step: the processor keeps its samples and its place, so there is no gap.
+  `TapeChain` gives Sonic only what is left (the manual speed, notes unchanged). All speed presets use it.
+- **Linux**, `Speed` in `linux/core/src/player.rs`: SoundTouch's curve is good at low frequencies only, so `pitch` works at 192 kHz between two
+  `audioresample` (quality 10), only when the preset changes the speed.
+- Tests: `TapeSpeedTest`, `slowed_keeps_the_treble` (level and stray sounds of pure notes, glide without a step).
+
 **The TV's volume from the phone** (4.15.0): over HDMI, `setStreamVolume` does nothing, but `adjustStreamVolume` is passed on to the TV or the
 amplifier (HDMI-CEC). A TV says `cr` in its state; the phone's volume buttons then send the order `cran` (`d`: 1 or -1), at most one per
 100 ms. Nobody knows the TV's level: no bar is shown. The slider keeps `PlayerHolder.gain`.

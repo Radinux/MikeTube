@@ -1257,7 +1257,8 @@ pub fn preset(preset: miketune_core::effects::Preset) -> (&'static str, &'static
     use miketune_core::effects::Preset;
     let (en, fr, ja, ru) = match preset {
         Preset::Normal => (("Normal", "The song as it is"), ("Normal", "Le morceau tel quel"), ("標準", "曲そのまま"), ("Обычный", "Песня как есть")),
-        Preset::Slowed => (("Slowed + Reverb", "Slower and lower, dreamy, like a slowed-down record"), ("Slowed + Reverb", "Plus lent et plus grave, planant, comme un vinyle ralenti"), ("Slowed + Reverb", "遅く低く、夢見るように、スローにしたレコードのよう"), ("Slowed + Reverb", "Медленнее и ниже, мечтательно, как замедленная пластинка")),
+        Preset::Slowed => (("Slowed", "Slower and lower, like a record played slower"), ("Slowed", "Plus lent et plus grave, comme un vinyle ralenti"), ("Slowed", "遅く低く、スローにしたレコードのよう"), ("Slowed", "Медленнее и ниже, как замедленная пластинка")),
+        Preset::UltraSlowed => (("Ultra Slowed", "Much slower and very low, almost under water"), ("Ultra Slowed", "Beaucoup plus lent et très grave, presque sous l'eau"), ("Ultra Slowed", "ずっと遅く、とても低く、まるで水の中"), ("Ultra Slowed", "Намного медленнее и очень низко, почти под водой")),
         Preset::SpedUp => (("Sped Up", "Faster and higher, punchy"), ("Sped Up", "Plus rapide et plus aigu, nerveux"), ("Sped Up", "速く高く、パンチのある音"), ("Sped Up", "Быстрее и выше, бодро")),
         Preset::Nightcore => (("Nightcore", "Even faster and higher"), ("Nightcore", "Encore plus rapide et plus aigu"), ("Nightcore", "さらに速く高く"), ("Nightcore", "Ещё быстрее и выше")),
         Preset::Spatial => (("360 Spatial", "A 3D bubble of sound around your headphones, no echo"), ("Spatial 360", "Une bulle sonore 3D autour du casque, sans écho"), ("360 Spatial", "ヘッドホンの周りに広がる3Dの音の泡、エコーなし"), ("360 Spatial", "Объёмный звук вокруг наушников, без эха")),

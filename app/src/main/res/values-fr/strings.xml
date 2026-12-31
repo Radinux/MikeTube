@@ -844,8 +844,10 @@
     <string name="audio_effects">Effets audio</string>
     <string name="fx_normal">Normal</string>
     <string name="fx_normal_text">Le morceau tel quel</string>
-    <string name="fx_slowed">Slowed + Reverb</string>
-    <string name="fx_slowed_text">Plus lent et plus grave, planant, comme un vinyle ralenti</string>
+    <string name="fx_slowed">Slowed</string>
+    <string name="fx_slowed_text">Plus lent et plus grave, comme un vinyle ralenti</string>
+    <string name="fx_ultra_slowed">Ultra Slowed</string>
+    <string name="fx_ultra_slowed_text">Beaucoup plus lent et très grave, presque sous l\'eau</string>
     <string name="fx_sped_up">Sped Up</string>
     <string name="fx_sped_up_text">Plus rapide et plus aigu, nerveux</string>
     <string name="fx_nightcore">Nightcore</string>

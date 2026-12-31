@@ -398,11 +398,12 @@ private fun DockVinyl(thumbnail: Any?, playing: Boolean, visible: () -> Boolean)
 
 /**
  * La vitesse du vinyle par rapport au 33 tours (4.4.0) : de nouveau les vitesses d’une vraie platine (sans le
- * tempo du morceau), qui changent selon l’effet audio : 16 tours en Slowed, 45 tours en Sped up, 78 tours en
+ * tempo du morceau), qui changent selon l’effet audio : 16 tours en Slowed, 8 tours ⅓ en Ultra Slowed, 45 tours en Sped up, 78 tours en
  * Nightcore, 33 tours sinon.
  */
 private fun vinylSpeed(): Float = when (app.mikeneko.player.AudioEffects.preset) {
     app.mikeneko.player.AudioPreset.Slowed -> 16f / 33.333f
+    app.mikeneko.player.AudioPreset.UltraSlowed -> 8.333f / 33.333f
     app.mikeneko.player.AudioPreset.SpedUp -> 45f / 33.333f
     app.mikeneko.player.AudioPreset.Nightcore -> 78f / 33.333f
     else -> 1f

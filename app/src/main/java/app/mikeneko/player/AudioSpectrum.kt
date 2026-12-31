@@ -198,7 +198,7 @@ class SpectrumRenderersFactory(context: Context) : DefaultRenderersFactory(conte
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             // Les effets audio de la musique d'abord (3.3.0) : la vague montre le son tel qu'on l'entend.
             // Les coups de basse, eux, sont cherchés avant les effets (3.11.7, voir BeatDetector)
-            .setAudioProcessors(arrayOf(TeeAudioProcessor(BeatDetector), PresetAudioProcessor(), TeeAudioProcessor(AudioSpectrum), LevelAudioProcessor()))
+            .setAudioProcessorChain(TapeChain(TeeAudioProcessor(BeatDetector), PresetAudioProcessor(), TeeAudioProcessor(AudioSpectrum), LevelAudioProcessor()))
             .build()
 }
 
@@ -209,6 +209,6 @@ class EffectsRenderersFactory(context: Context) : DefaultRenderersFactory(contex
         DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(PresetAudioProcessor(), LevelAudioProcessor()))
+            .setAudioProcessorChain(TapeChain(PresetAudioProcessor(), LevelAudioProcessor()))
             .build()
 }

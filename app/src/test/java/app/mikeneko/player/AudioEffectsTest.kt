@@ -40,8 +40,8 @@ class AudioEffectsTest {
                     changed += abs(frame[0] - l) + abs(frame[1] - r)
                 }
                 assertTrue("$preset @ $fs : crête $peak ≥ 0 dBFS", peak < 1f)
-                if (preset == AudioPreset.Normal) {
-                    assertEquals("Normal doit laisser le son intact", 0.0, changed, 1e-6)
+                if (preset.untouched) {
+                    assertEquals("$preset doit laisser le son intact", 0.0, changed, 1e-6)
                 } else {
                     assertTrue("$preset @ $fs ne change rien au son", changed / (fs * 3) > 1e-3)
                 }

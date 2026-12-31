@@ -327,6 +327,7 @@ fun presetName(preset: app.mikeneko.player.AudioPreset): String = stringResource
     when (preset) {
         app.mikeneko.player.AudioPreset.Normal -> R.string.fx_normal
         app.mikeneko.player.AudioPreset.Slowed -> R.string.fx_slowed
+        app.mikeneko.player.AudioPreset.UltraSlowed -> R.string.fx_ultra_slowed
         app.mikeneko.player.AudioPreset.SpedUp -> R.string.fx_sped_up
         app.mikeneko.player.AudioPreset.Nightcore -> R.string.fx_nightcore
         app.mikeneko.player.AudioPreset.Spatial -> R.string.fx_spatial
@@ -350,6 +351,7 @@ fun presetVibe(preset: app.mikeneko.player.AudioPreset): String = stringResource
     when (preset) {
         app.mikeneko.player.AudioPreset.Normal -> R.string.fx_normal_text
         app.mikeneko.player.AudioPreset.Slowed -> R.string.fx_slowed_text
+        app.mikeneko.player.AudioPreset.UltraSlowed -> R.string.fx_ultra_slowed_text
         app.mikeneko.player.AudioPreset.SpedUp -> R.string.fx_sped_up_text
         app.mikeneko.player.AudioPreset.Nightcore -> R.string.fx_nightcore_text
         app.mikeneko.player.AudioPreset.Spatial -> R.string.fx_spatial_text

@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.16.0 and MikeTune for Linux: Slowed is tuned again, from a song and its two official versions: ×0.9 (it was ×0.85), and
+  nothing added (no more reverb, treble or bass boost). New effect: Ultra Slowed, ×0.7. Less than 0.05 dB between the app and the official
+  versions from 25 Hz to 8 kHz.
+- [x] The effects that change the speed lost treble and added stray sounds (on Android: −2.9 dB at 15 kHz, stray sounds at −22 dB for a 10 kHz
+  note). Now 0.0 dB and −88 dB. "Normal" gives back exactly the samples it gets, too.
 - [x] MikeTune 4.15.0: with the music on the TV, the phone's volume buttons only turned the app down there. They now turn the TV itself up and
   down, as they do with MikeTube. The slider in the *Devices* list still sets the music's own level in the app.
 - [x] MikeTune 4.15.0: a TV where MikeTune is closed only got the generic Cast player. Tapping it in the phone's *Devices* list now opens

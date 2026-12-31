@@ -73,7 +73,7 @@ window, drawn with Vulkan through wgpu) over an engine with no UI (`linux/core`)
 So far: the Android app's wide layout (sidebar, player bar, open player) in Material Design with the calico colors (the player bar tinted by the cover), with the sound's wave and the cover's light in the
 open player (Settings › General turns the effects off), search with suggestions, songs, albums and artists, Home (For you, your mixes, recently played, your library), favorites and playlists (same
 file format as the Android app; add songs from suggestions, edit, sort), album and artist pages, synced lyrics (YouTube Music, LRCLIB), song recognition from the microphone (into "Found
-songs"), moods with live radios, lyrics translation, sound outputs (Bluetooth included) and Cast, downloads (playlists, favorites, albums), the phone's 17 audio effects (Slowed + Reverb, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), keyboard shortcuts, a sleep timer, the queue found again at the next launch, and an optional YouTube account (the one of your web browser) synced
+songs"), moods with live radios, lyrics translation, sound outputs (Bluetooth included) and Cast, downloads (playlists, favorites, albums), the phone's 18 audio effects (Slowed, Ultra Slowed, 8D, Xstrm Bass…), the desktop's media controls (MPRIS), keyboard shortcuts, a sleep timer, the queue found again at the next launch, and an optional YouTube account (the one of your web browser) synced
 both ways with your favorites, playlists and albums. Devices with the same account on the same
 network tell each other when something changes, so it shows up everywhere within seconds.
 
@@ -150,6 +150,8 @@ account sign-in, song recognition) are not there yet.
   TV and computer show the same song, the same queue, at the same place, and only one has the sound. Open the player on any of them to command
   it (next, pause, queue, shuffle, volume); in the *Devices* list, tap a device to move the sound there. Files of a device only play on it.
   A TV where MikeTune is closed is in the list too: the app opens there by itself (4.15.0; the TV shows a code the first time).
+- **Slowed and Ultra Slowed** (MikeTune 4.16.0, and MikeTune for Linux): like the official slowed versions of a song: ×0.9 and ×0.7, lower
+  notes, and nothing added. The effects that change the speed keep all the treble.
 - **Direct cast to MikeTube on TV** (4.3.1): with MikeTube open on the TV, tap the cast button on the phone and pick
   the TV; the first time, type the code it shows. It plays the video itself, at its own quality; the phone becomes the remote (play/pause, seek, next,
   speed, volume keys) and follows what you pick with the TV's remote. Both need MikeTube 4.3.1.

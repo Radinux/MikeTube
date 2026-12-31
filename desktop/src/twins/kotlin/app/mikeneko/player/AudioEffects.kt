@@ -3,7 +3,8 @@ package app.mikeneko.player
 /** Jumeau Linux : les préréglages audio (même liste que l'appli). Pas encore appliqués au son sur Linux. */
 enum class AudioPreset(val id: String, val speed: Float) {
     Normal("normal", 1f),
-    Slowed("slowed", 0.85f),
+    Slowed("slowed", 0.9f),
+    UltraSlowed("ultra_slowed", 0.7f),
     SpedUp("sped_up", 1.18f),
     Nightcore("nightcore", 1.24f),
     Spatial("spatial", 1f),

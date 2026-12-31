@@ -10,6 +10,7 @@ pub enum Preset {
     #[default]
     Normal,
     Slowed,
+    UltraSlowed,
     SpedUp,
     Nightcore,
     Spatial,
@@ -28,9 +29,10 @@ pub enum Preset {
 }
 
 impl Preset {
-    pub const ALL: [Preset; 17] = [
+    pub const ALL: [Preset; 18] = [
         Preset::Normal,
         Preset::Slowed,
+        Preset::UltraSlowed,
         Preset::SpedUp,
         Preset::Nightcore,
         Preset::Spatial,
@@ -53,6 +55,7 @@ impl Preset {
         match self {
             Preset::Normal => "normal",
             Preset::Slowed => "slowed",
+            Preset::UltraSlowed => "ultra_slowed",
             Preset::SpedUp => "sped_up",
             Preset::Nightcore => "nightcore",
             Preset::Spatial => "spatial",
@@ -81,12 +84,19 @@ impl Preset {
     /// Speed and pitch together.
     pub fn speed(self) -> f64 {
         match self {
-            Preset::Slowed => 0.85,
+            // Measured on a song and its two official versions: nothing but these speeds (see TECHNICAL-NOTES.md)
+            Preset::Slowed => 0.9,
+            Preset::UltraSlowed => 0.7,
             Preset::SpedUp => 1.18,
             Preset::Nightcore => 1.24,
             Preset::LoFi => 0.96,
             _ => 1.0,
         }
+    }
+
+    /// Nothing to compute here: the sound as it is, at its speed.
+    pub fn untouched(self) -> bool {
+        matches!(self, Preset::Normal | Preset::Slowed | Preset::UltraSlowed)
     }
 
     fn index(self) -> usize {
@@ -800,7 +810,7 @@ impl Chain {
             slam: None,
             ducker: None,
             sub_octave: None,
-            limiter: (preset != Preset::Normal).then(|| Limiter::new(fs)),
+            limiter: (!preset.untouched()).then(|| Limiter::new(fs)),
             tube_drive: 0.0,
             mono: false,
             radio: None,
@@ -808,12 +818,7 @@ impl Chain {
         let mut eq: Vec<Biquad> = Vec::new();
         let pair = |f: f64| Some((Biquad::lp(fs, f), Biquad::lp(fs, f)));
         match preset {
-            Preset::Normal => {}
-            Preset::Slowed => {
-                eq.extend(vec![Biquad::high_shelf(fs, 5_000.0, 3.0), Biquad::low_shelf(fs, 120.0, 1.0), Biquad::peak(fs, 2_500.0, 3.0, 0.8)]);
-                c.pre_gain = db(-2.5);
-                c.reverb = Some(Reverb::new(fs, 2.6, 0.20, 180.0));
-            }
+            Preset::Normal | Preset::Slowed | Preset::UltraSlowed => {}
             Preset::SpedUp | Preset::Nightcore => eq.extend(vec![Biquad::high_shelf(fs, 10_000.0, 2.0)]),
             Preset::Spatial => {
                 c.mono_below = pair(150.0);
@@ -1037,7 +1042,7 @@ impl Processor {
             self.leaving.clear();
         }
         self.shown = Some(preset);
-        if preset == Preset::Normal {
+        if preset.untouched() {
             self.chain = None;
         } else if self.chain.as_ref().is_none_or(|c| c.preset != preset || c.rate != rate) {
             self.chain = Some(Chain::new(preset, rate));
@@ -1107,7 +1112,7 @@ mod tests {
     #[test]
     fn every_preset_stays_under_the_ceiling() {
         // A loud 60 Hz + 3 kHz mix, two seconds, through each chain: never above −0.3 dBFS, never NaN
-        for preset in Preset::ALL.into_iter().filter(|p| *p != Preset::Normal) {
+        for preset in Preset::ALL.into_iter().filter(|p| !p.untouched()) {
             let mut chain = Chain::new(preset, 48_000);
             for n in 0..96_000 {
                 let t = n as f32 / 48_000.0;
