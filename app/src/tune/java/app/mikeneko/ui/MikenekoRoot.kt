@@ -157,10 +157,13 @@ fun MikenekoRoot(
         }
     }
 
-    // Changer d'écran referme les panneaux de la musique et sa fenêtre
+    // Changer d'écran referme les panneaux de la musique et sa fenêtre ; pas à l'ouverture de l'appli (4.16.0) : la
+    // fenêtre laissée ouverte, ou ouverte par un lien partagé, y reste
+    var shownRoute by remember { mutableStateOf(route) }
     LaunchedEffect(route) {
         MusicSheet.open.value = null
-        music.collapse()
+        if (shownRoute != route) music.collapse()
+        shownRoute = route
     }
 
     SkippedToasts()

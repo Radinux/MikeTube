@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.16.0 (to check on the phone): leaving the app with the music window open, then coming back, could show it closed: Android
+  can destroy the screen in the background while the music goes on. The window, and the lyrics in it, now come back as they were left.
+  A shared link that starts the app also keeps the window it opens.
 - [x] MikeTune 4.16.0 (phone, tablet, TV) and MikeTune for Linux: the lyrics line being sung takes the cover's color, lightened until it
   reads well. A grey cover gives white.
 - [x] MikeTune 4.16.0 and MikeTune for Linux: Slowed is tuned again, from a song and its two official versions: ×0.9 (it was ×0.85), and

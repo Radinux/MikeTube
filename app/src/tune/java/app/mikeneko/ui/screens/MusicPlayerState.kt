@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineStart
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -40,11 +42,11 @@ val MUSIC_DOCK_BOTTOM = 84.dp
  * 1 = fenêtre ; un peu au-delà pendant les rebonds du ressort.
  */
 @Stable
-class MusicPlayerState(private val scope: CoroutineScope) {
-    val expand = Animatable(0f)
+class MusicPlayerState(private val scope: CoroutineScope, startsOpen: Boolean = false) {
+    val expand = Animatable(if (startsOpen) 1f else 0f)
 
     /** Ouverte (ou en train de s'ouvrir) : le retour la referme, les menus de la musique s'affichent. */
-    var open by mutableStateOf(false)
+    var open by mutableStateOf(startsOpen)
         private set
     var queueOpen by mutableStateOf(false)
     var lyricsOpen by mutableStateOf(false)
@@ -147,10 +149,32 @@ class MusicPlayerState(private val scope: CoroutineScope) {
     }
 }
 
+/** La fenêtre comme on l'a laissée. */
+private data class LeftWindow(val open: Boolean, val lyrics: Boolean, val panel: WidePanel)
+
+/**
+ * Gardée hors de l'écran (4.16.0) : en arrière-plan, Android peut détruire l'activité pendant que la musique continue ;
+ * au retour, la fenêtre était refermée. Perdue avec le processus, donc avec la musique.
+ */
+private var leftWindow: LeftWindow? = null
+
 @Composable
 fun rememberMusicPlayerState(): MusicPlayerState {
     val scope = rememberCoroutineScope()
-    return remember { MusicPlayerState(scope) }
+    val state = remember {
+        // Rouverte seulement s'il y a encore un morceau dedans
+        val left = leftWindow?.takeIf { it.open && PlayerHolder.nowPlaying.value?.audioOnly == true }
+        MusicPlayerState(scope, startsOpen = left != null).apply {
+            if (left != null) {
+                lyricsOpen = left.lyrics
+                widePanel = left.panel
+            }
+        }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { LeftWindow(state.open, state.lyricsOpen, state.widePanel) }.collect { leftWindow = it }
+    }
+    return state
 }
 
 /** Le morceau en cours, pour la musique : rien quand c'est une vidéo qui joue (elle a son mini-lecteur). */
