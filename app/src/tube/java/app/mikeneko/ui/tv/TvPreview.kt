@@ -69,7 +69,7 @@ private fun Preview(video: VideoItem, modifier: Modifier) {
         delay(PREVIEW_FETCH_MS)
         val started = System.nanoTime()
         val source = try {
-            MediaSources.build(YouTubeRepository.stream(video.url), audioOnly = false, maxHeight = PREVIEW_HEIGHT).source
+            MediaSources.build(YouTubeRepository.stream(video.url, background = true), audioOnly = false, maxHeight = PREVIEW_HEIGHT).source
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

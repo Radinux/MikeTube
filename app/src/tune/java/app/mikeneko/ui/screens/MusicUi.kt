@@ -323,11 +323,11 @@ class MusicState(context: Context) {
 
 /** Lancer la musique depuis une page de la Musique, avec un message si ça rate. */
 internal fun playTracks(context: Context, items: List<VideoItem>, start: Int, mix: Boolean = false) {
-    PlayerHolder.launchPlayback(onError = { failed(context) }) { PlayerHolder.playQueue(context, items, start, mix) }
+    PlayerHolder.launchPlayback(onError = { failed(context, it) }) { PlayerHolder.playQueue(context, items, start, mix) }
 }
 
 internal fun playMix(context: Context, item: VideoItem) {
-    PlayerHolder.launchPlayback(onError = { failed(context) }) { PlayerHolder.startMix(context, item) }
+    PlayerHolder.launchPlayback(onError = { failed(context, it) }) { PlayerHolder.startMix(context, item) }
 }
 
 /** Tout lire en aléatoire : l'aléatoire s'active et un morceau au hasard commence. */
@@ -337,8 +337,11 @@ internal fun shuffleTracks(context: Context, items: List<VideoItem>) {
     playTracks(context, items, items.indices.random())
 }
 
-private fun failed(context: Context) =
-    Toast.makeText(context, context.getString(R.string.music_play_failed), Toast.LENGTH_SHORT).show()
+/** Le blocage de YouTube se dit (4.17.0) ; le reste, « impossible de lire ce morceau ». */
+private fun failed(context: Context, error: Throwable) {
+    val blocked = app.mikeneko.data.YouTubeRest.refused(error)
+    Toast.makeText(context, if (blocked) R.string.youtube_captcha else R.string.music_play_failed, if (blocked) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+}
 
 // ---------------------------------------------------------------------------------------------
 // Lignes de liste

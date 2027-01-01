@@ -363,7 +363,7 @@
     <string name="video_hidden">Vidéo masquée</string>
     <string name="video_settings">Réglages de la vidéo</string>
     <string name="views_count">%1$s vues</string>
-    <string name="youtube_captcha">YouTube demande une vérification (trop de requêtes), réessaie dans un moment</string>
+    <string name="youtube_captcha">YouTube bloque ce réseau un moment (pas ton compte)</string>
     <string name="ytdlp_install_failed">yt-dlp n\'a pas pu s\'installer : %1$s</string>
     <plurals name="ago_days">
         <item quantity="one">il y a %1$d j</item>

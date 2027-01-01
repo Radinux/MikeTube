@@ -361,7 +361,7 @@
     <string name="video_hidden">動画を非表示にしました</string>
     <string name="video_settings">動画の設定</string>
     <string name="views_count">%1$s回視聴</string>
-    <string name="youtube_captcha">YouTube が確認を求めています（リクエストが多すぎます）。少し待ってからもう一度どうぞ</string>
+    <string name="youtube_captcha">YouTube がこのネットワークを一時的に制限中（アカウントは無関係）</string>
     <string name="ytdlp_install_failed">yt-dlp をインストールできませんでした：%1$s</string>
     <plurals name="ago_days">
         <item quantity="other">%1$d日前</item>

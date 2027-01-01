@@ -23,6 +23,7 @@ import org.json.JSONObject
 import app.mikeneko.data.Playlists
 import app.mikeneko.data.VideoItem
 import app.mikeneko.data.YouTubeRepository
+import app.mikeneko.data.YouTubeRest
 import app.mikeneko.data.videoIdOf
 import app.mikeneko.player.OfflineCache.Store
 import java.util.concurrent.ConcurrentHashMap
@@ -137,6 +138,8 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
         val c = context.applicationContext
         app = c
         _playlists.value = prefs(c).getStringSet("ids", emptySet()).orEmpty().toSet()
+        // Ceux d'avant 4.17.0 ont pu être marqués pendant un blocage de YouTube : une deuxième chance, une fois
+        if (!prefs(c).getBoolean("indisponibles_revus", false)) prefs(c).edit().remove("indisponibles").putBoolean("indisponibles_revus", true).apply()
         _unavailable.value = prefs(c).getStringSet("indisponibles", emptySet()).orEmpty().toSet()
         if (audioOnly) _albumTracks.value = loadAlbumTracks(c)
         scope.launch {
@@ -266,6 +269,11 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
      * seul (pas de connexion, coupure) n'épuise jamais les essais.
      */
     private fun failed(c: Context, id: String, error: Throwable) {
+        // YouTube bloque ce réseau (4.17.0) : le morceau n'y est pour rien. Avant, trois refus le marquaient indisponible
+        if (YouTubeRest.refused(error)) {
+            retryAt[id] = YouTubeRest.until
+            return
+        }
         val n = (failures[id] ?: 0) + 1
         failures[id] = n
         val refused = error.chain().any { it is ExtractionException }
@@ -287,7 +295,8 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
 
     /** Les morceaux en attente d'un nouvel essai : on revient au plus tôt d'entre eux. */
     private fun scheduleRetry(c: Context) {
-        val next = pending(c).mapNotNull { (id, _) -> retryAt[id] }.minOrNull() ?: return
+        val waiting = pending(c)
+        val next = (if (YouTubeRest.active() && waiting.isNotEmpty()) YouTubeRest.until else waiting.mapNotNull { (id, _) -> retryAt[id] }.minOrNull()) ?: return
         retryJob?.cancel()
         retryJob = scope.launch {
             delay((next - System.currentTimeMillis()).coerceAtLeast(1_000))
@@ -299,7 +308,9 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
         val watchdog = scope.launch { watch(c, gen) }
         _working.value = true
         try {
+            var asked = 0
             while (gen == generation) {
+                if (YouTubeRest.active()) break // tout attend la fin du repos
                 val now = System.currentTimeMillis()
                 val (id, item) = pending(c).firstOrNull { (id, _) -> (retryAt[id] ?: 0L) <= now } ?: break
                 lastProgressAt = System.currentTimeMillis()
@@ -321,7 +332,7 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
                     // Retiré entre-temps ? On l'efface, sinon il compte comme hors ligne
                     if (wanted(c).none { it.first == id }) OfflineCache.forget(c, store, id) else _saved.value = _saved.value + id
                 }
-                delay(if (network == false) 200 else PAUSE_MS)
+                delay(if (network == false) 200 else if (++asked < QUICK) PAUSE_MS else LONG_PAUSE_MS)
             }
         } finally {
             watchdog.cancel()
@@ -465,6 +476,9 @@ class PlaylistDownloads private constructor(private val audioOnly: Boolean) {
     companion object {
         /** Entre deux téléchargements : YouTube n'aime pas les rafales. */
         private const val PAUSE_MS = 2_500L
+        /** Les premiers à la suite, puis plus doucement (4.17.0) : YouTube bloque le réseau vers 300 morceaux par heure. */
+        private const val QUICK = 30
+        private const val LONG_PAUSE_MS = 10_000L
         /** Un échec : le prochain essai, de plus en plus tard. */
         private val BACKOFF_MS = longArrayOf(30_000L, 2 * 60_000L, 10 * 60_000L, 30 * 60_000L)
         /** Les vidéos téléchargées : 720p au plus (la place compte, sur un téléphone). */

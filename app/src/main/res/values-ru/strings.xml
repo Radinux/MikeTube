@@ -367,7 +367,7 @@
     <string name="video_hidden">Видео скрыто</string>
     <string name="video_settings">Настройки видео</string>
     <string name="views_count">Просмотры: %1$s</string>
-    <string name="youtube_captcha">YouTube просит проверку (слишком много запросов), попробуйте чуть позже</string>
+    <string name="youtube_captcha">YouTube временно блокирует эту сеть (не аккаунт)</string>
     <string name="ytdlp_install_failed">Не удалось установить yt-dlp: %1$s</string>
     <plurals name="ago_days">
         <item quantity="one">%1$d день назад</item>

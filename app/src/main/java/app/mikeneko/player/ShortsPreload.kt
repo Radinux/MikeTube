@@ -79,7 +79,7 @@ object ShortsPreload {
     suspend fun info(url: String, start: Boolean = false): StreamInfo? {
         val id = videoIdOf(url) ?: return null
         val known = infos[id]
-            ?: if (start) scope.async { YouTubeRepository.stream(url) }.also { infos[id] = it } else return null
+            ?: if (start) scope.async { YouTubeRepository.stream(url, background = true) }.also { infos[id] = it } else return null
         return try {
             known.await()
         } catch (e: Throwable) {

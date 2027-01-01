@@ -137,6 +137,12 @@ Code comments are in French.
     - the n-sig fix;
     - the offline cache (section 4): a cached song no longer asks for a stream;
     - preloading with reuse.
+    - **4.17.0 / MikeTube 4.9.1: `YouTubeRest`** (`data/`). `YouTubeRepository.stream` recognises the refusal
+      (`SignInConfirmNotBotException`, HTTP 429), throws `YouTubeBusy` (a readable message) and starts a 30 min rest: calls with
+      `background = true` (next song, the one after, shorts ahead, TV previews, details of offline songs, albums) fail at once, and
+      `PlaylistDownloads` waits for its end without counting a failure. What the user plays is always asked; a success ends the rest.
+    - Budget: under ~300 `stream` calls an hour for one network, all devices together. `TrackTags.fillAlbums` was at 900
+      (one per 4 s): now `VideoItem.album` first, then one per 30 s. Downloads: 2.5 s apart for the first 30, then 10 s.
 
 ---
 

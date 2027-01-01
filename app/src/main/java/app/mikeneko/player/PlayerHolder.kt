@@ -1614,7 +1614,7 @@ object PlayerHolder {
         aheadJob = scope.launch {
             delay(1_500) // (le suivant d'abord)
             if (OfflineCache.playable(context, item.url, audioOnly = true) != null) return@launch
-            runCatching { YouTubeRepository.stream(item.url) }.onSuccess { ahead = Ahead(item.url, it, android.os.SystemClock.elapsedRealtime()) }
+            runCatching { YouTubeRepository.stream(item.url, background = true) }.onSuccess { ahead = Ahead(item.url, it, android.os.SystemClock.elapsedRealtime()) }
         }
     }
 
@@ -1625,7 +1625,7 @@ object PlayerHolder {
         val item = queue.value.getOrNull(target) ?: return
         val local = LocalMusic.isLocal(item.url)
         val offline = if (local) null else OfflineCache.playable(context, item.url, audioOnly = true)
-        val info = if (local || offline != null) null else takeAhead(item.url) ?: YouTubeRepository.stream(item.url)
+        val info = if (local || offline != null) null else takeAhead(item.url) ?: YouTubeRepository.stream(item.url, background = true)
         if (info != null && MediaSources.isLive(info)) return // un direct ne se prépare pas
         // Entre-temps, rien n'a bougé ?
         val p = player ?: return
@@ -1745,7 +1745,7 @@ object PlayerHolder {
 
     /** Les infos complètes d'un morceau lu hors ligne, si le réseau répond (la lecture n'est pas touchée). */
     private suspend fun fillDetails(context: Context, url: String, mine: Int, audioOnly: Boolean = true) {
-        val info = YouTubeRepository.stream(url)
+        val info = YouTubeRepository.stream(url, background = true)
         if (mine != ticket || !sameTrack(nowPlaying.value?.url, url)) return
         this.info = info
         nowPlaying.value = nowPlayingFrom(context, info, audioOnly, live = false)

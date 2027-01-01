@@ -4,6 +4,12 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.17.0, MikeTube 4.9.1 (to check over a few days): **"Sign in to confirm you're not a bot" / LOGIN_REQUIRED when playing, even
+  signed in**. It isn't the account, which playback doesn't use: YouTube blocks the network for a while after too many songs asked. The
+  app was asking too much: opening a playlist read the page of every song, one every 4 s, to find its album (up to 900 an hour; the block
+  comes around 300), and during a block the next songs and the downloads kept asking. Now the album known from YouTube Music is used,
+  the rest is read every 30 s, downloads slow down after 30 in a row, and nothing is asked in the background for 30 minutes after a
+  refusal. The message says what it is, and blocked downloads are no longer marked as unavailable.
 - [x] MikeTune 4.17.0 (phone, tablet, TV; to check on the devices): **new suggestions on demand**. Home, pulled down, changes "For you"
   and the mixes right away; on TV, a round button at the start of "For you" does it. What the last three rows showed is left out, so it
   is never the same list again. MikeTune for Linux doesn't have it yet.

@@ -76,14 +76,16 @@ object TrackTags {
         val key = trackKey(url)
         val next = block(_tags.value[key] ?: TrackTag())
         synchronized(this) { _tags.value = _tags.value + (key to next) }
-        val json = JSONObject()
-            .put("bpm", next.bpm ?: 0)
-            .put("camelot", next.camelot ?: "")
-            .put("album", next.album ?: "")
-            .put("analyse", next.analyzed)
-            .put("album_lu", next.albumChecked)
-        prefs(context).edit().putString(key, json.toString()).apply()
+        prefs(context).edit().putString(key, json(next)).apply()
     }
+
+    private fun json(tag: TrackTag) = JSONObject()
+        .put("bpm", tag.bpm ?: 0)
+        .put("camelot", tag.camelot ?: "")
+        .put("album", tag.album ?: "")
+        .put("analyse", tag.analyzed)
+        .put("album_lu", tag.albumChecked)
+        .toString()
 
     /** Le résultat de l'analyse du son (null : pas trouvé, mais c'est fait). */
     fun setAnalysis(context: Context, url: String, bpm: Int?, camelot: String?) =
@@ -92,6 +94,18 @@ object TrackTags {
     /** L'album lu sur la fiche YouTube (null : il n'y en a pas). */
     fun setAlbum(context: Context, url: String, album: String?) =
         change(context, url) { it.copy(album = album?.takeIf { a -> a.isNotBlank() } ?: it.album, albumChecked = true) }
+
+    /** Les albums que YouTube Music a déjà donnés avec les morceaux (4.17.0), en une seule fois. */
+    private fun setAlbums(context: Context, albums: Map<String, String>) {
+        load(context)
+        val edit = prefs(context).edit()
+        synchronized(this) {
+            val next = HashMap(_tags.value)
+            albums.forEach { (key, album) -> next[key] = (next[key] ?: TrackTag()).copy(album = album, albumChecked = true).also { edit.putString(key, json(it)) } }
+            _tags.value = next
+        }
+        edit.apply()
+    }
 
     // ---- L'album des morceaux des playlists, lu doucement en fond ----
 
@@ -103,7 +117,10 @@ object TrackTags {
     fun fillAlbums(context: Context, tracks: List<VideoItem>) {
         val app = context.applicationContext
         val known = load(app).value
-        val wanted = tracks.filter { !LocalMusic.isLocal(it.url) && known[trackKey(it.url)]?.albumChecked != true }
+        val (said, wanted) = tracks.filter { !LocalMusic.isLocal(it.url) && known[trackKey(it.url)]?.albumChecked != true }
+            .partition { !it.album.isNullOrBlank() }
+        // (YouTube Music l'a déjà dit avec le morceau : rien à demander)
+        if (said.isNotEmpty()) scope.launch { setAlbums(app, said.associate { trackKey(it.url) to it.album!! }) }
         if (wanted.isEmpty()) return
         synchronized(albumQueue) { wanted.forEach { albumQueue.add(it.url) } }
         if (albumJob?.isActive == true) return
@@ -111,12 +128,19 @@ object TrackTags {
             while (true) {
                 val url = synchronized(albumQueue) { albumQueue.firstOrNull()?.also { albumQueue.remove(it) } } ?: break
                 if (get(app, url)?.albumChecked == true) continue
+                // YouTube bloque ce réseau : la suite à la prochaine ouverture d'une playlist (4.17.0)
+                if (YouTubeRest.active()) {
+                    synchronized(albumQueue) { albumQueue.clear() }
+                    break
+                }
                 val album = runCatching {
-                    albumNameFrom(YouTubeRepository.stream(url).description?.content.orEmpty())
+                    albumNameFrom(YouTubeRepository.stream(url, background = true).description?.content.orEmpty())
                 }
                 // Une erreur (réseau, YouTube) : on réessaiera la prochaine fois, sans le marquer
                 album.onSuccess { setAlbum(app, url, it) }
-                delay(if (album.isSuccess) 4_000 else 30_000) // doucement : YouTube n'aime pas les rafales
+                // Doucement : une fiche par morceau, et YouTube bloque le réseau vers 300 par heure. Toutes les 4 s
+                // (avant 4.17.0), une grande playlist ouverte suffisait à ne plus rien pouvoir lire
+                delay(if (album.isSuccess) 30_000 else 60_000)
             }
         }
     }

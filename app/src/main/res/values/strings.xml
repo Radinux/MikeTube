@@ -363,7 +363,7 @@
     <string name="video_hidden">Video hidden</string>
     <string name="video_settings">Video settings</string>
     <string name="views_count">%1$s views</string>
-    <string name="youtube_captcha">YouTube is asking for a check (too many requests), try again in a moment</string>
+    <string name="youtube_captcha">YouTube is blocking this network for a while (not your account)</string>
     <string name="ytdlp_install_failed">yt-dlp couldn\'t be installed: %1$s</string>
     <plurals name="ago_days">
         <item quantity="one">%1$d day ago</item>

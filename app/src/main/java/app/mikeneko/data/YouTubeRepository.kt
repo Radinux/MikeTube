@@ -1,5 +1,6 @@
 package app.mikeneko.data
 
+import app.mikeneko.R
 import app.mikeneko.settings.AppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -242,10 +243,19 @@ object YouTubeRepository {
         }.suggestionList(query)
     }
 
-    suspend fun stream(url: String): StreamInfo = youtube {
-        val extractor = yt.getStreamExtractor(url).localized()
-        extractor.fetchPage()
-        StreamInfo.getInfo(extractor)
+    /** La fiche et les flux. [background] : demandés d'avance ou en fond, donc pas quand YouTube bloque ce réseau ([YouTubeRest]). */
+    suspend fun stream(url: String, background: Boolean = false): StreamInfo = youtube {
+        fun busy(cause: Throwable? = null) = YouTubeBusy(AppLocale.string(R.string.youtube_captcha), cause)
+        if (background && YouTubeRest.active()) throw busy()
+        try {
+            val extractor = yt.getStreamExtractor(url).localized()
+            extractor.fetchPage()
+            StreamInfo.getInfo(extractor).also { YouTubeRest.over() }
+        } catch (e: Exception) {
+            if (!YouTubeRest.refused(e)) throw e
+            YouTubeRest.begin()
+            throw busy(e)
+        }
     }
 }
 
