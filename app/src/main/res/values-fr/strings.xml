@@ -213,6 +213,7 @@
     <string name="playlist_cover_mosaic">Mosaïque</string>
     <string name="playlist_cover_failed">Image illisible</string>
     <string name="music_for_you">Pour toi</string>
+    <string name="music_refresh">Nouvelles propositions</string>
     <string name="music_your_mixes">Tes mix</string>
     <string name="mix_of">Mix %1$s</string>
     <string name="mix_of_text">%1$s et des artistes proches</string>

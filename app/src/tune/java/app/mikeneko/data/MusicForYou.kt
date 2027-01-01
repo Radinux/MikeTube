@@ -29,7 +29,7 @@ class MusicSuggestions(val tracks: List<VideoItem>, val mixes: List<GeneratedMix
  *   tes écoutes dans l'appli ni tes zaps ne changeaient « Pour toi » ;
  * - un « Mix artiste » pour tes 3 artistes préférés (tes morceaux d'eux, mêlés à la radio), un mix par genre pour tes 3
  *   genres ([Genres]), et « Redécouvertes » : tes morceaux aimés pas écoutés depuis 3 semaines.
- * Refaite toutes les 2 h, ou après 3 morceaux écoutés (pas plus d'une fois par demi-heure).
+ * Refaite toutes les 2 h, ou après 3 morceaux écoutés (pas plus d'une fois par demi-heure), ou à la demande ([refresh]).
  */
 object MusicForYou {
     private const val MAX_ARTISTS = 3
@@ -42,6 +42,9 @@ object MusicForYou {
     /** Les radios demandées d'un coup : quand il en manque pour commencer, et en fond pour la prochaine fois. */
     private const val ASK_NOW = 6
     private const val ASK_LATER = 3
+    /** Quand on demande autre chose (4.17.0) : le temps laissé aux nouvelles radios, et les rangées à ne pas remontrer. */
+    private const val FRESH_MS = 5_000L
+    private const val FRESH_ROWS = 3
 
     private class Built(val suggestions: MusicSuggestions, val at: Long, val listens: Int, val signedIn: Boolean)
 
@@ -52,21 +55,43 @@ object MusicForYou {
     /** Les graines des dernières rangées : elles passent leur tour quelques heures. */
     private val usedSeeds = ArrayDeque<Pair<Long, List<String>>>()
 
+    /** Les morceaux des dernières rangées : [refresh] en propose d'autres. */
+    private val offered = ArrayDeque<List<String>>()
+
     /** Ce qui est déjà prêt (sans rien demander à YouTube), sans les morceaux écartés depuis. */
     fun cached(@Suppress("UNUSED_PARAMETER") context: Context): MusicSuggestions? = last?.suggestions?.withoutHidden()
 
-    suspend fun load(context: Context, fresh: Boolean = false): MusicSuggestions = withContext(Dispatchers.IO) {
+    suspend fun load(context: Context): MusicSuggestions = withContext(Dispatchers.IO) {
         building.withLock {
             val now = System.currentTimeMillis()
             val listens = ListeningJournal.get(context).version
-            last?.takeIf { !fresh && it.signedIn == YouTubeAccount.signedIn && now - it.at < OLD_MS && (listens - it.listens < 3 || now - it.at < SOON_MS) }
+            last?.takeIf { it.signedIn == YouTubeAccount.signedIn && now - it.at < OLD_MS && (listens - it.listens < 3 || now - it.at < SOON_MS) }
                 ?.let { return@withLock it.suggestions.withoutHidden() }
             val built = build(context, now)
             // Rien (pas de réseau) : on garde ce qu'on avait, et on réessaiera
             if (built.tracks.isEmpty() && built.mixes.isEmpty()) return@withLock (last?.suggestions ?: built).withoutHidden()
-            last = Built(built, now, listens, YouTubeAccount.signedIn)
-            built.withoutHidden()
+            keep(built, now, listens)
         }
+    }
+
+    /**
+     * D'autres propositions, tout de suite (4.17.0 : la page tirée vers le bas, ou le bouton sur TV) : d'autres graines,
+     * quelques nouvelles radios, et rien de ce qui vient d'être montré. Null s'il n'y a rien à proposer.
+     */
+    suspend fun refresh(context: Context): MusicSuggestions? = withContext(Dispatchers.IO) {
+        building.withLock {
+            val now = System.currentTimeMillis()
+            val listens = ListeningJournal.get(context).version
+            val built = build(context, now, fresh = true)
+            if (built.tracks.isEmpty()) null else keep(built, now, listens)
+        }
+    }
+
+    private fun keep(built: MusicSuggestions, now: Long, listens: Int): MusicSuggestions {
+        last = Built(built, now, listens, YouTubeAccount.signedIn)
+        offered.addLast(built.tracks.map { trackKey(it.url) })
+        while (offered.size > FRESH_ROWS) offered.removeFirst()
+        return built.withoutHidden()
     }
 
     /** 4.3.2 : sans les morceaux écartés (« Pas pour moi »). */
@@ -84,7 +109,7 @@ object MusicForYou {
         return TasteProfile(entries, journal.events(now - 400 * 86_400_000L).filter { it.key in shown }, liked, now, java.util.TimeZone.getDefault().getOffset(now).toLong())
     }
 
-    private suspend fun build(context: Context, now: Long): MusicSuggestions = coroutineScope {
+    private suspend fun build(context: Context, now: Long, fresh: Boolean = false): MusicSuggestions = coroutineScope {
         val profile = profile(context, now)
         val memory = TasteMemory.get(context)
         val favorites = Favorites.get(context).items.value.filter { !it.isLive }
@@ -105,19 +130,23 @@ object MusicForYou {
         val byArtist = loved.groupBy { TasteProfile.artistKey(artistOf(it)) }.filterKeys { it.isNotEmpty() }
         val stars = byArtist.keys.sortedByDescending { profile.artists[it]?.strength ?: 0.0 }.take(MAX_ARTISTS)
 
-        // Les radios : celles qu'on a, et quelques nouvelles. Assez pour commencer : les nouvelles seront pour la prochaine fois
+        // Les radios : celles qu'on a, et quelques nouvelles. Assez pour commencer : les nouvelles seront pour la prochaine
+        // fois ; sauf si on demande autre chose, où on les attend un peu
         val wanted = (seeds + stars.map { byArtist.getValue(it).first() }).distinct()
         val missing = wanted.filter { key -> memory.radio(key).let { it == null || now - it.at > RADIO_MS } }
         suspend fun ask(keys: List<String>) = coroutineScope { keys.map { key -> async { runCatching { Music.mix(key) } } }.awaitAll() }
-        if (seeds.count { memory.radio(it) != null } >= 6) scope.launch { ask(missing.take(ASK_LATER)) } else ask(missing.take(ASK_NOW))
-        val account = if (YouTubeAccount.signedIn) withTimeoutOrNull(6_000) { runCatching { AccountHome.songs() }.getOrNull() }.orEmpty() else emptyList()
+        val enough = seeds.count { memory.radio(it) != null } >= 6
+        val asking = scope.launch { ask(missing.take(if (enough) ASK_LATER else ASK_NOW)) }
+        val home = if (YouTubeAccount.signedIn) scope.async { runCatching { AccountHome.songs(fresh) }.getOrNull() ?: runCatching { AccountHome.songs() }.getOrNull() } else null
+        if (!enough) asking.join() else if (fresh) withTimeoutOrNull(FRESH_MS) { asking.join() }
+        val account = home?.let { withTimeoutOrNull(6_000) { it.await() } }.orEmpty()
 
         val kept = memory.radios()
         val radios = kept.map { (key, radio) ->
             TasteEngine.Radio(key, if (key in seeds) 1.0 else 0.25 * (profile.songs[key]?.activation ?: 0.0).coerceIn(0.2, 1.0), radio.tracks)
         } + TasteEngine.Radio("compte", 0.8, account)
         val versions = SongVersions(library + MusicHistory.get(context).items.value)
-        val cards = TasteEngine.build(profile, radios, library, memory.ignored(profile), versions::otherVersion, SongVersions::key, kotlin.random.Random(now), MAX_TRACKS)
+        val cards = TasteEngine.build(profile, radios, library, memory.ignored(profile), versions::otherVersion, SongVersions::key, kotlin.random.Random(now), MAX_TRACKS, skip = if (fresh) offered.flatMapTo(HashSet()) { it } else emptySet())
         memory.newRow()
 
         fun wantedTrack(track: VideoItem) = !track.isLive && !TasteEngine.unwanted(profile, track)
@@ -127,7 +156,7 @@ object MusicForYou {
                 val songs = byArtist.getValue(star)
                 val radio = songs.firstNotNullOfOrNull { kept[it] } ?: return@forEach
                 val name = profile.entries[songs.first()]?.artist ?: return@forEach
-                val tracks = interleave(items(songs.take(10)), radio.tracks.filter(::wantedTrack), 2).distinctBy { SongVersions.key(it) }
+                val tracks = interleave(items(songs.take(10)), radio.tracks.filter(::wantedTrack).let { if (fresh) it.shuffled() else it }, 2).distinctBy { SongVersions.key(it) }
                 add(GeneratedMix("mix:$name", AppLocale.string(R.string.mix_of, name), AppLocale.string(R.string.mix_of_text, name), tracks.take(MAX_TRACKS)))
             }
             // Les mix par genre (4.2.0) : tes 3 genres les plus écoutés (genres des artistes, de MusicBrainz) : tes
@@ -137,10 +166,10 @@ object MusicForYou {
             byFamily.entries.filter { it.value > 0.0 }.sortedByDescending { it.value }.take(MAX_ARTISTS).forEach { (family, _) ->
                 val own = items(loved.filter { family in Genres.families(artistOf(it)) }.take(MAX_TRACKS / 2))
                 val near = kept.filter { family in Genres.families(artistOf(it.key)) }.values.map { it.tracks }
-                val fresh = (0 until (near.maxOfOrNull { it.size } ?: 0)).flatMap { i -> near.mapNotNull { it.getOrNull(i) } }
+                val unheard = (0 until (near.maxOfOrNull { it.size } ?: 0)).flatMap { i -> near.mapNotNull { it.getOrNull(i) } }
                     .filter { t -> wantedTrack(t) && trackKey(t.url).let { it !in profile.liked && (profile.songs[it]?.good ?: 0) == 0 } }
-                    .distinctBy { SongVersions.key(it) }.take(MAX_TRACKS / 2)
-                val mixed = interleave(own, fresh, 1).distinctBy { SongVersions.key(it) }
+                    .distinctBy { SongVersions.key(it) }.let { if (fresh) it.shuffled() else it }.take(MAX_TRACKS / 2)
+                val mixed = interleave(own, unheard, 1).distinctBy { SongVersions.key(it) }
                 if (mixed.size >= 8) {
                     val name = AppLocale.string(family.label)
                     add(GeneratedMix("genre:${family.id}", AppLocale.string(R.string.mix_of, name), AppLocale.string(R.string.mix_genre_text), mixed))
@@ -152,7 +181,7 @@ object MusicForYou {
                 .map { it to (profile.songs[trackKey(it.url)]?.activation ?: 0.0) * 10 + 0.5 }
             val played = profile.entries.values.filter { it.plays >= 2 && it.key !in recentKeys && videoIdOf(it.url) != null && !profile.refused(it.key, it.artist) }
                 .map { it.toItem() to (profile.songs[it.key]?.activation ?: 0.0) * 10 }
-            val forgotten = Recommender.rediscover(fromLibrary + played, seed = now / 86_400_000L, max = MAX_TRACKS)
+            val forgotten = Recommender.rediscover(fromLibrary + played, seed = if (fresh) now else now / 86_400_000L, max = MAX_TRACKS)
             if (forgotten.size >= 4) {
                 add(GeneratedMix("redecouvertes", AppLocale.string(R.string.mix_rediscover), AppLocale.string(R.string.mix_rediscover_text), forgotten))
             }

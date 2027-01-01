@@ -100,6 +100,7 @@ object MkIcons {
     val Ambient = stroke("ambiant", "M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4")
     val Waves = stroke("ronron", "M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2")
     val Shuffle = stroke("aleatoire", "M16 3h5v5 M4 20L21 3 M21 16v5h-5 M15 15l6 6 M4 4l5 5")
+    val Refresh = stroke("actualiser", "M21 4v5.5h-5.5 M20.4 14.5a8.8 8.8 0 1 1-2-8.3L21 9.5")
     val Repeat = stroke("repeter", "M17 2l4 4-4 4 M3 11v-1a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3")
     val RepeatOne = stroke("repeter_un", "M17 2l4 4-4 4 M3 11v-1a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3 M11 10h1v4")
     val Lyrics = stroke("paroles", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3")

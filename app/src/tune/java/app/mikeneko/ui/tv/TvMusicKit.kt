@@ -1,5 +1,6 @@
 package app.mikeneko.ui.tv
 
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -101,22 +102,22 @@ internal fun TvCoverCard(
 
 /** Un morceau en carte : sa pochette, son titre, son artiste, et son menu (OK maintenu). */
 @Composable
-internal fun TvTrackCard(track: VideoItem, actions: TvActions, onClick: () -> Unit) {
+internal fun TvTrackCard(track: VideoItem, actions: TvActions, modifier: Modifier = Modifier, onClick: () -> Unit) {
     TvCoverCard(
-        rememberArtwork(track), track.title, track.channel,
+        rememberArtwork(track), track.title, track.channel, modifier,
         live = track.isLive,
         onMenu = { actions.menu(TvTrackMenuOf(track)) },
         onClick = onClick,
     )
 }
 
-/** Une rangée sous son titre ; le focus y retrouve la dernière carte choisie. */
+/** Une rangée sous son titre ; le focus y retrouve la dernière carte choisie, ou va sur [first] la première fois. */
 @Composable
-internal fun TvShelf(title: String, gap: Dp = 18.dp, content: LazyListScope.() -> Unit) {
+internal fun TvShelf(title: String, gap: Dp = 18.dp, first: FocusRequester? = null, content: LazyListScope.() -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         TvSectionTitle(title, Modifier.padding(start = 20.dp))
         LazyRow(
-            Modifier.fillMaxWidth().focusRestorer(),
+            Modifier.fillMaxWidth().focusRestorer(first ?: FocusRequester.Default),
             contentPadding = PaddingValues(start = 24.dp, end = Tv.SAFE_H, top = 8.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
             content = content,

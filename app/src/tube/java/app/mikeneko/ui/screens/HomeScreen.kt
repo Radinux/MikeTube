@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.CatRefreshIndicator
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.mikeneko.ui.components.CONNECTED_GAP
@@ -7,13 +8,6 @@ import app.mikeneko.ui.components.ConnectedChip
 import android.content.Context
 import android.widget.Toast
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -40,7 +34,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -63,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -459,39 +451,6 @@ fun HomeContent(state: HomeState, onOpen: (VideoItem) -> Unit) {
                 }
             }
         }
-    }
-}
-
-/**
- * L'indicateur du « tirer pour rafraîchir » : le chat de Mikeneko, sous les capsules du header.
- * Il gonfle sur place et tourne avec le doigt (sans glisser de sous les capsules, qui le
- * cacheraient), descend un peu si on tire plus loin, puis tourne en rebondissant pendant le chargement.
- */
-@Composable
-internal fun CatRefreshIndicator(state: PullToRefreshState, refreshing: Boolean, modifier: Modifier = Modifier) {
-    val spin = rememberInfiniteTransition(label = "chat")
-    val turning by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "tour")
-    val hop by spin.animateFloat(1f, 1.12f, infiniteRepeatable(tween(300), RepeatMode.Reverse), label = "rebond")
-    Box(
-        modifier
-            .statusBarSpacePadding()
-            .padding(top = 128.dp) // bien sous les capsules : rien n'est caché derrière le verre
-            .graphicsLayer {
-                val pulled = if (refreshing) 1f else state.distanceFraction.coerceIn(0f, 1.4f)
-                translationY = (pulled - 1f).coerceAtLeast(0f) * 40.dp.toPx() // seulement vers le bas
-                alpha = (pulled * 2f).coerceIn(0f, 1f)
-                val grow = 0.2f + 0.8f * pulled.coerceAtMost(1f)
-                scaleX = grow * (if (refreshing) hop else 1f)
-                scaleY = grow * (if (refreshing) hop else 1f)
-                rotationZ = if (refreshing) turning else pulled * 270f
-            }
-            .size(48.dp)
-            .shadow(8.dp, CircleShape)
-            .clip(CircleShape)
-            .background(Pelage.Creme),
-        contentAlignment = Alignment.Center,
-    ) {
-        Mascot(size = 34.dp)
     }
 }
 

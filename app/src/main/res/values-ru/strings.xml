@@ -213,6 +213,7 @@
     <string name="playlist_cover_mosaic">Мозаика</string>
     <string name="playlist_cover_failed">Не удалось прочитать изображение</string>
     <string name="music_for_you">Для вас</string>
+    <string name="music_refresh">Новые рекомендации</string>
     <string name="music_your_mixes">Ваши миксы</string>
     <string name="mix_of">Микс: %1$s</string>
     <string name="mix_of_text">%1$s и похожие исполнители</string>

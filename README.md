@@ -36,7 +36,7 @@ lives in both repositories, [Radinux/MikeTune](https://github.com/Radinux/MikeTu
 - 📜 **Subscriptions without an account**: import from NewPipe, FreeTube or Google Takeout, filter by
   channel, "Unwatched".
 - 🎧 **A real music player**: YouTube Music (songs, albums, artists, playlists), auto Mix,
-  "For you" and "Your mixes", synced lyrics, a dancing spectrum wave, your own playlists.
+  "For you" and "Your mixes" (pull down for new ones), synced lyrics, a dancing spectrum wave, your own playlists.
 - 🎶 **Bring your music**: import your playlists, liked artists and saved albums
   from other music apps through a TuneMyMusic export (CSV or TXT), duplicates merged.
 - 💾 **Mikeneko backup** (`.mikeneko`): your whole Mikeneko in one file, to move to a new phone or keep

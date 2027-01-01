@@ -1,5 +1,16 @@
 package app.mikeneko.ui.screens
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import app.mikeneko.ui.components.CatRefreshIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import android.widget.Toast
 import app.mikeneko.ui.components.rememberArtwork
 import androidx.compose.ui.unit.Dp
 
@@ -84,6 +95,7 @@ import java.time.LocalTime
 // Accueil de la Musique
 // ---------------------------------------------------------------------------------------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int) -> Unit) {
     val context = LocalContext.current
@@ -102,10 +114,32 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
     // 4.2.0 : à chaque nouveau morceau, le journal d'écoute est relu (hors du fil de l'écran) ; rien n'est redemandé
     // à YouTube tant que tes artistes préférés restent les mêmes (6 h au plus)
     val ready = remember { MusicForYou.cached(context) }
-    val suggestions by produceState(initialValue = ready, recent.firstOrNull()?.url) {
-        if (recent.isNotEmpty()) runCatching { MusicForYou.load(context) }.onSuccess { value = it }
+    var suggestions by remember { mutableStateOf(ready) }
+    LaunchedEffect(recent.firstOrNull()?.url) {
+        if (recent.isNotEmpty()) runCatching { MusicForYou.load(context) }.onSuccess { suggestions = it }
         // 4.11.0 : l'écran de démarrage attend les suggestions (avant, il partait tout de suite), puis les pochettes
         app.mikeneko.ui.BootScreen.ready()
+    }
+    // Tirer la page vers le bas (4.17.0) : d'autres propositions, et la rangée « Pour toi » repart du début
+    val scope = rememberCoroutineScope()
+    val forYouRow = rememberLazyListState()
+    val pull = rememberPullToRefreshState()
+    var refreshing by remember { mutableStateOf(false) }
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        scope.launch {
+            val started = System.currentTimeMillis()
+            val fresh = runCatching { MusicForYou.refresh(context) }.getOrNull()
+            delay((600 - (System.currentTimeMillis() - started)).coerceAtLeast(0)) // que le chat ait le temps de tourner
+            if (fresh != null) {
+                suggestions = fresh
+                forYouRow.scrollToItem(0)
+            } else if (recent.isNotEmpty()) {
+                Toast.makeText(context, R.string.refresh_failed, Toast.LENGTH_SHORT).show()
+            }
+            refreshing = false
+        }
     }
     // La liste d'où vient la musique (4.2.7) : ses petites barres (favoris, tes playlists, tes mix)
     val playingFrom = rememberPlayingFrom()
@@ -131,115 +165,123 @@ internal fun MusicHome(state: MusicState, onPlayStations: (List<VideoItem>, Int)
         recent.take((6 - size).coerceAtLeast(0)).forEach { track -> add(QuickTile(track.title, app.mikeneko.data.AlbumArt.of(track), MkIcons.Music) { replay(track) }) }
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = top, bottom = BOTTOM_SPACE),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = ::refresh,
+        state = pull,
+        modifier = Modifier.fillMaxSize(),
+        indicator = { CatRefreshIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter), top = 84.dp) },
     ) {
-        item(key = "bonjour") {
-            // À droite : le micro et la loupe en verre (barre à 16 dp du bord). Trop long, le texte rétrécit
-            // plutôt que de passer dessous (3.1.1 : « Good afternoon » touchait le micro)
-            BasicText(
-                stringResource(greeting()),
-                Modifier.padding(start = 20.dp, end = 16.dp + SEARCH_CIRCLE * 2 + SEARCH_GAP + 8.dp),
-                style = TextStyle(color = Pelage.Texte, fontWeight = FontWeight.ExtraBold),
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 30.sp, stepSize = 1.sp),
-            )
-        }
-        item(key = "rapide") {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                quick.chunked(quickColumns).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { tile -> QuickTileView(tile, Modifier.weight(1f)) }
-                        repeat(quickColumns - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = top, bottom = BOTTOM_SPACE),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            item(key = "bonjour") {
+                // À droite : le micro et la loupe en verre (barre à 16 dp du bord). Trop long, le texte rétrécit
+                // plutôt que de passer dessous (3.1.1 : « Good afternoon » touchait le micro)
+                BasicText(
+                    stringResource(greeting()),
+                    Modifier.padding(start = 20.dp, end = 16.dp + SEARCH_CIRCLE * 2 + SEARCH_GAP + 8.dp),
+                    style = TextStyle(color = Pelage.Texte, fontWeight = FontWeight.ExtraBold),
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 30.sp, stepSize = 1.sp),
+                )
             }
-        }
-        // Pour toi (2.6.0) : des morceaux à découvrir, et des mix thématiques d'après ton écoute
-        val forYou = suggestions
-        if (forYou != null && forYou.tracks.isNotEmpty()) {
-            item(key = "pour_toi") {
-                Shelf(stringResource(R.string.music_for_you)) {
-                    itemsIndexed(forYou.tracks, key = { _, it -> "suggere:" + it.url }) { index, track ->
-                        SeenSuggestion(track.url)
-                        SquareCard(rememberArtwork(track), track.title, track.channel) { playTracks(context, forYou.tracks, index) }
-                    }
-                }
-            }
-        }
-        if (forYou != null && forYou.mixes.isNotEmpty()) {
-            item(key = "tes_mix") {
-                Shelf(stringResource(R.string.music_your_mixes)) {
-                    items(forYou.mixes, key = { "mix:" + it.id }) { mix ->
-                        SquareCard(mix.coverModel(), mix.title, pluralStringResource(R.plurals.track_count, mix.tracks.size, mix.tracks.size), icon = MkIcons.Music, playing = playingList == "mix:" + mix.id) {
-                            state.open(MusicPage.Generated(mix))
+            item(key = "rapide") {
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    quick.chunked(quickColumns).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { tile -> QuickTileView(tile, Modifier.weight(1f)) }
+                            repeat(quickColumns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
             }
-        }
-        if (recent.isNotEmpty()) {
-            item(key = "recents") {
-                Shelf(stringResource(R.string.music_recent)) {
-                    items(recent, key = { "recent:" + it.url }) { track ->
-                        SquareCard(rememberArtwork(track), track.title, track.channel, live = track.isLive) { replay(track) }
+            // Pour toi (2.6.0) : des morceaux à découvrir, et des mix thématiques d'après ton écoute
+            val forYou = suggestions
+            if (forYou != null && forYou.tracks.isNotEmpty()) {
+                item(key = "pour_toi") {
+                    Shelf(stringResource(R.string.music_for_you), row = forYouRow) {
+                        itemsIndexed(forYou.tracks, key = { _, it -> "suggere:" + it.url }) { index, track ->
+                            SeenSuggestion(track.url)
+                            SquareCard(rememberArtwork(track), track.title, track.channel) { playTracks(context, forYou.tracks, index) }
+                        }
                     }
                 }
             }
-        }
-        item(key = "playlists") {
-            Shelf(stringResource(R.string.music_library), onMore = { state.open(MusicPage.Library) }) {
-                item(key = "nouvelle") {
-                    SquareCard(null, stringResource(R.string.playlist_new), "", icon = MkIcons.Plus) { MusicSheet.open.value = MusicSheet.NewPlaylist() }
+            if (forYou != null && forYou.mixes.isNotEmpty()) {
+                item(key = "tes_mix") {
+                    Shelf(stringResource(R.string.music_your_mixes)) {
+                        items(forYou.mixes, key = { "mix:" + it.id }) { mix ->
+                            SquareCard(mix.coverModel(), mix.title, pluralStringResource(R.plurals.track_count, mix.tracks.size, mix.tracks.size), icon = MkIcons.Music, playing = playingList == "mix:" + mix.id) {
+                                state.open(MusicPage.Generated(mix))
+                            }
+                        }
+                    }
                 }
+            }
+            if (recent.isNotEmpty()) {
+                item(key = "recents") {
+                    Shelf(stringResource(R.string.music_recent)) {
+                        items(recent, key = { "recent:" + it.url }) { track ->
+                            SquareCard(rememberArtwork(track), track.title, track.channel, live = track.isLive) { replay(track) }
+                        }
+                    }
+                }
+            }
+            item(key = "playlists") {
+                Shelf(stringResource(R.string.music_library), onMore = { state.open(MusicPage.Library) }) {
+                    item(key = "nouvelle") {
+                        SquareCard(null, stringResource(R.string.playlist_new), "", icon = MkIcons.Plus) { MusicSheet.open.value = MusicSheet.NewPlaylist() }
+                    }
+                    item(key = "favoris") {
+                        val songs = favorites.count { !it.isLive } // (les directs ont leur rubrique, plus bas)
+                        SquareCard(favorites.firstOrNull { !it.isLive }?.thumbnail, stringResource(R.string.favorites_title), pluralStringResource(R.plurals.track_count, songs, songs), icon = MkIcons.HeartFilled, playing = playingList == "favoris") {
+                            state.open(MusicPage.Favorites)
+                        }
+                    }
+                    items(playlists, key = { "pl:" + it.id }) { pl ->
+                        SquareCard(pl.coverModel(), pl.name, pluralStringResource(R.plurals.track_count, pl.items.size, pl.items.size), playing = playingList == "pl:" + pl.id) {
+                            state.open(MusicPage.MyPlaylist(pl.id))
+                        }
+                    }
+                    items(savedAlbums, key = { "album:" + it.url }) { album ->
+                        SquareCard(rememberArtwork(album), album.title, album.artist, icon = MkIcons.Album) { state.open(MusicPage.Album(album)) }
+                    }
+                    items(savedArtists, key = { "artiste:" + it.url + it.name }) { artist ->
+                        SquareCard(artist.avatar, artist.name, stringResource(R.string.music_artist), round = true) { state.open(MusicPage.Artist(artist)) }
+                    }
+                }
+            }
+            if (favorites.isNotEmpty()) {
                 item(key = "favoris") {
-                    val songs = favorites.count { !it.isLive } // (les directs ont leur rubrique, plus bas)
-                    SquareCard(favorites.firstOrNull { !it.isLive }?.thumbnail, stringResource(R.string.favorites_title), pluralStringResource(R.plurals.track_count, songs, songs), icon = MkIcons.HeartFilled, playing = playingList == "favoris") {
-                        state.open(MusicPage.Favorites)
-                    }
-                }
-                items(playlists, key = { "pl:" + it.id }) { pl ->
-                    SquareCard(pl.coverModel(), pl.name, pluralStringResource(R.plurals.track_count, pl.items.size, pl.items.size), playing = playingList == "pl:" + pl.id) {
-                        state.open(MusicPage.MyPlaylist(pl.id))
-                    }
-                }
-                items(savedAlbums, key = { "album:" + it.url }) { album ->
-                    SquareCard(rememberArtwork(album), album.title, album.artist, icon = MkIcons.Album) { state.open(MusicPage.Album(album)) }
-                }
-                items(savedArtists, key = { "artiste:" + it.url + it.name }) { artist ->
-                    SquareCard(artist.avatar, artist.name, stringResource(R.string.music_artist), round = true) { state.open(MusicPage.Artist(artist)) }
-                }
-            }
-        }
-        if (favorites.isNotEmpty()) {
-            item(key = "favoris") {
-                Shelf(stringResource(R.string.radio_favorites)) {
-                    itemsIndexed(favorites, key = { _, it -> "fav:" + it.url }) { index, station ->
-                        SquareCard(station.thumbnail, station.title, station.channel, live = station.isLive, favorite = true) { onPlayStations(favorites, index) }
+                    Shelf(stringResource(R.string.radio_favorites)) {
+                        itemsIndexed(favorites, key = { _, it -> "fav:" + it.url }) { index, station ->
+                            SquareCard(station.thumbnail, station.title, station.channel, live = station.isLive, favorite = true) { onPlayStations(favorites, index) }
+                        }
                     }
                 }
             }
-        }
-        item(key = "ambiances") {
-            // Un groupe connecté Material 3, comme les autres rangées de choix (2.11.11 ; avant, des cartes en dégradé)
-            Shelf(stringResource(R.string.music_moods), gap = CONNECTED_GAP) {
-                itemsIndexed(Music.AMBIANCES, key = { _, it -> "ambiance:" + it.id }) { index, a ->
-                    ConnectedChip(stringResource(a.label), selected = a.id == ambiance.id, first = index == 0, last = index == Music.AMBIANCES.lastIndex) {
-                        state.chooseAmbiance(a.id)
+            item(key = "ambiances") {
+                // Un groupe connecté Material 3, comme les autres rangées de choix (2.11.11 ; avant, des cartes en dégradé)
+                Shelf(stringResource(R.string.music_moods), gap = CONNECTED_GAP) {
+                    itemsIndexed(Music.AMBIANCES, key = { _, it -> "ambiance:" + it.id }) { index, a ->
+                        ConnectedChip(stringResource(a.label), selected = a.id == ambiance.id, first = index == 0, last = index == Music.AMBIANCES.lastIndex) {
+                            state.chooseAmbiance(a.id)
+                        }
                     }
                 }
             }
-        }
-        item(key = "direct") {
-            Shelf(stringResource(R.string.radio_live_in, stringResource(ambiance.label))) {
-                val list = stations
-                when {
-                    list == null -> item(key = "chargement") { Loading(Modifier.size(220.dp, 124.dp)) }
-                    list.isEmpty() -> item(key = "vide") { Text(stringResource(R.string.radio_none), Modifier.padding(vertical = 30.dp), color = Pelage.Gris, fontSize = 14.sp) }
-                    else -> itemsIndexed(list, key = { _, it -> "live:" + it.url }) { index, station ->
-                        LiveCard(station, favorite = favorites.any { it.url == station.url }) { onPlayStations(list, index) }
+            item(key = "direct") {
+                Shelf(stringResource(R.string.radio_live_in, stringResource(ambiance.label))) {
+                    val list = stations
+                    when {
+                        list == null -> item(key = "chargement") { Loading(Modifier.size(220.dp, 124.dp)) }
+                        list.isEmpty() -> item(key = "vide") { Text(stringResource(R.string.radio_none), Modifier.padding(vertical = 30.dp), color = Pelage.Gris, fontSize = 14.sp) }
+                        else -> itemsIndexed(list, key = { _, it -> "live:" + it.url }) { index, station ->
+                            LiveCard(station, favorite = favorites.any { it.url == station.url }) { onPlayStations(list, index) }
+                        }
                     }
                 }
             }
@@ -286,7 +328,7 @@ private fun QuickTileView(tile: QuickTile, modifier: Modifier = Modifier) {
 
 /** Une rangée : son titre, puis des cartes qui défilent de côté. */
 @Composable
-private fun Shelf(title: String, onMore: (() -> Unit)? = null, gap: Dp = 14.dp, content: LazyListScope.() -> Unit) {
+private fun Shelf(title: String, onMore: (() -> Unit)? = null, gap: Dp = 14.dp, row: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (onMore == null) {
             Text(title, Modifier.padding(horizontal = 20.dp), color = Pelage.Texte, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
@@ -300,7 +342,7 @@ private fun Shelf(title: String, onMore: (() -> Unit)? = null, gap: Dp = 14.dp, 
                 Icon(MkIcons.ChevronRight, null, tint = Pelage.Gris, modifier = Modifier.padding(start = 4.dp).size(20.dp))
             }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(gap), content = content)
+        LazyRow(state = row, contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(gap), content = content)
     }
 }
 

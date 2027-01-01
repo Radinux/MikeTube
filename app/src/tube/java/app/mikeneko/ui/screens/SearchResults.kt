@@ -1,5 +1,6 @@
 package app.mikeneko.ui.screens
 
+import app.mikeneko.ui.components.CatRefreshIndicator
 import app.mikeneko.ui.components.CONNECTED_GAP
 import app.mikeneko.ui.components.ConnectedChip
 import android.widget.Toast

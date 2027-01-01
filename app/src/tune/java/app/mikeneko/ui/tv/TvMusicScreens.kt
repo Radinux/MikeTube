@@ -1,5 +1,16 @@
 package app.mikeneko.ui.tv
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,8 +88,9 @@ internal fun TvMusicHome(actions: TvActions, hero: TvHeroState) {
         if (value == null) value = runCatching { Music.lives(ambiance) }.getOrDefault(emptyList())
     }
     val ready = remember { MusicForYou.cached(context) }
-    val forYou by produceState(initialValue = ready, recent.firstOrNull()?.url) {
-        if (recent.isNotEmpty()) runCatching { MusicForYou.load(context) }.onSuccess { value = it }
+    var forYou by remember { mutableStateOf(ready) }
+    LaunchedEffect(recent.firstOrNull()?.url) {
+        if (recent.isNotEmpty()) runCatching { MusicForYou.load(context) }.onSuccess { forYou = it }
         app.mikeneko.ui.BootScreen.ready() // les suggestions sont là : il ne manque que les pochettes
     }
     val playingFrom = rememberPlayingFrom()
@@ -111,6 +123,19 @@ internal fun TvMusicHome(actions: TvActions, hero: TvHeroState) {
     }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    // D'autres propositions (4.17.0) : le bouton au début de « Pour toi » ; le focus y reste
+    var refreshing by remember { mutableStateOf(false) }
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        scope.launch {
+            val fresh = runCatching { MusicForYou.refresh(context) }.getOrNull()
+            if (fresh != null) forYou = fresh else Toast.makeText(context, R.string.refresh_failed, Toast.LENGTH_SHORT).show()
+            refreshing = false
+        }
+    }
+    val firstTrack = remember { FocusRequester() }
+    var firstTrackShown by remember { mutableStateOf(false) }
     // Le raccourci montré en haut, à jour (sa pochette a pu arriver depuis) ; au départ, le premier
     LaunchedEffect(tiles) { hero.tile = tiles.firstOrNull { it.key == hero.tile?.key } ?: tiles.firstOrNull() }
     LaunchedEffect(list) {
@@ -135,10 +160,18 @@ internal fun TvMusicHome(actions: TvActions, hero: TvHeroState) {
         }
         forYou?.tracks?.takeIf { it.isNotEmpty() }?.let { tracks ->
             item(key = "pour_toi") {
-                TvShelf(stringResource(R.string.music_for_you)) {
+                // En descendant sur la rangée, le focus va au premier morceau ; le bouton est à sa gauche
+                TvShelf(stringResource(R.string.music_for_you), first = firstTrack.takeIf { firstTrackShown }) {
+                    item(key = "actualiser") { TvRefreshButton(refreshing, ::refresh) }
                     itemsIndexed(tracks, key = { _, it -> it.url }) { index, track ->
                         app.mikeneko.ui.screens.SeenSuggestion(track.url)
-                        TvTrackCard(track, actions) { actions.play(tracks, index) }
+                        if (index == 0) {
+                            DisposableEffect(Unit) {
+                                firstTrackShown = true
+                                onDispose { firstTrackShown = false }
+                            }
+                        }
+                        TvTrackCard(track, actions, if (index == 0) Modifier.focusRequester(firstTrack) else Modifier) { actions.play(tracks, index) }
                     }
                 }
             }
@@ -196,6 +229,22 @@ internal fun TvMusicHome(actions: TvActions, hero: TvHeroState) {
                 }
             }
         }
+    }
+}
+
+/** « D'autres propositions » : il tourne pendant le chargement. À la hauteur des pochettes de la rangée. */
+@Composable
+private fun TvRefreshButton(refreshing: Boolean, onClick: () -> Unit) {
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(refreshing) {
+        if (!refreshing) return@LaunchedEffect turn.snapTo(0f)
+        while (true) {
+            turn.animateTo(360f, tween(900, easing = LinearEasing))
+            turn.snapTo(0f)
+        }
+    }
+    Box(Modifier.height(TV_COVER), contentAlignment = Alignment.Center) {
+        TvRoundButton(MkIcons.Refresh, stringResource(R.string.music_refresh), modifier = Modifier.graphicsLayer { rotationZ = turn.value }, onClick = onClick)
     }
 }
 

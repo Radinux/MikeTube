@@ -262,7 +262,8 @@ object TasteEngine {
      * « Pour toi » : [max] morceaux venus de plusieurs côtés ([Lane]), chacun avec sa part, mêlés les uns aux autres.
      * [radios] : celles des graines, plus celles déjà connues avec moins de poids. [library] : tes playlists et favoris.
      * [ignored] : combien de fois chaque morceau a été montré sans que tu l'écoutes. [owned] : déjà à toi, sous une
-     * autre version. [sameSong] : la même chanson quelle que soit sa version.
+     * autre version. [sameSong] : la même chanson quelle que soit sa version. [skip] : ce qui vient d'être proposé, quand
+     * on demande autre chose (4.17.0) ; il ne revient, à la fin, que s'il n'y a presque rien d'autre.
      */
     fun build(
         profile: TasteProfile,
@@ -273,6 +274,7 @@ object TasteEngine {
         sameSong: (VideoItem) -> String,
         random: Random,
         max: Int = 30,
+        skip: Set<String> = emptySet(),
     ): List<Card> {
         class Found(val item: VideoItem) {
             var pull = 0.0
@@ -330,7 +332,12 @@ object TasteEngine {
             if ((song != null && song.good >= 2 && profile.now - song.lastGood > 45 * DAY) || (mineAlready && (song == null || song.good == 0 || profile.now - song.lastGood > 45 * DAY))) add(Lane.Rediscover)
         }
         val open = lanes.mapValues { (_, cards) -> cards.sortedByDescending { it.score } }
-        return assemble(open, max, owned, sameSong, random)
+        if (skip.isEmpty()) return assemble(open, max, owned, sameSong, random)
+        val shown = found.filterKeys { it in skip }.values.mapTo(HashSet()) { sameSong(it.item) }
+        val row = assemble(open.mapValues { (_, cards) -> cards.filter { sameSong(it.item) !in shown } }, max, owned, sameSong, random)
+        if (row.size >= max / 2) return row
+        val placed = row.mapTo(HashSet()) { sameSong(it.item) }
+        return (row + assemble(open, max, owned, sameSong, random).filter { placed.add(sameSong(it.item)) }).take(max)
     }
 
     /**

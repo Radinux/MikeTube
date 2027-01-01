@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.17.0 (phone, tablet, TV; to check on the devices): **new suggestions on demand**. Home, pulled down, changes "For you"
+  and the mixes right away; on TV, a round button at the start of "For you" does it. What the last three rows showed is left out, so it
+  is never the same list again. MikeTune for Linux doesn't have it yet.
 - [x] MikeTune 4.16.0 (phone, tablet, TV; to check with real listening): **recommendations rebuilt**, on ideas from
   [InterTune](https://github.com/ItzSkyeYT/InterTune). Signed in, "For you" was only a copy of the account's YouTube Music home: what was
   played or skipped in the app changed nothing. It now blends new songs close to what you play, loved artists, recent favourites,

@@ -563,6 +563,10 @@ Format (`android.util.Xml`, serializer and pull parser):
   - Row: lanes `Related` 12, `Artist` 7, `Again` 4, `Rediscover` 4, `Explore` 3; the lane furthest behind its share goes next, its
     best half first, the rest drawn by score; 2 per artist and 4 places apart, 3 per seed, one version of a song.
   - Signed in, `AccountHome.songs()` is one more radio (weight 0.8). Rebuilt after 2 h, or 3 listens and 30 min.
+  - On demand (4.17.0): `MusicForYou.refresh` (pull down on `MusicHome`, `TvRefreshButton` on TV). Other seeds (the last ones step
+    back), at most 3 new radios (6 when starting out) given 5 s, the account's home read again, and `TasteEngine.build(skip = …)`: the songs of the last 3
+    rows only come back, at the end, when fewer than 15 others are found. `CatRefreshIndicator` is now shared (`ui/components`). On TV,
+    `TvShelf(first = …)` sends the focus to the first song, with the button on its left; only while that card is composed.
   - Automatic mix: `Flavor.tuneMix` filters each page; after a skip `PlayerHolder.retuneMix` drops refused songs from the queue, only
     those the mix added (`mixAdded`) and never the next one, already prepared. MikeTube keeps YouTube's mix as is.
 - `Recommender` (src/tune, pure, `RecommenderTest`): track score = (complete + 0.4 × partial − 0.7 × skip)

@@ -115,6 +115,21 @@ class TasteEngineTest {
         assertEquals(shared.url, build(p, radios).filter { it.lane == Lane.Related }.maxByOrNull { it.score }?.item?.url ?: build(p, radios).maxByOrNull { it.score }!!.item.url)
     }
 
+    @Test fun askingForOthersBringsOthers() {
+        val p = profile((1..6).associateWith { "A$it" }, (1..6).map { heard(it, (1 + it) * day) })
+        val radios = (1..6).map { s -> TasteEngine.Radio(id(s), 1.0, (0 until 20).map { track(1000 + s * 50 + it, "Neuf${s * 50 + it}") }) }
+        val shown = build(p, radios).mapTo(HashSet()) { trackKey(it.item.url) }
+        fun again(radios: List<TasteEngine.Radio>) = TasteEngine.build(p, radios, emptyList(), emptyMap(), { false }, { it.title }, Random(1), skip = shown)
+        val others = again(radios)
+        assertTrue(others.size >= 15)
+        assertTrue(others.none { trackKey(it.item.url) in shown })
+        // Presque rien d'autre : ce qui a été montré revient, mais après le reste, et une seule fois
+        val few = radios.map { r -> TasteEngine.Radio(r.seed, r.weight, r.tracks.filter { trackKey(it.url) in shown }) } + TasteEngine.Radio(id(1), 1.0, (1..4).map { track(5000 + it, "Seul$it") })
+        val row = again(few).map { trackKey(it.item.url) }
+        assertTrue(row.size > 4 && row.take(4).none { it in shown })
+        assertEquals(row.size, row.toSet().size)
+    }
+
     @Test fun theMixLeavesOutWhatWasTurnedDown() {
         val artists = mapOf(1 to "Zappé", 2 to "Zappé", 3 to "Gardé", 4 to "Gardé")
         val p = profile(artists, listOf(heard(3, hour), heard(4, 50 * 60_000L), skipped(1, 10 * 60_000L), skipped(2, 5 * 60_000L)))
