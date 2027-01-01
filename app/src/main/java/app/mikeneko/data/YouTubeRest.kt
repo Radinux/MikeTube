@@ -9,7 +9,7 @@ class YouTubeBusy(message: String, cause: Throwable? = null) : ExtractionExcepti
 
 /**
  * Trop de morceaux demandés depuis ce réseau : YouTube répond « LOGIN_REQUIRED, Sign in to confirm you're not a bot »
- * pendant un moment (4.17.0, MikeTube 4.9.1). Ce n'est pas le compte : la lecture ne s'en sert pas. On ne contourne
+ * pendant un moment (4.17.0, MikeTube 4.10.0). Ce n'est pas le compte : la lecture ne s'en sert pas. On ne contourne
  * pas, on se calme : pendant [REST_MS], plus rien n'est demandé d'avance ni en fond (le morceau suivant, les
  * téléchargements, les albums…), ce qui ferait durer le blocage. Ce que tu lances toi-même est toujours demandé, et
  * s'il passe, le repos est fini.

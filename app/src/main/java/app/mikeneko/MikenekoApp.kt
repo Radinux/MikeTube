@@ -53,6 +53,8 @@ class MikenekoApp : Application(), SingletonImageLoader.Factory {
             .eventListener(app.mikeneko.ui.BootCovers)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { NewPipeDownloader.client }))
+                // Les GIF et WebP animés (les images des commentaires, 4.10.0). Avant Android 9, un WebP animé reste fixe
+                if (android.os.Build.VERSION.SDK_INT >= 28) add(coil3.gif.AnimatedImageDecoder.Factory()) else add(coil3.gif.GifDecoder.Factory())
                 // Les mosaïques des playlists perso (4 pochettes en une)
                 add(app.mikeneko.ui.components.PlaylistArtFetcher.Factory())
                 add(app.mikeneko.ui.components.PlaylistArtFetcher.Key())

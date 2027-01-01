@@ -34,6 +34,8 @@ data class Comment(
     val repliesPage: Page? = null,
     /** Publié depuis Mikeneko pendant cette session. */
     val mine: Boolean = false,
+    /** L'image ou le GIF joint (4.10.0). */
+    val image: CommentImage? = null,
 )
 
 /** Les réponses d'un fil, chargées à la demande. */
@@ -71,6 +73,7 @@ object Comments {
         val current = state.value
         if (current.url == url && (current.loading || current.items.isNotEmpty() || current.disabled)) return
         job?.cancel()
+        CommentImages.clear()
         state.value = CommentsState(url = url, loading = true)
         job = scope.launch {
             runCatching { YouTubeRepository.ensureClient(); withContext(Dispatchers.IO) { CommentsInfo.getInfo(yt, url) } }
@@ -179,5 +182,6 @@ object Comments {
         edited = isEdited,
         replyCount = replyCount.coerceAtLeast(0),
         repliesPage = replies,
+        image = CommentImages.of(commentId),
     )
 }

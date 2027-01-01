@@ -137,7 +137,7 @@ Code comments are in French.
     - the n-sig fix;
     - the offline cache (section 4): a cached song no longer asks for a stream;
     - preloading with reuse.
-    - **4.17.0 / MikeTube 4.9.1: `YouTubeRest`** (`data/`). `YouTubeRepository.stream` recognises the refusal
+    - **4.17.0 / MikeTube 4.10.0: `YouTubeRest`** (`data/`). `YouTubeRepository.stream` recognises the refusal
       (`SignInConfirmNotBotException`, HTTP 429), throws `YouTubeBusy` (a readable message) and starts a 30 min rest: calls with
       `background = true` (next song, the one after, shorts ahead, TV previews, details of offline songs, albums) fail at once, and
       `PlaylistDownloads` waits for its end without counting a failure. What the user plays is always asked; a success ends the rest.
@@ -1160,6 +1160,10 @@ users: the point is to take them from the videos really watched.
 - 2.12.0: updates: `AppUpdates.CHECK_EVERY_MS` = 4 h, checked from `MainActivity.onStart` (launch
   and every return to the app) instead of a `LaunchedEffect` at launch; the background check
   (`Notifier.checkUpdate`) uses the same interval.
+- MikeTube 4.10.0: pictures in comments. NewPipe skips them: `CommentImages` reads them from the same `next` answer, in
+  `NewPipeDownloader` (no extra request). `commentSurfaceEntityPayload.imageAttachmentViewModel.commentImageAttachmentViewModel` (`width`,
+  `height`, `image.sources`), tied to the comment by `commentViewModel.commentSurfaceKey` → `commentId`. GIFs come as animated WebP:
+  coil-gif's `AnimatedImageDecoder` (API 28+), added in `MikenekoApp`.
 - 2.13.0: comments. `CommentsPreview` + the glass `CommentsPanel` over the page became
   `CommentsCard(resetKey = info.url)` in the player page: folded it shows the count and the first
   comment; tapped, it grows (`animateContentSize`) to a fixed height (62% of the screen, 320–620 dp)

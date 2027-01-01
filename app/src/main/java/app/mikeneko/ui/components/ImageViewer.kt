@@ -1,5 +1,6 @@
 package app.mikeneko.ui.components
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,19 +19,22 @@ import coil3.compose.AsyncImage
 
 /**
  * Une image en grand (3.0.1) : l'avatar d'une chaîne, touché sur sa page, dans un carré aux coins
- * arrondis. Un tap (dessus ou à côté) ou retour la referme.
+ * arrondis. Un tap (dessus ou à côté) ou retour la referme. [ratio] : largeur / hauteur, pour une image qui n'est pas
+ * carrée (un commentaire, 4.10.0), montrée entière.
  */
 @Composable
-fun ImageViewer(url: String, onDismiss: () -> Unit) {
+fun ImageViewer(url: String, ratio: Float = 1f, onDismiss: () -> Unit) {
+    // Tout en hauteur : moins large, pour tenir dans l'écran
+    val tallest = LocalConfiguration.current.screenHeightDp.dp * 0.8f
     AnimatedDialog(onDismissRequest = onDismiss) { close ->
         AsyncImage(
-            model = largeImage(url),
+            model = if (ratio == 1f) largeImage(url) else url,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = minOf(420.dp, tallest * ratio))
                 .fillMaxWidth()
-                .aspectRatio(1f)
+                .aspectRatio(ratio)
                 .clip(RoundedCornerShape(32.dp))
                 .background(Pelage.Coussin)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },

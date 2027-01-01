@@ -33,6 +33,7 @@
     <string name="comments_disabled">Комментарии отключены</string>
     <string name="comments_disabled_text">Канал отключил комментарии.</string>
     <string name="comments_disabled_video">Комментарии к этому видео отключены</string>
+    <string name="comment_image">Изображение в комментарии</string>
     <string name="comments_empty">Комментариев пока нет</string>
     <string name="comments_empty_text">Напишите первый!</string>
     <string name="comments_error">Не удалось загрузить комментарии</string>

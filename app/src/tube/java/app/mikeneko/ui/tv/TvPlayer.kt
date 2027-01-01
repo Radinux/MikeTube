@@ -1,5 +1,6 @@
 package app.mikeneko.ui.tv
 
+import app.mikeneko.ui.components.commentImageSize
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -731,7 +732,16 @@ internal fun CommentsPanel(url: String) {
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                 )
-                                Text(texts[comment.id].orEmpty(), color = Pelage.Texte, fontSize = 14.sp, lineHeight = 19.sp)
+                                val said = texts[comment.id].orEmpty()
+                                if (said.isNotBlank() || comment.image == null) Text(said, color = Pelage.Texte, fontSize = 14.sp, lineHeight = 19.sp)
+                                // L'image ou le GIF joint (4.10.0)
+                                comment.image?.let {
+                                    AsyncImage(
+                                        it.url, stringResource(R.string.comment_image),
+                                        Modifier.padding(vertical = 4.dp).commentImageSize(it, 170.dp).clip(RoundedCornerShape(12.dp)).background(Pelage.Bord),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                }
                                 if (comment.likes > 0) Text("👍 " + formatCount(comment.likes.toLong()), Modifier.padding(top = 2.dp), color = Pelage.Gris, fontSize = 12.sp)
                             }
                         }

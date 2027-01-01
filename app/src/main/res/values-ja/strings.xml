@@ -33,6 +33,7 @@
     <string name="comments_disabled">コメントはオフです</string>
     <string name="comments_disabled_text">チャンネルがコメントをオフにしています。</string>
     <string name="comments_disabled_video">この動画のコメントはオフになっています</string>
+    <string name="comment_image">コメントの画像</string>
     <string name="comments_empty">まだコメントはありません</string>
     <string name="comments_empty_text">最初のコメントを書こう！</string>
     <string name="comments_error">コメントを読み込めませんでした</string>

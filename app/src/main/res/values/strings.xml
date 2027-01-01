@@ -33,6 +33,7 @@
     <string name="comments_disabled">Comments turned off</string>
     <string name="comments_disabled_text">The channel turned comments off.</string>
     <string name="comments_disabled_video">Comments are turned off for this video</string>
+    <string name="comment_image">Image in the comment</string>
     <string name="comments_empty">No comments yet</string>
     <string name="comments_empty_text">Be the first to write one!</string>
     <string name="comments_error">Couldn\'t load comments</string>

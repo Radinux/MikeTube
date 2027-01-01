@@ -4,7 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
-- [x] MikeTune 4.17.0, MikeTube 4.9.1 (to check over a few days): **"Sign in to confirm you're not a bot" / LOGIN_REQUIRED when playing, even
+- [x] MikeTube 4.10.0 (phone, tablet, TV; to check on the devices): **pictures and GIFs in the comments**, replies included. On the phone,
+  a tap shows them bigger. They play on Android 9 and later (still before).
+- [x] MikeTune 4.17.0, MikeTube 4.10.0 (to check over a few days): **"Sign in to confirm you're not a bot" / LOGIN_REQUIRED when playing, even
   signed in**. It isn't the account, which playback doesn't use: YouTube blocks the network for a while after too many songs asked. The
   app was asking too much: opening a playlist read the page of every song, one every 4 s, to find its album (up to 900 an hour; the block
   comes around 300), and during a block the next songs and the downloads kept asking. Now the album known from YouTube Music is used,

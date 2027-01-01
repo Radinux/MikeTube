@@ -33,6 +33,7 @@
     <string name="comments_disabled">Comentarios desactivados</string>
     <string name="comments_disabled_text">El canal ha desactivado los comentarios.</string>
     <string name="comments_disabled_video">Los comentarios están desactivados en este vídeo</string>
+    <string name="comment_image">Imagen del comentario</string>
     <string name="comments_empty">Aún no hay comentarios</string>
     <string name="comments_empty_text">¡Sé el primero en escribir uno!</string>
     <string name="comments_error">No se pudieron cargar los comentarios</string>

@@ -1,5 +1,6 @@
 package app.mikeneko.ui.components
 
+import app.mikeneko.data.CommentImage
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -149,11 +150,15 @@ fun CommentsCard(resetKey: Any?, modifier: Modifier = Modifier) {
                             Avatar(first, 26.dp)
                             Text(
                                 plainText(first),
+                                Modifier.weight(1f),
                                 color = Pelage.Texte,
                                 fontSize = 13.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            first.image?.let {
+                                AsyncImage(it.url, stringResource(R.string.comment_image), Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                            }
                         }
                     }
                 }
@@ -300,15 +305,19 @@ private fun CommentRow(comment: Comment, indent: Dp = 0.dp) {
                     maxLines = 1,
                 )
             }
-            Text(
-                commentText(comment),
-                Modifier.clickable(enabled = overflows || expanded, interactionSource = null, indication = null) { expanded = !expanded },
-                style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 14.sp, lineHeight = 19.sp),
-                maxLines = if (expanded) Int.MAX_VALUE else 5,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-            )
-            if (overflows && !expanded) TextAction(stringResource(R.string.read_more), Modifier) { expanded = true }
+            // (une image toute seule : pas de ligne vide au-dessus)
+            if (comment.text.isNotBlank() || comment.image == null) {
+                Text(
+                    commentText(comment),
+                    Modifier.clickable(enabled = overflows || expanded, interactionSource = null, indication = null) { expanded = !expanded },
+                    style = TextStyle(fontFamily = Rounded, color = Pelage.Texte, fontSize = 14.sp, lineHeight = 19.sp),
+                    maxLines = if (expanded) Int.MAX_VALUE else 5,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+                )
+                if (overflows && !expanded) TextAction(stringResource(R.string.read_more), Modifier) { expanded = true }
+            }
+            comment.image?.let { AttachedImage(it) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(MkIcons.ThumbUp, stringResource(R.string.like), tint = Secondary, modifier = Modifier.size(15.dp))
@@ -319,6 +328,28 @@ private fun CommentRow(comment: Comment, indent: Dp = 0.dp) {
         }
     }
 }
+
+/** L'image ou le GIF d'un commentaire : sa place est gardée avant qu'elle arrive ; un tap l'ouvre en grand. */
+@Composable
+private fun AttachedImage(image: CommentImage) {
+    var viewing by remember(image.url) { mutableStateOf(false) }
+    if (viewing) ImageViewer(image.url, image.ratio) { viewing = false }
+    AsyncImage(
+        image.url,
+        stringResource(R.string.comment_image),
+        Modifier
+            .padding(top = 4.dp, bottom = 2.dp)
+            .commentImageSize(image, 220.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.06f))
+            .clickable(role = Role.Button) { viewing = true },
+        contentScale = ContentScale.Crop,
+    )
+}
+
+/** [side] au plus, en largeur comme en hauteur. */
+internal fun Modifier.commentImageSize(image: CommentImage, side: Dp): Modifier =
+    size(width = if (image.ratio >= 1f) side else side * image.ratio, height = if (image.ratio >= 1f) side / image.ratio else side)
 
 @Composable
 private fun RepliesToggle(comment: Comment, open: Boolean) {
