@@ -42,10 +42,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.mikeneko.R
 import app.mikeneko.ui.theme.Pelage
+import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 internal const val POP_MS = 520
 
@@ -141,7 +143,16 @@ fun ProgressWithSegments(
             val pill = Rect(Offset(left, (size.height - thumb.height) / 2f), thumb)
             val bar = 6.dp.toPx()
             drawGlassThumb(pill, bar, middle = pill.height * 0.31f) { band ->
-                cutAtChapters(chapters) { drawTrack(fraction, segments, color, draft, buffered, band) }
+                cutAtChapters(chapters) {
+                    if (size.height > band + 0.5f && fraction > 0f && fraction < 1f) {
+                        // Sous le verre : un petit vide entre ce qui est joué et la suite, toujours au milieu de la pilule
+                        // (au tout début et à la toute fin, elle reste au bord de la barre et la lecture n'est pas à son milieu)
+                        val played = pill.center.x
+                        clipPath(playedGap(played, band), ClipOp.Difference) { drawTrack(played / size.width, segments, color, draft, buffered, band) }
+                    } else {
+                        drawTrack(fraction, segments, color, draft, buffered, band)
+                    }
+                }
             }
         }
 
@@ -267,41 +278,71 @@ private fun DrawScope.drawGlassThumb(pill: Rect, bar: Float, middle: Float, trac
 private fun refractedBar(pill: Rect, thick: Float): Path {
     val radius = pill.height / 2f
     val half = thick / 2f
-    val bezel = radius * 0.62f
-    val deepest = radius - half / sin(CLIMB)
-    // L'angle que la barre atteint à chaque distance du centre, de l'intérieur vers le bord
-    val curve = (0..CURVE_STEPS).map { i ->
-        val t = i / CURVE_STEPS.toFloat()
-        val r = radius - bezel * (1f - t)
-        val seen = (r - deepest * t * t * t).coerceAtLeast(half)
-        r to asin((half / seen).coerceAtMost(1f))
+    val bezel = radius * 0.66f
+    val deepest = radius - half * DEEP
+    // L'angle que la barre atteint à chaque distance du centre, de l'intérieur vers le bord, jusqu'au sommet de l'arrondi
+    val inner = radius - bezel
+    val curve = ArrayList<Pair<Float, Float>>(CURVE_STEPS * 2 + 1)
+    // D'abord le long de la barre, jusqu'à l'angle le plus petit…
+    val turning = bezel / (2f * deepest)
+    val widest = inner + bezel * turning - deepest * turning * turning
+    for (i in 0 until CURVE_STEPS) {
+        val t = turning * i / CURVE_STEPS
+        curve += (inner + bezel * t) to asin((half / (inner + bezel * t - deepest * t * t)).coerceAtMost(1f))
     }
+    // … puis en remontant le long du bord, angle par angle
+    val lowest = asin((half / widest).coerceAtMost(1f))
+    for (i in 0..CURVE_STEPS) {
+        val angle = lowest + (PI.toFloat() / 2f - lowest) * i / CURVE_STEPS
+        val t = (bezel + sqrt((bezel * bezel + 4f * deepest * (inner - half / sin(angle))).coerceAtLeast(0f))) / (2f * deepest)
+        curve += (inner + bezel * t) to angle
+    }
+    val top = curve.last().first
     val y = pill.center.y
-    val leftCenter = pill.left + radius
-    val rightCenter = pill.right - radius
+    // Au sommet, la pointe s'affine le long du bord droit, vers le milieu de la pilule
+    val reach = (pill.width / 2f - radius) * 0.70f
+    val out = radius * 1.5f // plus loin que le bord, que la pilule coupe : sinon un liseré resterait entre les deux
     return Path().apply {
-        fun side(center: Float, way: Float, up: Float, points: List<Pair<Float, Float>>) =
-            points.forEach { (r, angle) -> lineTo(center + way * r * cos(angle), y + up * r * sin(angle)) }
-        // Un peu plus loin que le bord, que la pilule coupe : sinon un liseré resterait entre les deux
-        fun rim(center: Float, way: Float) = lineTo(center + way * radius * 1.5f, y)
         moveTo(pill.center.x, y - half)
-        side(rightCenter, 1f, -1f, curve)
-        lineTo(rightCenter + radius * 1.3f * cos(CLIMB), y - radius * 1.3f * sin(CLIMB))
-        rim(rightCenter, 1f)
-        lineTo(rightCenter + radius * 1.3f * cos(CLIMB), y + radius * 1.3f * sin(CLIMB))
-        side(rightCenter, 1f, 1f, curve.reversed())
-        side(leftCenter, -1f, 1f, curve)
-        lineTo(leftCenter - radius * 1.3f * cos(CLIMB), y + radius * 1.3f * sin(CLIMB))
-        rim(leftCenter, -1f)
-        lineTo(leftCenter - radius * 1.3f * cos(CLIMB), y - radius * 1.3f * sin(CLIMB))
-        side(leftCenter, -1f, -1f, curve.reversed())
+        for ((center, way) in listOf(pill.right - radius to 1f, pill.left + radius to -1f)) {
+            val tip = center - way * reach
+            // À droite on va du haut vers le bas, à gauche du bas vers le haut
+            curve.forEach { (r, angle) -> lineTo(center + way * r * cos(angle), y - way * r * sin(angle)) }
+            quadraticTo(center - way * reach * 0.45f, y - way * top, tip, y - way * radius)
+            lineTo(tip, y - way * out)
+            lineTo(center + way * out, y - way * out)
+            lineTo(center + way * out, y + way * out)
+            lineTo(tip, y + way * out)
+            lineTo(tip, y + way * radius)
+            quadraticTo(center - way * reach * 0.45f, y + way * top, center, y + way * top)
+            curve.asReversed().forEach { (r, angle) -> lineTo(center + way * r * cos(angle), y + way * r * sin(angle)) }
+        }
         close()
     }
 }
 
-/** Jusqu'où la barre remonte le long de l'arrondi (un quart de tour = le haut de la pilule). */
-private const val CLIMB = 1.35f
-private const val CURVE_STEPS = 24
+/** Le vide après [played], d'une largeur constante autour du bout arrondi de la barre épaisse de [band] (au-dessus et en dessous : tout droit). */
+private fun DrawScope.playedGap(played: Float, band: Float): Path {
+    val gap = band * 0.34f
+    val half = band / 2f
+    val side = (size.height - band) / 2f
+    val center = Offset(played - half, size.height / 2f)
+    val open = asin(half / (half + gap)) * 180f / PI.toFloat()
+    return Path().apply {
+        addRect(Rect(played, 0f, played + gap, side))
+        addRect(Rect(played, size.height - side, played + gap, size.height))
+        // Le pixel juste au-delà du bord de la barre, sinon un trait fin reste en travers du vide
+        addRect(Rect(center.x, side - 1f, played + gap, side))
+        addRect(Rect(center.x, size.height - side, played + gap, size.height - side + 1f))
+        arcTo(Rect(center, half + gap), -open, 2 * open, forceMoveTo = true)
+        arcTo(Rect(center, half), 90f, -180f, forceMoveTo = false)
+        close()
+    }
+}
+
+/** La profondeur de la réfraction au ras du bord : plus c'est petit, plus la barre s'évase (1 = elle touche juste le sommet). */
+private const val DEEP = 0.35f
+private const val CURVE_STEPS = 12
 private const val SHADOW_STEPS = 4
 
 /** Dessine une barre de lecture coupée d'un petit vide au début de chaque chapitre ([starts] : fractions 0..1). */
@@ -335,8 +376,11 @@ private fun DrawScope.drawTrack(progress: Float, segments: List<Pair<Float, Floa
     if (buffered > 0f) drawRoundRect(Color.White.copy(alpha = 0.32f), size = Size(size.width * buffered.coerceIn(0f, 1f), size.height), cornerRadius = radius)
     val played = size.width * progress
     if (tall && progress < 1f) {
-        // Le bout arrondi, à l'épaisseur de la barre ; avant lui, toute la hauteur
+        // Le bout arrondi, à l'épaisseur de la barre ; avant lui toute la hauteur, et jusqu'à lui au-dessus et en dessous
+        val side = (size.height - band) / 2f
         drawRect(color, size = Size((played - band / 2f).coerceAtLeast(0f), size.height))
+        drawRect(color, size = Size(played, side))
+        drawRect(color, Offset(0f, size.height - side), Size(played, side))
         drawRoundRect(color, Offset(0f, (size.height - band) / 2f), Size(played, band), CornerRadius(band / 2f))
     } else {
         drawRoundRect(color, size = Size(played, size.height), cornerRadius = radius)

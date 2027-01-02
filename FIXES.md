@@ -5,7 +5,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 ## Done
 
 - [x] 4.17.1 (MikeTune) / 4.10.1 (MikeTube): the progress bar's pill looked dirty: the bar showed twice through the glass, once sharp and once
-  blurred. It is now clear glass that really bends the bar: its two ends climb along the rounded sides. Checked in pictures, not on a phone.
+  blurred. It is now clear glass that really bends the bar: its two ends flare
+  and climb along the rounded sides, and a small gap separates what is played from the rest. Checked in pictures, not on a phone.
 - [x] MikeTune 4.17.0 (phone, tablet; to check on the phone): **the music window is full screen**, portrait and landscape. The dock and the black
   status bar band leave as it opens, following the finger. No more arrow at the top: pull the window down or go back to close it. The action bar
   is a Material pill cut into segments, and so are "Not for me" and the heart. The sleep timer is always at the end of the pill; devices and share
