@@ -108,12 +108,12 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
      * une tête de lecture qui avance en temps réel : voir `SpectrumBars`). Hauteurs de 0 à 1,
      * adoucies d'une image à l'autre (montent vite, retombent doucement). [steps] : le temps écoulé
      * depuis l'appel précédent, en 30es de seconde (3.11.1 : la vague passe à 60 images par seconde ;
-     * l'adoucissement suit le temps, pas le nombre d'images).
+     * l'adoucissement suit le temps, pas le nombre d'images). [dry] : plus de son reçu, la vague retombe.
      */
-    fun bandsAt(end: Long, out: FloatArray, steps: Float = 1f) {
+    fun bandsAt(end: Long, out: FloatArray, steps: Float = 1f, dry: Boolean = false) {
         val rise = 1f - 0.45f.pow(steps)
         val fall = 1f - 0.86f.pow(steps)
-        if (!screen.at(end, now)) return
+        if (dry) now.fill(0f) else if (!screen.at(end, now)) return
         for (band in 0 until BANDS) {
             smooth[band] += (now[band] - smooth[band]) * if (now[band] > smooth[band]) rise else fall
             out[band] = smooth[band]
@@ -211,6 +211,20 @@ class SpectrumRenderersFactory(context: Context) : DefaultRenderersFactory(conte
             // Les effets audio de la musique d'abord (3.3.0) : la vague montre le son tel qu'on l'entend.
             // Les coups de basse, eux, sont cherchés avant les effets (3.11.7, voir BeatDetector)
             .setAudioProcessorChain(TapeChain(TeeAudioProcessor(BeatDetector), PresetAudioProcessor(), TeeAudioProcessor(AudioSpectrum), LevelAudioProcessor()))
+            .build()
+}
+
+/**
+ * Le lecteur muet qui donne le son à la vague pendant un cast (4.18.0, voir `PlayerHolder.hearCast`) : sans les effets audio,
+ * l'appareil ne les joue pas.
+ */
+@UnstableApi
+class CastWaveRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+        DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            .setAudioProcessorChain(TapeChain(TeeAudioProcessor(BeatDetector), TeeAudioProcessor(AudioSpectrum)))
             .build()
 }
 

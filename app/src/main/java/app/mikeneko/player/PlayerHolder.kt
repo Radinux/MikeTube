@@ -1286,6 +1286,74 @@ object PlayerHolder {
     /** Le StreamInfo de [now] s'il est déjà chargé (sinon, Cast le redemande). */
     internal fun castInfo(now: NowPlaying): StreamInfo? = info?.takeIf { videoIdOf(it.url) == videoIdOf(now.url) }
 
+    /** Le lecteur muet de [hearCast]. */
+    private var castEar: ExoPlayer? = null
+
+    /** La vitesse du son que montre la vague. */
+    fun waveSpeed(): Float = castEar?.playbackParameters?.speed ?: playbackSpeed()
+
+    /**
+     * Pendant un cast, le son ne passe pas par ce téléphone : la vague et la pochette bougeaient une demi-seconde (le son d'avant),
+     * puis plus rien. Tant que le lecteur est affiché (4.18.0), le morceau est relu ici, muet, depuis la réserve, calé sur
+     * l'appareil. Ne finit que quand on l'annule.
+     */
+    suspend fun hearCast() {
+        combine(app.mikeneko.cast.Cast.session, nowPlaying) { session, now ->
+            now?.takeIf { session?.phase == app.mikeneko.cast.Cast.Phase.Connected && it.audioOnly && !it.live }?.url
+        }.distinctUntilChanged().collectLatest { url -> if (url != null) hearCast(url) }
+    }
+
+    @OptIn(UnstableApi::class)
+    private suspend fun hearCast(url: String) {
+        val context = appContext ?: return
+        // Le morceau arrive dans le lecteur un peu après son nom
+        var source: MediaSource? = null
+        for (i in 0 until 20) {
+            source = castEarSource(context, url)
+            if (source != null) break
+            delay(500)
+        }
+        val cast = app.mikeneko.cast.Cast
+        val ear = ExoPlayer.Builder(context, CastWaveRenderersFactory(context)).build()
+        try {
+            ear.volume = 0f
+            ear.setMediaSource(source ?: return, cast.progress().first)
+            ear.prepare()
+            castEar = ear
+            var lead = 200L // le temps d'un saut, corrigé à chaque essai
+            var jumpedAt = 0L
+            while (ear.playerError == null) {
+                val going = cast.isPlaying && !cast.waiting
+                if (going && cast.speed in 0.25f..4f && ear.playbackParameters.speed != cast.speed) ear.setPlaybackSpeed(cast.speed)
+                if (ear.playWhenReady != going) ear.playWhenReady = going
+                val clock = android.os.SystemClock.elapsedRealtime()
+                if (going && ear.isPlaying && clock - jumpedAt > 2_000) {
+                    val place = cast.progress().first
+                    val ahead = ear.currentPosition - place
+                    if (kotlin.math.abs(ahead) > 200) {
+                        if (jumpedAt > 0 && kotlin.math.abs(ahead) < 1_500) lead = (lead - ahead).coerceIn(0, 1_500)
+                        ear.seekTo(place + lead)
+                        jumpedAt = clock
+                    }
+                }
+                delay(250)
+            }
+        } finally {
+            if (castEar === ear) castEar = null
+            ear.release()
+        }
+    }
+
+    /** [url] tel qu'il est dans le lecteur en pause, sinon dans la réserve ; jamais de demande en plus à YouTube. */
+    private fun castEarSource(context: Context, url: String): MediaSource? {
+        val item = player?.currentMediaItem
+        val id = videoIdOf(url)
+        val same = item != null && (sameTrack(item.mediaId, url) || (id != null && item.localConfiguration?.customCacheKey?.startsWith("$id:") == true))
+        if (same) return tailSource(context, item)
+        if (LocalMusic.isLocal(url)) return null
+        return OfflineCache.playable(context, url, audioOnly = true)?.let { OfflineCache.source(context, it, audioOnly = true) }
+    }
+
     /** Une session commence : le téléphone se met en pause (le fondu en cours s'arrête). */
     fun castStarted() {
         scope.launch {

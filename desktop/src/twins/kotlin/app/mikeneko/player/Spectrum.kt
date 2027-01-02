@@ -9,7 +9,7 @@ object AudioSpectrum {
     @Volatile var sampleRate = 48_000
     @Volatile var written = 0L
     @Volatile var epoch = 0
-    fun bandsAt(end: Long, out: FloatArray, steps: Float = 1f) = out.fill(0f)
+    fun bandsAt(end: Long, out: FloatArray, steps: Float = 1f, dry: Boolean = false) = out.fill(0f)
 }
 
 object BeatDetector {

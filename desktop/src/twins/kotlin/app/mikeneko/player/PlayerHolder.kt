@@ -276,7 +276,8 @@ object PlayerHolder {
     fun setAudioLanguage(language: AudioLanguage) { audioLanguage.value = language.takeIf { !it.original } }
     fun setAudioPreset(preset: AudioPreset) { audioPreset.value = preset; AudioEffects.preset = preset }
     fun keepAudioPreset(preset: AudioPreset) { keptPreset.value = preset }
-    fun playbackSpeed(): Float = speed.value
+    fun waveSpeed(): Float = speed.value
+    suspend fun hearCast() = Unit
     fun setSpeed(value: Float) { speed.value = value }
     fun holdSpeed(on: Boolean) { boosted.value = on }
     fun setLoop(on: Boolean) { loop.value = on }

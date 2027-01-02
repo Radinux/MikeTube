@@ -103,6 +103,7 @@ import app.mikeneko.data.formatClock
 import app.mikeneko.data.formatCount
 import app.mikeneko.player.AudioSpectrum
 import app.mikeneko.player.WaveHead
+import androidx.lifecycle.repeatOnLifecycle
 import app.mikeneko.player.NowPlaying
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.Repeat
@@ -745,6 +746,11 @@ internal fun SpectrumWave(
             if (!AudioSpectrum.listening) BeatLights.calm() // (la pochette ne reste pas gonflée)
         }
     }
+    // En cast, le son est sur l'appareil : le morceau est relu ici, muet, tant que le lecteur est à l'écran (4.18.0)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(active, lifecycle) {
+        if (active) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { PlayerHolder.hearCast() }
+    }
     val playing by PlayerHolder.isPlaying.collectAsState()
     val level by animateFloatAsState(if (playing) 1f else 0f, tween(500), label = "spectre")
     // La couleur de la fenêtre est la pochette assombrie : on la ravive pour la vague
@@ -775,7 +781,7 @@ internal fun SpectrumWave(
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0.0 else (now - last) / 1e9
                 last = now
-                val playhead = head.move(dt, PlayerHolder.isPlaying.value, PlayerHolder.playbackSpeed(), AudioSpectrum.written, AudioSpectrum.sampleRate, AudioSpectrum.epoch)
+                val playhead = head.move(dt, PlayerHolder.isPlaying.value, PlayerHolder.waveSpeed(), AudioSpectrum.written, AudioSpectrum.sampleRate, AudioSpectrum.epoch)
                 // Pas à chaque image d'écran (2.10.4 : elle occupait la puce graphique en continu, les
                 // animations du système ramaient) : 30 par seconde, puis 60 depuis 3.11.1, toujours 60 depuis 4.0.0
                 if (now - drawn < WAVE_FRAME_NANOS) return@withFrameNanos
@@ -786,7 +792,7 @@ internal fun SpectrumWave(
                     app.mikeneko.data.NearbyWave.bandsAt(at, bands, steps)
                     if (PlayerHolder.isPlaying.value) app.mikeneko.data.NearbyWave.beat(at) else 0f
                 } else {
-                    AudioSpectrum.bandsAt(playhead, bands, steps)
+                    AudioSpectrum.bandsAt(playhead, bands, steps, head.dry)
                     if (PlayerHolder.isPlaying.value) app.mikeneko.player.BeatDetector.take(playhead) else 0f
                 }
                 BeatLights.feed(bands, PlayerHolder.isPlaying.value, now, beat) // les lumières de la pochette (3.9.0)

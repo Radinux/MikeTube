@@ -1678,6 +1678,13 @@ Idea and several mechanisms from InterTune (GPL-3.0), rewritten. `data/room/` is
   the sound on your TV, the TV follows too, to about 2 s.
 - `RoomSessionTest` runs three fake phones (different clocks, load times and network delays) in virtual time.
 
+**The wave during a cast** (4.18.0). `hearCast` runs while `SpectrumWave` is active and the app visible (`repeatOnLifecycle`): a second
+ExoPlayer at volume 0 (`CastWaveRenderersFactory`: no effects, the device doesn't play them) reads the paused player's current item from the
+cache and feeds `AudioSpectrum` / `BeatDetector`. It follows `Cast.progress()`: a seek beyond 200 ms, at most one every 2 s, its lead learned
+from the last one. It never asks YouTube for a song's page: one that is neither in the player nor in the cache has no wave (bytes still missing from the cache
+are fetched from the stream already open). `WaveHead` moves at
+`waveSpeed()` and says `dry` after 0.6 s without sound.
+
 ## 9. Compose and Android pitfalls to remember
 
 - A **`derivedStateOf` read only in a `SideEffect`** doesn't trigger recomposition: read it during
