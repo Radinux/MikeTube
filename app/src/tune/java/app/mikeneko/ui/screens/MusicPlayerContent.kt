@@ -102,6 +102,7 @@ import app.mikeneko.data.cleanArtist
 import app.mikeneko.data.formatClock
 import app.mikeneko.data.formatCount
 import app.mikeneko.player.AudioSpectrum
+import app.mikeneko.player.WaveHead
 import app.mikeneko.player.NowPlaying
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.Repeat
@@ -732,13 +733,16 @@ internal fun SpectrumWave(
     /** [backdrop] est la page derrière la fenêtre en verre : adoucie et assombrie comme par la fenêtre. */
     throughWindow: Boolean = false,
 ) {
+    val me = remember { Any() }
     DisposableEffect(active) {
-        AudioSpectrum.listening = active
-        app.mikeneko.data.NearbyPlay.showWave(active) // (le son est ailleurs : sa vague arrive par le réseau, 4.14.0)
+        fun watch(on: Boolean) {
+            AudioSpectrum.watch(me, on)
+            app.mikeneko.data.NearbyPlay.showWave(AudioSpectrum.listening) // (le son est ailleurs : sa vague arrive par le réseau, 4.14.0)
+        }
+        watch(active)
         onDispose {
-            AudioSpectrum.listening = false
-            app.mikeneko.data.NearbyPlay.showWave(false)
-            BeatLights.calm() // (la pochette ne reste pas gonflée)
+            watch(false)
+            if (!AudioSpectrum.listening) BeatLights.calm() // (la pochette ne reste pas gonflée)
         }
     }
     val playing by PlayerHolder.isPlaying.collectAsState()
@@ -764,24 +768,14 @@ internal fun SpectrumWave(
             BeatLights.calm()
             return@LaunchedEffect
         }
-        var playhead = -1.0
-        var epoch = -1
+        val head = WaveHead()
         var last = 0L
         var drawn = 0L
         while (true) {
             withFrameNanos { now ->
-                val written = AudioSpectrum.written
-                val rate = AudioSpectrum.sampleRate.toDouble()
                 val dt = if (last == 0L) 0.0 else (now - last) / 1e9
                 last = now
-                val behind = rate * 0.5
-                if (AudioSpectrum.epoch != epoch || playhead < 0) {
-                    epoch = AudioSpectrum.epoch
-                    playhead = written - behind
-                }
-                if (PlayerHolder.isPlaying.value) playhead += dt * rate
-                if (playhead > written) playhead = written.toDouble() // rattrapé : on attend le paquet suivant
-                if (playhead < written - 2.4 * behind) playhead = written - behind // trop en retard (saut)
+                val playhead = head.move(dt, PlayerHolder.isPlaying.value, PlayerHolder.playbackSpeed(), AudioSpectrum.written, AudioSpectrum.sampleRate, AudioSpectrum.epoch)
                 // Pas à chaque image d'écran (2.10.4 : elle occupait la puce graphique en continu, les
                 // animations du système ramaient) : 30 par seconde, puis 60 depuis 3.11.1, toujours 60 depuis 4.0.0
                 if (now - drawn < WAVE_FRAME_NANOS) return@withFrameNanos
@@ -792,8 +786,8 @@ internal fun SpectrumWave(
                     app.mikeneko.data.NearbyWave.bandsAt(at, bands, steps)
                     if (PlayerHolder.isPlaying.value) app.mikeneko.data.NearbyWave.beat(at) else 0f
                 } else {
-                    AudioSpectrum.bandsAt(playhead.toLong(), bands, steps)
-                    if (PlayerHolder.isPlaying.value) app.mikeneko.player.BeatDetector.take(playhead.toLong()) else 0f
+                    AudioSpectrum.bandsAt(playhead, bands, steps)
+                    if (PlayerHolder.isPlaying.value) app.mikeneko.player.BeatDetector.take(playhead) else 0f
                 }
                 BeatLights.feed(bands, PlayerHolder.isPlaying.value, now, beat) // les lumières de la pochette (3.9.0)
                 // Lissée avec ses voisines : une vague, pas des pics isolés

@@ -5,6 +5,7 @@ package app.mikeneko.player
 object AudioSpectrum {
     const val BANDS = 40
     @Volatile var listening = false
+    fun watch(who: Any, on: Boolean) { listening = on }
     @Volatile var sampleRate = 48_000
     @Volatile var written = 0L
     @Volatile var epoch = 0

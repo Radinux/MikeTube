@@ -4,6 +4,10 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.18.0: **with a slowed effect, the wave and the beating cover no longer jerk**. The wave's playhead moved at normal speed through
+  slowed sound: it caught up with it 1 to 5 s after opening the player, then waited for each packet of sound. It now follows the effect's
+  speed (`WaveHead`, tested). A screen closing late can't stop the new one's wave either. Still open: the wave and the cover stopping about 1 s
+  after opening the player without any effect, reported on 2027-01-02, cause not found yet.
 - [x] MikeTune 4.18.0 (phone, tablet, TV; to check with two phones): **listen together**. The same song at the same moment on several people's
   phones, wherever they are: devices button, then "Listen together". One creates a room; the others scan its QR code, open the invitation link or
   type the code. Everyone can pause, skip, seek, pick songs, edit the queue and choose the audio effects (or only the person leading, with a

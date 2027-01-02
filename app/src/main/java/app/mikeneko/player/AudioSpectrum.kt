@@ -36,6 +36,18 @@ object AudioSpectrum : TeeAudioProcessor.AudioBufferSink {
 
     /** Mis à true par l'écran qui affiche le spectre (sinon, rien n'est gardé sur le fil audio). */
     @Volatile var listening = false
+        private set
+
+    private val watchers = HashSet<Any>()
+
+    /**
+     * L'écran [who] montre la vague, ou plus (fil principal). Chacun répond pour lui (4.18.0) : un ancien écran qui se ferme
+     * après l'ouverture du nouveau ne coupe plus sa vague.
+     */
+    fun watch(who: Any, on: Boolean) {
+        if (on) watchers.add(who) else watchers.remove(who)
+        listening = watchers.isNotEmpty()
+    }
 
     /** Le lecteur d'un autre appareil montre cette vague (4.14.0, voir NearbyPlay). */
     @Volatile var sending = false
