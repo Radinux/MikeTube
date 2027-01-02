@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.mikeneko.R
 import app.mikeneko.ui.theme.Pelage
-import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.sin
@@ -319,21 +318,27 @@ private fun refractedBar(pill: Rect, thick: Float): Path {
 /** Jusqu'où la barre remonte le long de l'arrondi, en radians (un quart de tour, 1.57, = le haut de la pilule). */
 private const val CLIMB = 0.85f
 
-/** Le vide après [played], d'une largeur constante autour du bout arrondi de la barre épaisse de [band] (au-dessus et en dessous : tout droit). */
-private fun DrawScope.playedGap(played: Float, band: Float): Path {
-    val gap = band * 0.34f
-    val half = band / 2f
-    val side = (size.height - band) / 2f
-    val center = Offset(played - half, size.height / 2f)
-    val open = asin(half / (half + gap)) * 180f / PI.toFloat()
+/** Le vide entre ce qui est joué et la suite, centré sur [x] : droit, avec les coins de la barre (épaisse de [band]) un peu arrondis. */
+private fun DrawScope.playedGap(x: Float, band: Float): Path {
+    val left = x - band * 0.21f
+    val right = x + band * 0.21f
+    val corner = band * 0.22f
+    val top = (size.height - band) / 2f
+    val bottom = size.height - top
     return Path().apply {
-        addRect(Rect(played, 0f, played + gap, side))
-        addRect(Rect(played, size.height - side, played + gap, size.height))
-        // Le pixel juste au-delà du bord de la barre, sinon un trait fin reste en travers du vide
-        addRect(Rect(center.x, side - 1f, played + gap, side))
-        addRect(Rect(center.x, size.height - side, played + gap, size.height - side + 1f))
-        arcTo(Rect(center, half + gap), -open, 2 * open, forceMoveTo = true)
-        arcTo(Rect(center, half), 90f, -180f, forceMoveTo = false)
+        // Un pixel de plus en haut et en bas, sinon un trait fin reste en travers du vide
+        moveTo(left - corner, top - 1f)
+        lineTo(left - corner, top)
+        quadraticTo(left, top, left, top + corner)
+        lineTo(left, bottom - corner)
+        quadraticTo(left, bottom, left - corner, bottom)
+        lineTo(left - corner, bottom + 1f)
+        lineTo(right + corner, bottom + 1f)
+        lineTo(right + corner, bottom)
+        quadraticTo(right, bottom, right, bottom - corner)
+        lineTo(right, top + corner)
+        quadraticTo(right, top, right + corner, top)
+        lineTo(right + corner, top - 1f)
         close()
     }
 }
@@ -370,17 +375,7 @@ private fun DrawScope.drawTrack(progress: Float, segments: List<Pair<Float, Floa
     drawRoundRect(Color.White.copy(alpha = 0.16f), cornerRadius = radius)
     // Déjà chargé : blanc transparent, devant le fond et derrière la progression
     if (buffered > 0f) drawRoundRect(Color.White.copy(alpha = 0.32f), size = Size(size.width * buffered.coerceIn(0f, 1f), size.height), cornerRadius = radius)
-    val played = size.width * progress
-    if (tall && progress < 1f) {
-        // Le bout arrondi, à l'épaisseur de la barre ; avant lui toute la hauteur, et jusqu'à lui au-dessus et en dessous
-        val side = (size.height - band) / 2f
-        drawRect(color, size = Size((played - band / 2f).coerceAtLeast(0f), size.height))
-        drawRect(color, size = Size(played, side))
-        drawRect(color, Offset(0f, size.height - side), Size(played, side))
-        drawRoundRect(color, Offset(0f, (size.height - band) / 2f), Size(played, band), CornerRadius(band / 2f))
-    } else {
-        drawRoundRect(color, size = Size(played, size.height), cornerRadius = radius)
-    }
+    drawRoundRect(color, size = Size(size.width * progress, size.height), cornerRadius = radius)
     segments.forEach { (start, end) ->
         drawRect(Pelage.Dore, topLeft = Offset(size.width * start, 0f), size = Size(size.width * (end - start), size.height))
     }
