@@ -173,8 +173,7 @@ internal fun PlayerWindowContent(
     // 4.0.0 : plus de ralenti à 30 images par seconde quand le téléphone affiche quelque chose
     // par-dessus (volet, centre de contrôle, barre de volume, 3.11.5) : le halo et la vague restent à 60
 
-    // 4.17.0 : plus de flèche en haut : la fenêtre se ferme en la tirant vers le bas, ou avec retour (et par l'action
-    // « réduire » de TalkBack)
+    // La fenêtre se ferme en la tirant vers le bas, ou avec retour (et par l'action « réduire » de TalkBack)
     val minimize = stringResource(R.string.player_minimize)
     Box(Modifier.fillMaxSize().semantics { dismiss(minimize) { state.collapse(); true } }) {
         // Le fond, que réfractent les boutons : un dégradé de la couleur de la pochette vers la nuit (il
@@ -418,6 +417,18 @@ internal fun PlayerWindowContent(
                     Box(Modifier.padding(start = edgeStart, end = edgeEnd, bottom = edgeBottom)) { MusicDetails(now, wanted = state.open, onOpenArtist, onOpenAlbum) }
                 }
             }
+            // 4.18.0 : la longue flèche, juste un signe (ni fond, ni bouton) : on glisse vers le bas pour fermer. Elle laisse
+            // passer le doigt, et s'efface quand on fait défiler vers les détails : là, glisser remonte d'abord la page
+            Icon(
+                MkIcons.ChevronWide,
+                null,
+                tint = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = edgeTop + if (landscape) 0.dp else 3.dp)
+                    .size(width = if (landscape) 44.dp else 56.dp, height = if (landscape) 11.dp else 14.dp)
+                    .graphicsLayer { alpha = (1f - scroll.value / 48.dp.toPx()).coerceIn(0f, 1f) },
+            )
         }
         }
     }
@@ -435,7 +446,7 @@ private val LANDSCAPE_TOP = 12.dp
 private val LANDSCAPE_BOTTOM = 16.dp
 
 /** L'air au-dessus de la pochette. */
-private val COVER_TOP = 18.dp
+private val COVER_TOP = 22.dp // 4.18.0 : 18 → 22, la longue flèche y tient
 
 /** Ce qui dépasse sous les commandes : le titre de la première section, pour montrer qu'on peut faire défiler. */
 private val DETAILS_PEEK = 36.dp // 4.4.2 : 44 → 36 dp, pour la pochette

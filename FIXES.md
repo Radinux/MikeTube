@@ -4,6 +4,8 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.18.0 (to check on the phone): **the long flat arrow is back at the top of the music window**, only as a sign that you pull down to close it: no
+  background, no button. It fades out when scrolling to the artist and album.
 - [x] MikeTune 4.18.0 (to check while casting): **the wave and the beating cover move during a cast too**. The sound plays on the device, not on
   the phone: they moved for half a second with the previous sound, then froze. While the player is on screen, the phone now reads the
   song again from its cache, muted, in step with the device (`PlayerHolder.hearCast`). Without sound to show, the wave falls instead of freezing.
