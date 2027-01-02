@@ -1,10 +1,8 @@
 package app.mikeneko.ui.components
 
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -13,23 +11,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
@@ -38,12 +41,8 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.mikeneko.R
-import app.mikeneko.ui.glass.LiquidGlass
-import app.mikeneko.ui.glass.backdropSource
-import app.mikeneko.ui.glass.rememberBackdrop
 import app.mikeneko.ui.theme.Pelage
 import kotlin.math.roundToInt
 
@@ -62,8 +61,8 @@ internal const val POP_DROPS = 9
  * [progress] est lu au dessin seulement (4.1.0) : elle peut changer à chaque image (la musique, voir
  * [rememberPlayerFraction]) sans tout recomposer.
  *
- * Avec [onSeek] : un tap ou un glissé déplace la lecture, et le curseur devient une pilule
- * en liquid glass qui grossit la barre en dessous (et s'agrandit pendant qu'on la tient).
+ * Avec [onSeek] : un tap ou un glissé déplace la lecture, et le curseur est une pilule
+ * pleine, qui s'agrandit et devient du verre pendant qu'on la tient (voir [drawGlassThumb]).
  * [onScrub] : la position visée pendant qu'on glisse (0..1), puis null quand on lâche
  * (pour afficher le temps visé et ne pas masquer les commandes pendant le geste).
  */
@@ -95,10 +94,12 @@ fun ProgressWithSegments(
         return
     }
 
-    val track = rememberBackdrop()
     val held = dragging != null
-    val thumbWidth by animateDpAsState(if (held) 48.dp else 34.dp, spring(dampingRatio = 0.6f), label = "pilule")
-    val thumbHeight by animateDpAsState(if (held) 28.dp else 20.dp, spring(dampingRatio = 0.6f), label = "pilule")
+    val thumbWidth by animateDpAsState(if (held) 48.dp else 28.dp, spring(dampingRatio = 0.6f), label = "pilule")
+    val thumbHeight by animateDpAsState(if (held) 28.dp else 16.dp, spring(dampingRatio = 0.6f), label = "pilule")
+
+    // Pleine au repos, en verre clair tant qu'on la tient (4.17.1)
+    val glass by animateFloatAsState(if (held) 1f else 0f, tween(if (held) 140 else 260), label = "verre")
 
     BoxWithConstraints(
         modifier
@@ -134,9 +135,15 @@ fun ProgressWithSegments(
     ) {
         val widthPx = constraints.maxWidth.toFloat()
 
-        // La barre elle-même : c'est elle que la pilule réfracte (la pilule n'est pas dedans)
-        Box(Modifier.matchParentSize().backdropSource(track), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(6.dp)) { cutAtChapters(chapters) { drawTrack(shown(), segments, color, draft, buffered) } }
+        // La barre et sa pilule, d'un seul dessin (4.17.1) : voir [drawGlassThumb]
+        Canvas(Modifier.matchParentSize()) {
+            val fraction = shown()
+            val thumb = Size(thumbWidth.toPx(), thumbHeight.toPx())
+            val left = (fraction * size.width - thumb.width / 2f).coerceIn(0f, (size.width - thumb.width).coerceAtLeast(0f))
+            val pill = Rect(Offset(left, (size.height - thumb.height) / 2f), thumb)
+            drawGlassThumb(pill, glass, bar = 6.dp.toPx(), swell = pill.height * 0.46f) {
+                cutAtChapters(chapters) { drawTrack(fraction, segments, color, draft, buffered) }
+            }
         }
 
         // Pendant le glissé : la vignette de la vidéo à cet endroit, au-dessus du curseur (sans changer la taille de la barre)
@@ -153,24 +160,6 @@ fun ProgressWithSegments(
                     },
             ) { preview(target) }
         }
-
-        LiquidGlass(
-            backdrop = track,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset {
-                    val w = thumbWidth.toPx()
-                    IntOffset((shown() * widthPx - w / 2f).coerceIn(0f, (widthPx - w).coerceAtLeast(0f)).roundToInt(), 0)
-                }
-                .size(thumbWidth, thumbHeight),
-            cornerRadius = thumbHeight / 2,
-            // Bord fin et loupe au centre : la barre paraît grossie sous la pilule, sans se dédoubler
-            bezel = thumbHeight * 0.5f,
-            refraction = thumbHeight * 0.08f,
-            magnification = if (held) 1.9f else 1.5f,
-            tint = Color.White.copy(alpha = 0.18f),
-            shadowElevation = 4.dp,
-        )
     }
 }
 
@@ -227,6 +216,72 @@ suspend fun smoothPlayerProgress(set: (Float) -> Unit): Nothing {
 }
 
 private const val RESYNC_MS = 300.0
+
+/**
+ * La barre ([track], dessinée à la hauteur qu'on lui donne) et sa pilule [pill] : pleine au repos ([glass] = 0), elle
+ * devient du verre clair quand on la tient (1), où la barre s'épaissit vers le milieu, de [bar] au bord à [swell] au centre.
+ *
+ * 4.17.1 : dessinée ici, sans [app.mikeneko.ui.glass.LiquidGlass]. Son flou étalait une barre aussi fine en un voile gris,
+ * et la vraie barre, nette, se voyait à travers : on la voyait deux fois. Ici la barre est coupée sous la pilule.
+ */
+private fun DrawScope.drawGlassThumb(pill: Rect, glass: Float, bar: Float, swell: Float, track: DrawScope.() -> Unit) {
+    val radius = CornerRadius(pill.height / 2f)
+    val shape = Path().apply { addRoundRect(RoundRect(pill, radius)) }
+    val middle = pill.center.y
+    clipPath(shape, ClipOp.Difference) {
+        inset(0f, middle - bar / 2f, 0f, size.height - middle - bar / 2f) { track() }
+        // Une ombre douce autour, jamais dessous : elle salirait le verre
+        for (i in 1..SHADOW_STEPS) {
+            val out = i * 0.9.dp.toPx()
+            drawRoundRect(
+                Color.Black.copy(alpha = 0.055f),
+                Offset(pill.left - out, pill.top - out + 1.dp.toPx()),
+                Size(pill.width + 2 * out, pill.height + 2 * out),
+                CornerRadius(pill.height / 2f + out),
+            )
+        }
+    }
+    if (glass > 0f) clipPath(shape) {
+        drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.12f)), pill.top, pill.bottom), pill.topLeft, pill.size)
+        // La loupe : les bords de la barre s'écartent en douceur, et rejoignent la barre de dehors aux deux bouts
+        val edge = bar / 2f
+        val full = swell / 2f
+        val bend = pill.width * 0.28f
+        val lens = Path().apply {
+            moveTo(pill.left, middle - edge)
+            cubicTo(pill.left + bend, middle - edge, pill.center.x - bend, middle - full, pill.center.x, middle - full)
+            cubicTo(pill.center.x + bend, middle - full, pill.right - bend, middle - edge, pill.right, middle - edge)
+            lineTo(pill.right, middle + edge)
+            cubicTo(pill.right - bend, middle + edge, pill.center.x + bend, middle + full, pill.center.x, middle + full)
+            cubicTo(pill.center.x - bend, middle + full, pill.left + bend, middle + edge, pill.left, middle + edge)
+            close()
+        }
+        clipPath(lens) { inset(0f, middle - full, 0f, size.height - middle - full) { track() } }
+    }
+    if (glass < 1f) {
+        drawRoundRect(Brush.verticalGradient(listOf(Color.White, THUMB_SHADE), pill.top, pill.bottom), pill.topLeft, pill.size, radius, alpha = 1f - glass)
+    }
+    if (glass <= 0f) return
+    // Le bord : la lumière s'accroche en haut à gauche et en bas à droite
+    val line = 1.2.dp.toPx()
+    drawRoundRect(
+        Brush.linearGradient(
+            0f to Color.White.copy(alpha = 0.95f), 0.45f to Color.White.copy(alpha = 0.28f), 0.6f to Color.White.copy(alpha = 0.22f), 1f to Color.White.copy(alpha = 0.7f),
+            start = pill.topLeft,
+            end = pill.bottomRight,
+        ),
+        pill.topLeft + Offset(line / 2f, line / 2f),
+        Size(pill.width - line, pill.height - line),
+        CornerRadius((pill.height - line) / 2f),
+        alpha = glass,
+        style = Stroke(line),
+    )
+}
+
+/** Le bas de la pilule pleine : un blanc un peu chaud. */
+private val THUMB_SHADE = Color(0xFFF1E7DD)
+
+private const val SHADOW_STEPS = 4
 
 /** Dessine une barre de lecture coupée d'un petit vide au début de chaque chapitre ([starts] : fractions 0..1). */
 fun DrawScope.cutAtChapters(starts: List<Float>, draw: DrawScope.() -> Unit) {
