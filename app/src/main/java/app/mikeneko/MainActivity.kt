@@ -431,7 +431,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun linkFrom(intent: Intent?): String? = when (intent?.action) {
-        Intent.ACTION_VIEW -> intent.dataString?.takeUnless { intent.scheme == "miketune" } // (seulement s'ouvrir)
+        Intent.ACTION_VIEW -> if (intent.scheme == "miketune") {
+            // (« open » : seulement s'ouvrir) ; une invitation à écouter ensemble (4.18.0) : la fenêtre demande avant d'entrer
+            intent.dataString?.takeIf { intent.data?.host == "ensemble" }?.let(app.mikeneko.data.room.RoomCode::read)?.let { app.mikeneko.data.Together.invited.value = it }
+            null
+        } else intent.dataString
         Intent.ACTION_SEND -> youtubeLinkIn(intent.getStringExtra(Intent.EXTRA_TEXT))
         else -> null
     }

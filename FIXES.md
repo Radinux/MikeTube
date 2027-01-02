@@ -4,6 +4,11 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.18.0 (phone, tablet, TV; to check with two phones): **listen together**. The same song at the same moment on several people's
+  phones, wherever they are: devices button, then "Listen together". One creates a room; the others scan its QR code, open the invitation link or
+  type the code. Everyone can pause, skip, seek, pick songs, edit the queue and choose the audio effects (or only the person leading, with a
+  switch). A call or the notification's pause only stops your own phone. If the person leading leaves or disappears, the next one takes
+  over. On TV the room's QR code shows on the screen. Based on InterTune's (GPL-3.0). Checked with three simulated phones, and the messages with real relays; not yet with real phones.
 - [x] 4.17.1 (MikeTune) / 4.10.1 (MikeTube): the progress bar's pill looked dirty: the bar showed twice through the glass, once sharp and once
   blurred. It is now clear glass that really bends the bar: its two ends flare
   against the rounded sides, and a small gap separates what is played from the rest. Checked in pictures, not on a phone.

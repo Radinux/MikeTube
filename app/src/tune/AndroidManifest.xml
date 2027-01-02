@@ -36,6 +36,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="miketune" android:host="open" />
             </intent-filter>
+            <!-- 4.18.0 : une invitation à écouter ensemble (le lien, ou le QR code lu par l'appareil photo) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="miketune" android:host="ensemble" />
+            </intent-filter>
             <!-- 4.4.9 : « mets … sur MikeTune », à la voix -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />

@@ -88,7 +88,7 @@ fun DevicesButton(modifier: Modifier = Modifier, size: Dp = 48.dp) {
     val output by app.mikeneko.player.AudioOutputs.current.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { app.mikeneko.player.AudioOutputs.watch(context) }
     var open by remember { mutableStateOf(false) }
-    val away = soundElsewhere() != null || session?.phase == Cast.Phase.Connected || output.kind != app.mikeneko.player.AudioOutputs.Kind.Speaker
+    val away = togetherNow() || soundElsewhere() != null || session?.phase == Cast.Phase.Connected || output.kind != app.mikeneko.player.AudioOutputs.Kind.Speaker
     NeuButton(
         MkIcons.Devices,
         stringResource(R.string.devices),
@@ -168,6 +168,7 @@ fun CastPicker(outputs: Boolean = false, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val current = session
                 if (outputs) {
+                    TogetherRow(onDismiss)
                     NearbyCurrent()
                     val output by app.mikeneko.player.AudioOutputs.current.collectAsState()
                     val casting = current?.phase == Cast.Phase.Connected

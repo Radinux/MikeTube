@@ -210,7 +210,7 @@ private fun TvTextAction(text: String, onClick: () -> Unit) {
 
 /** Un QR code (ZXing), modules sombres sur fond blanc, avec sa marge. */
 @Composable
-private fun QrCode(text: String, modifier: Modifier) {
+internal fun QrCode(text: String, modifier: Modifier) {
     val matrix: BitMatrix = remember(text) {
         QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2))
     }

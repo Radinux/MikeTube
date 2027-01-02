@@ -148,6 +148,7 @@ android {
 
 dependencies {
     testImplementation(libs.junit)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.coroutines.get()}")
     // La vraie bibliothèque JSON pour les tests JVM (celle d'Android n'y est qu'une coquille vide) : BackupFileTest
     testImplementation("org.json:json:20240303")
     implementation(libs.androidx.core.ktx)

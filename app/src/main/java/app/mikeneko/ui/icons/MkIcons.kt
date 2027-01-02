@@ -28,6 +28,10 @@ object MkIcons {
     // 4.2.0 : file, paroles et ajout à une playlist ne sont plus trois listes de traits qui se ressemblaient
     // (dans la barre de boutons du lecteur) : une pile de cartes, un micro, un « + » cerclé
     val Queue = stroke("file", "M7 2h10 M5 6h14 M5 10h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z")
+    /** À plusieurs (4.18.0, tracé Lucide « users », licence ISC). */
+    val People = stroke("ensemble", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75")
+    /** Scanner un QR code (4.18.0, tracé Lucide « qr-code », licence ISC). */
+    val QrCode = stroke("qr", "M4 3h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M17 3h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M4 16h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z M21 16h-3a2 2 0 0 0-2 2v3 M21 21v.01 M12 7v3a2 2 0 0 1-2 2H7 M3 12h.01 M12 3h.01 M12 16v.01 M16 12h1 M21 12v.01 M12 21v-1", width = 1.9f)
     val Share = stroke("partager", "M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5")
     /** Partager un morceau (4.17.0) : trois points reliés. */
     val ShareNodes = stroke("partager_points", "M15 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M3 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M15 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M8.6 10.5l6.8-4 M8.6 13.5l6.8 4")

@@ -1655,6 +1655,29 @@ the album) stores the album's track list in the downloads prefs (`albums`, track
 opens offline and the download does not depend on YouTube Music. A reloaded album page refreshes the list
 (`refreshAlbum`). Removing the album from the library drops its download, like a deleted playlist.
 
+## 8 novodecies. Listen together (MikeTune 4.18.0)
+
+Idea and several mechanisms from InterTune (GPL-3.0), rewritten. `data/room/` is pure Kotlin (no Android), `data/Together.kt` puts it on
+`PlayerHolder`, `ui/components/TogetherUi.kt` is the window. MikeTune for Linux doesn't have it (empty twins in `desktop/`).
+
+- **Transport** (`RoomRelays`): five public Nostr relays at once over WebSocket, ephemeral kind 21873 (relays pass it on, they don't keep it), each
+  event taken once. Measured in January 2027: 50 to 200 ms one way. Relays demand a BIP-340 signature (`Schnorr`, tested with the official vectors); the key
+  is random and lasts as long as the room. What a relay sends before its `EOSE` is from the past and ignored.
+- **Secrecy** (`RoomSeal`): the code (12 signs, about 59 bits) goes through PBKDF2 (100 000 rounds) and gives both the AES-256-GCM key and the
+  room's tag, so the tag doesn't help guessing the code. The sender's public key is authenticated with the text. Everything read from others is checked
+  (`RoomState.read`, `RoomSongs.read`): ids, lengths, covers from YouTube's hosts only.
+- **Who decides**: one person leads, their player is the truth and is described in `RoomState` (at each change, then every 5 s). Guests' actions go
+  to the leader (`tell`) with a number; the state says the last number obeyed, and older states don't undo what was just done (`waiting`, 4 s at
+  most). A song picked by a guest loads on their phone but waits for the leader, so that everyone starts together.
+- **Staying in step**: `ClockGap` (echoes, median of the 5 fastest), then `PositionLock` every 250 ms: nothing under 60 ms, one 2–4 % change of speed (pitch kept)
+  for exactly the time needed up to 450 ms, a jump beyond, never two within 6 s.
+- **Leaving**: the leader names the next one; if they go silent for 20 s, the oldest member still heard takes over. `turn` grows each time: if two people think they
+  lead, the highest wins.
+- `PlayerHolder`: what the room makes the player do runs with the `FromRoom` coroutine element (or inside `Together.quietly`), so it isn't sent back
+  to the leader. A pause that didn't come from the app's buttons only concerns this phone (`RoomPhase.Apart`). No crossfade in a room. The room sits above `NearbyPlay`: with
+  the sound on your TV, the TV follows too, to about 2 s.
+- `RoomSessionTest` runs three fake phones (different clocks, load times and network delays) in virtual time.
+
 ## 9. Compose and Android pitfalls to remember
 
 - A **`derivedStateOf` read only in a `SideEffect`** doesn't trigger recomposition: read it during

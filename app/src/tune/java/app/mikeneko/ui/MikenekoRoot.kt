@@ -169,6 +169,7 @@ fun MikenekoRoot(
 
     SkippedToasts()
     AskNotifications()
+    app.mikeneko.ui.components.TogetherWindow()
 
     val sleepReminder by AppSettings.sleepReminder.collectAsState()
     val sleepMinutes by AppSettings.sleepMinutes.collectAsState()

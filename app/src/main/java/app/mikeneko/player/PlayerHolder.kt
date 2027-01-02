@@ -274,7 +274,7 @@ object PlayerHolder {
         } else if (place != queueIndex.value && !sameTrack(queue.value.getOrNull(queueIndex.value)?.url, now.url)) {
             queueIndex.value = place
         }
-        launchPlayback(onError = {
+        launchForRoom(onError = {
             isPlaying.value = false
             playRequested.value = false
             android.widget.Toast.makeText(context, context.getString(app.mikeneko.R.string.error_play_video, it.message.orEmpty()), android.widget.Toast.LENGTH_SHORT).show()
@@ -289,6 +289,67 @@ object PlayerHolder {
         keptPreset.value = kept
         presetTrack = if (preset == kept) null else app.mikeneko.data.trackKey(url)
         if (preset != audioPreset.value) applyPreset(preset)
+    }
+
+    // ---- « Écouter ensemble » (4.18.0, voir [app.mikeneko.data.Together])
+    //
+    // Dans la salle de quelqu'un d'autre, ce qu'on touche ici se fait ici ET part chez celui qui mène ; ce que la salle fait faire à
+    // ce lecteur (et ses enchaînements tout seuls) ne lui est pas redit : ces lectures-là portent [FromRoom].
+
+    private object FromRoom : kotlin.coroutines.AbstractCoroutineContextElement(FromRoomKey)
+    private object FromRoomKey : kotlin.coroutines.CoroutineContext.Key<FromRoom>
+
+    private suspend fun fromRoom(): Boolean = kotlinx.coroutines.currentCoroutineContext()[FromRoomKey] != null
+
+    /** Comme [launchPlayback], pour une lecture que personne n'a demandée ici (la salle, une reprise après une erreur…). */
+    internal fun launchForRoom(onError: (Throwable) -> Unit = {}, block: suspend () -> Unit): Job = launchPlayback(FromRoom, onError, block)
+
+    /** Le morceau de la file à la place [index], là où en est la salle ; [going] : il joue, sinon il attend, prêt. */
+    internal suspend fun joinTrack(context: Context, index: Int, atMs: Long, going: Boolean) {
+        val item = queue.value.getOrNull(index) ?: return
+        val pre = preloaded
+        // Le suivant déjà prêt, pris à son début : il enchaîne sans rien recharger
+        if (going && atMs < 3_000 && pre != null && pre.index == index && sameTrack(pre.url, item.url)) return chooseInQueue(context, index, quick = true)
+        queueIndex.value = index
+        withSwitchFade(quick = true) { play(context, item.url, audioOnly = true, startAtMs = atMs, autoPlay = going) }
+    }
+
+    internal fun pauseForRoom() {
+        if (following) app.mikeneko.data.NearbyPlay.pause() else if (app.mikeneko.cast.Cast.active) app.mikeneko.cast.Cast.pause() else player?.pause()
+    }
+
+    internal fun playForRoom(atMs: Long?) {
+        if (following || app.mikeneko.cast.Cast.active || parked != null) {
+            app.mikeneko.data.Together.quietly {
+                atMs?.let(::seekTo)
+                if (!playRequested.value) togglePlay()
+            }
+            return
+        }
+        val p = player ?: return
+        if (atMs != null) p.seekTo(atMs)
+        p.play()
+    }
+
+    internal fun mirrorModes(shuffled: Boolean, mode: Repeat, mix: Boolean) {
+        shuffle.value = shuffled
+        repeat.value = mode
+        autoMix.value = mix
+        autoMixOffered.value = mix || queue.value.size <= 1
+        val now = nowPlaying.value
+        if (now != null && now.audioOnly) player?.let { p -> repeatModeFor(now.live).let { if (p.repeatMode != it) p.repeatMode = it } }
+    }
+
+    /** Le morceau est allé au bout (et rien ne l'a suivi). */
+    internal val ended: Boolean get() = !following && player?.playbackState == Player.STATE_ENDED
+
+    /** La vitesse que demande la salle, à la place de la nôtre : celle de celui qui mène, et un rien de plus ou de moins pour le rattraper. */
+    private var roomPace: Float? = null
+
+    internal fun roomPace(pace: Float?) {
+        if (roomPace == pace) return
+        roomPace = pace
+        if (nowPlaying.value?.audioOnly == true && nowPlaying.value?.live != true) player?.let { applySpeed(it, speed.value) }
     }
 
     // ---- Le volume de la musique elle-même (4.14.0) : sur une TV, celui du système ne change pas le son (HDMI, toujours à fond)
@@ -571,6 +632,7 @@ object PlayerHolder {
                     if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
                         VideoFrames.forgetPausedFrame()
                         VideoFrames.seeks.value++
+                        app.mikeneko.data.Together.moved() // (la barre de la notification aussi)
                     }
                 }
 
@@ -677,7 +739,9 @@ object PlayerHolder {
      * Lance une lecture qui survit à l'écran qui l'a demandée (changer de page ne l'annule pas).
      * [onError] est appelé sur le thread principal si elle échoue.
      */
-    fun launchPlayback(onError: (Throwable) -> Unit = {}, block: suspend () -> Unit): Job = scope.launch {
+    fun launchPlayback(onError: (Throwable) -> Unit = {}, block: suspend () -> Unit): Job = launchPlayback(kotlin.coroutines.EmptyCoroutineContext, onError, block)
+
+    private fun launchPlayback(with: kotlin.coroutines.CoroutineContext, onError: (Throwable) -> Unit, block: suspend () -> Unit): Job = scope.launch(with) {
         try {
             block()
         } catch (e: CancellationException) {
@@ -718,6 +782,7 @@ object PlayerHolder {
 
     /** Coupe ou relance le mix auto sur la file en cours. */
     fun setAutoMix(on: Boolean) {
+        if (app.mikeneko.data.Together.asked("mix") { put("j", on) }) return
         if (following) return app.mikeneko.data.NearbyPlay.mix(on)
         autoMix.value = on
         if (!on) {
@@ -732,6 +797,7 @@ object PlayerHolder {
     // ---- Aléatoire / répéter ----
 
     fun setShuffle(on: Boolean) {
+        if (app.mikeneko.data.Together.asked("melange") { put("j", on) }) return
         if (following) return app.mikeneko.data.NearbyPlay.shuffle(on)
         shuffle.value = on
         prefs?.edit()?.putBoolean("aleatoire", on)?.apply()
@@ -757,6 +823,7 @@ object PlayerHolder {
     }
 
     fun setRepeat(mode: Repeat) {
+        if (app.mikeneko.data.Together.asked("repete") { put("b", mode.name) }) return
         if (following) return app.mikeneko.data.NearbyPlay.repeat(mode)
         repeat.value = mode
         prefs?.edit()?.putString("repeter", mode.name)?.apply()
@@ -776,6 +843,7 @@ object PlayerHolder {
     fun moveInQueue(from: Int, to: Int) {
         val items = queue.value.toMutableList()
         if (from !in items.indices || to !in items.indices || from == to) return
+        if (!app.mikeneko.data.Together.tellTrack("deplace", items[from], items[to])) return
         if (following) app.mikeneko.data.NearbyPlay.move(items[from], items[to]) // (et ici tout de suite : le doigt la tient)
         val current = queueIndex.value
         items.add(to, items.removeAt(from))
@@ -793,6 +861,7 @@ object PlayerHolder {
         val items = queue.value
         if (index !in items.indices || index == queueIndex.value) return
         val removed = items[index]
+        if (!app.mikeneko.data.Together.tellTrack("retire", removed)) return
         if (following) app.mikeneko.data.NearbyPlay.remove(removed)
         queue.value = items.toMutableList().apply { removeAt(index) }
         unshuffled = unshuffled?.filterNot { it.url == removed.url }
@@ -825,6 +894,7 @@ object PlayerHolder {
     fun playNext(item: VideoItem) {
         val current = queue.value.getOrNull(queueIndex.value)
         if (current != null && sameTrack(current.url, item.url)) return
+        if (!app.mikeneko.data.Together.tellSong("ensuite", item)) return
         if (following) app.mikeneko.data.NearbyPlay.queueNext(item)
         val items = queue.value.filterNot { sameTrack(it.url, item.url) }.toMutableList()
         val index = items.indexOfFirst { it.url == current?.url } // -1 : rien en cours, il passe en premier
@@ -837,6 +907,7 @@ object PlayerHolder {
     /** « Ajouter à la file » : à la fin. */
     fun addToQueue(item: VideoItem) {
         if (queue.value.any { it.url == item.url }) return
+        if (!app.mikeneko.data.Together.tellSong("ajoute", item)) return
         if (following) app.mikeneko.data.NearbyPlay.queueLast(item)
         queue.value = queue.value + item
         unshuffled = unshuffled?.let { it + item }
@@ -852,6 +923,14 @@ object PlayerHolder {
         autoPlay: Boolean = true,
         short: Boolean = false,
     ) {
+        // « Écouter ensemble » (4.18.0) : tout le monde l'écoute
+        if (audioOnly && app.mikeneko.data.Together.guest && !fromRoom()) {
+            val at = queue.value.indexOfFirst { sameTrack(it.url, url) }
+            if (at < 0) setQueue(listOf(VideoItem(url, url, "", null)), 0) else if (!sameTrack(queue.value.getOrNull(queueIndex.value)?.url, url)) queueIndex.value = at
+            if (!app.mikeneko.data.Together.tellPlay(url, startAtMs)) return
+            // (prêt ici, il part quand celui qui mène le joue : tout le monde l'entend en même temps)
+            return kotlinx.coroutines.withContext(FromRoom) { play(context, url, audioOnly = true, startAtMs = startAtMs, autoPlay = startAtMs > 0) }
+        }
         // Le son est sur un autre appareil : le morceau part là-bas, avec sa file (4.13.0)
         if (following && audioOnly) {
             val at = queue.value.indexOfFirst { sameTrack(it.url, url) }
@@ -1316,7 +1395,8 @@ object PlayerHolder {
 
     private fun maybeStartCrossfade() {
         val fade = AppSettings.crossfadeSeconds.value * 1_000L
-        if (fade <= 0 || crossfadeJob?.isActive == true || app.mikeneko.cast.Cast.active) return
+        // (pas de fondu entre les morceaux à plusieurs : chacun peut avoir réglé le sien, et ils ne tomberaient plus ensemble)
+        if (fade <= 0 || app.mikeneko.data.Together.active || crossfadeJob?.isActive == true || app.mikeneko.cast.Cast.active) return
         val p = player ?: return
         val now = nowPlaying.value ?: return
         if (!now.audioOnly || now.live || preloaded == null || !p.playWhenReady) return
@@ -1810,7 +1890,10 @@ object PlayerHolder {
 
     /** Suivant (bouton) : au bout de la file, le mix se prolonge, sinon on repart au début. */
     suspend fun next(context: Context) {
-        if (following) return app.mikeneko.data.NearbyPlay.next()
+        if (following && !app.mikeneko.data.Together.guest) return app.mikeneko.data.NearbyPlay.next()
+        if (!app.mikeneko.data.Together.may()) return
+        // (au bout de la file, c'est celui qui mène qui la prolonge)
+        if (queueIndex.value >= queue.value.size - 1 && app.mikeneko.data.Together.asked("suivant") {}) return
         if (autoMix.value && queueIndex.value >= queue.value.size - 1) extendMix()
         withSwitchFade { playAt(context, queueIndex.value + 1) }
     }
@@ -1834,7 +1917,8 @@ object PlayerHolder {
      * [restartFirst] = false (le glissé sur la capsule, 3.2.2) : toujours le morceau d'avant.
      */
     suspend fun previous(context: Context, restartFirst: Boolean = true) {
-        if (following) return app.mikeneko.data.NearbyPlay.previous(restartFirst)
+        if (following && !app.mikeneko.data.Together.guest) return app.mikeneko.data.NearbyPlay.previous(restartFirst)
+        if (!app.mikeneko.data.Together.may()) return
         val p = player
         val now = nowPlaying.value
         val at = android.os.SystemClock.elapsedRealtime()
@@ -1867,7 +1951,7 @@ object PlayerHolder {
         if (!sameTrack(items.getOrNull(index)?.url, now.url)) return
         val context = appContext ?: return
         val mine = ticket
-        scope.launch {
+        scope.launch(FromRoom) {
             // Entre-temps, autre chose a été lancé (une vidéo…) : ce n'est plus à la file de continuer
             if (mine != ticket || nowPlaying.value?.url != now.url) return@launch
             runCatching {
@@ -1901,7 +1985,7 @@ object PlayerHolder {
 
     /** Proche de la fin de la file en mix auto : on charge la suite en avance (sans attendre la fin). */
     private fun prefetchMix() {
-        if (following) return
+        if (following || app.mikeneko.data.Together.guest) return
         if (!autoMix.value || queueIndex.value < queue.value.size - 3) return
         if (mixJob?.isActive == true) return
         mixJob = scope.launch { runCatching { extendMix() } }
@@ -1912,6 +1996,7 @@ object PlayerHolder {
      * et en dernier recours les suggestions déjà reçues avec le morceau (sans nouvelle requête).
      */
     private suspend fun extendMix() {
+        if (app.mikeneko.data.Together.guest) return // (la file vient de celui qui mène)
         mixJob?.takeIf { it.isActive && it != kotlinx.coroutines.currentCoroutineContext()[Job] }?.let {
             it.join()
             if (queueIndex.value < queue.value.size - 1) return
@@ -1949,7 +2034,7 @@ object PlayerHolder {
      * que tu as ajoutés.
      */
     private suspend fun retuneMix(context: Context) {
-        if (following || !autoMix.value || mixAdded.isEmpty()) return
+        if (following || app.mikeneko.data.Together.guest || !autoMix.value || mixAdded.isEmpty()) return
         val waiting = queue.value.drop(queueIndex.value + 2).filter { it.url in mixAdded }
         if (waiting.isEmpty()) return
         val refused = app.mikeneko.Flavor.unwanted(context, waiting)
@@ -2027,6 +2112,13 @@ object PlayerHolder {
         val items = queue.value
         if (items.isEmpty()) return
         val target = ((position % items.size) + items.size) % items.size
+        if (app.mikeneko.data.Together.guest && !fromRoom()) {
+            if (!app.mikeneko.data.Together.tellTrack("choisir", items[target])) return
+            return kotlinx.coroutines.withContext(FromRoom) {
+                queueIndex.value = target
+                play(context, items[target].url, audioOnly = true, autoPlay = false)
+            }
+        }
         if (chooseThere(items[target])) return
         val p = player
         val now = nowPlaying.value
@@ -2080,13 +2172,14 @@ object PlayerHolder {
         val short = playingShort
         // Joué depuis la sauvegarde de lecture (info gardée) : on l'oublie, elle a pu causer l'erreur
         if (info != null) runCatching { OfflineCache.forgetPlayed(context, now.audioOnly, now.videoId) }
-        launchPlayback {
+        launchForRoom {
             play(context, now.url, now.audioOnly, rememberPrevious = false, startAtMs = position, autoPlay = autoPlay, short = short)
         }
     }
 
     /** Pause si la lecture est demandée (même pendant un chargement), sinon lecture ; vidéo finie : on la relance. */
     fun togglePlay() {
+        if (!app.mikeneko.data.Together.toggled()) return
         if (following) {
             app.mikeneko.data.NearbyPlay.toggle()
             return
@@ -2134,6 +2227,8 @@ object PlayerHolder {
     }
 
     fun seekTo(positionMs: Long) {
+        if (!app.mikeneko.data.Together.tell("va") { put("p", positionMs) }) return
+        app.mikeneko.data.Together.moved()
         if (following) return app.mikeneko.data.NearbyPlay.seek(positionMs)
         app.mikeneko.data.NearbyPlay.moved()
         if (app.mikeneko.cast.Cast.active) {
@@ -2176,6 +2271,7 @@ object PlayerHolder {
 
     /** Le lecteur fermé. Une seule lecture pour tous : l'appareil qui a le son s'arrête aussi. */
     fun stop() {
+        app.mikeneko.data.Together.closed()
         if (following) return app.mikeneko.data.NearbyPlay.stop()
         parked = null
         endCrossfade()
@@ -2255,6 +2351,7 @@ object PlayerHolder {
      * prochaine ouverture repart de zéro, comme après un vrai redémarrage.
      */
     fun reset() {
+        app.mikeneko.data.Together.leave()
         app.mikeneko.data.NearbyPlay.leave()
         if (!following) stop() // (quitter ici n'arrête pas l'autre appareil)
         resetAudioPreset() // 4.2.8 : sortie de l'appli : les effets repartent sur « Normal »
@@ -2360,6 +2457,7 @@ object PlayerHolder {
 
     /** Un appui : l'effet pour le morceau en cours seulement. */
     fun setAudioPreset(preset: AudioPreset) {
+        if (app.mikeneko.data.Together.asked("effet") { put("v", preset.id).put("j", false) }) return
         if (following) return app.mikeneko.data.NearbyPlay.effect(preset, keep = false)
         presetTrack = nowPlaying.value?.url?.let { u -> app.mikeneko.data.trackKey(u) }
         if (preset == keptPreset.value) presetTrack = null
@@ -2368,6 +2466,7 @@ object PlayerHolder {
 
     /** Le doigt maintenu 3 s : l'effet pour tous les morceaux. */
     fun keepAudioPreset(preset: AudioPreset) {
+        if (app.mikeneko.data.Together.asked("effet") { put("v", preset.id).put("j", true) }) return
         if (following) return app.mikeneko.data.NearbyPlay.effect(preset, keep = true)
         keptPreset.value = preset
         presetTrack = null
@@ -2431,7 +2530,9 @@ object PlayerHolder {
     private fun applySpeed(p: ExoPlayer, base: Float) {
         val now = nowPlaying.value
         val fx = if (now != null && now.audioOnly && !now.live) fxSpeed ?: audioPreset.value.speed else 1f
-        p.playbackParameters = androidx.media3.common.PlaybackParameters(base * fx, fx)
+        val pace = roomPace?.takeIf { now?.audioOnly == true } ?: base
+        val wanted = androidx.media3.common.PlaybackParameters(pace * fx, fx)
+        if (p.playbackParameters != wanted) p.playbackParameters = wanted
     }
 
     /** La vitesse à laquelle le son sort vraiment (réglage × préréglage, ×2 au doigt) ; 1 sans lecteur. */
@@ -2554,7 +2655,7 @@ object PlayerHolder {
                 val p = player
                 val segments = nowPlaying.value?.segments.orEmpty()
                 // (MikeTube sur la TV passe lui-même les segments, selon ses réglages)
-                if (p != null && autoSkip.value && isPlaying.value && !app.mikeneko.cast.Cast.onTv && segments.isNotEmpty()) {
+                if (p != null && autoSkip.value && !app.mikeneko.data.Together.guest && isPlaying.value && !app.mikeneko.cast.Cast.onTv && segments.isNotEmpty()) {
                     val position = progress().first
                     segments.firstOrNull { it.category in AppSettings.skipCategories.value && position >= it.startMs && position < it.endMs - 500 }
                         ?.let { segment ->

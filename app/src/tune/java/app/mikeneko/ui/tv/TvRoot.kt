@@ -382,9 +382,30 @@ private fun TvDevices(onClose: () -> Unit) {
                     if (current?.id == device.id && current.volume >= 0f) TvVolumeLine(current.volume) { NearbyPlay.adjustVolume(it) }
                 }
             }
+            TvTogether()
             if (passing != null) androidx.compose.material3.CircularProgressIndicator(
                 Modifier.padding(start = 14.dp, top = 14.dp).size(24.dp), strokeWidth = 3.dp, color = Pelage.RouxClair,
             )
+        }
+    }
+}
+
+/** « Écouter ensemble » (4.18.0) : la TV affiche le QR code de sa salle, les téléphones le scannent pour entrer. */
+@Composable
+private fun TvTogether() {
+    val context = LocalContext.current
+    val room by app.mikeneko.data.Together.room.collectAsState()
+    val now = room
+    TvMenuLine(MkIcons.People, stringResource(if (now == null) R.string.together_title else R.string.together_leave), selected = false) {
+        if (now == null) app.mikeneko.data.Together.create(context) else app.mikeneko.data.Together.leave()
+    }
+    if (now == null) return
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        app.mikeneko.ui.tv.QrCode(app.mikeneko.data.room.RoomCode.link(now.code), Modifier.size(150.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(app.mikeneko.data.room.RoomCode.shown(now.code), color = Pelage.Creme, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Text(app.mikeneko.ui.components.togetherText(now), color = Pelage.RouxClair, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.together_show), color = Pelage.Gris, fontSize = 12.sp)
         }
     }
 }

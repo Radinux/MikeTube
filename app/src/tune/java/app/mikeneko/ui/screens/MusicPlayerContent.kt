@@ -334,7 +334,8 @@ internal fun PlayerWindowContent(
                 Row(Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     app.mikeneko.ui.components.DevicesButton(size = side)
                     Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        if (now != null && away != null) awayName()
+                        if (app.mikeneko.ui.components.togetherNow()) app.mikeneko.ui.components.TogetherLine()
+                        else if (now != null && away != null) awayName()
                         else if (now != null) SoundInfo(now?.url)
                     }
                     share()

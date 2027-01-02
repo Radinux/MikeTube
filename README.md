@@ -146,6 +146,10 @@ account sign-in, song recognition) are not there yet.
   Its quick settings hold the quality, audio language, subtitles, speed, autoplay and loop. Shorts have their own row on Home and their own player: up and down change the short.
 - **Audio language** (4.3.1): on a dubbed video, pick the language in the player's settings; the next video starts in its
   original language again.
+- **Listen together** (MikeTune 4.18.0): the same song at the same moment on several people's phones, wherever they are. Create a room from the
+  player's devices button; the others scan its QR code (also shown on TV), open the link or type the code. Everyone can control the music, the queue and
+  the audio effects, or only you. No account and no server of ours: each phone plays the song from YouTube itself, and what plays goes, encrypted,
+  through public Nostr relays. They see your IP address and that a room exists, never the music or the names.
 - **One playback on all your devices** (MikeTune 4.13.0, and MikeTune for Linux): with the same YouTube account on the same Wi-Fi, your phone,
   TV and computer show the same song, the same queue, at the same place, and only one has the sound. Open the player on any of them to command
   it (next, pause, queue, shuffle, volume); in the *Devices* list, tap a device to move the sound there. Files of a device only play on it.
@@ -993,7 +997,8 @@ Code comments are in French. Ideas and bug reports are welcome in the issues.
 - [Kuromoji](https://github.com/atilika/kuromoji) (Apache-2.0) and its IPADIC dictionary (NAIST, IPADIC
   license): reading Japanese lyrics to write them in romaji (MikeTune).
 - [LRCLIB](https://lrclib.net): free synced lyrics, the fallback when YouTube Music has none.
-- [InterTune](https://github.com/ItzSkyeYT/InterTune) (GPL-3.0): the ideas behind the recommendation engine (`TasteEngine`, MikeTune).
+- [InterTune](https://github.com/ItzSkyeYT/InterTune) (GPL-3.0): the ideas behind the recommendation engine (`TasteEngine`, MikeTune)
+  and "Listen together" (room codes, public Nostr relays, the way phones stay in step).
 - [Genius](https://genius.com): its community translations of song lyrics, used to translate Japanese, Korean and
   Chinese lyrics (MikeTune).
 - [MusicBrainz](https://musicbrainz.org) (open music database, CC0 data): the music genre of artists (MikeTune).
