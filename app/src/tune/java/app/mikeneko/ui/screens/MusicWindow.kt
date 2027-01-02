@@ -141,7 +141,8 @@ fun MusicDockWindow(
             start = WINDOW_OVERHANG + if (landscape) startInset else 0.dp,
             end = WINDOW_OVERHANG + if (landscape) safeSides.calculateEndPadding(layoutDirection) else 0.dp,
             top = WINDOW_OVERHANG + statusTop,
-            bottom = WINDOW_OVERHANG + navBottom,
+            // (paysage : la marge du bas passe sous le trait des gestes, la hauteur est comptée)
+            bottom = WINDOW_OVERHANG + if (landscape) 0.dp else navBottom,
         )
 
         // Derrière la fenêtre : la page s'assombrit à mesure qu'elle s'ouvre ; un tap dehors la referme.

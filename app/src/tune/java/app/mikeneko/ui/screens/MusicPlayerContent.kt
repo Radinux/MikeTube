@@ -293,6 +293,8 @@ internal fun PlayerWindowContent(
                     Text(away.name, Modifier.padding(start = 6.dp), color = Pelage.RouxClair, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            // Paysage sur un écran bas : des boutons un peu plus petits, pour que tout tienne sans défiler
+            val compact = landscape && maxHeight - edges.calculateTopPadding() - edges.calculateBottomPadding() < 320.dp
             val controls: @Composable () -> Unit = {
                 if (live) {
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -300,17 +302,16 @@ internal fun PlayerWindowContent(
                         Text(stringResource(R.string.radio_screen_off), style = TextStyle(fontFamily = Rounded, color = Color(0xFFEDE6DF), fontSize = 13.sp, shadow = GlassTextShadow))
                     }
                 } else if (now != null) {
-                    // En paysage (4.14.0), pas de rangée pour lui : l'appareil qui a le son est entre les temps
-                    TrackProgress(now?.url, state.open, between = awayName.takeIf { landscape && away != null })
+                    TrackProgress(now?.url, state.open)
                 }
-                Spacer(Modifier.height(6.dp)) // 4.4.2 : 12 → 6 dp, pour la pochette
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                // 4.17.0 : la rangée est serrée sous la barre de progression (les boutons ont beaucoup de vide autour du symbole)
+                Row(Modifier.fillMaxWidth().height(if (compact) 52.dp else 60.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     ModeToggle(MkIcons.Shuffle, stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on), active = shuffle) {
                         PlayerHolder.setShuffle(!shuffle)
                     }
-                    TransportButton(MkIcons.Previous, stringResource(R.string.radio_previous), enabled = canSkip || (now != null && !live)) { skip { PlayerHolder.previous(context) } }
-                    PlayButton(playing) { if (now != null) PlayerHolder.togglePlay() } // pas la vidéo qui joue peut-être en ce moment
-                    TransportButton(MkIcons.Next, stringResource(R.string.radio_next), enabled = canSkip) { skip { PlayerHolder.next(context) } }
+                    TransportButton(MkIcons.Previous, stringResource(R.string.radio_previous), enabled = canSkip || (now != null && !live), size = if (compact) 54.dp else 62.dp) { skip { PlayerHolder.previous(context) } }
+                    PlayButton(playing, size = if (compact) 60.dp else 80.dp) { if (now != null) PlayerHolder.togglePlay() } // pas la vidéo qui joue peut-être en ce moment
+                    TransportButton(MkIcons.Next, stringResource(R.string.radio_next), enabled = canSkip, size = if (compact) 54.dp else 62.dp) { skip { PlayerHolder.next(context) } }
                     ModeToggle(
                         if (repeat == Repeat.One) MkIcons.RepeatOne else MkIcons.Repeat,
                         stringResource(
@@ -324,42 +325,39 @@ internal fun PlayerWindowContent(
                     ) { PlayerHolder.cycleRepeat() }
                 }
                 // Sous les commandes : les appareils (cast, Bluetooth) et partager, juste les symboles ; entre les deux, le son
-                // (codec, débit) et où il sort, ou l'appareil qui l'a (4.13.0). En paysage, la hauteur manque :
-                // ils sont de chaque côté de la pilule. 4.17.0 : le minuteur, lui, est toujours dedans
+                // (codec, débit) et où il sort, ou l'appareil qui l'a (4.13.0). 4.17.0 : au-dessus de la pilule en paysage aussi (un peu plus petits sur un
+                // écran bas, [compact]), et le minuteur est toujours dedans
+                val side = if (compact) 40.dp else 48.dp
                 val share: @Composable () -> Unit = {
-                    if (local) Spacer(Modifier.size(48.dp)) else ShareButton(enabled = now != null) { now?.let { shareLink(context, it.title, it.url) } }
+                    if (local) Spacer(Modifier.size(side)) else ShareButton(enabled = now != null, size = side) { now?.let { shareLink(context, it.title, it.url) } }
                 }
-                if (!landscape) Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    app.mikeneko.ui.components.DevicesButton()
+                Row(Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    app.mikeneko.ui.components.DevicesButton(size = side)
                     Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                         if (now != null && away != null) awayName()
                         else if (now != null) SoundInfo(now?.url)
                     }
                     share()
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
                 // 3.9.0 : un plateau creusé dans la fenêtre ; 4.17.0 : une pilule coupée en segments (groupe connecté
                 // Material 3), comme les filtres de la recherche
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (landscape) app.mikeneko.ui.components.DevicesButton()
-                    Row(
-                        Modifier.weight(1f).height(54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() },
-                        horizontalArrangement = Arrangement.spacedBy(app.mikeneko.ui.components.CONNECTED_GAP),
-                    ) {
-                        val slot = Modifier.weight(1f).fillMaxHeight()
-                        ConnectedButton(MkIcons.Queue, stringResource(R.string.queue), first = true, last = false, slot) {
-                            if (PlayerHolder.queue.value.isEmpty()) toast(context.getString(R.string.queue_empty)) else state.queueOpen = true
-                        }
-                        ConnectedButton(MkIcons.Lyrics, stringResource(if (state.lyricsOpen) R.string.lyrics_close else R.string.lyrics), first = false, last = false, slot, enabled = !live && now != null, active = state.lyricsOpen) { state.lyricsOpen = !state.lyricsOpen }
-                        // Les effets audio (3.3.0)
-                        ConnectedButton(MkIcons.Equalizer, stringResource(R.string.audio_effects), first = false, last = false, slot, enabled = !live && now != null) { state.effectsOpen = true }
-                        ConnectedButton(MkIcons.PlaylistAdd, stringResource(R.string.playlist_add), first = false, last = false, slot, enabled = now != null) {
-                            current()?.let { MusicSheet.open.value = MusicSheet.AddToPlaylist(it) }
-                        }
-                        if (!local) ConnectedButton(MkIcons.Download, stringResource(R.string.download), first = false, last = false, slot, enabled = now != null && !live) { now?.url?.let(onDownload) }
-                        SleepSegment(timer != SleepTimer.Off, slot)
+                Row(
+                    Modifier.fillMaxWidth().height(if (compact) 48.dp else 54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() },
+                    horizontalArrangement = Arrangement.spacedBy(app.mikeneko.ui.components.CONNECTED_GAP),
+                ) {
+                    val slot = Modifier.weight(1f).fillMaxHeight()
+                    ConnectedButton(MkIcons.Queue, stringResource(R.string.queue), first = true, last = false, slot) {
+                        if (PlayerHolder.queue.value.isEmpty()) toast(context.getString(R.string.queue_empty)) else state.queueOpen = true
                     }
-                    if (landscape) share()
+                    ConnectedButton(MkIcons.Lyrics, stringResource(if (state.lyricsOpen) R.string.lyrics_close else R.string.lyrics), first = false, last = false, slot, enabled = !live && now != null, active = state.lyricsOpen) { state.lyricsOpen = !state.lyricsOpen }
+                    // Les effets audio (3.3.0)
+                    ConnectedButton(MkIcons.Equalizer, stringResource(R.string.audio_effects), first = false, last = false, slot, enabled = !live && now != null) { state.effectsOpen = true }
+                    ConnectedButton(MkIcons.PlaylistAdd, stringResource(R.string.playlist_add), first = false, last = false, slot, enabled = now != null) {
+                        current()?.let { MusicSheet.open.value = MusicSheet.AddToPlaylist(it) }
+                    }
+                    if (!local) ConnectedButton(MkIcons.Download, stringResource(R.string.download), first = false, last = false, slot, enabled = now != null && !live) { now?.url?.let(onDownload) }
+                    SleepSegment(timer != SleepTimer.Off, slot)
                 }
             }
             // En fond de la fenêtre : le spectre en vague continue qui monte du bas, derrière les
@@ -395,7 +393,6 @@ internal fun PlayerWindowContent(
                             Column { controls() }
                         }
                         Spacer(Modifier.height(LANDSCAPE_BOTTOM + edgeBottom))
-                        if (now != null && away == null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SoundInfo(now?.url) }
                         MusicDetails(now, wanted = state.open, onOpenArtist, onOpenAlbum)
                     }
                 }
@@ -554,7 +551,7 @@ internal fun SoundInfo(key: String?) {
 
 /** La barre de progression du morceau, qu'on peut faire glisser, avec le temps écoulé et la durée. */
 @Composable
-internal fun TrackProgress(key: String?, active: Boolean, /** À la place de l'effet en cours, entre les temps. */ between: (@Composable () -> Unit)? = null) {
+internal fun TrackProgress(key: String?, active: Boolean) {
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var buffered by remember { mutableLongStateOf(0L) }
@@ -586,9 +583,7 @@ internal fun TrackProgress(key: String?, active: Boolean, /** À la place de l'e
             // L'effet audio en cours (3.3.0), au milieu de la ligne des temps, de la couleur du thème.
             // 3.7.0 : ici plutôt que sur une ligne à lui, qui poussait les boutons hors de la fenêtre
             Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                if (between != null) {
-                    between()
-                } else if (preset != app.mikeneko.player.AudioPreset.Normal) {
+                if (preset != app.mikeneko.player.AudioPreset.Normal) {
                     Text(
                         app.mikeneko.ui.components.presetName(preset),
                         style = clock.copy(color = Pelage.RouxClair, textAlign = TextAlign.Center),
@@ -622,17 +617,17 @@ internal fun TonalButton(
  * enfoncement, son rebond et sa micro-vibration.
  */
 @Composable
-internal fun TransportButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) =
-    app.mikeneko.ui.components.NeuButton(icon, label, size = 62.dp, iconSize = 42.dp, enabled = enabled, bare = true, onClick = onClick)
+internal fun TransportButton(icon: ImageVector, label: String, enabled: Boolean = true, size: androidx.compose.ui.unit.Dp = 62.dp, onClick: () -> Unit) =
+    app.mikeneko.ui.components.NeuButton(icon, label, size = size, iconSize = size * 0.68f, enabled = enabled, bare = true, onClick = onClick)
 
 /** Lecture / pause : le plus grand des symboles. */
 @Composable
-internal fun PlayButton(playing: Boolean, onClick: () -> Unit) {
+internal fun PlayButton(playing: Boolean, size: androidx.compose.ui.unit.Dp = 80.dp, onClick: () -> Unit) {
     app.mikeneko.ui.components.NeuButton(
         if (playing) MkIcons.Pause else MkIcons.Play,
         stringResource(if (playing) R.string.pause else R.string.play),
-        size = 80.dp,
-        iconSize = 62.dp,
+        size = size,
+        iconSize = size * 0.78f,
         bare = true,
         onClick = onClick,
     )
@@ -687,8 +682,8 @@ internal fun SleepSegment(running: Boolean, modifier: Modifier) =
 
 /** Partager, en face du bouton des appareils. */
 @Composable
-internal fun ShareButton(enabled: Boolean, onClick: () -> Unit) =
-    app.mikeneko.ui.components.NeuButton(MkIcons.ShareNodes, stringResource(R.string.share), size = 48.dp, iconSize = 25.dp, content = Color.White.copy(alpha = 0.85f), enabled = enabled, bare = true, onClick = onClick)
+internal fun ShareButton(enabled: Boolean, size: androidx.compose.ui.unit.Dp = 48.dp, onClick: () -> Unit) =
+    app.mikeneko.ui.components.NeuButton(MkIcons.ShareNodes, stringResource(R.string.share), size = size, iconSize = size * 0.52f, content = Color.White.copy(alpha = 0.85f), enabled = enabled, bare = true, onClick = onClick)
 
 /** Un segment qui est un bouton : juste son symbole. */
 @Composable
