@@ -107,6 +107,8 @@ object MkIcons {
     val PlaylistAdd = stroke("ajouter_playlist", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M8 12h8 M12 8v8")
     /** Trier (2.15.1) : trois traits de plus en plus courts. */
     val Sort = stroke("trier", "M4 6h16 M7 12h10 M10 18h4")
+    /** Les chapitres d'une vidéo (4.10.0) : une liste à puces. */
+    val Chapters = stroke("chapitres", "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01")
     val DragHandle = stroke("deplacer", "M5 9h14M5 15h14")
     /** Réordonner (2.11.3) : une flèche vers le haut et une vers le bas, lisibles même petites. */
     val Mix = stroke("mix", "M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4z")

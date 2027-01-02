@@ -23,9 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
@@ -73,6 +77,8 @@ fun ProgressWithSegments(
     onScrub: ((Float?) -> Unit)? = null,
     /** Passage en cours de marquage (fractions 0..1), dessiné en blanc. */
     draft: Pair<Float, Float>? = null,
+    /** Le début de chaque chapitre (fractions 0..1) : la barre est coupée à ces endroits. */
+    chapters: List<Float> = emptyList(),
     /** Ce qui est déjà chargé (0..1), en blanc transparent sous la progression. */
     buffered: Float = 0f,
     /** L'aperçu montré au-dessus du curseur pendant qu'on le fait glisser (la fraction visée). */
@@ -85,7 +91,7 @@ fun ProgressWithSegments(
     val seekLabel = stringResource(R.string.seek_to)
 
     if (onSeek == null) {
-        Canvas(modifier.fillMaxWidth().height(6.dp)) { drawTrack(shown(), segments, color, draft, buffered) }
+        Canvas(modifier.fillMaxWidth().height(6.dp)) { cutAtChapters(chapters) { drawTrack(shown(), segments, color, draft, buffered) } }
         return
     }
 
@@ -130,7 +136,7 @@ fun ProgressWithSegments(
 
         // La barre elle-même : c'est elle que la pilule réfracte (la pilule n'est pas dedans)
         Box(Modifier.matchParentSize().backdropSource(track), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(6.dp)) { drawTrack(shown(), segments, color, draft, buffered) }
+            Canvas(Modifier.fillMaxWidth().height(6.dp)) { cutAtChapters(chapters) { drawTrack(shown(), segments, color, draft, buffered) } }
         }
 
         // Pendant le glissé : la vignette de la vidéo à cet endroit, au-dessus du curseur (sans changer la taille de la barre)
@@ -221,6 +227,28 @@ suspend fun smoothPlayerProgress(set: (Float) -> Unit): Nothing {
 }
 
 private const val RESYNC_MS = 300.0
+
+/** Dessine une barre de lecture coupée d'un petit vide au début de chaque chapitre ([starts] : fractions 0..1). */
+fun DrawScope.cutAtChapters(starts: List<Float>, draw: DrawScope.() -> Unit) {
+    val cuts = chapterCuts(starts, size.width, minPart = 6.dp.toPx())
+    if (cuts.isEmpty()) return draw()
+    val half = 1.dp.toPx()
+    val gaps = Path().apply { cuts.forEach { addRect(Rect(it - half, 0f, it + half, size.height)) } }
+    clipPath(gaps, ClipOp.Difference) { draw() }
+}
+
+/**
+ * Où couper une barre large de [width] : pas au tout début ni à la fin, et jamais deux coupures à moins de
+ * [minPart] (une compilation de 100 titres donnerait des pointillés).
+ */
+internal fun chapterCuts(starts: List<Float>, width: Float, minPart: Float): List<Float> {
+    val cuts = mutableListOf<Float>()
+    starts.sorted().forEach { start ->
+        val x = start * width
+        if (x - (cuts.lastOrNull() ?: 0f) >= minPart && width - x >= minPart) cuts += x
+    }
+    return cuts
+}
 
 private fun DrawScope.drawTrack(progress: Float, segments: List<Pair<Float, Float>>, color: Color, draft: Pair<Float, Float>? = null, buffered: Float = 0f) {
     val radius = CornerRadius(size.height / 2)

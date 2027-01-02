@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +74,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mikeneko.R
+import app.mikeneko.data.at
+import app.mikeneko.data.formatClock
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.SettingsPage
 import app.mikeneko.player.SleepTimer
@@ -231,6 +235,7 @@ fun PlayerSettingsSheet(backdrop: Backdrop, audioOnly: Boolean = false) {
                             SettingsPage.Langue -> AudioLanguagePage(::back)
                             SettingsPage.Minuteur -> TimerPage(::back)
                             SettingsPage.Effets -> EffectsPage(::back)
+                            SettingsPage.Chapitres -> ChaptersPage(::back, ::close)
                         }
                     }
                 }
@@ -379,6 +384,58 @@ private fun QualityPage(onBack: () -> Unit) {
     OptionRow(if (playing > 0) stringResource(R.string.quality_auto_with, playing) else stringResource(R.string.quality_auto), null, quality == null) { PlayerHolder.setQuality(null) }
     qualities.forEach { q ->
         OptionRow("${q}p", when { q >= 4320 -> "8K"; q >= 2160 -> "4K"; q >= 1440 -> "QHD"; q >= 1080 -> "FHD"; q >= 720 -> "HD"; else -> null }, quality == q || (quality != null && quality !in qualities && playing == q)) { PlayerHolder.setQuality(q) }
+    }
+}
+
+/** Les chapitres de la vidéo (MikeTube 4.10.0), ouverte sur celui où l'on est ; en toucher un y va. */
+@Composable
+private fun ChaptersPage(onBack: () -> Unit, onClose: () -> Unit) {
+    val now by PlayerHolder.nowPlaying.collectAsState()
+    val chapters = now?.chapters.orEmpty()
+    var position by remember { mutableLongStateOf(PlayerHolder.progress().first) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            position = PlayerHolder.progress().first
+            delay(500)
+        }
+    }
+    // Une autre vidéo sans chapitres pendant que la liste est ouverte
+    LaunchedEffect(chapters.isEmpty()) { if (chapters.isEmpty()) onClose() }
+    val current = chapters.at(position)
+    val opened = remember { current }
+    val here = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { here.bringIntoView() }
+    PageHeader(stringResource(R.string.chapters), onBack)
+    chapters.forEach { chapter ->
+        val selected = chapter == current
+        Row(
+            (if (chapter == opened) Modifier.bringIntoViewRequester(here) else Modifier)
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clickable(role = Role.Button) {
+                    PlayerHolder.seekTo(chapter.startMs)
+                    onClose()
+                }
+                .padding(horizontal = 22.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                formatClock(chapter.startMs),
+                Modifier.widthIn(min = 52.dp),
+                color = if (selected) Pelage.RouxClair else Secondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                chapter.title,
+                Modifier.padding(start = 12.dp).weight(1f),
+                color = if (selected) Pelage.RouxClair else Pelage.Texte,
+                fontSize = 15.sp,
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

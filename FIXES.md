@@ -4,6 +4,15 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.17.0 (to check on the phone): **changing audio effects quickly cut the sound while the song went on**. Reproduced in a test:
+  when the speed changed again during its glide, the slowed sound was asked for its last samples and padded them with silence each time
+  it was asked, so it never ended. Since 4.16.0; the same could happen when changing the playback speed with Slowed on.
+- [x] MikeTube 4.10.0 (phone, tablet, TV; to check on the devices): **chapters on the video**. The bar is split at each chapter, the current
+  one is named next to the time and above the preview while dragging; a tap on its name opens the list. On TV, the name is above the
+  bar and a button opens the list. The list in the page stays.
+- [x] MikeTube 4.10.0 (phone, tablet; to check on the phone): **no more glass capsules on the video**, except for previous, play, next and full
+  screen. Settings, captions, cast, minimize, "Up next" and the mini player's close button are plain icons, over a light shade at the
+  top and bottom of the video. Shorts keep their buttons.
 - [x] MikeTube 4.10.0 (phone, tablet, TV; to check on the devices): **pictures and GIFs in the comments**, replies included. On the phone,
   a tap shows them bigger. They play on Android 9 and later (still before).
 - [x] MikeTune 4.17.0, MikeTube 4.10.0 (to check over a few days): **"Sign in to confirm you're not a bot" / LOGIN_REQUIRED when playing, even

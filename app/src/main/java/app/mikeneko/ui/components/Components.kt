@@ -20,6 +20,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +91,25 @@ fun GlassCircleButton(
         onClick = if (enabled) onClick else null,
     ) {
         Icon(icon, contentDescription, tint = iconTint, modifier = Modifier.align(Alignment.Center).size(size * 0.46f))
+    }
+}
+
+/**
+ * Un bouton posé sur la vidéo sans capsule (MikeTube 4.10.0) : juste l'icône, avec son ombre pour rester
+ * lisible sur une image claire. Le verre est gardé pour précédent / lecture / suivant et le plein écran.
+ */
+@Composable
+fun VideoIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    tint: Color = Color.White,
+    onClick: () -> Unit,
+) {
+    Box(modifier.size(size).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.Black.copy(alpha = 0.45f), modifier = Modifier.offset(y = 1.5.dp).size(size * 0.54f))
+        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(size * 0.54f))
     }
 }
 

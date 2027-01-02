@@ -16,12 +16,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -40,16 +42,26 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.mikeneko.R
+import app.mikeneko.data.Chapter
+import app.mikeneko.data.at
 import app.mikeneko.player.NowPlaying
 import app.mikeneko.player.PlayerHolder
+import app.mikeneko.player.SettingsPage
 import app.mikeneko.settings.AppSettings
 import app.mikeneko.ui.components.GlassCircleButton
+import app.mikeneko.ui.components.VideoIconButton
 import app.mikeneko.ui.glass.Backdrop
 import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.ui.theme.GlassTextShadow
 import app.mikeneko.ui.theme.Pelage
+import app.mikeneko.ui.theme.Rounded
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -112,6 +124,33 @@ internal fun sponsorFractions(info: NowPlaying, duration: Long): List<Pair<Float
     else info.segments
         .filter { it.category in AppSettings.skipCategories.value }
         .map { it.startMs.toFloat() / duration to it.endMs.toFloat() / duration }
+
+/** Le début de chaque chapitre, en fractions de la durée : la barre de progression y est coupée. */
+internal fun chapterFractions(info: NowPlaying, duration: Long): List<Float> =
+    if (duration <= 0) emptyList() else info.chapters.map { it.startMs.toFloat() / duration }
+
+/** À côté du temps : le chapitre où l'on est à [position] ; le toucher ouvre la liste. Rien sans chapitres. */
+@Composable
+internal fun CurrentChapter(chapters: List<Chapter>, position: Long, modifier: Modifier = Modifier) {
+    val chapter = chapters.at(position) ?: return
+    Row(
+        modifier
+            .height(44.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chapters)) { PlayerHolder.settingsPage.value = SettingsPage.Chapitres }
+            .padding(start = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            chapter.title,
+            Modifier.weight(1f, fill = false),
+            style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(MkIcons.ChevronRight, null, tint = Color.White, modifier = Modifier.size(16.dp))
+    }
+}
 
 /**
  * Le centre des commandes posées sur la vidéo : vidéo précédente, lecture / pause, vidéo suivante.
@@ -217,14 +256,11 @@ internal fun AutoplaySwitch(modifier: Modifier = Modifier, onTouched: () -> Unit
 
 /** Bouton CC : orange quand les sous-titres sont affichés. */
 @Composable
-internal fun CaptionsButton(backdrop: Backdrop, on: Boolean, onClick: () -> Unit) {
-    GlassCircleButton(
-        backdrop,
+internal fun CaptionsButton(on: Boolean, onClick: () -> Unit) {
+    VideoIconButton(
         MkIcons.Captions,
         stringResource(if (on) R.string.captions_hide else R.string.captions_show),
-        size = 44.dp,
-        tint = if (on) Pelage.Roux.copy(alpha = 0.7f) else Color(0x40100D0B),
-        iconTint = if (on) Pelage.Encre else Color.White,
+        tint = if (on) Pelage.Roux else Color.White,
         onClick = onClick,
     )
 }

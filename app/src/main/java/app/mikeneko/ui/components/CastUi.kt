@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import app.mikeneko.cast.Cast
 import app.mikeneko.player.PlayerHolder
-import app.mikeneko.ui.glass.Backdrop
 import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.Pelage
 
@@ -50,7 +49,7 @@ import app.mikeneko.ui.theme.Pelage
  * Le bouton Chromecast (3.4.0) : roux quand une session est ouverte. Il ouvre [CastPicker].
  */
 @Composable
-fun CastButton(backdrop: Backdrop, size: Dp = 44.dp, modifier: Modifier = Modifier, material: Boolean = false, onOpen: () -> Unit = {}) {
+fun CastButton(size: Dp = 44.dp, modifier: Modifier = Modifier, material: Boolean = false, onOpen: () -> Unit = {}) {
     val session by Cast.session.collectAsState()
     var open by remember { mutableStateOf(false) }
     val connected = session?.phase == Cast.Phase.Connected
@@ -70,15 +69,7 @@ fun CastButton(backdrop: Backdrop, size: Dp = 44.dp, modifier: Modifier = Modifi
         if (open) CastPicker { open = false }
         return
     }
-    GlassCircleButton(
-        backdrop,
-        MkIcons.Cast,
-        stringResource(R.string.cast),
-        modifier,
-        size = size,
-        tint = if (connected) Pelage.Roux.copy(alpha = 0.7f) else Color(0x40100D0B),
-        iconTint = if (connected) Pelage.Encre else Color.White,
-    ) {
+    VideoIconButton(MkIcons.Cast, stringResource(R.string.cast), modifier, size = size, tint = if (connected) Pelage.Roux else Color.White) {
         onOpen()
         open = true
     }

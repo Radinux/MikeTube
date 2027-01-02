@@ -2424,6 +2424,11 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
+**Chapters on the video** (MikeTube 4.10.0): `NowPlaying.chapters` (already read by the extractor) feeds `ProgressWithSegments(chapters = …)` and the
+TV's `ProgressTrack`. `cutAtChapters` clips the gaps out of the bar; `chapterCuts` leaves out parts under 6 dp, so a 100-track mix isn't dotted.
+`CurrentChapter` opens `SettingsPage.Chapitres` in the player's sheet; on TV, `Panel.Chapters`. `List<Chapter>.at` gives the current one. Plain icons
+on the video: `VideoIconButton` (the icon over a dark copy of itself); `GlassCircleButton` stays for previous / play / next / full screen.
+
 **Slowed and Ultra Slowed** (4.16.0). Measured on a song and its official "slowed" and "ultra slowed" versions: the original resampled by 10/9 and
 10/7, aligned (a drift of 6 millionths), then compared band by band. The transfer is flat (within 0.05 dB from 25 Hz to 8 kHz, coherence 0.99 in
 the mid range) and the impulse response has nothing after 1 ms above the noise of the codec: no EQ, no reverb, no compression, only the speed
@@ -2435,6 +2440,11 @@ the mid range) and the impulse response has nothing after 1 ms above the noise o
   `TapeChain` gives Sonic only what is left (the manual speed, notes unchanged). All speed presets use it.
 - **Linux**, `Speed` in `linux/core/src/player.rs`: SoundTouch's curve is good at low frequencies only, so `pitch` works at 192 kHz between two
   `audioresample` (quality 10), only when the preset changes the speed.
+- **End of stream** (4.17.0): `AudioProcessingPipeline` calls `queueEndOfStream` on a processor again at every pass while the one before it has
+  ended. `TapeSpeedProcessor` added its 32 frames of silence at each call, so `drainToEndOfStream` never finished: endless silence, with the
+  position moving on. It now pads once per flush (`ended`), and an empty `queueInput` no longer clears what waits to be taken. It only showed
+  outside a glide (`gliding` false), which a quick second choice caused: the cancelled ramp's `finally` ran after the new one had set the flag.
+  Only the current ramp clears it now. Test: `theChainEnds`, with the real pipeline.
 - Tests: `TapeSpeedTest`, `slowed_keeps_the_treble` (level and stray sounds of pure notes, glide without a step).
 
 **The TV's volume from the phone** (4.15.0): over HDMI, `setStreamVolume` does nothing, but `adjustStreamVolume` is passed on to the TV or the

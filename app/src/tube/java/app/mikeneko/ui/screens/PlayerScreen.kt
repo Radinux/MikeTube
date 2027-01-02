@@ -126,6 +126,7 @@ import app.mikeneko.settings.AppLocale
 import app.mikeneko.ui.components.CommentsCard
 import app.mikeneko.ui.components.CompactVideoRow
 import app.mikeneko.ui.components.GlassCircleButton
+import app.mikeneko.ui.components.VideoIconButton
 import app.mikeneko.ui.components.Loading
 import app.mikeneko.ui.components.PLAYLIST_DRAWER_BAR
 import app.mikeneko.ui.components.ProgressWithSegments
@@ -402,6 +403,15 @@ fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onFullsc
                     exit = ControlsFadeOut,
                 ) {
                     Box(Modifier.fillMaxSize()) {
+                        // Voiles en haut et en bas (4.10.0) : les icônes sans capsule se lisent sur une image claire
+                        Box(
+                            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(76.dp)
+                                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent))),
+                        )
+                        Box(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(110.dp)
+                                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))),
+                        )
                         // Les boutons du centre restent au milieu de la vidéo, et remontent seulement de ce
                         // qu'il faut pour ne pas toucher la rangée du bas : en portrait (vidéo de ~200 dp de
                         // haut), « suivant » collait le bouton des réglages
@@ -423,13 +433,13 @@ fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onFullsc
                             ) { poke++ }
                         }
                         // MikeTube 4.0.3 : les réglages en haut à droite, avec l'interrupteur de lecture auto
-                        Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             AutoplaySwitch { poke++ }
-                            GlassCircleButton(video, MkIcons.Gear, stringResource(R.string.video_settings), size = 44.dp) { PlayerHolder.settingsPage.value = SettingsPage.Menu }
+                            VideoIconButton(MkIcons.Gear, stringResource(R.string.video_settings)) { PlayerHolder.settingsPage.value = SettingsPage.Menu }
                         }
                         // En paysage, pas de ligne « Now playing » au-dessus : la flèche pour réduire est ici
                         if (landscape) {
-                            GlassCircleButton(video, MkIcons.ChevronDown, stringResource(R.string.player_minimize), Modifier.align(Alignment.TopStart).padding(12.dp), size = 44.dp, onClick = onMinimize)
+                            VideoIconButton(MkIcons.ChevronDown, stringResource(R.string.player_minimize), Modifier.align(Alignment.TopStart).padding(8.dp), onClick = onMinimize)
                         }
                         // En bas de la vidéo (2.0.1, comme YouTube) : le temps à gauche, les boutons à droite,
                         // et dessous la barre de progression (sponsors, aperçu au glissé)
@@ -440,15 +450,17 @@ fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onFullsc
                                     Text(
                                         "${formatClock(progress.shownPosition(scrubbing))} / ${formatClock(progress.duration)}",
                                         style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
+                                        maxLines = 1,
                                     )
                                 }
-                                Spacer(Modifier.weight(1f))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    CaptionsButton(video, caption != null) {
+                                // Le chapitre en cours prend la place qui reste entre le temps et les boutons
+                                Box(Modifier.weight(1f)) { CurrentChapter(shown?.chapters.orEmpty(), progress.shownPosition(scrubbing)) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    CaptionsButton(caption != null) {
                                         if (!PlayerHolder.toggleCaptions()) Toast.makeText(context, context.getString(R.string.no_captions), Toast.LENGTH_SHORT).show()
                                         poke++
                                     }
-                                    app.mikeneko.ui.components.CastButton(video) // le Chromecast (3.4.0)
+                                    app.mikeneko.ui.components.CastButton() // le Chromecast (3.4.0)
                                     GlassCircleButton(video, MkIcons.Fullscreen, stringResource(R.string.fullscreen), size = 44.dp, onClick = onFullscreen)
                                 }
                             }
@@ -456,8 +468,9 @@ fun PlayerContent(onMinimize: () -> Unit, onDownload: (String) -> Unit, onFullsc
                                 ProgressWithSegments(
                                     { progress.fraction },
                                     sponsorFractions(shown, progress.duration),
+                                    chapters = chapterFractions(shown, progress.duration),
                                     buffered = progress.bufferedFraction,
-                                    preview = { f -> SeekPreview(shown.previewFrames, (f * progress.duration).toLong()) },
+                                    preview = { f -> SeekPreview(shown.previewFrames, (f * progress.duration).toLong(), shown.chapters) },
                                     onSeek = { f -> progress.seekTo(f); poke++ },
                                     onScrub = { scrubbing = it; poke++ },
                                     draft = if (marking) draft.fractions(progress.duration) else null,

@@ -76,6 +76,13 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import app.mikeneko.R
+import app.mikeneko.ui.theme.Rounded
+import app.mikeneko.ui.theme.GlassTextShadow
+import app.mikeneko.data.at
+import app.mikeneko.data.Chapter
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.layout.widthIn
 import app.mikeneko.data.formatClock
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.VideoFrames
@@ -334,7 +341,7 @@ fun MiniPip(modifier: Modifier = Modifier, onExpand: () -> Unit, onClose: () -> 
                             PlayerHolder.togglePlay()
                             poke++
                         }
-                        GlassCircleButton(backdrop, MkIcons.Close, stringResource(R.string.close_mini_player), Modifier.align(Alignment.TopEnd).padding(6.dp), size = 44.dp) { pop() }
+                        VideoIconButton(MkIcons.Close, stringResource(R.string.close_mini_player), Modifier.align(Alignment.TopEnd).padding(6.dp)) { pop() }
                         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.3f))) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(Pelage.Creme))
                         }
@@ -365,10 +372,10 @@ fun MiniPip(modifier: Modifier = Modifier, onExpand: () -> Unit, onClose: () -> 
 
 /**
  * La vignette d'aperçu : l'image de la vidéo à [positionMs], découpée dans les planches de YouTube
- * (une planche = des dizaines d'images ; chacune n'est téléchargée qu'une fois), et le temps dessous.
+ * (une planche = des dizaines d'images ; chacune n'est téléchargée qu'une fois), et dessous le chapitre et le temps.
  */
 @Composable
-fun SeekPreview(frames: Frameset?, positionMs: Long) {
+fun SeekPreview(frames: Frameset?, positionMs: Long, chapters: List<Chapter> = emptyList()) {
     val context = LocalContext.current
     val bounds = frames?.let { runCatching { it.getFrameBoundsAt(positionMs) }.getOrNull() }
     val url = bounds?.let { frames.urls.getOrNull(it[0]) }
@@ -396,6 +403,15 @@ fun SeekPreview(frames: Frameset?, positionMs: Long) {
                     }
                 }
             }
+        }
+        chapters.at(positionMs)?.let {
+            Text(
+                it.title,
+                Modifier.padding(top = 4.dp).widthIn(max = 220.dp),
+                style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, shadow = GlassTextShadow),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Text(
             formatClock(positionMs),

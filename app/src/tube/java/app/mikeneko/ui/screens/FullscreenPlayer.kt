@@ -20,6 +20,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +73,7 @@ import app.mikeneko.data.formatClock
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.SettingsPage
 import app.mikeneko.ui.components.GlassCircleButton
+import app.mikeneko.ui.components.VideoIconButton
 import app.mikeneko.ui.components.Loading
 import app.mikeneko.ui.components.PlayerSettingsSheet
 import app.mikeneko.ui.components.ProgressWithSegments
@@ -78,7 +83,6 @@ import app.mikeneko.ui.components.Tag
 import app.mikeneko.ui.components.TapToSeekLayer
 import app.mikeneko.ui.components.VideoSurface
 import app.mikeneko.ui.glass.Backdrop
-import app.mikeneko.ui.glass.LiquidGlass
 import app.mikeneko.ui.glass.backdropSource
 import app.mikeneko.ui.glass.rememberBackdrop
 import app.mikeneko.ui.icons.MkIcons
@@ -210,14 +214,14 @@ fun FullscreenPlayer(onExit: () -> Unit) {
                     if (!live) {
                         AutoplaySwitch { act { } }
                         Spacer(Modifier.width(12.dp))
-                        CaptionsButton(video, caption != null) {
+                        CaptionsButton(caption != null) {
                             act { if (!PlayerHolder.toggleCaptions()) Toast.makeText(context, context.getString(R.string.no_captions), Toast.LENGTH_SHORT).show() }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(4.dp))
                     }
-                    app.mikeneko.ui.components.CastButton(video, onOpen = { act { } }) // le Chromecast (3.4.0)
-                    Spacer(Modifier.width(10.dp))
-                    GlassCircleButton(video, MkIcons.Gear, stringResource(R.string.video_settings), size = 44.dp) { act { PlayerHolder.settingsPage.value = SettingsPage.Menu } }
+                    app.mikeneko.ui.components.CastButton(onOpen = { act { } }) // le Chromecast (3.4.0)
+                    Spacer(Modifier.width(4.dp))
+                    VideoIconButton(MkIcons.Gear, stringResource(R.string.video_settings)) { act { PlayerHolder.settingsPage.value = SettingsPage.Menu } }
                 }
 
                 // Centre : vidéo précédente, lecture/pause, vidéo suivante
@@ -239,23 +243,27 @@ fun FullscreenPlayer(onExit: () -> Unit) {
                         ProgressWithSegments(
                             progress = { progress.fraction },
                             segments = sponsorFractions(info, progress.duration),
+                            chapters = chapterFractions(info, progress.duration),
                             buffered = progress.bufferedFraction,
-                            preview = { f -> SeekPreview(info.previewFrames, (f * progress.duration).toLong()) },
+                            preview = { f -> SeekPreview(info.previewFrames, (f * progress.duration).toLong(), info.chapters) },
                             onSeek = { f -> act { progress.seekTo(f) } },
                             onScrub = { scrubbing = it; poke++ },
                         )
                     }
-                    // Le temps à gauche, la sortie à droite, « Up next » au milieu de l'écran (sous les
-                    // commandes), et pas au milieu de la place qui reste entre les deux
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (live) {
-                            Tag(stringResource(R.string.live_badge), Modifier.align(Alignment.CenterStart), background = Pelage.Roux)
-                        } else {
-                            Text(
-                                "${formatClock(progress.shownPosition(scrubbing))} / ${formatClock(progress.duration)}",
-                                Modifier.align(Alignment.CenterStart),
-                                style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
-                            )
+                    // Le temps et le chapitre à gauche, la sortie à droite, « Up next » au milieu de l'écran (sous
+                    // les commandes) : les deux côtés prennent la même largeur
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).padding(end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (live) {
+                                Tag(stringResource(R.string.live_badge), background = Pelage.Roux)
+                            } else {
+                                Text(
+                                    "${formatClock(progress.shownPosition(scrubbing))} / ${formatClock(progress.duration)}",
+                                    style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
+                                    maxLines = 1,
+                                )
+                                CurrentChapter(info?.chapters.orEmpty(), progress.shownPosition(scrubbing), Modifier.weight(1f, fill = false))
+                            }
                         }
                         if (related.isNotEmpty()) {
                             // Les marges de l'encoche ne sont pas les mêmes des deux côtés : on recentre sur l'écran
@@ -264,10 +272,12 @@ fun FullscreenPlayer(onExit: () -> Unit) {
                             val layoutDirection = LocalLayoutDirection.current
                             val shift = (sides.getRight(density, layoutDirection) - sides.getLeft(density, layoutDirection)) / 2
                             Box(Modifier.offset { IntOffset(shift, 0) }) {
-                                UpNextHint(video) { suggestionsScope.launch { suggestions.open() } }
+                                UpNextHint { suggestionsScope.launch { suggestions.open() } }
                             }
                         }
-                        GlassCircleButton(video, MkIcons.ExitFullscreen, stringResource(R.string.exit_fullscreen), size = 46.dp, modifier = Modifier.align(Alignment.CenterEnd), onClick = onExit)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                            GlassCircleButton(video, MkIcons.ExitFullscreen, stringResource(R.string.exit_fullscreen), size = 46.dp, onClick = onExit)
+                        }
                     }
                 }
             }
@@ -291,26 +301,20 @@ fun FullscreenPlayer(onExit: () -> Unit) {
     }
 }
 
-/** Petite capsule « À suivre ⌃ » en bas du plein écran : ouvre le panneau (comme le glissé vers le haut). */
+/** « À suivre ⌃ » en bas du plein écran : ouvre le panneau (comme le glissé vers le haut). */
 @Composable
-private fun UpNextHint(backdrop: Backdrop, onClick: () -> Unit) {
-    LiquidGlass(
-        backdrop = backdrop,
-        modifier = Modifier.height(36.dp),
-        cornerRadius = 18.dp,
-        bezel = 10.dp,
-        refraction = 10.dp,
-        tint = Color(0x40100D0B),
-        onClick = onClick,
+private fun UpNextHint(onClick: () -> Unit) {
+    Row(
+        Modifier.height(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.align(Alignment.Center).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(MkIcons.ChevronDown, null, tint = Color.White, modifier = Modifier.size(18.dp).rotate(180f))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                stringResource(R.string.up_next),
-                style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
-            )
-        }
+        Icon(MkIcons.ChevronDown, null, tint = Color.White, modifier = Modifier.size(18.dp).rotate(180f))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            stringResource(R.string.up_next),
+            style = TextStyle(fontFamily = Rounded, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
+            maxLines = 1,
+        )
     }
 }
 

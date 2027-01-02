@@ -45,7 +45,7 @@ lives in both repositories, [Radinux/MikeTune](https://github.com/Radinux/MikeTu
   artist, album and cover; in MikeTube, yt-dlp (video, MP3, FLAC, Opus, M4A). Sponsors cut out, offline listening.
 - 🐾 **PiP mini player** with cat ears inside the app, and real system PiP when you leave it.
 - 🔮 **Liquid glass**: dock, buttons and music window in glass that refracts the screen (Android 13+).
-- 💮 Comments, chapters, channel and playlist pages, a **Library** (history, watch later, likes).
+- 💮 Comments with pictures and GIFs, chapters on the progress bar, channel and playlist pages, a **Library** (history, watch later, likes).
 - 🌙 **"Did you see the time?"** after an hour of watching (－_－) zzZ
 - 🎨 **Your colors**: 7 accent colors (Calico, Sakura, Ocean, Matcha, Cherry, Mint, Amber), a pure
   black background for OLED screens, and Material 3 buttons.
@@ -878,7 +878,7 @@ Without the release key, your build is signed with the debug key.
 | Import without an account: NewPipe (.json), FreeTube (.db), Google Takeout (.csv) | `data/Subscriptions.kt` |
 | Mikeneko backup: export / import of everything in one `.xml` file | `data/Backup.kt` |
 | Import from other music services (TuneMyMusic CSV / TXT) | `data/PlaylistImport.kt`, `ui/screens/PlaylistImportUi.kt` |
-| Video player: glass buttons on the video, automatic SponsorBlock ("paw swipe"), dislikes, chapters, channel + "Subscribe", autoplay | `ui/screens/PlayerScreen.kt`, `FullscreenPlayer.kt`, `PlayerControls.kt`, `player/` |
+| Video player: glass buttons and chapters on the video, automatic SponsorBlock ("paw swipe"), dislikes, channel + "Subscribe", autoplay | `ui/screens/PlayerScreen.kt`, `FullscreenPlayer.kt`, `PlayerControls.kt`, `player/` |
 | Shorts player | `ui/screens/ShortsPlayer.kt` |
 | "Mark a segment": send sponsors, intros, credits… to SponsorBlock (anonymous) | `ui/components/SegmentMarker.kt`, `data/CommunityApis.kt` |
 | Comments (read-only, no account: replies, links and timestamps) | `data/Comments.kt`, `ui/components/CommentsUi.kt` |

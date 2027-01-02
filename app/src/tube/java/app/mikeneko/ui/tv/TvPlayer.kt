@@ -106,6 +106,9 @@ import app.mikeneko.player.PlayerHolder
 import app.mikeneko.ui.components.Loading
 import app.mikeneko.ui.components.VideoSurface
 import app.mikeneko.ui.icons.MkIcons
+import app.mikeneko.data.Chapter
+import app.mikeneko.data.at
+import app.mikeneko.ui.components.cutAtChapters
 import app.mikeneko.ui.screens.PlaybackProgress
 import app.mikeneko.ui.screens.rememberPlaybackProgress
 import app.mikeneko.ui.theme.Pelage
@@ -113,7 +116,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Les panneaux qui s'ouvrent à droite du lecteur. */
-private enum class Panel { Description, Comments, Settings }
+private enum class Panel { Description, Chapters, Comments, Settings }
 
 /**
  * Le lecteur de la TV, en plein écran. Commandes cachées : OK = lecture / pause, ← → = reculer /
@@ -350,9 +353,9 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                     .background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)))
                     .padding(horizontal = SIDE, vertical = Tv.SAFE_V),
             ) {
-                TimeLine(progress)
+                TimeLine(progress, current?.chapters.orEmpty())
                 Spacer(Modifier.height(8.dp))
-                ProgressTrack(progress, focused = false)
+                ProgressTrack(progress, current?.chapters.orEmpty(), focused = false)
             }
         }
 
@@ -402,9 +405,9 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                         .offset { IntOffset(0, lift.roundToPx()) }.padding(bottom = if (shelves.isEmpty()) Tv.SAFE_V else 0.dp),
                 ) {
                     Column(Modifier.padding(horizontal = SIDE)) {
-                        TimeLine(progress)
+                        TimeLine(progress, current?.chapters.orEmpty())
                         Spacer(Modifier.height(8.dp))
-                        SeekBar(progress, onUp = { controls = false })
+                        SeekBar(progress, current?.chapters.orEmpty(), onUp = { controls = false })
                         Spacer(Modifier.height(18.dp))
                         ControlsRow(
                             video = current,
@@ -466,6 +469,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
                 val video = current
                 when (panel) {
                     Panel.Description -> if (video != null) DescriptionPanel(video)
+                    Panel.Chapters -> ChaptersPanel(video?.chapters.orEmpty()) { panel = null }
                     Panel.Comments -> if (video != null) CommentsPanel(video.url)
                     Panel.Settings -> SettingsPanel()
                     null -> Unit
@@ -477,7 +481,7 @@ fun TvPlayer(onExit: () -> Unit, onOpen: (VideoItem) -> Unit, onOpenChannel: (Tv
 
 /**
  * La rangée de boutons : la chaîne (sa page), Description et l'abonnement à gauche ; lecture / pause au centre ;
- * j'aime, je n'aime pas, commentaires, à regarder plus tard, puis sous-titres et réglages à droite.
+ * j'aime, je n'aime pas, commentaires, à regarder plus tard, puis chapitres, sous-titres et réglages à droite.
  */
 @Composable
 private fun ControlsRow(
@@ -558,6 +562,9 @@ private fun ControlsRow(
                 }
             }
             ButtonGroup {
+                if (video?.chapters?.isNotEmpty() == true) {
+                    GroupIcon(MkIcons.Chapters, stringResource(R.string.chapters), active = panel == Panel.Chapters) { onPanel(Panel.Chapters) }
+                }
                 if (tracks.isNotEmpty()) {
                     GroupIcon(MkIcons.Captions, stringResource(if (caption != null) R.string.captions_hide else R.string.captions_show), active = caption != null) {
                         PlayerHolder.toggleCaptions()
@@ -864,6 +871,21 @@ private fun <T> ChoiceList(
     }
 }
 
+/** Les chapitres (4.10.0), ouverts sur celui où l'on est ; OK y va et ferme le panneau. */
+@Composable
+private fun ChaptersPanel(chapters: List<Chapter>, onClose: () -> Unit) {
+    val target = remember { FocusRequester() }
+    val here = remember { chapters.at(PlayerHolder.progress().first) }
+    LaunchedEffect(Unit) {
+        delay(PANEL_SETTLE_MS) // le panneau a pris le focus : on le met sur le chapitre en cours
+        runCatching { target.requestFocus() }
+    }
+    ChoiceList(stringResource(R.string.chapters), chapters, { it == here }, target, { "${formatClock(it.startMs)}   ${it.title}" }) {
+        PlayerHolder.seekTo(it.startMs)
+        onClose()
+    }
+}
+
 @Composable
 private fun qualityText(quality: Int?, playing: Int): String = when {
     quality != null -> "${quality}p"
@@ -912,19 +934,26 @@ private fun ChoiceLine(text: String, selected: Boolean, modifier: Modifier = Mod
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f), color = if (focused) Pelage.Encre else if (selected) Pelage.RouxClair else Pelage.Texte, fontSize = 15.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        Text(text, Modifier.weight(1f), color = if (focused) Pelage.Encre else if (selected) Pelage.RouxClair else Pelage.Texte, fontSize = 15.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (selected) Icon(MkIcons.Check, null, tint = if (focused) Pelage.Encre else Pelage.Roux, modifier = Modifier.size(20.dp))
     }
 }
 
-/** Le temps écoulé et la durée, au-dessus de la barre. */
+/** Le temps écoulé, le chapitre en cours et la durée, au-dessus de la barre. */
 @Composable
-private fun TimeLine(progress: PlaybackProgress) {
+private fun TimeLine(progress: PlaybackProgress, chapters: List<Chapter>) {
     val position = progress.position
     val duration = progress.duration
     Row(Modifier.fillMaxWidth()) {
         Text(formatClock(position), color = Pelage.Creme, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.weight(1f))
+        Text(
+            chapters.at(position)?.title.orEmpty(),
+            Modifier.weight(1f).padding(horizontal = 14.dp),
+            color = Pelage.Texte,
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (duration > 0) Text(formatClock(duration), color = Pelage.Texte, fontSize = 14.sp)
     }
 }
@@ -934,7 +963,7 @@ private fun TimeLine(progress: PlaybackProgress) {
  * les commandes (rien au-dessus d'elle à part la vidéo).
  */
 @Composable
-private fun SeekBar(progress: PlaybackProgress, onUp: () -> Unit) {
+private fun SeekBar(progress: PlaybackProgress, chapters: List<Chapter>, onUp: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier
@@ -955,13 +984,13 @@ private fun SeekBar(progress: PlaybackProgress, onUp: () -> Unit) {
             .focusable(),
         contentAlignment = Alignment.Center,
     ) {
-        ProgressTrack(progress, focused)
+        ProgressTrack(progress, chapters, focused)
     }
 }
 
 /** Lue au moment de dessiner : la barre avance sans recomposer quoi que ce soit (4.3.1). */
 @Composable
-private fun ProgressTrack(progress: PlaybackProgress, focused: Boolean) {
+private fun ProgressTrack(progress: PlaybackProgress, chapters: List<Chapter>, focused: Boolean) {
     val accent = Pelage.Roux
     Canvas(Modifier.fillMaxWidth().height(if (focused) 8.dp else 4.dp)) {
         val duration = progress.duration
@@ -970,9 +999,11 @@ private fun ProgressTrack(progress: PlaybackProgress, focused: Boolean) {
             val fraction = if (duration > 0) (value.toFloat() / duration).coerceIn(0f, 1f) else 0f
             drawRoundRect(color, size = Size(size.width * fraction, size.height), cornerRadius = round)
         }
-        drawRoundRect(Color.White.copy(alpha = 0.25f), cornerRadius = round)
-        bar(progress.buffered, Color.White.copy(alpha = 0.35f))
-        bar(progress.position, accent)
+        cutAtChapters(if (duration > 0) chapters.map { it.startMs.toFloat() / duration } else emptyList()) {
+            drawRoundRect(Color.White.copy(alpha = 0.25f), cornerRadius = round)
+            bar(progress.buffered, Color.White.copy(alpha = 0.35f))
+            bar(progress.position, accent)
+        }
     }
 }
 

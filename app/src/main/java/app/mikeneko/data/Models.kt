@@ -79,6 +79,9 @@ data class Segment(val startMs: Long, val endMs: Long, val category: String)
 
 data class Chapter(val title: String, val startMs: Long)
 
+/** Le chapitre où l'on est à [positionMs] (le premier, avant qu'il ne commence). */
+fun List<Chapter>.at(positionMs: Long): Chapter? = lastOrNull { it.startMs <= positionMs } ?: firstOrNull()
+
 fun formatDuration(seconds: Long): String {
     if (seconds <= 0) return ""
     val h = seconds / 3600
