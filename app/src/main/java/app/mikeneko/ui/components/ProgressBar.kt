@@ -141,7 +141,16 @@ fun ProgressWithSegments(
             val thumb = Size(thumbWidth.toPx(), thumbHeight.toPx())
             val left = (fraction * size.width - thumb.width / 2f).coerceIn(0f, (size.width - thumb.width).coerceAtLeast(0f))
             val pill = Rect(Offset(left, (size.height - thumb.height) / 2f), thumb)
-            drawGlassThumb(pill, glass, bar = 6.dp.toPx(), swell = pill.height * 0.46f) {
+            // La couleur de la barre à cet endroit, pour les reflets de la pilule
+            fun colorAt(x: Float): Color {
+                val f = x / size.width
+                return when {
+                    segments.any { (start, end) -> f in start..end } -> Pelage.Dore
+                    f < fraction || fraction >= 1f -> color
+                    else -> Color.White.copy(alpha = if (f < buffered) 0.40f else 0.22f)
+                }
+            }
+            drawGlassThumb(pill, glass, bar = 6.dp.toPx(), swell = pill.height * 0.46f, colorAt(pill.left), colorAt(pill.right)) {
                 cutAtChapters(chapters) { drawTrack(fraction, segments, color, draft, buffered) }
             }
         }
@@ -220,11 +229,12 @@ private const val RESYNC_MS = 300.0
 /**
  * La barre ([track], dessinée à la hauteur qu'on lui donne) et sa pilule [pill] : pleine au repos ([glass] = 0), elle
  * devient du verre clair quand on la tient (1), où la barre s'épaissit vers le milieu, de [bar] au bord à [swell] au centre.
+ * Les couleurs de la barre de chaque côté ([left], [right]) remontent le long des bords arrondis, comme dans du verre.
  *
  * 4.17.1 : dessinée ici, sans [app.mikeneko.ui.glass.LiquidGlass]. Son flou étalait une barre aussi fine en un voile gris,
  * et la vraie barre, nette, se voyait à travers : on la voyait deux fois. Ici la barre est coupée sous la pilule.
  */
-private fun DrawScope.drawGlassThumb(pill: Rect, glass: Float, bar: Float, swell: Float, track: DrawScope.() -> Unit) {
+private fun DrawScope.drawGlassThumb(pill: Rect, glass: Float, bar: Float, swell: Float, left: Color, right: Color, track: DrawScope.() -> Unit) {
     val radius = CornerRadius(pill.height / 2f)
     val shape = Path().apply { addRoundRect(RoundRect(pill, radius)) }
     val middle = pill.center.y
@@ -261,6 +271,18 @@ private fun DrawScope.drawGlassThumb(pill: Rect, glass: Float, bar: Float, swell
     if (glass < 1f) {
         drawRoundRect(Brush.verticalGradient(listOf(Color.White, THUMB_SHADE), pill.top, pill.bottom), pill.topLeft, pill.size, radius, alpha = 1f - glass)
     }
+    // Les couleurs qui remontent sur les côtés : une lueur depuis l'endroit où la barre touche la pilule, puis, plus vive,
+    // le long du bord, de plus en plus fine vers l'intérieur
+    clipPath(shape) {
+        listOf(left to pill.left, right to pill.right).forEach { (tint, x) ->
+            val from = Offset(x, middle)
+            val glow = pill.height * (0.62f + 0.13f * glass)
+            drawCircle(Brush.radialGradient(0f to tint, 0.45f to tint.copy(alpha = tint.alpha * 0.45f), 1f to tint.copy(alpha = 0f), center = from, radius = glow), glow, from, alpha = 0.62f)
+            val climb = pill.height * 1.05f
+            val rim = Brush.radialGradient(0f to tint, 0.5f to tint.copy(alpha = tint.alpha * 0.8f), 1f to tint.copy(alpha = 0f), center = from, radius = climb)
+            for (i in 1..RIM_STEPS) drawRoundRect(rim, pill.topLeft, pill.size, radius, alpha = 0.19f, style = Stroke(pill.height * 0.36f * i / RIM_STEPS))
+        }
+    }
     if (glass <= 0f) return
     // Le bord : la lumière s'accroche en haut à gauche et en bas à droite
     val line = 1.2.dp.toPx()
@@ -282,6 +304,7 @@ private fun DrawScope.drawGlassThumb(pill: Rect, glass: Float, bar: Float, swell
 private val THUMB_SHADE = Color(0xFFF1E7DD)
 
 private const val SHADOW_STEPS = 4
+private const val RIM_STEPS = 8
 
 /** Dessine une barre de lecture coupée d'un petit vide au début de chaque chapitre ([starts] : fractions 0..1). */
 fun DrawScope.cutAtChapters(starts: List<Float>, draw: DrawScope.() -> Unit) {
