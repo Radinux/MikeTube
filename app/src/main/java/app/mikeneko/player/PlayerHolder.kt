@@ -2399,6 +2399,7 @@ object PlayerHolder {
         // La vitesse (et la hauteur) glisse en 2 s, comme un vinyle qui ralentit ou accélère, en même temps
         // que le son de l'effet se fond dans le nouveau (PresetAudioProcessor)
         if (from == to || !p.isPlaying) {
+            AudioEffects.gliding = false
             applySpeed(p, if (boosted.value) HOLD_SPEED else speed.value)
             return
         }
@@ -2417,7 +2418,8 @@ object PlayerHolder {
                 player?.let { applySpeed(it, if (boosted.value) HOLD_SPEED else speed.value) }
                 delay(600) // le dernier changement de vitesse passe dans la chaîne audio un peu après
             } finally {
-                AudioEffects.gliding = false
+                // Remplacé par un autre effet choisi vite : c'est lui qui glisse maintenant (4.17.0)
+                if (fxRamp === coroutineContext[Job]) AudioEffects.gliding = false
             }
         }
     }

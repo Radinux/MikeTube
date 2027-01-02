@@ -39,6 +39,8 @@ class TapeSpeedProcessor(private val gliding: () -> Boolean = { AudioEffects.gli
     /** Où tombe la prochaine trame à sortir, dans [kept]. */
     private var place = 0.0
     private var running = false
+    /** La fin a déjà été dite : ExoPlayer la redit tant qu'il reste du son à prendre. */
+    private var ended = false
     private var table = FloatArray(0)
     private var tableWidth = 0.0
 
@@ -51,6 +53,7 @@ class TapeSpeedProcessor(private val gliding: () -> Boolean = { AudioEffects.gli
     override fun getDurationAfterProcessorApplied(durationUs: Long): Long = if (durationUs == C.TIME_UNSET) durationUs else (durationUs / rate).toLong()
 
     override fun onFlush() {
+        ended = false
         if (!(running && gliding() && channels == inputAudioFormat.channelCount)) restart()
         used = rate
         if (super.isActive() && used != 1.0) running = true
@@ -74,6 +77,7 @@ class TapeSpeedProcessor(private val gliding: () -> Boolean = { AudioEffects.gli
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        if (!inputBuffer.hasRemaining()) return // (rien de neuf : ne pas effacer ce qui attend d'être pris)
         val float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         inputBuffer.order(ByteOrder.nativeOrder())
         val count = inputBuffer.remaining() / (if (float) 4 else 2) / channels
@@ -85,9 +89,13 @@ class TapeSpeedProcessor(private val gliding: () -> Boolean = { AudioEffects.gli
         produce(float)
     }
 
-    /** La fin : ce qui attendait encore sort (sauf en glissant : la suite arrive). */
+    /**
+     * La fin : ce qui attendait encore sort (sauf en glissant : la suite arrive). Une seule fois (4.17.0) : chaque rappel
+     * ajoutait du silence, donc du son à prendre, donc un rappel… Le morceau avançait, muet, sans fin.
+     */
     override fun onQueueEndOfStream() {
-        if (!running || gliding()) return
+        if (ended || !running || gliding()) return
+        ended = true
         room(HALF)
         kept.fill(0f, frames * channels, (frames + HALF) * channels)
         frames += HALF

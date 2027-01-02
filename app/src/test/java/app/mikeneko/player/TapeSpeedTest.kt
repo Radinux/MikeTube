@@ -1,7 +1,10 @@
 package app.mikeneko.player
 
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.audio.AudioProcessingPipeline
 import androidx.media3.common.audio.AudioProcessor
+import com.google.common.collect.ImmutableList
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -78,6 +81,32 @@ class TapeSpeedTest {
 
     @Test fun theLengthIsRight() {
         for (rate in listOf(0.9, 0.7, 1.18)) assertEquals(fs * 3 / rate, processor(rate).play(tone(440.0, 3.0)).size / 2.0, 2.0)
+    }
+
+    /** ExoPlayer vide sa chaîne à chaque changement de vitesse : elle doit finir, avec tout le son et rien de plus. */
+    @Test fun theChainEnds() {
+        AudioEffects.musicPlaying = true
+        AudioEffects.preset = AudioPreset.Slowed
+        try {
+            val chain = TapeChain(PresetAudioProcessor(), LevelAudioProcessor())
+            val pipeline = AudioProcessingPipeline(ImmutableList.copyOf(chain.audioProcessors))
+            pipeline.configure(AudioProcessor.AudioFormat(fs, 2, C.ENCODING_PCM_16BIT))
+            chain.applyPlaybackParameters(PlaybackParameters(0.9f, 0.9f))
+            pipeline.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            var frames = 0
+            fun take() { while (true) { val b = pipeline.output; if (!b.hasRemaining()) return; frames += b.remaining() / 4; b.position(b.limit()); check(frames < fs * 3) { "du silence sans fin" } } }
+            val sound = ByteBuffer.allocateDirect(fs * 4).order(ByteOrder.nativeOrder())
+            tone(440.0, 1.0).forEach(sound::putShort)
+            sound.flip()
+            while (sound.hasRemaining()) { pipeline.queueInput(sound); take() }
+            pipeline.queueEndOfStream()
+            take()
+            assertTrue(pipeline.isEnded)
+            assertEquals(fs / 0.9, frames.toDouble(), 2.0)
+        } finally {
+            AudioEffects.musicPlaying = false
+            AudioEffects.preset = AudioPreset.Normal
+        }
     }
 
     @Test fun normalIsOut() = assertFalse(processor(1.0).isActive)
