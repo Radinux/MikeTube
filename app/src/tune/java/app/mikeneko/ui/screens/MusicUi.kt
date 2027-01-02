@@ -857,7 +857,7 @@ private fun TrackMenu(context: Context, sheet: MusicSheet.Track, close: () -> Un
             }
         }
     } else {
-        SheetRow(MkIcons.Share, stringResource(R.string.share)) {
+        SheetRow(MkIcons.ShareNodes, stringResource(R.string.share)) {
             close()
             shareLink(context, track.title, track.url)
         }

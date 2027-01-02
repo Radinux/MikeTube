@@ -2424,6 +2424,13 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
+**The full-screen music window** (4.17.0, `MusicWindow.kt`). Still the pill's glass being stretched, with its 34 dp corners: open, it overshoots the
+screen by 12 dp on every side (`WINDOW_OVERHANG`), which puts the corners and their rim outside without changing the shape. The content gets the
+free edges (overshoot, status bar, gesture bar, camera) as `edges`. The dock and the status band follow `music.expand` in `graphicsLayer`, so nothing
+recomposes during the gesture.
+**The beat's light** (`CoverLights.kt`): `BeatLights` keeps the last 3 waves; `glowAt(distance)` adds them up and `BeatGlow` draws them as a single
+radial gradient per frame (no blur). The blurred square it replaces had a visible edge. Test: `BeatLightsTest`.
+
 **Lyrics and the versions of a song** (4.17.0, `data/LyricsTempo.kt`). Measured on a song and its slowed version: the speed between the two sounds (×0.891)
 is the ratio of their lengths, while YouTube Music gave both the same lyrics times. So for two takes with a different speed in their titles:
 - `agreement`: 1 when the times follow the ratio of the lengths, −1 when the same lines fall at the same moment (one has the other's times), 0 when

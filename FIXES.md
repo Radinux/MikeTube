@@ -4,6 +4,15 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.17.0 (phone, tablet; to check on the phone): **the music window is full screen**, portrait and landscape. The dock and the black
+  status bar band leave as it opens, following the finger. No more arrow at the top: pull the window down or go back to close it. The action bar
+  is a Material pill cut into segments, and so are "Not for me" and the heart. The sleep timer is always at the end of the pill; devices and share
+  (new icon) are out of it: above, on either side of the sound quality, or at its two ends in landscape.
+- [x] MikeTune 4.17.0 (to check on the phone): **the beat's light stopped in a band right above and below the cover**. It is now one long gradient,
+  up to the top of the screen and down over the controls, and each beat takes 2 s to fade (0.9 before) without cutting the previous one.
+- [x] MikeTune 4.17.0 (to check on the phone): **the artist's picture under the player took seconds to show**. It was only asked for when scrolling,
+  and waited for the artist's whole page (every song, up to 12 albums). It is now a single request, sent when the player opens.
+- [x] MikeTune 4.17.0: **glass that stayed a little smaller** when it stopped being a button while pressed (the music pill turning into the window).
 - [x] MikeTune 4.17.0 and MikeTube 4.10.0 (phone, tablet; to check on the phone): **the search field stayed selected after Enter**. Only the
   keyboard was closed: the cursor and its drop stayed on screen, even over the player. The field is now released when the search starts and
   whenever the keyboard closes. Same for the searches inside a playlist, a channel, the subscriptions, and when adding songs.

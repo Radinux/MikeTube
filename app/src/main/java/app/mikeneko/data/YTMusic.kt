@@ -198,6 +198,22 @@ object YTMusic {
         )
     }
 
+    private val artistPhotos = TimedCache<String>(24 * 60 * 60_000L)
+
+    fun cachedArtistPhoto(browseId: String): String? = artistPages.peek(browseId)?.avatar ?: artistPhotos.peek(browseId)
+
+    /**
+     * Seulement la photo d'un artiste (4.17.0, sous le lecteur) : une requête. Avant, elle venait de [artist], qui lit
+     * d'abord tous ses morceaux et plusieurs albums : des secondes d'attente pour une petite image.
+     */
+    suspend fun artistPhoto(browseId: String): String? = cachedArtistPhoto(browseId) ?: runCatching {
+        artistPhotos.get(browseId) {
+            runCatching { channelAvatar(browseId) }.getOrNull()
+                ?: YTMusicParser.artistPage(browseId, call("browse", JSONObject().put("browseId", browseId)))?.avatar
+                ?: error("pas de photo")
+        }
+    }.getOrNull()
+
     /**
      * La photo de profil de la chaîne YouTube d'un artiste (4.4.5). L'image de YouTube Music est souvent la pochette
      * d'un album (artiste dont la page est la chaîne « - Topic » : rusino, « FOUND FOOTAGE ») ; la chaîne, elle,

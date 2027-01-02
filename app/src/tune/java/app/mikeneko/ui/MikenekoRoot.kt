@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -278,6 +279,11 @@ fun MikenekoRoot(
             )
             WidePlayer(music, onDownload = ::openDownloads, onOpenArtist = onOpenArtist, onOpenAlbum = onOpenAlbum)
         } else if (showDock) {
+            // 4.17.0 : le lecteur ouvert prend tout l'écran ; le dock sort par son bord, au rythme de la fenêtre
+            val away = Modifier.graphicsLayer {
+                val gone = (music.expand.value * 1.5f).coerceIn(0f, 1f) * DOCK_AWAY.toPx()
+                if (landscape) translationX = gone else translationY = gone
+            }
             if (landscape) {
                 // Centré sur l'écran ; barre d'état affichée : centré entre elle et le bas de l'écran
                 val statusShown = !AppSettings.hideStatusBar.collectAsState().value
@@ -285,7 +291,7 @@ fun MikenekoRoot(
                 val railTop by animateDpAsState(if (statusShown) statusTop else 0.dp, label = "rail")
                 GlassDock(
                     backdrop, TUNE_TABS, tuneTab(), dockVisible,
-                    Modifier.align(Alignment.CenterEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
+                    Modifier.align(Alignment.CenterEnd).then(away).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
                         .padding(end = 12.dp, top = railTop + 12.dp, bottom = 12.dp),
                     vertical = true,
                     onSelect = ::selectTuneTab,
@@ -294,15 +300,16 @@ fun MikenekoRoot(
                 // 4.4.2 : le dock reste là quand le lecteur est ouvert, et il est posé plus bas (marge 20 → 6 dp)
                 GlassDock(
                     backdrop, TUNE_TABS, tuneTab(), dockVisible,
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = app.mikeneko.ui.screens.TAB_DOCK_BOTTOM),
+                    Modifier.align(Alignment.BottomCenter).then(away).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = app.mikeneko.ui.screens.TAB_DOCK_BOTTOM),
                     onSelect = ::selectTuneTab,
                 )
             }
         }
 
-        // Barre d'état affichée (réglage « masquée » coupé) : une bande noire derrière elle
+        // Barre d'état affichée (réglage « masquée » coupé) : une bande noire derrière elle (pas sur le lecteur ouvert :
+        // il va jusqu'en haut, 4.17.0)
         val hideStatusBar by AppSettings.hideStatusBar.collectAsState()
-        if (!hideStatusBar) StatusBarBand(Modifier.align(Alignment.TopCenter))
+        if (!hideStatusBar) StatusBarBand(Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = if (wide) 1f else (1f - music.expand.value).coerceIn(0f, 1f) })
 
         app.mikeneko.ui.components.NearbyVolumePill(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 10.dp))
 
@@ -324,6 +331,9 @@ fun MikenekoRoot(
     }
     }
 }
+
+/** De combien le dock s'écarte pour être hors de l'écran, marges comprises. */
+private val DOCK_AWAY = 150.dp
 
 /** Les onglets du dock de MikeTune, dans l'ordre. */
 private enum class TuneTab { Home, Search, Library, Account }

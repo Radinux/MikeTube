@@ -133,6 +133,11 @@ fun LiquidGlass(
             }
         }
     }
+    // Plus touchable alors qu'il est enfoncé (4.17.0 : la pilule de la musique devient la fenêtre) : le lâcher peut ne
+    // jamais arriver, et le verre restait plus petit
+    LaunchedEffect(onClick == null) {
+        if (onClick == null && squish.value != 1f) squish.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow))
+    }
 
     Box(
         modifier

@@ -10,12 +10,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.width
@@ -25,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -73,6 +75,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -106,7 +109,6 @@ import app.mikeneko.player.SettingsPage
 import app.mikeneko.player.SleepTimer
 import app.mikeneko.ui.components.ProgressWithSegments
 import app.mikeneko.ui.components.Tag
-import app.mikeneko.ui.components.tonal
 import app.mikeneko.ui.components.rememberCoverColor
 import app.mikeneko.ui.components.shareLink
 import app.mikeneko.ui.glass.Backdrop
@@ -134,6 +136,8 @@ internal fun PlayerWindowContent(
     state: MusicPlayerState,
     /** La page derrière la fenêtre : c'est elle que réfracte la vague en verre (2.6.6). */
     page: Backdrop,
+    /** Les bords à laisser libres : la fenêtre prend tout l'écran (4.17.0), et le dépasse un peu. */
+    edges: PaddingValues,
     onDownload: (String) -> Unit,
     onOpenArtist: (ChannelItem) -> Unit,
     onOpenAlbum: (MusicCollection) -> Unit,
@@ -167,7 +171,10 @@ internal fun PlayerWindowContent(
     // 4.0.0 : plus de ralenti à 30 images par seconde quand le téléphone affiche quelque chose
     // par-dessus (volet, centre de contrôle, barre de volume, 3.11.5) : le halo et la vague restent à 60
 
-    Box(Modifier.fillMaxSize()) {
+    // 4.17.0 : plus de flèche en haut : la fenêtre se ferme en la tirant vers le bas, ou avec retour (et par l'action
+    // « réduire » de TalkBack)
+    val minimize = stringResource(R.string.player_minimize)
+    Box(Modifier.fillMaxSize().semantics { dismiss(minimize) { state.collapse(); true } }) {
         // Le fond, que réfractent les boutons : un dégradé de la couleur de la pochette vers la nuit (il
         // change avec le morceau). Plus d'image de la pochette dessous (2.11.5) : la couleur suffit, et
         // l'image agrandie se voyait en pixels
@@ -198,19 +205,7 @@ internal fun PlayerWindowContent(
         androidx.compose.runtime.CompositionLocalProvider(app.mikeneko.ui.components.LocalNeuBase provides neuBase, app.mikeneko.ui.components.LocalNeuAccent provides app.mikeneko.ui.components.vivid(coverColor)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Les morceaux de la fenêtre, rangés en colonne (portrait) ou en deux parties (paysage)
-            // 4.4.0 : le minuteur, juste le symbole, sous les commandes (de la couleur du thème quand il tourne)
-            val sleepButton: @Composable () -> Unit = {
-                app.mikeneko.ui.components.NeuButton(
-                    MkIcons.Moon,
-                    stringResource(if (timer == SleepTimer.Off) R.string.sleep_timer else R.string.sleep_timer_active),
-                    size = 48.dp,
-                    iconSize = 27.dp,
-                    content = if (timer == SleepTimer.Off) Color.White.copy(alpha = 0.85f) else Pelage.RouxClair,
-                    bare = true,
-                ) { PlayerHolder.settingsPage.value = SettingsPage.Minuteur }
-            }
-            // 4.4.0 : plus de ligne du haut (réduire, « Musique ») : la pochette prend la place. 4.4.1 : juste une
-            // petite flèche au centre en haut (portrait)
+            // 4.4.0 : plus de ligne du haut (réduire, « Musique ») : la pochette prend la place.
             val coverArt: @Composable () -> Unit = {
                 // 4.11.0 : le bouton des paroles les fait apparaître à la place de la pochette, et la ramène
                 val lyrics = state.lyricsOpen && now != null && !live
@@ -238,7 +233,7 @@ internal fun PlayerWindowContent(
                     // 4.11.1 : toute la place, bord à bord (dans le carré de la pochette, une seule phrase tenait)
                     if (lyrics || turned > 0f) {
                         LyricsInPlace(Modifier.fillMaxSize().then(if (landscape) Modifier else Modifier.layout { measurable, constraints ->
-                            // En hauteur aussi : par-dessus la marge de la pochette, jusque sous la flèche
+                            // En hauteur aussi : par-dessus la marge de la pochette, jusqu'en haut
                             val more = COVER_TOP.roundToPx()
                             val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxHeight + more, maxHeight = constraints.maxHeight + more))
                             layout(placeable.width, constraints.maxHeight) { placeable.place(0, -more) }
@@ -266,19 +261,21 @@ internal fun PlayerWindowContent(
                     // 4.3.2 : « Pas pour moi » : plus proposé pendant un mois, et on passe au suivant. 4.4.0 : pas sur
                     // un morceau aimé (cœur plein) ; elle revient si on retire le cœur
                     if (!liked) {
-                        TonalButton(MkIcons.Close, stringResource(R.string.not_for_me), size = 46.dp, enabled = now != null && !live) {
+                        ConnectedButton(MkIcons.Close, stringResource(R.string.not_for_me), first = true, last = false, Modifier.size(HEART_WIDTH, 46.dp), enabled = now != null && !live) {
                             current()?.let { item ->
                                 app.mikeneko.data.NotForMe.hide(item.url)
                                 toast(context.getString(R.string.not_for_me_done))
                                 if (canSkip) skip { PlayerHolder.next(context) }
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(app.mikeneko.ui.components.CONNECTED_GAP))
                     }
-                    TonalButton(
+                    ConnectedButton(
                         if (liked) MkIcons.HeartFilled else MkIcons.Heart,
                         stringResource(if (liked) R.string.favorite_remove else R.string.favorite_add),
-                        size = 46.dp,
+                        first = liked,
+                        last = true,
+                        Modifier.size(HEART_WIDTH, 46.dp),
                         content = if (liked) Pelage.Rose else Color.White,
                         enabled = now != null,
                     ) {
@@ -326,43 +323,43 @@ internal fun PlayerWindowContent(
                         active = repeat != Repeat.Off,
                     ) { PlayerHolder.cycleRepeat() }
                 }
-                // 4.4.0 : sous les commandes, juste les symboles : les appareils (cast, Bluetooth) et le minuteur ;
-                // 4.4.1 : entre les deux, le son (codec, débit) et où il sort
-                // 4.14.0 : en paysage, les appareils et le minuteur sont dans le plateau (tout tient sans défiler)
+                // Sous les commandes : les appareils (cast, Bluetooth) et partager, juste les symboles ; entre les deux, le son
+                // (codec, débit) et où il sort, ou l'appareil qui l'a (4.13.0). En paysage, la hauteur manque :
+                // ils sont de chaque côté de la pilule. 4.17.0 : le minuteur, lui, est toujours dedans
+                val share: @Composable () -> Unit = {
+                    if (local) Spacer(Modifier.size(48.dp)) else ShareButton(enabled = now != null) { now?.let { shareLink(context, it.title, it.url) } }
+                }
                 if (!landscape) Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     app.mikeneko.ui.components.DevicesButton()
                     Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        // Le son est sur un autre appareil (4.13.0) : lequel, plutôt que son format
                         if (now != null && away != null) awayName()
                         else if (now != null) SoundInfo(now?.url)
                     }
-                    sleepButton()
+                    share()
                 }
                 Spacer(Modifier.height(6.dp))
-                // 3.9.0 : un plateau creusé dans la fenêtre ; 4.3.2 : un plateau tonal, liseré de la couleur de la pochette
-                Box(
-                    Modifier.fillMaxWidth().height(54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() }
-                        .tonal(RoundedCornerShape(27.dp), androidx.compose.ui.graphics.lerp(app.mikeneko.ui.components.LocalNeuBase.current, Color.White, 0.08f), app.mikeneko.ui.components.LocalNeuAccent.current, light = 0.55f),
-                ) {
-                    Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (landscape) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { app.mikeneko.ui.components.DevicesButton() }
-                        ActionSlot(MkIcons.Queue, stringResource(R.string.queue)) {
+                // 3.9.0 : un plateau creusé dans la fenêtre ; 4.17.0 : une pilule coupée en segments (groupe connecté
+                // Material 3), comme les filtres de la recherche
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (landscape) app.mikeneko.ui.components.DevicesButton()
+                    Row(
+                        Modifier.weight(1f).height(54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() },
+                        horizontalArrangement = Arrangement.spacedBy(app.mikeneko.ui.components.CONNECTED_GAP),
+                    ) {
+                        val slot = Modifier.weight(1f).fillMaxHeight()
+                        ConnectedButton(MkIcons.Queue, stringResource(R.string.queue), first = true, last = false, slot) {
                             if (PlayerHolder.queue.value.isEmpty()) toast(context.getString(R.string.queue_empty)) else state.queueOpen = true
                         }
-                        ActionSlot(MkIcons.Lyrics, stringResource(if (state.lyricsOpen) R.string.lyrics_close else R.string.lyrics), enabled = !live && now != null, active = state.lyricsOpen) { state.lyricsOpen = !state.lyricsOpen }
+                        ConnectedButton(MkIcons.Lyrics, stringResource(if (state.lyricsOpen) R.string.lyrics_close else R.string.lyrics), first = false, last = false, slot, enabled = !live && now != null, active = state.lyricsOpen) { state.lyricsOpen = !state.lyricsOpen }
                         // Les effets audio (3.3.0)
-                        ActionSlot(MkIcons.Equalizer, stringResource(R.string.audio_effects), enabled = !live && now != null) { state.effectsOpen = true }
-                        ActionSlot(MkIcons.PlaylistAdd, stringResource(R.string.playlist_add), enabled = now != null) {
+                        ConnectedButton(MkIcons.Equalizer, stringResource(R.string.audio_effects), first = false, last = false, slot, enabled = !live && now != null) { state.effectsOpen = true }
+                        ConnectedButton(MkIcons.PlaylistAdd, stringResource(R.string.playlist_add), first = false, last = false, slot, enabled = now != null) {
                             current()?.let { MusicSheet.open.value = MusicSheet.AddToPlaylist(it) }
                         }
-                        if (!local) {
-                            // (Le bouton « Vidéo » de 2.11.0 est parti en 2.11.14 : peu utile, et le passage
-                            // de la musique à la vidéo marchait mal)
-                            ActionSlot(MkIcons.Share, stringResource(R.string.share), enabled = now != null) { now?.let { shareLink(context, it.title, it.url) } }
-                            ActionSlot(MkIcons.Download, stringResource(R.string.download), enabled = now != null && !live) { now?.url?.let(onDownload) }
-                        }
-                        if (landscape) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { sleepButton() }
+                        if (!local) ConnectedButton(MkIcons.Download, stringResource(R.string.download), first = false, last = false, slot, enabled = now != null && !live) { now?.url?.let(onDownload) }
+                        SleepSegment(timer != SleepTimer.Off, slot)
                     }
+                    if (landscape) share()
                 }
             }
             // En fond de la fenêtre : le spectre en vague continue qui monte du bas, derrière les
@@ -378,42 +375,28 @@ internal fun PlayerWindowContent(
                     throughWindow = true,
                 )
             }
-            // La flèche qui rabat le lecteur, dans son encoche sombre qui descend du bord haut de la fenêtre
-            val minimizeNotch: @Composable (Modifier) -> Unit = { modifier ->
-                // 4.4.1 : une flèche en haut au centre, juste le symbole : le lecteur se rabat vers le bas
-                // 4.4.2 : longue et plate, dans une encoche sombre qui descend du bord haut de la fenêtre et s'y
-                // fond (raccords arrondis vers l'intérieur) : sans fond sombre, la flèche se perdait dans le halo
-                // de la pochette
-                Box(
-                    modifier
-                        .size(width = 124.dp, height = 30.dp)
-                        .zIndex(1f) // au-dessus du halo de la pochette
-                        // 4.4.2 : de la couleur de la pochette, un peu assombrie (la flèche blanche reste lisible)
-                        .background(lerp(coverColor, Color.Black, 0.25f).copy(alpha = 0.92f), NotchShape)
-                        .clickable(interactionSource = null, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.player_minimize)) { state.collapse() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(MkIcons.ChevronWide, stringResource(R.string.player_minimize), tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(width = 56.dp, height = 14.dp))
-                }
-            }
+            val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+            val edgeTop = edges.calculateTopPadding()
+            val edgeBottom = edges.calculateBottomPadding()
+            val edgeStart = edges.calculateStartPadding(direction)
+            val edgeEnd = edges.calculateEndPadding(direction)
             if (landscape) {
                 // Paysage : la pochette à gauche, le reste à droite (qui défile : artiste, album).
-                // 4.14.0 : la fenêtre a toute la hauteur, tous les boutons se voient, et la flèche qui rabat est là aussi
-                val tall = maxHeight - LANDSCAPE_TOP - LANDSCAPE_BOTTOM
-                val side = minOf(tall - LANDSCAPE_NOTCH, maxWidth * 0.42f)
-                Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = LANDSCAPE_TOP), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                // 4.14.0 : la fenêtre a toute la hauteur, tous les boutons se voient
+                val tall = maxHeight - LANDSCAPE_TOP - LANDSCAPE_BOTTOM - edgeTop - edgeBottom
+                val side = minOf(tall, maxWidth * 0.42f)
+                Row(Modifier.fillMaxSize().padding(start = 18.dp + edgeStart, end = 18.dp + edgeEnd, top = LANDSCAPE_TOP + edgeTop), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.width(side).height(tall).zIndex(-1f)) {
-                        minimizeNotch(Modifier.align(Alignment.TopCenter).offset(y = -LANDSCAPE_TOP))
-                        Box(Modifier.fillMaxSize().padding(top = LANDSCAPE_NOTCH), contentAlignment = Alignment.Center) { coverArt() }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { coverArt() }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                         Column(Modifier.fillMaxWidth().heightIn(min = tall), verticalArrangement = Arrangement.SpaceBetween) {
                             titleRow()
                             Column { controls() }
                         }
-                        Spacer(Modifier.height(LANDSCAPE_BOTTOM))
+                        Spacer(Modifier.height(LANDSCAPE_BOTTOM + edgeBottom))
                         if (now != null && away == null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SoundInfo(now?.url) }
-                        MusicDetails(now, wanted = scroll.value > 0, onOpenArtist, onOpenAlbum)
+                        MusicDetails(now, wanted = state.open, onOpenArtist, onOpenAlbum)
                     }
                 }
             } else {
@@ -422,21 +405,17 @@ internal fun PlayerWindowContent(
                 val page = maxHeight
                 Column(Modifier.fillMaxSize().nestedScroll(state.scrollConnection).verticalScroll(scroll)) {
                     Column(
-                        // (4.4.2 : plus de marge en haut : l'encoche de la flèche part du bord de la fenêtre)
                         // 4.4.2 : 8 dp de marge en bas : le bas de la fenêtre rognait le plateau des actions
-                        Modifier.fillMaxWidth().height(page).padding(start = 18.dp, end = 18.dp, bottom = 8.dp),
+                        Modifier.fillMaxWidth().height(page).padding(start = 18.dp + edgeStart, end = 18.dp + edgeEnd, top = edgeTop, bottom = edgeBottom + 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        minimizeNotch(Modifier)
                         // La pochette prend la place qui reste. Dessinée avant les autres (3.10.1) : son halo
                         // passait par-dessus les boutons du haut
-                        // 4.4.2 : de l'air entre la flèche et la pochette
                         Box(Modifier.weight(1f).fillMaxWidth().padding(top = COVER_TOP, bottom = 6.dp).zIndex(-1f), contentAlignment = Alignment.Center) { coverArt() }
                         titleRow()
                         controls()
                     }
-                    // Les détails ne se chargent (recherche de l'album) qu'une fois qu'on fait défiler
-                    MusicDetails(now, wanted = scroll.value > 0, onOpenArtist, onOpenAlbum)
+                    Box(Modifier.padding(start = edgeStart, end = edgeEnd, bottom = edgeBottom)) { MusicDetails(now, wanted = state.open, onOpenArtist, onOpenAlbum) }
                 }
             }
         }
@@ -451,37 +430,17 @@ internal fun PlayerWindowContent(
  */
 private const val WAVE_FRAME_NANOS = 7_000_000L
 
-/**
- * L'encoche de la flèche du haut (4.4.2) : elle pend du bord haut de la fenêtre, ses deux raccords du haut
- * arrondis vers l'intérieur (elle se fond dans le bord), le bas arrondi.
- */
-private val NotchShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
-    val w = size.width
-    val h = size.height
-    val flare = h * 0.4f // le raccord avec le bord
-    val round = h * 0.45f // les coins du bas
-    moveTo(0f, 0f)
-    lineTo(w, 0f)
-    quadraticTo(w - flare, 0f, w - flare, flare)
-    lineTo(w - flare, h - round)
-    quadraticTo(w - flare, h, w - flare - round, h)
-    lineTo(flare + round, h)
-    quadraticTo(flare, h, flare, h - round)
-    lineTo(flare, flare)
-    quadraticTo(flare, 0f, 0f, 0f)
-    close()
-}
-
-/** En paysage (4.14.0) : les marges du haut et du bas (celle-ci passe sous le trait des gestes), et la place de la flèche. */
+/** En paysage (4.14.0) : les marges du haut et du bas (celle-ci passe sous le trait des gestes). */
 private val LANDSCAPE_TOP = 12.dp
 private val LANDSCAPE_BOTTOM = 16.dp
-private val LANDSCAPE_NOTCH = 28.dp
 
-/** L'air entre la flèche et la pochette (4.4.2). */
-private val COVER_TOP = 26.dp
+/** L'air au-dessus de la pochette. */
+private val COVER_TOP = 18.dp
 
 /** Ce qui dépasse sous les commandes : le titre de la première section, pour montrer qu'on peut faire défiler. */
 private val DETAILS_PEEK = 36.dp // 4.4.2 : 44 → 36 dp, pour la pochette
+
+private const val DETAILS_DELAY_MS = 500L
 
 /** Sous le lecteur : l'artiste (vers sa page) et l'album du morceau (vers l'album). */
 @Composable
@@ -491,27 +450,32 @@ internal fun MusicDetails(now: NowPlaying?, wanted: Boolean, onOpenArtist: (Chan
         return
     }
     val artist = cleanArtist(now.channel)
-    // L'album : cherché une fois qu'on a fait défiler (null = pas trouvé ou pas encore cherché)
+    // Cherchés dès que le lecteur est ouvert (4.17.0 ; avant, seulement une fois qu'on faisait défiler : on voyait
+    // l'image arriver), un instant après le début du morceau : passer vite des morceaux ne demande rien
     var asked by remember(now.url) { mutableStateOf(false) }
-    if (wanted) asked = true
+    LaunchedEffect(now.url, wanted) {
+        if (!wanted || asked) return@LaunchedEffect
+        delay(DETAILS_DELAY_MS)
+        asked = true
+    }
     val album by produceState<MusicCollection?>(null, now.url, asked) {
         value = null
         if (asked && !now.live) value = runCatching { Music.albumOf(artist, now.description, now.albumId) }.getOrNull()
     }
-    // L'artiste de YouTube Music (4.0.0) : sa photo vient de sa page (pas de la chaîne qui a mis la vidéo en ligne).
+    // L'artiste de YouTube Music (4.0.0) : sa photo vient de sa chaîne à lui (pas de la chaîne qui a mis la vidéo en ligne).
     // remember(artistId) (4.2.0) : produceState garde sa valeur quand ses clés changent, et la carte gardait la page
-    // de l'artiste du morceau d'avant (sa photo, et son nom sur la page ouverte depuis la carte)
-    val artistPage by key(now.artistId) {
-        produceState(now.artistId?.let { YTMusic.cachedArtist(it) }, asked) {
+    // de l'artiste du morceau d'avant
+    val photo by key(now.artistId) {
+        produceState(now.artistId?.let { YTMusic.cachedArtistPhoto(it) }, asked) {
             val id = now.artistId
-            if (id != null && value == null && asked) value = runCatching { YTMusic.artist(id) }.getOrNull()
+            if (id != null && value == null && asked) value = YTMusic.artistPhoto(id)
         }
     }
-    val avatar = artistPage?.avatar ?: now.channelAvatar
+    val avatar = photo ?: now.channelAvatar
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         DetailsTitle(stringResource(R.string.music_about_artist))
         DetailsCard(avatar, round = true, title = artist, subtitle = formatCount(now.channelSubscribers).ifEmpty { null }?.let { stringResource(R.string.subscribers_count, it) }) {
-            onOpenArtist(ChannelItem(now.channelUrl.orEmpty(), artistPage?.name ?: artist, avatar, now.artistId ?: now.channelUrl?.let(::channelIdFrom), now.channelSubscribers))
+            onOpenArtist(ChannelItem(now.channelUrl.orEmpty(), now.artistId?.let { YTMusic.cachedArtist(it)?.name } ?: artist, avatar, now.artistId ?: now.channelUrl?.let(::channelIdFrom), now.channelSubscribers))
         }
         album?.let { found ->
             DetailsTitle(stringResource(R.string.music_about_album), Modifier.padding(top = 8.dp))
@@ -692,15 +656,67 @@ internal fun ModeToggle(icon: ImageVector, label: String, active: Boolean, onCli
     }
 }
 
+/** La largeur de ✕ et du cœur, les deux moitiés de leur pilule. */
+internal val HEART_WIDTH = 50.dp
+private val SEGMENT_INNER = 7.dp
+
+/**
+ * Un segment d'une pilule coupée (4.17.0, groupe connecté Material 3) : rond aux bouts ([first], [last]), petits coins
+ * entre les segments. [active] : il devient une pilule entière de la couleur du thème. Appuyé, ses coins s'arrondissent.
+ * La couleur vient de la pochette, comme la fenêtre.
+ */
 @Composable
-internal fun RowScope.ActionSlot(icon: ImageVector, label: String, enabled: Boolean = true, active: Boolean = false, onClick: () -> Unit) {
-    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.IconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.size(48.dp),
-            colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(contentColor = if (active) Pelage.RouxClair else Color.White, disabledContentColor = Color.White.copy(alpha = 0.35f)),
-        ) { Icon(icon, label, modifier = Modifier.size(23.dp)) }
+private fun ConnectedSegment(first: Boolean, last: Boolean, modifier: Modifier = Modifier, active: Boolean = false, pressed: Boolean = false, content: @Composable () -> Unit) {
+    val coin = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.6f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
+    val inner = if (pressed) 16.dp else SEGMENT_INNER
+    val start by androidx.compose.animation.core.animateDpAsState(if (first || active) 27.dp else inner, coin, label = "coin début")
+    val end by androidx.compose.animation.core.animateDpAsState(if (last || active) 27.dp else inner, coin, label = "coin fin")
+    val tone = lerp(app.mikeneko.ui.components.LocalNeuBase.current, Color.White, if (pressed) 0.24f else 0.14f)
+    val color by animateColorAsState(if (active) Pelage.RouxClair else tone, label = "segment")
+    // (le ressort passe un peu sous zéro : un coin négatif ferait planter la forme)
+    val shape = RoundedCornerShape(topStart = start.coerceAtLeast(0.dp), bottomStart = start.coerceAtLeast(0.dp), topEnd = end.coerceAtLeast(0.dp), bottomEnd = end.coerceAtLeast(0.dp))
+    Box(modifier.clip(shape).background(color), contentAlignment = Alignment.Center) { content() }
+}
+
+/** Le minuteur, au bout de la pilule ; en marche, son segment est plein. */
+@Composable
+internal fun SleepSegment(running: Boolean, modifier: Modifier) =
+    ConnectedButton(MkIcons.Moon, stringResource(if (running) R.string.sleep_timer_active else R.string.sleep_timer), first = false, last = true, modifier, active = running) {
+        PlayerHolder.settingsPage.value = SettingsPage.Minuteur
+    }
+
+/** Partager, en face du bouton des appareils. */
+@Composable
+internal fun ShareButton(enabled: Boolean, onClick: () -> Unit) =
+    app.mikeneko.ui.components.NeuButton(MkIcons.ShareNodes, stringResource(R.string.share), size = 48.dp, iconSize = 25.dp, content = Color.White.copy(alpha = 0.85f), enabled = enabled, bare = true, onClick = onClick)
+
+/** Un segment qui est un bouton : juste son symbole. */
+@Composable
+internal fun ConnectedButton(
+    icon: ImageVector,
+    label: String,
+    first: Boolean,
+    last: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    content: Color = Color.White,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val view = androidx.compose.ui.platform.LocalView.current
+    ConnectedSegment(first, last, modifier, active, pressed) {
+        Box(
+            Modifier.fillMaxSize().clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button) {
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                onClick()
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            val tint = if (active) Pelage.Encre else content
+            Icon(icon, label, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(23.dp))
+        }
     }
 }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -46,14 +47,15 @@ object BeatLights {
     /** La force du dernier temps fort, qui s'éteint (la pochette qui « tape », la lumière qui pulse). */
     var kick by mutableFloatStateOf(0f)
         private set
-    /** L'éclat du dernier temps fort (4.11.0) : comme [kick], mais il s'éteint plus doucement (~0,4 s). */
+    /** L'éclat du dernier temps fort (4.11.0) : comme [kick], mais il s'éteint plus doucement (~0,7 s ; 0,4 avant 4.17.0). */
     var flash by mutableFloatStateOf(0f)
         private set
-    /** La vague de lumière du battement (4.12.2) : sa force, et son âge (0 : elle part de la pochette, 1 : éteinte). */
-    var wave by mutableFloatStateOf(0f)
-        private set
-    var waveAge by mutableFloatStateOf(1f)
-        private set
+    /**
+     * Les vagues de lumière des derniers battements (4.12.2 ; 4.17.0 : plusieurs à la fois, chacune finit de s'éteindre
+     * pendant que la suivante part) : leur force, et leur âge (0 : elle part de la pochette, 1 : éteinte).
+     */
+    private val waves = FloatArray(WAVES)
+    private val waveAges = FloatArray(WAVES) { 1f }
     /** Où est l'énergie du son : 0 = tout en bas (graves), 1 = tout en haut (aigus). */
     var dominant by mutableFloatStateOf(0.1f)
         private set
@@ -83,8 +85,8 @@ object BeatLights {
     fun calm() {
         kick = 0f
         flash = 0f
-        wave = 0f
-        waveAge = 1f
+        waves.fill(0f)
+        waveAges.fill(1f)
         lastFrame = 0L
         frame++
     }
@@ -151,26 +153,49 @@ object BeatLights {
             kick *= 0.8f.pow(steps)
             power *= 0.9f.pow(steps)
         }
-        flash = maxOf(flash * 0.86f.pow(steps), if (playing) beat.coerceIn(0f, 1f) else 0f)
+        flash = maxOf(flash * 0.91f.pow(steps), if (playing) beat.coerceIn(0f, 1f) else 0f)
         if (flash < 0.01f) flash = 0f
-        // Une nouvelle vague part quand la précédente est déjà loin, ou si le coup est plus fort que ce qu'il en reste
-        waveAge = (waveAge + dt / WAVE_S).coerceAtMost(1f)
+        for (i in 0 until WAVES) waveAges[i] = (waveAges[i] + dt / WAVE_S).coerceAtMost(1f)
         val hit = if (playing) beat.coerceIn(0f, 1f) else 0f
-        if (hit > 0.05f && (waveAge > 0.45f || hit > waveLight() + 0.25f)) {
-            wave = hit
-            waveAge = 0f
+        if (hit > 0.05f) {
+            // Une nouvelle vague part si la dernière est déjà loin, ou si le coup est plus fort que ce qu'il en reste ;
+            // elle prend la place de la plus vieille
+            val last = waveAges.indices.minBy { waveAges[it] }
+            if (waveAges[last] > 0.2f || hit > waveLight(last) + 0.25f) {
+                val i = if (waveAges[last] < 0.06f) last else waveAges.indices.maxBy { waveAges[it] }
+                waves[i] = hit
+                waveAges[i] = 0f
+            }
         }
         frame++
     }
 
-    /** La lumière de la vague : vive au départ, puis une longue fin très douce. */
-    fun waveLight(): Float = (1f - waveAge).let { wave * it * it * it.pow(0.4f) }
+    /** La lumière d'une vague : vive au départ, puis une longue fin très douce. */
+    private fun waveLight(i: Int): Float = (1f - waveAges[i]).let { waves[i] * it.pow(1.6f) }
 
-    /** Son étendue (0 à 1) : elle part vite et ralentit. */
-    fun waveReach(): Float = 1f - (1f - waveAge).let { it * it }
+    /**
+     * La lumière des battements à [distance] du centre de la pochette (1 = son bord, en demi-pochettes). Chaque vague est
+     * une lueur sans bord, qui s'élargit vite puis ralentit, jusqu'à [WAVE_FAR].
+     */
+    fun glowAt(distance: Float): Float {
+        var sum = 0f
+        for (i in 0 until WAVES) {
+            val light = waveLight(i)
+            if (light <= 0f) continue
+            val left = 1f - waveAges[i]
+            val x = distance / (WAVE_NEAR + (WAVE_FAR - WAVE_NEAR) * (1f - left * left))
+            if (x < 1f) sum += light * (1f - x * x).let { it * it }
+        }
+        // Plusieurs vagues ensemble : elles se fondent, sans plafond net (qui ferait un disque plat)
+        return 0.8f * (1f - exp(-1.3f * sum))
+    }
 
-    /** Le temps qu'une vague met à s'éteindre (s). */
-    private const val WAVE_S = 0.9f
+    /** Le temps qu'une vague met à s'éteindre (s). 4.17.0 : 0,9 → 2. */
+    private const val WAVE_S = 2f
+    private const val WAVES = 3
+    /** L'étendue d'une vague au départ et à la fin, en demi-pochettes : à la fin, du haut de l'écran aux commandes. */
+    private const val WAVE_NEAR = 1.9f
+    const val WAVE_FAR = 3.4f
 
     const val LEVELS = 48
     const val PARTICLES = 40
@@ -178,9 +203,9 @@ object BeatLights {
 
 /**
  * Le dessin déborde de la pochette de ce facteur (le halo sort de derrière elle). 3.10.1 : 2,8 → 1,6, à
- * la demande (le halo allait jusqu'aux boutons du haut et aux bords de l'écran).
+ * la demande (le halo allait jusqu'aux boutons du haut et aux bords de l'écran). 4.17.0 : 1,8, la place d'un flou plus large.
  */
-private const val SPREAD = 1.6f
+private const val SPREAD = 1.8f
 
 /**
  * Autour de la pochette : un éclairage d'ambiance (4.4.2, à la demande, comme l'éclairage derrière une télé).
@@ -233,28 +258,16 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
                 modifier = Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(AMBIENT_SIZE / SPREAD),
             )
         }
-        // La vague du battement (4.12.2) : la même couleur, plus floue, qui s'étend autour de la pochette en s'éteignant
-        Box(
-            modifier.then(spread).graphicsLayer {
-                BeatLights.frame
-                val grow = 0.9f + 0.36f * BeatLights.waveReach()
-                scaleX = grow
-                scaleY = grow
-                alpha = 0.85f * BeatLights.waveLight()
-            }
-                .graphicsLayer { renderEffect = BlurEffect(WAVE_BLUR.toPx(), WAVE_BLUR.toPx(), TileMode.Decal) },
-        ) {
-            Box(Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(FLASH_SIZE / SPREAD).background(color, RoundedCornerShape(40.dp)))
-        }
+        BeatGlow(color, modifier)
         // L'éclat du battement : son flou aussi est calculé une fois ; éteint, il n'est pas dessiné
         Box(
             modifier.then(spread).graphicsLayer {
                 BeatLights.frame
                 val flash = BeatLights.flash
-                val grow = 0.96f + 0.09f * flash
+                val grow = 0.94f + 0.1f * flash
                 scaleX = grow
                 scaleY = grow
-                alpha = flash
+                alpha = 0.7f * flash
             }
                 .graphicsLayer { renderEffect = BlurEffect(FLASH_BLUR.toPx(), FLASH_BLUR.toPx(), TileMode.Decal) },
         ) {
@@ -262,13 +275,11 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
         }
     } else {
         // Avant Android 12 : une lueur de la couleur de la pochette, qui suit la basse
+        BeatGlow(color, modifier)
         Canvas(modifier.then(spread)) {
             BeatLights.frame
             val half = size.minDimension / SPREAD / 2f
             val p = (0.35f + 0.5f * BeatLights.bass + 0.6f * BeatLights.flash).coerceAtMost(1f)
-            val far = half * (1.2f + 0.4f * BeatLights.waveReach())
-            val wave = 0.4f * BeatLights.waveLight()
-            if (wave > 0f) drawCircle(Brush.radialGradient(0.5f to color.copy(alpha = wave), 1f to Color.Transparent, center = center, radius = far), radius = far)
             drawCircle(
                 Brush.radialGradient(0f to color.copy(alpha = 0.55f * p), 0.7f to color.copy(alpha = 0.25f * p), 1f to Color.Transparent, center = center, radius = half * 1.35f),
                 radius = half * 1.35f,
@@ -277,14 +288,33 @@ fun CoverLights(cover: Color, model: Any?, modifier: Modifier = Modifier, @Suppr
     }
 }
 
-/** La copie floue de la pochette, par rapport à la pochette : elle dépasse de 11 % de chaque côté. */
-private const val AMBIENT_SIZE = 1.22f
-private val AMBIENT_BLUR = 30.dp
+/**
+ * La lumière des battements (4.17.0) : un dégradé continu depuis la pochette, vers le haut et vers le bas de l'écran.
+ * Avant, un carré flou à peine plus grand qu'elle : sa lumière s'arrêtait en bande juste au-dessus et au-dessous. Toutes
+ * les vagues dans un seul dégradé (un seul dessin par image, sans flou à calculer).
+ */
+@Composable
+private fun BeatGlow(color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        BeatLights.frame // (redessiné à chaque image analysée)
+        if (BeatLights.glowAt(0f) < 0.01f) return@Canvas
+        val radius = size.minDimension / 2f * BeatLights.WAVE_FAR
+        val stops = Array(GLOW_STOPS) { i ->
+            val x = i / (GLOW_STOPS - 1f)
+            x to color.copy(alpha = BeatLights.glowAt(x * BeatLights.WAVE_FAR))
+        }
+        drawCircle(Brush.radialGradient(*stops, center = center, radius = radius), radius = radius)
+    }
+}
+
+private const val GLOW_STOPS = 20
+
+/** La copie floue de la pochette, par rapport à la pochette : elle dépasse de 9 % de chaque côté. */
+private const val AMBIENT_SIZE = 1.18f
+private val AMBIENT_BLUR = 46.dp // 4.17.0 : 30 → 46, pour se fondre dans la fenêtre au lieu d'y faire une bande
 /** L'éclat du battement, plus près de la pochette que la lumière d'ambiance. */
-private const val FLASH_SIZE = 1.17f
-private val FLASH_BLUR = 16.dp
-/** Le flou de la vague : plus large, elle n'a pas de bord net en s'éloignant. */
-private val WAVE_BLUR = 28.dp
+private const val FLASH_SIZE = 1.1f
+private val FLASH_BLUR = 34.dp // 4.17.0 : 16 → 34 (on voyait son bord)
 /** Un peu plus saturée que la pochette : la lumière garde ses couleurs une fois floutée. */
 private val AMBIENT_COLORS = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.35f) })
 

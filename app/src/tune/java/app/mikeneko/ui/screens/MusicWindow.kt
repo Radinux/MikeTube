@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -102,6 +103,7 @@ fun MusicDockWindow(
         val endInset = safeSides.calculateEndPadding(layoutDirection) + if (landscape) DOCK_RAIL_SPACE else 0.dp
         val geometry = remember(width, height, statusTop, navBottom, density, landscape, startInset, endInset) {
             with(density) {
+                val over = WINDOW_OVERHANG.toPx()
                 if (landscape) {
                     // Paysage : la pilule en bas à gauche (3.7.0 ; avant, à droite, collée au dock en colonne), plus étroite
                     val pillBottom = height - (navBottom + 14.dp).toPx()
@@ -112,11 +114,10 @@ fun MusicDockWindow(
                         pillRight = pillLeft + pillWidth,
                         pillTop = pillBottom - MUSIC_DOCK_HEIGHT.toPx(),
                         bottom = pillBottom,
-                        windowLeft = (startInset + 10.dp).toPx(),
-                        windowRight = width - (endInset + 10.dp).toPx(),
-                        // 4.14.0 : toute la hauteur (avant, la page dépassait en haut et en bas, et le plateau était coupé)
-                        windowTop = (statusTop + 4.dp).toPx(),
-                        windowBottom = height - 6.dp.toPx(),
+                        windowLeft = -over,
+                        windowRight = width + over,
+                        windowTop = -over,
+                        windowBottom = height + over,
                     )
                 }
                 val pillBottom = height - (navBottom + MUSIC_DOCK_BOTTOM).toPx()
@@ -125,15 +126,23 @@ fun MusicDockWindow(
                     pillRight = width - 16.dp.toPx(),
                     pillTop = pillBottom - MUSIC_DOCK_HEIGHT.toPx(),
                     bottom = pillBottom,
-                    windowLeft = 10.dp.toPx(),
-                    windowRight = width - 10.dp.toPx(),
-                    windowTop = (statusTop + 10.dp).toPx(),
-                    // 4.4.1 : la fenêtre descendait jusqu'en bas, le dock caché ; 4.4.2 : le dock reste, la fenêtre
-                    // s'arrête au-dessus de lui (qui est descendu)
-                    windowBottom = pillBottom,
+                    // 4.17.0 : tout l'écran (avant, une fenêtre avec ses marges, au-dessus du dock) ; le dock et la bande
+                    // noire de la barre d'état s'effacent pendant l'ouverture (MikenekoRoot)
+                    windowLeft = -over,
+                    windowRight = width + over,
+                    windowTop = -over,
+                    windowBottom = height + over,
                 )
             }
         }
+
+        // Ce que le contenu laisse libre au bord : le débord, la barre d'état, le trait des gestes, la caméra (paysage)
+        val edges = PaddingValues(
+            start = WINDOW_OVERHANG + if (landscape) startInset else 0.dp,
+            end = WINDOW_OVERHANG + if (landscape) safeSides.calculateEndPadding(layoutDirection) else 0.dp,
+            top = WINDOW_OVERHANG + statusTop,
+            bottom = WINDOW_OVERHANG + navBottom,
+        )
 
         // Derrière la fenêtre : la page s'assombrit à mesure qu'elle s'ouvre ; un tap dehors la referme.
         // derivedStateOf (2.10.3) : avant, la position était relue ici à chaque image, et tout le dock
@@ -260,13 +269,20 @@ fun MusicDockWindow(
                     // Jamais tout à fait 0 quand elle est posée : à 0, le système ne la dessinerait pas (pas de chauffe)
                     .graphicsLayer { alpha = ((state.expand.value - 0.3f) / 0.4f).coerceIn(0.004f, 1f) },
             ) {
-                PlayerWindowContent(state, backdrop, onDownload, onOpenArtist, onOpenAlbum)
+                PlayerWindowContent(state, backdrop, edges, onDownload, onOpenArtist, onOpenAlbum)
                 // Le relief du bord bombé, par-dessus le fond de la fenêtre (il cachait celui du verre)
-                Box(Modifier.matchParentSize().convexEdge(34.dp, 20.dp, app.mikeneko.ui.components.vivid(pillColor)))
+                // Pendant l'ouverture seulement : en plein écran (4.17.0), il n'y a plus de bord à voir
+                Box(Modifier.matchParentSize().graphicsLayer { alpha = ((1f - state.expand.value) * 4f).coerceIn(0f, 1f) }.convexEdge(34.dp, 20.dp, app.mikeneko.ui.components.vivid(pillColor)))
             }
         }
     }
 }
+
+/**
+ * De combien la fenêtre ouverte dépasse de l'écran (4.17.0) : ses coins arrondis (34 dp) et leur liseré sont alors dehors
+ * (34 × (1 − 1/√2) = 10 dp, et un peu plus), et elle couvre l'écran jusque dans les coins sans changer de forme.
+ */
+private val WINDOW_OVERHANG = 12.dp
 
 /** Jusqu'où on peut tirer la fenêtre ouverte (au-delà de 1 : élastique). */
 private const val OVERPULL = 1.08f
@@ -281,7 +297,7 @@ private class WindowGeometry(
     val windowLeft: Float,
     val windowRight: Float,
     val windowTop: Float,
-    /** Le bas de la fenêtre ouverte (4.4.0 : plus bas que la pilule en portrait, à la place du dock). */
+    /** Le bas de la fenêtre ouverte : sous le bas de l'écran (4.17.0). */
     val windowBottom: Float,
 ) {
     val travel get() = pillTop - windowTop

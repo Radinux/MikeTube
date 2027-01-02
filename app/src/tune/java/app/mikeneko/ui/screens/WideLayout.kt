@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -84,7 +83,6 @@ import app.mikeneko.data.pinnedFirst
 import app.mikeneko.player.AppVolume
 import app.mikeneko.player.PlayerHolder
 import app.mikeneko.player.Repeat
-import app.mikeneko.player.SettingsPage
 import app.mikeneko.player.SleepTimer
 import app.mikeneko.ui.PLAYER_BAR_HEIGHT
 import app.mikeneko.ui.SIDEBAR_WIDTH
@@ -94,7 +92,6 @@ import app.mikeneko.ui.components.EmptyCat
 import app.mikeneko.ui.components.LocalNeuAccent
 import app.mikeneko.ui.components.LocalNeuBase
 import app.mikeneko.ui.components.Mascot
-import app.mikeneko.ui.components.NeuButton
 import app.mikeneko.ui.components.ProgressWithSegments
 import app.mikeneko.ui.components.Tag
 import app.mikeneko.ui.components.coverModel
@@ -102,7 +99,6 @@ import app.mikeneko.ui.components.rememberArtwork
 import app.mikeneko.ui.components.rememberCoverColor
 import app.mikeneko.ui.components.rememberPlayerFraction
 import app.mikeneko.ui.components.shareLink
-import app.mikeneko.ui.components.tonal
 import app.mikeneko.ui.components.vivid
 import app.mikeneko.ui.glass.Backdrop
 import app.mikeneko.ui.glass.LiquidGlass
@@ -112,7 +108,6 @@ import app.mikeneko.ui.icons.MkIcons
 import app.mikeneko.ui.theme.GlassTextShadow
 import app.mikeneko.ui.theme.Pelage
 import app.mikeneko.ui.theme.Rounded
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -556,19 +551,21 @@ private fun WidePlayerContent(
                             Text(now?.channel.orEmpty(), style = TextStyle(fontFamily = Rounded, color = Color(0xFFE3DAD2), fontSize = 15.sp, shadow = GlassTextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (!liked) {
-                            TonalButton(MkIcons.Close, stringResource(R.string.not_for_me), size = 44.dp, enabled = now != null && !live) {
+                            ConnectedButton(MkIcons.Close, stringResource(R.string.not_for_me), first = true, last = false, Modifier.size(HEART_WIDTH, 44.dp), enabled = now != null && !live) {
                                 current()?.let { item ->
                                     app.mikeneko.data.NotForMe.hide(item.url)
                                     toast(context.getString(R.string.not_for_me_done))
                                     if (canSkip) skip { PlayerHolder.next(context) }
                                 }
                             }
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(app.mikeneko.ui.components.CONNECTED_GAP))
                         }
-                        TonalButton(
+                        ConnectedButton(
                             if (liked) MkIcons.HeartFilled else MkIcons.Heart,
                             stringResource(if (liked) R.string.favorite_remove else R.string.favorite_add),
-                            size = 44.dp,
+                            first = liked,
+                            last = true,
+                            Modifier.size(HEART_WIDTH, 44.dp),
                             content = if (liked) Pelage.Rose else Color.White,
                             enabled = now != null,
                         ) {
@@ -604,40 +601,26 @@ private fun WidePlayerContent(
                             active = repeat != Repeat.Off,
                         ) { PlayerHolder.cycleRepeat() }
                     }
-                    // Les appareils, le son qui joue, le minuteur
+                    // Les appareils, le son qui joue, partager
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         app.mikeneko.ui.components.DevicesButton()
                         Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                             if (now != null) SoundInfo(now.url)
                         }
-                        NeuButton(
-                            MkIcons.Moon,
-                            stringResource(if (timer == SleepTimer.Off) R.string.sleep_timer else R.string.sleep_timer_active),
-                            size = 48.dp,
-                            iconSize = 27.dp,
-                            content = if (timer == SleepTimer.Off) Color.White.copy(alpha = 0.85f) else Pelage.RouxClair,
-                            bare = true,
-                        ) { PlayerHolder.settingsPage.value = SettingsPage.Minuteur }
+                        if (local) Spacer(Modifier.size(48.dp)) else ShareButton(enabled = now != null) { now?.let { shareLink(context, it.title, it.url) } }
                     }
                     // Le plateau des actions (les effets en sortent, comme sur le téléphone)
-                    Box(
-                        Modifier
-                            .padding(top = 6.dp)
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() }
-                            .tonal(RoundedCornerShape(27.dp), lerp(LocalNeuBase.current, Color.White, 0.08f), LocalNeuAccent.current, light = 0.55f),
+                    Row(
+                        Modifier.padding(top = 6.dp).fillMaxWidth().height(54.dp).onGloballyPositioned { state.lyricsAnchor = it.boundsInWindow() },
+                        horizontalArrangement = Arrangement.spacedBy(app.mikeneko.ui.components.CONNECTED_GAP),
                     ) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
-                            ActionSlot(MkIcons.Equalizer, stringResource(R.string.audio_effects), enabled = !live && now != null) { state.effectsOpen = true }
-                            ActionSlot(MkIcons.PlaylistAdd, stringResource(R.string.playlist_add), enabled = now != null) {
-                                current()?.let { MusicSheet.open.value = MusicSheet.AddToPlaylist(it) }
-                            }
-                            if (!local) {
-                                ActionSlot(MkIcons.Share, stringResource(R.string.share), enabled = now != null) { now?.let { shareLink(context, it.title, it.url) } }
-                                ActionSlot(MkIcons.Download, stringResource(R.string.download), enabled = now != null && !live) { now?.url?.let(onDownload) }
-                            }
+                        val slot = Modifier.weight(1f).fillMaxHeight()
+                        ConnectedButton(MkIcons.Equalizer, stringResource(R.string.audio_effects), first = true, last = false, slot, enabled = !live && now != null) { state.effectsOpen = true }
+                        ConnectedButton(MkIcons.PlaylistAdd, stringResource(R.string.playlist_add), first = false, last = false, slot, enabled = now != null) {
+                            current()?.let { MusicSheet.open.value = MusicSheet.AddToPlaylist(it) }
                         }
+                        if (!local) ConnectedButton(MkIcons.Download, stringResource(R.string.download), first = false, last = false, slot, enabled = now != null && !live) { now?.url?.let(onDownload) }
+                        SleepSegment(timer != SleepTimer.Off, slot)
                     }
                 }
                 // À droite : paroles, file d'attente ou à propos, toujours visibles
