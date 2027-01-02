@@ -576,6 +576,7 @@
     <string name="lyrics_sync_offset">%1$s ずらし中</string>
     <string name="lyrics_sync_done">完了</string>
     <string name="lyrics_sync_hint">今聞こえている行をタップするか、0.5秒ずつずらしてください。</string>
+    <string name="lyrics_sync_tap">今聞こえている行をタップ</string>
     <string name="lyrics_sync_earlier">早く</string>
     <string name="lyrics_sync_later">遅く</string>
     <string name="lyrics_sync_reset">リセット</string>

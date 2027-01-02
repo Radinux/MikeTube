@@ -588,6 +588,7 @@
     <string name="lyrics_sync_offset">Desplazada %1$s</string>
     <string name="lyrics_sync_done">Listo</string>
     <string name="lyrics_sync_hint">Toca la línea que oyes ahora, o muévelas medio segundo.</string>
+    <string name="lyrics_sync_tap">Toca la línea que oyes</string>
     <string name="lyrics_sync_earlier">Antes</string>
     <string name="lyrics_sync_later">Después</string>
     <string name="lyrics_sync_reset">Restablecer</string>

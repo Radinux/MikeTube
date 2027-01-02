@@ -588,6 +588,7 @@
     <string name="lyrics_sync_offset">Shifted %1$s</string>
     <string name="lyrics_sync_done">Done</string>
     <string name="lyrics_sync_hint">Tap the line you hear right now, or move them by half a second.</string>
+    <string name="lyrics_sync_tap">Tap the line you hear</string>
     <string name="lyrics_sync_earlier">Earlier</string>
     <string name="lyrics_sync_later">Later</string>
     <string name="lyrics_sync_reset">Reset</string>

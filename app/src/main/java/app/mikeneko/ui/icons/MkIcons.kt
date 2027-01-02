@@ -35,6 +35,7 @@ object MkIcons {
     val MinusCircle = stroke("retirer", "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M8 12h8")
     val Video = stroke("video", "M3 7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M17 10l4-2.5v9L17 14")
     val Check = stroke("ok", "M5 12.5l4.5 4.5L19 7.5", width = 2.6f)
+    val Minus = stroke("moins", "M5 12h14")
     val Plus = stroke("plus", "M12 5v14M5 12h14")
     /** Une photo (pochette perso d'une playlist). */
     val Image = stroke("image", "M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z M3.5 16.5l5-5 4 4 2.5-2.5 5.5 5.5 M15.5 8.5a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4z")

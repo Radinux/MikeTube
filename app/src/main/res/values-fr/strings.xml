@@ -589,6 +589,7 @@
     <string name="lyrics_sync_offset">Décalées de %1$s</string>
     <string name="lyrics_sync_done">OK</string>
     <string name="lyrics_sync_hint">Touche la ligne que tu entends maintenant, ou décale-les d\'une demi-seconde.</string>
+    <string name="lyrics_sync_tap">Touche la ligne que tu entends</string>
     <string name="lyrics_sync_earlier">Plus tôt</string>
     <string name="lyrics_sync_later">Plus tard</string>
     <string name="lyrics_sync_reset">Remettre</string>

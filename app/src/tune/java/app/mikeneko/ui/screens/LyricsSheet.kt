@@ -1,7 +1,9 @@
 package app.mikeneko.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -63,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mikeneko.R
@@ -108,12 +113,13 @@ internal fun LyricsInPlace(modifier: Modifier) {
     }
 }
 
-/** Le contenu s'efface en haut et en bas. */
-private fun Modifier.fadedEnds(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+/** Le contenu s'efface en haut et en bas ; [clear] : la place laissée vide tout en bas (les réglages du calage). */
+private fun Modifier.fadedEnds(clear: () -> Dp): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
+        val end = 1f - (clear().toPx() / size.height).coerceIn(0f, 0.5f)
         drawRect(
-            Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent),
+            Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color.Black, end - 0.16f to Color.Black, end to Color.Transparent),
             blendMode = BlendMode.DstIn,
         )
     }
@@ -222,8 +228,9 @@ internal fun LyricsPanel(
         state = if (found == null || found.isEmpty) LyricsState.NotFound else LyricsState.Found(found)
     }
 
+    val clear = animateDpAsState(if (adjusting) SYNC_ROW else 0.dp, tween(250), label = "calage")
     frame { handle ->
-                    Box(Modifier.weight(1f).fillMaxWidth().then(if (bare && state is LyricsState.Found) Modifier.fadedEnds() else Modifier)) {
+                    Box(Modifier.weight(1f).fillMaxWidth().then(if (bare && state is LyricsState.Found) Modifier.fadedEnds { clear.value } else Modifier)) {
                         when (val s = state) {
                             LyricsState.Loading -> Loading(Modifier.align(Alignment.Center))
                             LyricsState.NotFound -> EmptyCat(
@@ -248,7 +255,7 @@ internal fun LyricsPanel(
                         }
                     }
                     val synced = (state as? LyricsState.Found)?.lyrics?.synced?.isNotEmpty() == true
-                    AnimatedVisibility(synced && adjusting) {
+                    AnimatedVisibility(synced && adjusting && !bare) {
                         SyncBar(offset, ::shift)
                     }
                     val translateButton: @Composable () -> Unit = {
@@ -277,22 +284,22 @@ internal fun LyricsPanel(
                     }
                     if (bare) {
                         // Dans les coins du bas, là où le texte s'efface (4.11.1) : les paroles gardent toute la hauteur
-                        Row(
+                        Crossfade(
+                            synced && adjusting,
                             Modifier.fillMaxWidth().layout { measurable, constraints ->
                                 val placeable = measurable.measure(constraints)
                                 layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
-                            }, verticalAlignment = Alignment.CenterVertically) {
-                            BareButton(MkIcons.Translate, stringResource(R.string.lyrics_translate), translateOn) {
-                                translateOn = !translateOn
-                                prefs.edit().putBoolean("traduire", translateOn).apply()
-                            }
-                            Spacer(Modifier.weight(1f)) // (la source des paroles : dans Réglages › À propos)
-                            if (synced) {
-                                BareButton(
-                                    if (adjusting) MkIcons.Check else MkIcons.Clock,
-                                    stringResource(if (adjusting) R.string.lyrics_sync_done else R.string.lyrics_sync),
-                                    adjusting || offset != 0L,
-                                ) { adjusting = !adjusting }
+                            },
+                            label = "calage",
+                        ) { syncing ->
+                            if (syncing) SyncRow(offset, ::shift) { adjusting = false }
+                            else Row(verticalAlignment = Alignment.CenterVertically) {
+                                BareButton(MkIcons.Translate, stringResource(R.string.lyrics_translate), translateOn) {
+                                    translateOn = !translateOn
+                                    prefs.edit().putBoolean("traduire", translateOn).apply()
+                                }
+                                Spacer(Modifier.weight(1f)) // (la source des paroles : dans Réglages › À propos)
+                                if (synced) BareButton(MkIcons.Clock, stringResource(R.string.lyrics_sync), offset != 0L) { adjusting = true }
                             }
                         }
                     } else {
@@ -334,6 +341,37 @@ private fun Translated(text: String, color: Color, size: androidx.compose.ui.uni
 
 /** « +1.5 s », « −13.0 s » : le décalage des paroles (négatif : elles arrivent plus tôt). */
 private fun seconds(ms: Long): String = (if (ms < 0) "\u2212" else "+") + "%.1f s".format(kotlin.math.abs(ms) / 1000f)
+
+/** La hauteur de [SyncRow]. */
+private val SYNC_ROW = 64.dp
+
+/**
+ * Caler les paroles posées à la place de la pochette (4.17.0) : tout sur une ligne, dans la bande du bas, à la place des
+ * boutons des coins (avant, trois lignes par-dessus lesquelles ils se posaient). Remettre à zéro, − (plus tôt), le
+ * décalage, + (plus tard), fini. Des signes et pas des mots : « Plus tard » ne tenait pas.
+ */
+@Composable
+internal fun SyncRow(offset: Long, shift: (Long) -> Unit, onDone: () -> Unit) {
+    Column(Modifier.fillMaxWidth().height(SYNC_ROW), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+        Text(
+            stringResource(R.string.lyrics_sync_tap), color = Pelage.Texte.copy(alpha = 0.75f), fontSize = 12.sp, lineHeight = 16.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (offset != 0L) BareButton(MkIcons.Refresh, stringResource(R.string.lyrics_sync_reset), false) { shift(0L) }
+            else Spacer(Modifier.size(44.dp))
+            Spacer(Modifier.weight(1f))
+            BareButton(MkIcons.Minus, stringResource(R.string.lyrics_sync_earlier), false) { shift(offset - 500) }
+            Text(
+                seconds(offset), Modifier.widthIn(min = 76.dp).padding(horizontal = 4.dp), color = Pelage.RouxClair,
+                fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1,
+            )
+            BareButton(MkIcons.Plus, stringResource(R.string.lyrics_sync_later), false) { shift(offset + 500) }
+            Spacer(Modifier.weight(1f))
+            BareButton(MkIcons.Check, stringResource(R.string.lyrics_sync_done), true, onDone)
+        }
+    }
+}
 
 /** En mode « caler » : l'aide, puis plus tôt / le décalage / plus tard (et remettre à zéro). */
 @Composable

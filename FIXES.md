@@ -4,6 +4,14 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.17.0 (phone, tablet, TV; to check on the phone): **lyrics more and more out of sync on a song that also exists slowed**.
+  YouTube Music had given the original (1:20) the times of its slowed version (1:30): 7 s late at the end, which no fixed shift can fix.
+  The app now compares the versions of a song and puts such times right. Versions without synced lyrics (Ultra Slowed, Sped Up…) get them
+  from another version. Lyrics saved with downloaded songs are checked the next time they are opened online. MikeTune for Linux doesn't
+  have it yet.
+- [x] MikeTune 4.17.0 (phone; to check on the phone): **shifting the lyrics' timing no longer wastes the space**. The help took two lines, the
+  translate and ✓ buttons lay over "Earlier" and "Later", "Later" was cut, and the lyrics lost a third of their height. Everything is now on
+  one line where the lyrics fade out (reset, −, the shift, +, ✓), with a short hint above, and the lyrics keep their full height.
 - [x] MikeTune 4.17.0 (to check on the phone): **changing audio effects quickly cut the sound while the song went on**. Reproduced in a test:
   when the speed changed again during its glide, the slowed sound was asked for its last samples and padded them with silence each time
   it was asked, so it never ended. Since 4.16.0; the same could happen when changing the playback speed with Slowed on.

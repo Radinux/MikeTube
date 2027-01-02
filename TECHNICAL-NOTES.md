@@ -2424,6 +2424,17 @@ songs above the known order are new (`fresh`), and get a time just after the son
 YouTube has no push: with the app in front, the history (one request) and the list on screen are polled every 30 s, a full sync runs
 every 2 min; nothing is polled in the background. Songs saved before 4.10.1 have a small number instead of a time. The first read brings 10 songs at most.
 
+**Lyrics and the versions of a song** (4.17.0, `data/LyricsTempo.kt`). Measured on a song and its slowed version: the speed between the two sounds (×0.891)
+is the ratio of their lengths, while YouTube Music gave both the same lyrics times. So for two takes with a different speed in their titles:
+- `agreement`: 1 when the times follow the ratio of the lengths, −1 when the same lines fall at the same moment (one has the other's times), 0 when
+  nothing can be said. Two takes with the same speed word are never rescaled: another edit (longer outro) rightly has the same times.
+- `intruders`: takes that contradict ours. One that agrees is enough to keep ours; the original needs two against it.
+- Other takes come from one LRCLIB search (base title + first artist), asked at the same time as YouTube Music's lyrics, 2 s at most.
+  YouTube Music's own versions (`siblings`, up to 3) are only read after a contradiction, or for a tagged version without synced lyrics.
+- `Lyrics.checked` is kept in `LyricsStore`: older saved lyrics are checked once, when opened with a known length and a network.
+- `best` no longer takes an LRCLIB entry of another speed (on a short song, a slowed version fits in the 8 s tolerance).
+Tried on the real song (original, Slowed, Ultra Slowed, Sped Up) and six ordinary ones, unchanged. Test: `LyricsTempoTest`.
+
 **Chapters on the video** (MikeTube 4.10.0): `NowPlaying.chapters` (already read by the extractor) feeds `ProgressWithSegments(chapters = …)` and the
 TV's `ProgressTrack`. `cutAtChapters` clips the gaps out of the bar; `chapterCuts` leaves out parts under 6 dp, so a 100-track mix isn't dotted.
 `CurrentChapter` opens `SettingsPage.Chapitres` in the player's sheet; on TV, `Panel.Chapters`. `List<Chapter>.at` gives the current one. Plain icons

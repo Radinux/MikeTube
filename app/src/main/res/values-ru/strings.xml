@@ -611,6 +611,7 @@
     <string name="lyrics_sync_offset">Сдвиг %1$s</string>
     <string name="lyrics_sync_done">Готово</string>
     <string name="lyrics_sync_hint">Нажмите на строку, которую слышите сейчас, или сдвиньте текст на полсекунды.</string>
+    <string name="lyrics_sync_tap">Нажмите на строку, которую слышите</string>
     <string name="lyrics_sync_earlier">Раньше</string>
     <string name="lyrics_sync_later">Позже</string>
     <string name="lyrics_sync_reset">Сбросить</string>
