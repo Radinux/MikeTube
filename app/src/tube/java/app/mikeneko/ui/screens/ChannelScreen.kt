@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -736,7 +735,8 @@ fun ChannelOverlay(channel: ChannelItem, backdrop: Backdrop, onBack: () -> Unit)
 private fun BoxScope.ChannelSearchField() {
     val query by ChannelSearch.query.collectAsState()
     val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
+    val rest = remember { FocusRequester() }
+    SearchFocusRest(rest)
     LaunchedEffect(Unit) { if (ChannelSearch.submitted.value == null) runCatching { focus.requestFocus() } }
     run {
         BasicTextField(
@@ -750,7 +750,7 @@ private fun BoxScope.ChannelSearchField() {
                 val text = query?.trim().orEmpty()
                 if (text.isNotEmpty()) {
                     ChannelSearch.submitted.value = text
-                    keyboard?.hide()
+                    rest.release()
                 }
             }),
             modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(horizontal = 18.dp).focusRequester(focus),

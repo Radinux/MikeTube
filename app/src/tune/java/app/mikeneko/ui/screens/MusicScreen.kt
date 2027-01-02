@@ -92,6 +92,7 @@ private fun MusicHeader(state: MusicState, backdrop: Backdrop) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
+    val rest = remember { FocusRequester() }
     /** Lance la recherche (clavier, suggestion ou historique) et la garde dans l'historique musique. */
     fun submit(text: String) {
         val clean = text.trim()
@@ -99,6 +100,7 @@ private fun MusicHeader(state: MusicState, backdrop: Backdrop) {
         state.submitted = clean.ifEmpty { null }
         state.suggesting = false
         if (clean.isNotEmpty()) SearchHistory.music(context).add(clean)
+        rest.release()
         keyboard?.hide()
     }
     var finding by remember { mutableStateOf(false) }
@@ -219,7 +221,7 @@ private fun MusicHeader(state: MusicState, backdrop: Backdrop) {
                                     state.suggesting = true
                                 }
                             },
-                        ) { MusicSearchField(state, focus, onSubmit = ::submit) }
+                        ) { MusicSearchField(state, focus, rest, onSubmit = ::submit) }
                         AppearWithSearch(morph, Modifier.align(Alignment.CenterEnd)) {
                             val empty = state.query.isEmpty() && state.submitted == null
                             GlassCircleButton(backdrop, MkIcons.Close, stringResource(if (empty) R.string.search_close else R.string.search_clear)) {
@@ -259,7 +261,7 @@ private fun MusicHeader(state: MusicState, backdrop: Backdrop) {
 
 /** Le champ de la recherche musique, dans la capsule de [SearchMorph]. */
 @Composable
-private fun BoxScope.MusicSearchField(state: MusicState, focus: FocusRequester, onSubmit: (String) -> Unit) {
+private fun BoxScope.MusicSearchField(state: MusicState, focus: FocusRequester, rest: FocusRequester, onSubmit: (String) -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
     // À l'ouverture (pas en revenant d'un album) : le clavier pour taper tout de suite
     LaunchedEffect(Unit) {
@@ -268,6 +270,7 @@ private fun BoxScope.MusicSearchField(state: MusicState, focus: FocusRequester, 
             keyboard?.show()
         }
     }
+    SearchFocusRest(rest)
     fun submit() = onSubmit(state.query)
     // Texte + curseur : quand la recherche change d'ailleurs (suggestion, ↖), le curseur va à la fin
     var field by remember { mutableStateOf(TextFieldValue(state.query, TextRange(state.query.length))) }
@@ -311,7 +314,9 @@ private fun PillTapBlocker(state: MusicState, modifier: Modifier) {
 @Composable
 private fun BoxScope.PlaylistFilterField(state: MusicState) {
     val focus = remember { FocusRequester() }
+    val rest = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    SearchFocusRest(rest)
     run {
         BasicTextField(
             value = state.playlistFilter.orEmpty(),
@@ -320,6 +325,7 @@ private fun BoxScope.PlaylistFilterField(state: MusicState) {
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp, fontFamily = Rounded, fontWeight = FontWeight.Bold, shadow = GlassTextShadow),
             cursorBrush = SolidColor(Pelage.RouxClair),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { rest.release() }),
             modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(horizontal = 18.dp).focusRequester(focus),
             decorationBox = { inner ->
                 if (state.playlistFilter.isNullOrEmpty()) {

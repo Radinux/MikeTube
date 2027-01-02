@@ -11,7 +11,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import app.mikeneko.ui.theme.Rounded
@@ -289,12 +288,13 @@ private fun folded(text: String): String =
 @Composable
 private fun SubsSearchField(text: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
     val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
+    val rest = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Box(
         modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(Pelage.Nuit).border(1.5.dp, Pelage.Bord, RoundedCornerShape(24.dp)).padding(horizontal = 18.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
+        SearchFocusRest(rest)
         BasicTextField(
             value = text,
             onValueChange = onChange,
@@ -302,7 +302,7 @@ private fun SubsSearchField(text: String, modifier: Modifier = Modifier, onChang
             textStyle = TextStyle(color = Pelage.Texte, fontSize = 15.sp, fontFamily = Rounded, fontWeight = FontWeight.Bold),
             cursorBrush = SolidColor(Pelage.RouxClair),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+            keyboardActions = KeyboardActions(onSearch = { rest.release() }),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
             decorationBox = { inner ->
                 if (text.isEmpty()) Text(stringResource(R.string.subs_search), color = Pelage.Gris, fontSize = 15.sp, maxLines = 1)

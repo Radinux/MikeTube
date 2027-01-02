@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.17.0 and MikeTube 4.10.0 (phone, tablet; to check on the phone): **the search field stayed selected after Enter**. Only the
+  keyboard was closed: the cursor and its drop stayed on screen, even over the player. The field is now released when the search starts and
+  whenever the keyboard closes. Same for the searches inside a playlist, a channel, the subscriptions, and when adding songs.
 - [x] MikeTune 4.17.0 (phone, tablet, TV; to check on the phone): **lyrics more and more out of sync on a song that also exists slowed**.
   YouTube Music had given the original (1:20) the times of its slowed version (1:30): 7 s late at the end, which no fixed shift can fix.
   The app now compares the versions of a song and puts such times right. Versions without synced lyrics (Ultra Slowed, Sped Up…) get them

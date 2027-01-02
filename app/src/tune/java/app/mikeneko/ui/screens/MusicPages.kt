@@ -1,5 +1,9 @@
 package app.mikeneko.ui.screens
 
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.input.ImeAction
 import app.mikeneko.ui.components.rememberArtwork
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -663,9 +667,13 @@ private fun AddSongsContent(state: MusicState, id: String) {
         item(key = "titre") {
             Column(Modifier.padding(horizontal = 18.dp)) {
                 Text(stringResource(R.string.add_songs_title, playlist.name), color = Pelage.Texte, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val rest = remember { FocusRequester() }
+                SearchFocusRest(rest)
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { rest.release() }),
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     placeholder = { Text(stringResource(R.string.add_songs_search)) },
                     leadingIcon = { Icon(MkIcons.Search, null, modifier = Modifier.size(20.dp)) },

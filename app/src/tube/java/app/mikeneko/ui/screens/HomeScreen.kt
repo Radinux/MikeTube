@@ -466,6 +466,7 @@ fun HomeOverlay(state: HomeState, backdrop: Backdrop) {
     }
 
     val focus = remember { FocusRequester() }
+    val rest = remember { FocusRequester() }
 
     /** Lance la recherche (clavier, suggestion ou historique) et la garde dans l'historique. */
     fun submit(text: String) {
@@ -474,8 +475,9 @@ fun HomeOverlay(state: HomeState, backdrop: Backdrop) {
         state.submitted = clean.ifEmpty { null }
         state.suggesting = false
         if (clean.isNotEmpty()) searchHistory.add(clean)
-        // Ferme le clavier pour voir les résultats, SANS retirer le focus : sinon Compose
-        // redonne le focus au seul champ de l'écran et le clavier revient aussitôt.
+        // Ferme le clavier pour voir les résultats, et le champ n'est plus sélectionné. Pas clearFocus() : Compose
+        // redonne alors le focus au seul champ de l'écran et le clavier revient aussitôt (voir SearchFocusRest).
+        rest.release()
         keyboard?.hide()
     }
     Box(Modifier.fillMaxSize()) {
@@ -532,6 +534,7 @@ fun HomeOverlay(state: HomeState, backdrop: Backdrop) {
                         }
                     },
                 ) {
+                    SearchFocusRest(rest)
                     // Champ à état : on peut le faire défiler au doigt, et après la recherche il
                     // réaffiche le début du texte (au lieu de rester bloqué sur la fin)
                     val field = rememberTextFieldState(state.query)
