@@ -101,6 +101,7 @@ object Together {
         override val plainOrder get() = PlayerHolder.plainOrder
         override val following get() = NearbyPlay.following
         override val playingHere get() = PlayerHolder.playingHere
+        override val ready get() = PlayerHolder.ready
         override val ended get() = PlayerHolder.ended
 
         override fun ownName() = name(context)

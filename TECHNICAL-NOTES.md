@@ -1671,6 +1671,8 @@ Idea and several mechanisms from InterTune (GPL-3.0), rewritten. `data/room/` is
   most). A song picked by a guest loads on their phone but waits for the leader, so that everyone starts together.
 - **Staying in step**: `ClockGap` (echoes, median of the 5 fastest), then `PositionLock` every 250 ms: nothing under 60 ms, one 2–4 % change of speed (pitch kept)
   for exactly the time needed up to 450 ms, a jump beyond, never two within 6 s.
+- **Silent guest** (4.18.1): a song shown isn't always a song loaded (`RoomPlayer.ready`: copied from a device that left, or a player in error). `tick` loads it
+  again instead of asking for play, and never reads that state as someone's pause. `mayTry` spaces the attempts (3, 6, 12, 24 s; 5 at most per song).
 - **Leaving**: the leader names the next one; if they go silent for 20 s, the oldest member still heard takes over. `turn` grows each time: if two people think they
   lead, the highest wins.
 - `PlayerHolder`: what the room makes the player do runs with the `FromRoom` coroutine element (or inside `Together.quietly`), so it isn't sent back

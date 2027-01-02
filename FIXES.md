@@ -4,6 +4,9 @@ Items marked "to check on the phone" are built and published but not confirmed o
 
 ## Done
 
+- [x] MikeTune 4.18.1 (to check with two phones): **listen together: someone who joined could stay silent until the next song**. Three cases, each reproduced with simulated
+  phones: the song was already shown on their phone but not loaded, YouTube refused it once (never tried again), or the player's error was
+  taken for a pause asked by that person. The song is now really loaded again, up to 5 times, further and further apart.
 - [x] MikeTune 4.18.0 (to check on the phone): **the long flat arrow is back at the top of the music window**, only as a sign that you pull down to close it: no
   background, no button. It fades out when scrolling to the artist and album.
 - [x] MikeTune 4.18.0 (to check while casting): **the wave and the beating cover move during a cast too**. The sound plays on the device, not on

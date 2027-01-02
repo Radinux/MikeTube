@@ -328,6 +328,7 @@ object PlayerHolder {
         }
         val p = player ?: return
         if (atMs != null) p.seekTo(atMs)
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
         p.play()
     }
 
@@ -342,6 +343,11 @@ object PlayerHolder {
 
     /** Le morceau est allé au bout (et rien ne l'a suivi). */
     internal val ended: Boolean get() = !following && player?.playbackState == Player.STATE_ENDED
+
+    /** Le morceau affiché est chargé ici, ou joue sur l'appareil qui a le son. Faux : copié d'un appareil disparu, ou en erreur. */
+    internal val ready: Boolean
+        get() = following || app.mikeneko.cast.Cast.active ||
+            (parked == null && player?.let { it.mediaItemCount > 0 && it.playerError == null } == true)
 
     /** La vitesse que demande la salle, à la place de la nôtre : celle de celui qui mène, et un rien de plus ou de moins pour le rattraper. */
     private var roomPace: Float? = null

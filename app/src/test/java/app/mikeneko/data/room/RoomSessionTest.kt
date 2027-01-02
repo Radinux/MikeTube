@@ -77,7 +77,10 @@ class RoomSessionTest {
         override val keptPreset = MutableStateFlow(AudioPreset.Normal)
         override val speed = MutableStateFlow(1f)
         override val plainOrder: List<VideoItem>? = null
-        override val following = false
+        override var following = false
+        override var ready = true
+        /** Les prochains chargements qui échouent. */
+        var failures = 0
         override val playingHere get() = isPlaying.value
         override var ended = false
         override fun ownName() = called
@@ -136,6 +139,8 @@ class RoomSessionTest {
             loading.value = true
             delay(load)
             if (mine != ticket) return
+            if (failures > 0) { failures--; loading.value = false; error("refusé") }
+            ready = true
             put(queue.value.firstOrNull { sameTrack(it.url, url) } ?: VideoItem(url, "", "", null), startAt, autoPlay)
             loading.value = false
         }
@@ -181,10 +186,18 @@ class RoomSessionTest {
         override fun keepAudioPreset(preset: AudioPreset) { if (!session.asked("effet") { put("v", preset.id).put("j", true) }) { keptPreset.value = preset; fx(preset) } }
         private fun fx(preset: AudioPreset) { hold(); audioPreset.value = preset; schedule() }
         override fun takeModes(shuffled: Boolean, mode: Repeat) { shuffle.value = shuffled; repeat.value = mode }
-        override fun launchForRoom(onError: (Throwable) -> Unit, block: suspend () -> Unit): Job = scope.launch(FromRoom()) { block() }
+        override fun launchForRoom(onError: (Throwable) -> Unit, block: suspend () -> Unit): Job = scope.launch(FromRoom()) { try { block() } catch (e: IllegalStateException) { onError(e) } }
         override suspend fun joinTrack(index: Int, atMs: Long, going: Boolean) { queueIndex.value = index; play(queue.value[index].url, atMs, going) }
         override fun pauseForRoom() = direct(false)
-        override fun playForRoom(atMs: Long?) { if (atMs != null) { playRequested.value = true; land(atMs) } else direct(true) }
+        /** Ce morceau est affiché ici (copié d'un autre appareil du compte), mais ce lecteur ne l'a pas. */
+        fun shows(item: VideoItem, where: Long, copied: Boolean) {
+            put(item, where, playing = copied)
+            following = copied
+            ready = copied
+        }
+        /** L'appareil copié n'est plus là. */
+        fun alone() { direct(false); following = false; ready = false }
+        override fun playForRoom(atMs: Long?) { if (!ready) return; if (atMs != null) { playRequested.value = true; land(atMs) } else direct(true) }
         override fun roomPace(pace: Float?) { if (this.pace != pace) { hold(); this.pace = pace; schedule() } }
         override fun mirrorQueue(items: List<VideoItem>, index: Int, plain: List<VideoItem>?) { queue.value = items; queueIndex.value = index }
         override fun mirrorModes(shuffled: Boolean, mode: Repeat, mix: Boolean) { shuffle.value = shuffled; repeat.value = mode; autoMix.value = mix }
@@ -342,6 +355,54 @@ class RoomSessionTest {
         assertEquals("Tom", lea.session.room.value!!.hostName)
         assertEquals(1, listOf(lea, tom, zoe).count { it.session.room.value!!.leading })
         together(tom, lea, zoe)
+    }
+
+    /** Tom entre pendant que Léa joue « Morceau 2 » ; [before] : ce que montrait son téléphone. */
+    private fun entering(before: Phone.() -> Unit, block: TestScope.(Phone, Phone) -> Unit) = runTest {
+        val air = Air(this)
+        val lea = Phone(air, "Léa", 5_000_000, 700, 90)
+        val tom = Phone(air, "Tom", 90_000, 1_900, 160)
+        lea.launchPlayback { lea.start(songs, 2) }
+        wait(10.0)
+        lea.session.create()
+        tom.before()
+        wait(1.0)
+        tom.session.join(lea.session.room.value!!.code)
+        block(lea, tom)
+    }
+
+    @Test fun theSameSongWasShownButNotLoaded() = entering({ shows(songs[2], 4_000, copied = false) }) { lea, tom ->
+        wait(9.0)
+        assertEquals(RoomPhase.Live, tom.phase)
+        together(lea, tom)
+    }
+
+    @Test fun theSongWasCopiedFromADeviceThatGoesAway() = entering({ shows(songs[2], 10_000, copied = true) }) { lea, tom ->
+        wait(5.0)
+        tom.alone()
+        wait(9.0)
+        assertEquals(RoomPhase.Live, tom.phase)
+        together(lea, tom)
+    }
+
+    @Test fun theSameSongHadEnded() = entering({ shows(songs[2], 60_000, copied = false); ready = true; ended = true }) { lea, tom ->
+        wait(9.0)
+        together(lea, tom)
+    }
+
+    @Test fun aRefusedStreamIsNotAPause() = entering({}) { lea, tom ->
+        wait(3.0)
+        assertTrue(tom.isPlaying.value)
+        tom.alone() // (le lecteur en erreur : plus rien de demandé, et « lecture » n'y fait rien)
+        wait(12.0)
+        assertEquals(RoomPhase.Live, tom.phase)
+        together(lea, tom)
+    }
+
+    @Test fun aSongThatFailsIsTriedAgain() = entering({ failures = 2 }) { lea, tom ->
+        wait(30.0)
+        assertEquals("dit une seule fois", 1, tom.notes.count { it.first == RoomNote.Failed })
+        together(lea, tom)
     }
 
     @Test fun nobodyThere() = runTest {

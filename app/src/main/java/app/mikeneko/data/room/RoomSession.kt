@@ -67,6 +67,8 @@ interface RoomPlayer {
     /** Le son est sur un autre appareil du même compte. */
     val following: Boolean
     val playingHere: Boolean
+    /** Le morceau affiché est vraiment chargé (ici, ou sur l'appareil qu'on copie) : il suffit de le faire jouer. */
+    val ready: Boolean
     /** Le morceau est allé au bout et rien ne l'a suivi. */
     val ended: Boolean
 
@@ -155,7 +157,11 @@ internal class RoomSession(
     private var queueAskedAt = 0L
     private var starting: Job? = null
     private var startingTrack = ""
-    private var failedTrack = ""
+    /** Le morceau qu'on essaie de charger, combien de fois, et pas avant quand la prochaine : YouTube refuse parfois un instant. */
+    private var triedTrack = ""
+    private var tries = 0
+    private var retryAt = 0L
+    private var failureSaid = false
     /** Ce que la salle a demandé à ce lecteur en dernier : s'il est en pause alors qu'elle l'a fait jouer, c'est quelqu'un d'ici. */
     private var playingAsked = false
     private var quiet = false
@@ -220,7 +226,7 @@ internal class RoomSession(
         queueShown = ""
         queueAskedAt = 0L
         startingTrack = ""
-        failedTrack = ""
+        triedTrack = ""
         playingAsked = false
         player.roomPace(null)
     }
@@ -476,7 +482,7 @@ internal class RoomSession(
         val mine = player.nowPlaying.value?.takeIf { it.audioOnly }
         val id = RoomSongs.idOf(theirs).orEmpty()
         if (!sameTrack(mine?.url, theirs.url)) {
-            if (starting?.isActive == true && startingTrack == id || failedTrack == id) return
+            if (starting?.isActive == true && startingTrack == id || !mayTry(id, now)) return
             val (at, length) = player.progress()
             val songs = player.queue.value
             val here = songs.indexOfFirst { sameTrack(it.url, mine?.url) }
@@ -489,8 +495,12 @@ internal class RoomSession(
             start(theirs, there, if (theirs.isLive) 0L else target, going)
             return
         }
-        failedTrack = ""
         if (starting?.isActive == true || player.loading.value) return
+        // Affiché mais pas chargé (copié d'un appareil qui n'est plus là, ou son flux refusé) : « lecture » n'y ferait rien
+        if (!player.ready) {
+            if (mayTry(id, now)) start(theirs, player.queue.value.indexOfFirst { sameTrack(it.url, theirs.url) }, if (theirs.isLive) 0L else target, going)
+            return
+        }
         // Le son de celui qui mène hésite un instant (un saut, le réseau) : on ne coupe pas le nôtre pour si peu
         if (said.playing && said.loading && said.positionMs > 3_000 && player.playRequested.value && now - hostAt < 2_000) return
         val queued = player.queue.value
@@ -502,14 +512,16 @@ internal class RoomSession(
             return
         }
         if (!player.playRequested.value) {
-            if (player.ended) return // (un peu en avance : il attend le morceau suivant)
-            if (playingAsked) return stepAside()
+            val over = player.ended
+            if (over && (said.durationMs <= 0 || target > said.durationMs - 3_000)) return // (un peu en avance : il attend le morceau suivant)
+            if (playingAsked && !over) return stepAside()
             playingAsked = true
             player.playForRoom(if (theirs.isLive) null else target + LANDING_MS)
             lock.restart(now, 900)
             return
         }
         playingAsked = true
+        if (player.isPlaying.value && now > retryAt + PROVEN_MS) triedTrack = "" // (il tient : un ennui plus tard repart de zéro)
         if (theirs.isLive || !player.isPlaying.value) return lock.restart(now, 500)
         val (at, length) = player.progress()
         var drift = target - at
@@ -532,16 +544,24 @@ internal class RoomSession(
         }
     }
 
+    /** Peut-on (re)charger ce morceau maintenant ? De plus en plus espacé, et pas sans fin. */
+    private fun mayTry(id: String, now: Long) = id != triedTrack || (now >= retryAt && tries < TRIES)
 
     private fun start(track: VideoItem, place: Int, at: Long, going: Boolean) {
         startingTrack = RoomSongs.idOf(track).orEmpty()
+        if (startingTrack != triedTrack) {
+            triedTrack = startingTrack
+            tries = 0
+            failureSaid = false
+        }
+        retryAt = clockNow() + (RETRY_MS shl tries++)
         playingAsked = going
         starting?.cancel()
         lock.restart(clockNow(), 1_500)
         val known = queue?.takeIf { queueVersion == state?.queue }
         starting = player.launchForRoom(onError = {
-            failedTrack = startingTrack
-            player.say(RoomNote.Failed, it.message.orEmpty())
+            if (!failureSaid) player.say(RoomNote.Failed, it.message.orEmpty())
+            failureSaid = true
         }) {
             when {
                 place >= 0 && !player.following -> player.joinTrack(place, at, going)
@@ -574,7 +594,7 @@ internal class RoomSession(
         val room = _room.value ?: return
         if (room.phase != RoomPhase.Apart) return
         playingAsked = false
-        failedTrack = ""
+        triedTrack = ""
         lock.restart(clockNow(), 0)
         _room.value = room.copy(phase = RoomPhase.Live)
         refresh()
@@ -839,6 +859,10 @@ internal class RoomSession(
         private const val LOST_MS = 20_000L
         private const val OBEY_MS = 4_000L
         private const val TICK_MS = 250L
+        /** Un morceau qui ne se charge pas : 3 s, puis 6, 12, 24… entre deux essais, [TRIES] au plus. */
+        private const val RETRY_MS = 3_000L
+        private const val TRIES = 5
+        private const val PROVEN_MS = 20_000L
         private const val OLD_MS = 10 * 60_000L
         /** Le temps qu'un saut met à s'entendre, à peu près ; le reste se rattrape en douceur. */
         private const val LANDING_MS = 100L
